@@ -1,0 +1,6 @@
+{
+  "name": "OpenFW.Runtime",
+  "rootNamespace": "OpenFW",
+  "references": [],
+  "autoReferenced": true
+}

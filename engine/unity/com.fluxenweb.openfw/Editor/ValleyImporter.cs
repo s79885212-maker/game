@@ -1,0 +1,166 @@
+// Меню OpenFW → «Импорт долины…»: собирает долину в открытой сцене из build/terrain/
+// (npm run terrain в репозитории игры). Повторный импорт заменяет прежнюю долину целиком.
+//
+// В сцене появляется объект Valley:
+//   Terrain — земля с коллайдером и слоями-поверхностями;
+//   Water   — гладь воды (без коллайдера: глубину считает ValleyData.DepthAt);
+//   Props   — деревья, камни, дома по видам (префабы в Assets/OpenFW/Generated/Props);
+//   Points  — точки области (AreaPoint): старт, NPC, враги, головоломки.
+// На самом Valley — ValleyRoot со ссылкой на ValleyData (поверхности, вода, правила ходьбы, квесты).
+using System;
+using UnityEditor;
+using UnityEditor.SceneManagement;
+using UnityEngine;
+
+namespace OpenFW.Import
+{
+    public static class ValleyImporter
+    {
+        const string DirKey = "OpenFW.ValleyDir";
+        const string Title = "Импорт долины";
+
+        [MenuItem("OpenFW/Импорт долины…", false, 1)]
+        static void ImportWithDialog()
+        {
+            string dir = EditorUtility.OpenFolderPanel("Папка build/terrain из репозитория игры", EditorPrefs.GetString(DirKey, ""), "");
+            if (string.IsNullOrEmpty(dir)) return;
+            EditorPrefs.SetString(DirKey, dir);
+            Import(dir);
+        }
+
+        [MenuItem("OpenFW/Переимпортировать долину", false, 2)]
+        static void Reimport()
+        {
+            Import(EditorPrefs.GetString(DirKey, ""));
+        }
+
+        [MenuItem("OpenFW/Переимпортировать долину", true)]
+        static bool CanReimport()
+        {
+            return !string.IsNullOrEmpty(EditorPrefs.GetString(DirKey, ""));
+        }
+
+        /// <summary>Импорт из папки dir. Можно звать из своих скриптов и из командной строки (-executeMethod).</summary>
+        public static void Import(string dir)
+        {
+            ValleyFiles files;
+            try
+            {
+                files = ValleyFiles.Load(dir);
+            }
+            catch (Exception e)
+            {
+                EditorUtility.DisplayDialog(Title, e.Message, "Понятно");
+                return;
+            }
+
+            ValleyRoot old = UnityEngine.Object.FindAnyObjectByType<ValleyRoot>();
+            if (old != null && !EditorUtility.DisplayDialog(Title,
+                    "В сцене уже есть долина «" + old.name + "». Заменить её новой?\n\nСвои объекты, положенные внутрь неё, пропадут — держите их рядом, а не внутри.",
+                    "Заменить", "Отмена"))
+            {
+                return;
+            }
+
+            float started = (float)EditorApplication.timeSinceStartup;
+            GameObject root = null;
+            try
+            {
+                Progress("Папки", 0f);
+                if (old != null) Undo.DestroyObjectImmediate(old.gameObject);
+                GeneratedAssets.Prepare();
+
+                Progress("Данные долины", 0.05f);
+                ValleyData data = GeneratedAssets.Save(BuildData(files), null, "ValleyData");
+
+                root = new GameObject("Valley");
+                root.AddComponent<ValleyRoot>().data = data;
+
+                Progress("Земля: высоты и поверхности", 0.1f);
+                TerrainBuilder.BuildTerrain(files).transform.SetParent(root.transform, true);
+
+                Progress("Вода", 0.4f);
+                TerrainBuilder.BuildWater(files).transform.SetParent(root.transform, false);
+
+                Progress("Объекты: префабы видов", 0.55f);
+                PropBuilder props = new PropBuilder(files.props.draw);
+                props.BuildPrefabs(files.props.kinds);
+
+                Progress("Объекты: расстановка", 0.7f);
+                int skipped;
+                props.PlaceInstances(files.props.instances, out skipped).transform.SetParent(root.transform, false);
+
+                Progress("Точки", 0.95f);
+                PropBuilder.PlacePoints(files.points.points).transform.SetParent(root.transform, false);
+
+                AssetDatabase.SaveAssets();
+                Undo.RegisterCreatedObjectUndo(root, Title);
+                Selection.activeGameObject = root;
+                EditorSceneManager.MarkSceneDirty(root.scene);
+
+                string summary = string.Format(
+                    "OpenFW: долина {0} импортирована за {1:0.0} с — {2}×{2} м, объектов {3}, точек {4}, квестов {5}.",
+                    files.terrain.area, (float)EditorApplication.timeSinceStartup - started, files.terrain.size,
+                    files.props.instances.Length - skipped, files.points.points.Length, files.points.quests.Length);
+                if (skipped > 0) summary += " Пропущено объектов неизвестных видов: " + skipped + ".";
+                Debug.Log(summary);
+            }
+            catch (Exception e)
+            {
+                if (root != null) UnityEngine.Object.DestroyImmediate(root);
+                Debug.LogException(e);
+                EditorUtility.DisplayDialog(Title, "Импорт не удался: " + e.Message + "\n\nПодробности — в Console.", "Понятно");
+            }
+            finally
+            {
+                EditorUtility.ClearProgressBar();
+            }
+        }
+
+        static void Progress(string step, float t)
+        {
+            EditorUtility.DisplayProgressBar(Title, step, t);
+        }
+
+        static ValleyData BuildData(ValleyFiles f)
+        {
+            TerrainMeta m = f.terrain;
+            ValleyData d = ScriptableObject.CreateInstance<ValleyData>();
+            d.size = m.size;
+            d.resolution = m.resolution;
+            d.cellSize = m.cellSize;
+            d.heightScale = m.heightScale;
+            d.walkSlope = m.walk.slope;
+            d.wadeDepth = m.walk.wadeDepth;
+            d.walkSpeed = m.walk.speed;
+            d.heroRadius = m.walk.heroRadius;
+
+            d.surfaces = new SurfaceInfo[m.surfaces.Length];
+            foreach (SurfaceMeta s in m.surfaces)
+            {
+                SurfaceInfo info = new SurfaceInfo();
+                info.id = s.id;
+                info.name = s.name;
+                info.tags = s.tags;
+                info.color = ValleyFiles.ParseColor(s.color);
+                d.surfaces[s.index] = info;
+            }
+
+            QuestMeta[] quests = f.points.quests ?? new QuestMeta[0];
+            d.quests = new QuestInfo[quests.Length];
+            for (int i = 0; i < quests.Length; i++)
+            {
+                QuestInfo q = new QuestInfo();
+                q.id = quests[i].id;
+                q.name = quests[i].name;
+                q.steps = quests[i].steps;
+                q.note = quests[i].note;
+                d.quests[i] = q;
+            }
+
+            d.surfaceMap = f.surfaces;
+            d.waterMap = f.waterRaw;
+            return d;
+        }
+    }
+}

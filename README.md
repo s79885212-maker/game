@@ -53,6 +53,16 @@ npm run build:web    # статическая сборка в dist/ — выло
   выключаются сами, внизу сцены — пометка. Что сделано и как мерить — `docs/world/performance.md`.
 - Маг и союзник — гуманоиды с мечом и гримуаром; противники — тренировочные манекены.
 
+## Долина в Unity 6
+
+```bash
+npm run terrain      # build/terrain/ — высоты, вода, поверхности, объекты, точки
+```
+
+В Unity: Package Manager → Add package from disk → `engine/unity/com.fluxenweb.openfw/package.json`,
+затем меню **OpenFW → Импорт долины…** → папка `build/terrain`. В сцене появится долина с землёй, водой,
+объектами и точками квестов. Подробности — в [README пакета](engine/unity/com.fluxenweb.openfw/README.md).
+
 ## Что есть в ядре магии
 
 | Блок плана | Где |

@@ -1,0 +1,8 @@
+{
+  "name": "com.fluxenweb.openfw",
+  "version": "0.1.0",
+  "displayName": "OpenFW — долина среза",
+  "description": "Импорт долины 400×400 м из build/terrain (npm run terrain): Terrain со слоями поверхностей, вода, объекты-заглушки с метками магии, точки и квесты. Данные для игры: метки земли, вода, правила ходьбы.",
+  "unity": "6000.0",
+  "author": { "name": "Fluxenweb" }
+}

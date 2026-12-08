@@ -37,13 +37,14 @@
 - `data/props.json` — объекты-заглушки: виды (фигуры, метки, радиус ствола), россыпь по поверхностям
   (клетка + вероятности), где россыпи нет, бюджет. Новый вид дерева = одна запись с фигурами и метками.
 - `data/render.json` — качество картинки песочницы: предел pixel ratio, туман и дальность, тени, уровни
-  подробности земли и воды, дальность объектов, упрощения для браузера без видеокарты.
+  подробности земли и воды, дальность объектов, упрощения для браузера без видеокарты. Дальность объектов,
+  высота отбрасывающих тень и шаг воды уходят и в выгрузку для Unity.
 - `data/area.json` — схема области среза 400×400 м: поверхности с метками, зоны с высотами, реки, обрывы,
   тропы, точки (NPC, враги, головоломки с 3+ решениями; `model` — объект на точке), квесты, `placed` —
   дома и шатры, поставленные руками. Описание — `docs/world/area.md`.
 - `tools/` — `cast.ts` (проверить одно заклинание), `autocheck.ts` (перебор всех комбинаций → `reports/autocheck.md`),
   `area-map.ts` (карта области → `docs/world/area-map.svg`), `terrain.ts` (рельеф → `build/terrain/`:
-  heightmap.png 16-bit, heightmap.r16, water.png, surfaces.png, terrain.json, props.json; превью `docs/world/terrain-preview.png`),
+  heightmap.png/.r16, water.png/.r16, surfaces.png/.r8, terrain.json, props.json, points.json; превью `docs/world/terrain-preview.png`),
   `walk.ts` (проверка пешком → `reports/area-walk.md` + карта `docs/world/walk-map.png`), `preview.ts` (картинка
   области для обоих), `png.ts` (кодировщик PNG без зависимостей).
 - `web/` — веб-песочница (three.js из CDN, без сборщика): `app.js` — интерфейс и журнал,
@@ -61,6 +62,11 @@
   Ядро отдаётся в браузер как `/core/*.js`, мир — как `/world/*.js` (типы срезаются `tools/web.ts`);
   точка входа ядра — `src/magic/browser.ts`. В браузерных модулях нельзя использовать Node API — оно только
   в `src/magic/data.ts`, `src/magic/index.ts` и `src/world/load.ts`.
+- `engine/unity/com.fluxenweb.openfw/` — пакет Unity 6 (движок выбран 9 дек 2026): меню
+  **OpenFW → Импорт долины…** собирает сцену из `build/terrain/` — Terrain, вода, объекты (префаб на вид, `PropInfo`
+  с метками), точки (`AreaPoint`), `ValleyData` (метки земли, вода, правила ходьбы, квесты). Своих чисел нет —
+  всё из выгрузки. C# пишется совместимым с C# 5 (без `$""`, `?.`, `=>`-членов, `nameof`, `out var`): так его
+  можно проверить `csc` из .NET Framework на заглушках API, без Unity. Описание — README пакета.
 - `tests/` — `node:test`.
 - `docs/` — план, идеи, открытые вопросы по магии.
 
