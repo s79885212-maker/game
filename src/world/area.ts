@@ -68,6 +68,19 @@ export interface AreaPoint {
   solutions?: Solution[];
   /** Точка нарочно стоит на обрыве или в воде — тесты не требуют, чтобы туда можно было дойти пешком. */
   on?: 'cliff' | 'water';
+  /** Объект из data/props.json на месте точки (мост, дверь, печать…). */
+  model?: string;
+  /** Поворот объекта в градусах против часовой стрелки; 0 — лицом на юг. */
+  rot?: number;
+  /** Своя высота основания объекта (м), если не по земле/воде — например, низ водопада. */
+  y?: number;
+}
+
+/** Объект, поставленный руками: дом, шатёр, костёр. */
+export interface Placed {
+  kind: string;
+  pos: Vec2;
+  rot?: number;
 }
 
 export interface Quest {
@@ -82,6 +95,8 @@ export interface Area {
   name: string;
   size: number;
   waterLevel: number;
+  /** id точки, где в веб-песочнице стоит полигон с манекенами. */
+  arena?: string;
   surfaces: Surface[];
   base: { surface: string; relief: Relief; height: [number, number] };
   border: { width: number; surface: string; height: [number, number] };
@@ -91,6 +106,8 @@ export interface Area {
   roads: Road[];
   points: AreaPoint[];
   quests: Quest[];
+  /** Объекты, расставленные руками; виды — в data/props.json. */
+  placed?: Placed[];
 }
 
 const RELIEFS: ReadonlySet<string> = new Set(['flat', 'gentle', 'hills', 'plateau', 'water', 'keep']);
@@ -221,6 +238,7 @@ export function validateArea(area: Area, knownTags: Iterable<string>): string[] 
     }
   }
   if (area.points.filter((p) => p.kind === 'start').length !== 1) problems.push('Нужна ровно одна точка kind "start"');
+  if (area.arena && !area.points.some((p) => p.id === area.arena)) problems.push(`arena: нет точки «${area.arena}»`);
 
   // Квесты ссылаются на существующие точки.
   unique('Квесты', area.quests.map((q) => q.id));

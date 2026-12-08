@@ -22,6 +22,7 @@ import {
   tokenize,
 } from './core/browser.js';
 import { createScene } from './scene.js';
+import { loadValley } from './valley.js';
 
 const $ = (id) => document.getElementById(id);
 const CAT_NAMES = {
@@ -365,7 +366,8 @@ async function doCast() {
     const world = [...new Set(report.worldReactions)];
     if (world.length) {
       const names = world.map((id) => book.reactions.find((r) => r.id === id)?.name ?? id);
-      toast('Реакция с миром', names.join(', '), 'react');
+      const where = report.ground?.object ? 'Реакция с объектом' : 'Реакция с землёй';
+      toast(report.ground ? `${where}: ${report.ground.surface}` : 'Реакция с миром', names.join(', '), 'react');
     }
     if (isNew && result.clean) toast('Новое заклинание', `${result.chain} — в мастерство пойдёт бонус за новизну`, 'good');
     log.push({
@@ -380,7 +382,9 @@ async function doCast() {
       reactions: result.reactions.map((r) => r.id),
       world,
       condition: report.conditions.length ? `${report.conditions[0].id}:${report.conditions.some((c) => c.met) ? 'met' : 'miss'}` : '',
-      target: scene.point ? 'point' : scene.selected?.surfaceName ?? '',
+      target: report.ground
+        ? `${report.ground.object ? 'объект' : 'земля'}: ${report.ground.surface}`
+        : scene.point ? 'point' : scene.selected?.surfaceName ?? '',
       isNew,
     });
     saveLog(log);
@@ -518,6 +522,57 @@ function exportCsv() {
   URL.revokeObjectURL(a.href);
 }
 
+// ---------- долина ----------
+/**
+ * Переключатель «Полигон / Долина» (перезагружает страницу с ?place=, заклинание в #ссылке сохраняется),
+ * а в долине — мини-карта, «Перейти к…» и строка «что под ногами».
+ */
+function setupPlace(place, world) {
+  document.querySelectorAll('.place-switch button').forEach((b) => {
+    b.classList.toggle('on', b.dataset.place === place);
+    b.onclick = () => {
+      if (b.dataset.place === place) return;
+      const url = new URL(location.href);
+      if (b.dataset.place === 'valley') url.searchParams.set('place', 'valley');
+      else url.searchParams.delete('place');
+      location.href = url.toString();
+    };
+  });
+  if (!world) return;
+  $('stage').classList.add('valley'); // в долине тосты уходят под строку «Под ногами»
+
+  const travel = $('travel');
+  travel.hidden = false;
+  travel.innerHTML = '<option value="">Перейти к…</option>';
+  for (const p of world.area.points) {
+    const o = document.createElement('option');
+    o.value = p.id;
+    o.textContent = p.name;
+    travel.appendChild(o);
+  }
+  travel.onchange = () => {
+    const pos = world.pointPos(travel.value);
+    if (pos) scene.teleport(pos);
+    travel.value = '';
+    travel.blur(); // иначе стрелки и пробел достанутся списку
+  };
+
+  $('minimap').hidden = false;
+  const minimap = world.attachMinimap($('minimap'), (pos) => scene.teleport(pos));
+  const info = $('groundInfo');
+  info.hidden = false;
+  let lastInfo = '';
+  // Без своего цикла: сцена зовёт это только в кадрах, где маг сдвинулся или повернулся.
+  scene.onMove(() => {
+    minimap.update(scene.playerPos, scene.yaw);
+    const g = scene.groundInfo();
+    const tags = g.surface.tags.map((t) => tagName(t, book)).join(', ');
+    const html = `Под ногами: <b>${esc(g.surface.name)}</b> — ${esc(tags)}` +
+      (g.depth > 0.05 ? ` · <span class="wet">вброд ${g.depth.toFixed(1)} м</span>` : '');
+    if (html !== lastInfo) info.innerHTML = lastInfo = html;
+  });
+}
+
 // ---------- запуск ----------
 async function main() {
   try {
@@ -528,11 +583,29 @@ async function main() {
     return;
   }
 
+  // Локация: ?place=valley — долина из data/area.json, иначе серый полигон.
+  const place = new URLSearchParams(location.search).get('place') === 'valley' ? 'valley' : 'arena';
+  let world = null;
+  if (place === 'valley') {
+    $('loading').hidden = false;
+    try {
+      world = await loadValley('./data');
+    } catch (err) {
+      $('error').hidden = false;
+      $('error').textContent = `Не удалось построить долину.\n\n${err.message}`;
+      return;
+    } finally {
+      $('loading').hidden = true;
+    }
+  }
+
   scene = createScene($('scene'), $('labels'), {
     onStrike: doStrike,
     onCast: doCast,
     crosshair: document.querySelector('.crosshair'),
+    world,
   });
+  setupPlace(place, world);
   renderRunes();
 
   const recipes = $('recipes');

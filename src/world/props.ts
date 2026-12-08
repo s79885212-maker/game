@@ -1,0 +1,276 @@
+// Объекты мира: деревья, камни, дома и объекты на точках (мост, дверь, печать).
+// Без зависимостей и без Node API — работает и в браузере, и в инструментах.
+//
+// Откуда берутся объекты:
+//   1) model у точки в area.json — объект на месте точки;
+//   2) placed в area.json — поставлены руками (дома, шатры);
+//   3) scatter в data/props.json — россыпь по поверхностям: карта бьётся на клетки, в каждой клетке
+//      не больше одного объекта в случайном месте. Россыпь обходит тропы, точки, воду, «чистые» зоны
+//      и объекты из пунктов 1–2. Один и тот же seed → те же объекты на любой машине.
+// Вид объекта — набор простых фигур (parts), метки — для реакций с заклинаниями, как у поверхностей.
+
+import type { Area, Vec2 } from './area.ts';
+import { inZone } from './area.ts';
+import type { Terrain } from './terrain.ts';
+import { heightAt, polylineDistance, slopeAt, surfaceAt, waterAt } from './terrain.ts';
+import { hash, valueNoise } from './noise.ts';
+
+export type Shape = 'cylinder' | 'cone' | 'sphere' | 'rock' | 'box' | 'roof';
+export const SHAPES: ReadonlySet<string> = new Set(['cylinder', 'cone', 'sphere', 'rock', 'box', 'roof']);
+
+/** Фигура объекта. size — [ширина по x, высота, глубина по z]; y — низ над землёй; x, z — сдвиг. */
+export interface PropPart {
+  shape: Shape;
+  size: [number, number, number];
+  x?: number;
+  y?: number;
+  z?: number;
+  color: string;
+  /** Свечение 0..1 (огонь, кристаллы). */
+  glow?: number;
+}
+
+export interface PropKind {
+  id: string;
+  name: string;
+  tags: string[];
+  /** Радиус «твёрдой» части (ствол, валун), м. 0 — проходим и не ловит заклинания. */
+  radius: number;
+  /** Разброс размера при россыпи: [мин, макс]. */
+  scale: [number, number];
+  parts: PropPart[];
+}
+
+export interface ScatterRule {
+  /** Размер клетки, м: в клетке не больше одного объекта. */
+  cell: number;
+  /** Вид → вероятность на клетку. */
+  items: Record<string, number>;
+}
+
+export interface PropsParams {
+  seed: number;
+  budget: number;
+  heroRadius: number;
+  kinds: PropKind[];
+  /** Поверхность (id из area.surfaces) → правило россыпи. */
+  scatter: Record<string, ScatterRule>;
+  clumps: { scale: number; strength: number };
+  clear: { roadMargin: number; pointRadius: number; zones: string[]; maxSlope: number; waterMargin: number };
+}
+
+/** Один объект в мире. x, z — координаты области, y — высота основания, rot — радианы против часовой. */
+export interface Prop {
+  kind: string;
+  x: number;
+  z: number;
+  y: number;
+  rot: number;
+  scale: number;
+  from: 'point' | 'placed' | 'scatter';
+  /** id точки, если объект стоит на точке. */
+  point?: string;
+}
+
+const DEG = Math.PI / 180;
+const clamp01 = (v: number) => (v < 0 ? 0 : v > 1 ? 1 : v);
+
+/** Высота объекта вида (верх самой высокой фигуры) при размере 1. */
+export function kindHeight(kind: PropKind): number {
+  return Math.max(...kind.parts.map((p) => (p.y ?? 0) + p.size[1]));
+}
+
+/** Проверка data/props.json вместе со схемой области. Пустой список — всё в порядке. */
+export function validateProps(p: PropsParams, area: Area, knownTags: Iterable<string>): string[] {
+  const problems: string[] = [];
+  const tags = new Set(knownTags);
+  const kinds = new Set<string>();
+  const num = (v: unknown) => typeof v === 'number' && Number.isFinite(v);
+
+  for (const k of p.kinds ?? []) {
+    const where = `вид ${k.id}`;
+    if (kinds.has(k.id)) problems.push(`${where}: id повторяется`);
+    kinds.add(k.id);
+    if (!k.name) problems.push(`${where}: нет name`);
+    for (const t of k.tags ?? []) if (!tags.has(t)) problems.push(`${where}: неизвестная метка ${t} (нет в tags.json)`);
+    if (!num(k.radius) || k.radius < 0) problems.push(`${where}: radius должен быть ≥ 0`);
+    if (!Array.isArray(k.scale) || !(k.scale[0] > 0) || !(k.scale[1] >= k.scale[0])) problems.push(`${where}: scale — [мин > 0, макс ≥ мин]`);
+    if (!k.parts?.length) problems.push(`${where}: нет фигур (parts)`);
+    for (const [i, part] of (k.parts ?? []).entries()) {
+      if (!SHAPES.has(part.shape)) problems.push(`${where}, фигура ${i + 1}: неизвестная форма ${part.shape} (есть: ${[...SHAPES].join(', ')})`);
+      if (!Array.isArray(part.size) || part.size.length !== 3 || !part.size.every((v) => num(v) && v > 0)) {
+        problems.push(`${where}, фигура ${i + 1}: size — три положительных числа [x, высота, z]`);
+      }
+      if (!/^#[0-9a-f]{6}$/i.test(part.color ?? '')) problems.push(`${where}, фигура ${i + 1}: цвет в виде #rrggbb`);
+    }
+  }
+
+  const surfaces = new Set(area.surfaces.map((s) => s.id));
+  for (const [surface, rule] of Object.entries(p.scatter ?? {})) {
+    const where = `россыпь на ${surface}`;
+    if (!surfaces.has(surface)) problems.push(`${where}: нет такой поверхности в area.json`);
+    if (!(rule.cell > 0)) problems.push(`${where}: cell должен быть > 0`);
+    let sum = 0;
+    for (const [kind, prob] of Object.entries(rule.items ?? {})) {
+      if (!kinds.has(kind)) problems.push(`${where}: нет вида ${kind}`);
+      if (!num(prob) || prob < 0) problems.push(`${where}: вероятность ${kind} должна быть ≥ 0`);
+      sum += prob;
+    }
+    if (sum > 1 + 1e-9) problems.push(`${where}: сумма вероятностей ${sum.toFixed(2)} > 1`);
+  }
+
+  const zones = new Set(area.zones.map((z) => z.id));
+  for (const z of p.clear?.zones ?? []) if (!zones.has(z)) problems.push(`clear.zones: нет зоны ${z}`);
+  if (!(p.budget > 0)) problems.push('budget должен быть > 0');
+  if (!num(p.heroRadius) || p.heroRadius < 0) problems.push('heroRadius должен быть ≥ 0');
+
+  for (const pt of area.points) {
+    if (pt.model !== undefined && !kinds.has(pt.model)) problems.push(`точка ${pt.id}: нет вида ${pt.model} в props.json`);
+  }
+  for (const [i, pl] of (area.placed ?? []).entries()) {
+    const where = `placed[${i}] (${pl.kind})`;
+    if (!kinds.has(pl.kind)) problems.push(`${where}: нет такого вида в props.json`);
+    const [x, z] = pl.pos ?? [];
+    if (!(x >= 0 && x <= area.size && z >= 0 && z <= area.size)) problems.push(`${where}: позиция вне карты`);
+  }
+  return problems;
+}
+
+/**
+ * Высота основания: самая низкая земля под объектом (центр и четыре точки на радиусе),
+ * чтобы на склоне низ не висел в воздухе. Над водой — уровень воды.
+ */
+function baseHeight(t: Terrain, x: number, z: number, r: number): number {
+  let h = heightAt(t, x, z);
+  for (const [dx, dz] of [[r, 0], [-r, 0], [0, r], [0, -r]]) h = Math.min(h, heightAt(t, x + dx, z + dz));
+  const w = waterAt(t, x, z);
+  return w === null ? h : Math.max(h, w);
+}
+
+/** Пятна рощ и полян: множитель вероятности от 1 − strength до 1 + strength. */
+function clumpFactor(p: PropsParams, x: number, z: number): number {
+  const { scale, strength } = p.clumps;
+  const n = (valueNoise(x / scale, z / scale, p.seed + 7) * 2 + valueNoise((x / scale) * 2.3, (z / scale) * 2.3, p.seed + 8)) / 3;
+  return 1 + strength * (2 * clamp01((n - 0.5) * 2.5 + 0.5) - 1);
+}
+
+/** Все объекты области: на точках, поставленные руками и россыпь. */
+export function placeProps(area: Area, t: Terrain, p: PropsParams): Prop[] {
+  const kinds = new Map(p.kinds.map((k) => [k.id, k]));
+  const fixed: Prop[] = [];
+
+  for (const pt of area.points) {
+    if (!pt.model) continue;
+    const [x, z] = pt.pos;
+    fixed.push({ kind: pt.model, x, z, y: pt.y ?? baseHeight(t, x, z, 0), rot: (pt.rot ?? 0) * DEG, scale: 1, from: 'point', point: pt.id });
+  }
+  for (const pl of area.placed ?? []) {
+    const [x, z] = pl.pos;
+    const k = kinds.get(pl.kind)!;
+    fixed.push({ kind: pl.kind, x, z, y: baseHeight(t, x, z, Math.max(0.3, k.radius)), rot: (pl.rot ?? 0) * DEG, scale: 1, from: 'placed' });
+  }
+
+  const surfaceIndex = new Map(area.surfaces.map((s, i) => [s.id, i]));
+  const clearZones = area.zones.filter((z) => p.clear.zones.includes(z.id));
+  const { roadMargin, pointRadius, maxSlope, waterMargin } = p.clear;
+  const dry = (x: number, z: number) =>
+    waterAt(t, x, z) === null &&
+    [[waterMargin, 0], [-waterMargin, 0], [0, waterMargin], [0, -waterMargin]].every(([dx, dz]) => waterAt(t, x + dx, z + dz) === null);
+
+  const scattered: Prop[] = [];
+  Object.entries(p.scatter).forEach(([surface, rule], r) => {
+    const si = surfaceIndex.get(surface);
+    if (si === undefined) return;
+    const items = Object.entries(rule.items);
+    const seed = p.seed * 1000 + r * 17;
+    const n = Math.ceil(area.size / rule.cell);
+    for (let iz = 0; iz < n; iz++) {
+      for (let ix = 0; ix < n; ix++) {
+        // Случайное место внутри клетки (с отступом, чтобы соседи не слипались).
+        const x = (ix + 0.1 + 0.8 * hash(ix, iz, seed)) * rule.cell;
+        const z = (iz + 0.1 + 0.8 * hash(ix, iz, seed + 1)) * rule.cell;
+        if (x >= area.size || z >= area.size || surfaceAt(t, x, z) !== si) continue;
+
+        // Какой вид (или пусто): вероятности × пятна рощ.
+        const clump = clumpFactor(p, x, z);
+        const roll = hash(ix, iz, seed + 2);
+        let acc = 0;
+        const pick = items.find(([, prob]) => roll < (acc += prob * clump));
+        if (!pick) continue;
+        const k = kinds.get(pick[0])!;
+        const scale = k.scale[0] + (k.scale[1] - k.scale[0]) * hash(ix, iz, seed + 3);
+        const size = k.radius * scale;
+
+        if (slopeAt(t, x, z) > maxSlope || !dry(x, z)) continue;
+        if (area.roads.some((road) => polylineDistance(x, z, road.points) < road.width / 2 + roadMargin + size)) continue;
+        if (area.points.some(({ pos: [px, pz] }) => Math.hypot(x - px, z - pz) < pointRadius)) continue;
+        if (clearZones.some((zone) => inZone([x, z] as Vec2, zone))) continue;
+        if (fixed.some((f) => Math.hypot(x - f.x, z - f.z) < kinds.get(f.kind)!.radius * f.scale + size + 1.5)) continue;
+
+        scattered.push({
+          kind: k.id,
+          x,
+          z,
+          y: baseHeight(t, x, z, Math.max(0.3, size)),
+          rot: hash(ix, iz, seed + 4) * Math.PI * 2,
+          scale,
+          from: 'scatter',
+        });
+      }
+    }
+  });
+  return [...fixed, ...scattered];
+}
+
+/** Быстрый поиск объектов рядом с точкой: сетка клеток по cell метров. */
+export interface PropIndex {
+  /** Объекты, чьи центры могут быть ближе r (с запасом по клетке) — дальше фильтруйте расстоянием. */
+  near(x: number, z: number, r: number): Prop[];
+}
+
+export function indexProps(props: Prop[], cell = 8): PropIndex {
+  const grid = new Map<string, Prop[]>();
+  const key = (cx: number, cz: number) => `${cx},${cz}`;
+  for (const pr of props) {
+    const k = key(Math.floor(pr.x / cell), Math.floor(pr.z / cell));
+    let list = grid.get(k);
+    if (!list) grid.set(k, (list = []));
+    list.push(pr);
+  }
+  return {
+    near(x, z, r) {
+      const out: Prop[] = [];
+      for (let cz = Math.floor((z - r) / cell); cz <= Math.floor((z + r) / cell); cz++) {
+        for (let cx = Math.floor((x - r) / cell); cx <= Math.floor((x + r) / cell); cx++) {
+          const list = grid.get(key(cx, cz));
+          if (list) out.push(...list);
+        }
+      }
+      return out;
+    },
+  };
+}
+
+/** Самый большой радиус «твёрдой» части среди видов — запас для поиска соседей. */
+export function maxSolidRadius(p: PropsParams): number {
+  return Math.max(0, ...p.kinds.map((k) => k.radius * k.scale[1]));
+}
+
+/**
+ * «Твёрдый» объект (radius > 0), чья твёрдая часть ближе extra к точке (x, z), — ближайший из таких.
+ * extra — толщина того, кто проверяет: героя при ходьбе, снаряда при попадании.
+ */
+export function solidAt(index: PropIndex, kinds: Map<string, PropKind>, x: number, z: number, extra: number, reach: number): Prop | null {
+  let best: Prop | null = null;
+  let bestGap = Infinity;
+  for (const pr of index.near(x, z, reach + extra)) {
+    const k = kinds.get(pr.kind);
+    if (!k || k.radius <= 0) continue;
+    const gap = Math.hypot(x - pr.x, z - pr.z) - k.radius * pr.scale;
+    if (gap < extra && gap < bestGap) {
+      best = pr;
+      bestGap = gap;
+    }
+  }
+  return best;
+}

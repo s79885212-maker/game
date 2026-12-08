@@ -1,0 +1,765 @@
+// Долина в песочнице: рельеф из data/area.json + data/terrain.json (тот же генератор, что и
+// npm run terrain), вода, цвета поверхностей, объекты из data/props.json (деревья, камни, дома,
+// мост, дверь, печать), точки интереса и мини-карта. Сколько рисовать — data/render.json.
+//
+// Координаты. В схеме области (x, z) отсчитываются от северо-западного угла. В сцене начало
+// координат — точка area.arena (тренировочная площадка), а её высота принята за 0. Поэтому полигон
+// с манекенами стоит на ровной земле, и весь его код работает как раньше; маг при этом может уйти
+// в любую точку долины.
+//
+// Скорость (подробнее — docs/world/performance.md). Земля и вода — квадраты с уровнями подробности:
+// далёкие рисуются реже, квадраты вне кадра не рисуются вовсе. Объекты — секторами, мелочь пропадает
+// вдали. Точки интереса склеены в один меш. Клик ищет землю по карте высот, а не по треугольникам.
+
+import * as THREE from 'three';
+import { validateArea } from './world/area.js';
+import { generateTerrain, heightAt, surfaceAt, waterAt } from './world/terrain.js';
+import { indexProps, kindHeight, maxSolidRadius, placeProps, solidAt, validateProps } from './world/props.js';
+import { makeWalker } from './world/walk.js';
+import { makeHumanoid, makeMannequin, mergeColored, meshColor, vertexColorMaterial } from './models.js';
+import { placeLabel } from './labels.js';
+
+/** Как выглядят точки интереса из area.json (цвет маркера и подпись типа). */
+const POI_STYLE = {
+  start: { color: '#2e9e4f', label: 'старт' },
+  npc: { color: '#4d7cff', label: 'NPC' },
+  enemy: { color: '#c4483f', label: 'враги' },
+  puzzle: { color: '#f2b705', label: 'головоломка' },
+  landmark: { color: '#e7e9ee', label: 'ориентир' },
+};
+/** Дальше этого расстояния (м) подписи точек скрываются, чтобы не засорять экран. */
+const LABEL_DISTANCE = 90;
+/** Размер мини-карты в пикселях холста. */
+const MINIMAP_PX = 200;
+
+async function fetchJson(base, file) {
+  const res = await fetch(`${base.replace(/\/$/, '')}/${file}`, { cache: 'no-store' });
+  if (!res.ok) throw new Error(`Не удалось загрузить ${file}: ${res.status}`);
+  return res.json();
+}
+
+/** Строит рельеф в фоновом потоке; если браузер не умеет модульные воркеры — прямо здесь. */
+function buildTerrain(area, params) {
+  return new Promise((resolve, reject) => {
+    let worker;
+    try {
+      worker = new Worker(new URL('./terrain-worker.js', import.meta.url), { type: 'module' });
+    } catch {
+      resolve(generateTerrain(area, params));
+      return;
+    }
+    worker.onmessage = ({ data }) => {
+      worker.terminate();
+      if (data.error) reject(new Error(data.error));
+      else resolve(data.terrain);
+    };
+    worker.onerror = () => {
+      worker.terminate();
+      resolve(generateTerrain(area, params));
+    };
+    worker.postMessage({ area, params });
+  });
+}
+
+/** Загружает схему, проверяет её и строит долину. Ошибки данных — понятным текстом. */
+export async function loadValley(base = './data') {
+  const [area, params, propsParams, tags, render] = await Promise.all([
+    fetchJson(base, 'area.json'),
+    fetchJson(base, 'terrain.json'),
+    fetchJson(base, 'props.json'),
+    fetchJson(base, 'tags.json'),
+    fetchJson(base, 'render.json'),
+  ]);
+  const known = Object.keys(tags.names);
+  const problems = validateArea(area, known);
+  if (problems.length) throw new Error('В data/area.json есть ошибки:\n- ' + problems.join('\n- '));
+  const propProblems = validateProps(propsParams, area, known);
+  if (propProblems.length) throw new Error('В data/props.json есть ошибки:\n- ' + propProblems.join('\n- '));
+  const terrain = await buildTerrain(area, params);
+  return createValley(area, params, terrain, propsParams, render);
+}
+
+// ---------- объекты: фигуры размером 1×1×1, низ на нуле ----------
+const UNIT_GEOMETRY = {
+  cylinder: () => new THREE.CylinderGeometry(0.5, 0.5, 1, 8).translate(0, 0.5, 0),
+  cone: () => new THREE.ConeGeometry(0.5, 1, 8).translate(0, 0.5, 0),
+  // Икосаэдр без деления (20 граней): кроны и кусты — самые частые объекты, у деления 1 граней в 4 раза больше.
+  sphere: () => new THREE.IcosahedronGeometry(0.5, 0).translate(0, 0.5, 0),
+  rock: () => new THREE.DodecahedronGeometry(0.5, 0).translate(0, 0.5, 0),
+  box: () => new THREE.BoxGeometry(1, 1, 1).translate(0, 0.5, 0),
+  // Четырёхгранный конус, повёрнутый так, чтобы основание легло квадратом 1×1 — крыша над box.
+  roof: () => new THREE.ConeGeometry(Math.SQRT1_2, 1, 4).rotateY(Math.PI / 4).translate(0, 0.5, 0),
+};
+
+/** Псевдослучайный разброс 0..1 для оттенка травы — чтобы земля не была плоской заливкой. */
+const speckle = (ix, iz) => {
+  const s = Math.sin(ix * 12.9898 + iz * 78.233) * 43758.5453;
+  return s - Math.floor(s);
+};
+
+/** Узлы сетки от a до b с шагом step; последний — ровно b. */
+function span(a, b, step) {
+  const out = [];
+  for (let i = a; i < b; i += step) out.push(i);
+  out.push(b);
+  return out;
+}
+
+/** Статичный объект: матрицу считаем один раз, а не каждый кадр. */
+function freeze(o) {
+  o.updateMatrix();
+  o.matrixAutoUpdate = false;
+  return o;
+}
+
+function createValley(area, params, t, propsParams, render) {
+  const anchor = area.points.find((p) => p.id === area.arena) ?? area.points.find((p) => p.kind === 'start');
+  const [ax, az] = anchor.pos;
+  const ay = heightAt(t, ax, az);
+  const { res, cell } = t;
+
+  // ---------- перевод координат ----------
+  const toArea = (x, z) => [x + ax, z + az];
+  const toLocal = ([x, z]) => new THREE.Vector3(x - ax, 0, z - az);
+  const groundAt = (x, z) => heightAt(t, x + ax, z + az) - ay;
+  const waterLevelAt = (x, z) => {
+    const w = waterAt(t, x + ax, z + az);
+    return w === null ? null : w - ay;
+  };
+  /** Верх: вода, если она есть, иначе земля. */
+  const topAt = (x, z) => Math.max(groundAt(x, z), waterLevelAt(x, z) ?? -Infinity);
+  const surfaceOf = (x, z) => area.surfaces[surfaceAt(t, x + ax, z + az)];
+
+  // ---------- земля и вода: квадраты с уровнями подробности, сшитые в один меш ----------
+  /**
+   * Квадрат сетки [x0..x1]×[z0..z1] с шагом step (номера узлов, не метры) — массивы вершин,
+   * нормалей, цветов и треугольников. y — высоты узлов; colors, normals — по узлам полной сетки
+   * (null: без цвета / нормаль вверх); keep(x0, z0, x1, z1) — рисовать ли клетку; skirt — юбка
+   * вниз по краю, метров. Координаты — сцены. Пустой квадрат — null.
+   */
+  function chunkData(x0, z0, x1, z1, step, { y, colors = null, normals = null, keep = null, skirt = 0 }) {
+    const xs = span(x0, x1, step);
+    const zs = span(z0, z1, step);
+    const nx = xs.length;
+    const pos = [];
+    const nor = [];
+    const col = [];
+    const idx = [];
+    const vert = (ix, iz, dy) => {
+      const i = ix + iz * res;
+      // Узел без уровня (вода над сушей) в треугольники не попадает, но NaN сломал бы габариты меша.
+      const h = Number.isNaN(y[i]) ? t.heights[i] - 1 : y[i];
+      pos.push(ix * cell - ax, h - ay - dy, iz * cell - az);
+      if (normals) nor.push(normals[i * 3], normals[i * 3 + 1], normals[i * 3 + 2]);
+      else nor.push(0, 1, 0);
+      if (colors) col.push(colors[i * 3], colors[i * 3 + 1], colors[i * 3 + 2]);
+      return pos.length / 3 - 1;
+    };
+    for (const iz of zs) for (const ix of xs) vert(ix, iz, 0);
+    for (let j = 0; j < zs.length - 1; j++) {
+      for (let i = 0; i < nx - 1; i++) {
+        if (keep && !keep(xs[i], zs[j], xs[i + 1], zs[j + 1])) continue;
+        const a = i + j * nx;
+        const c = a + nx;
+        idx.push(a, c, a + 1, a + 1, c, c + 1);
+      }
+    }
+    if (!idx.length) return null;
+    if (skirt) {
+      // Юбка: полоса вниз вдоль каждого края, лицом наружу. Сосед другой подробности стыкуется
+      // с этим квадратом не точно — юбка закрывает щель, в которую иначе было бы видно небо.
+      // На внешнем краю долины соседа нет — там юбка была бы видна стеной.
+      const nz = zs.length;
+      const rows = [
+        { row: xs.map((_, i) => i), out: true, edge: z0 === 0 }, // север (−z)
+        { row: xs.map((_, i) => i + (nz - 1) * nx), out: false, edge: z1 === res - 1 }, // юг (+z)
+        { row: zs.map((_, j) => j * nx), out: false, edge: x0 === 0 }, // запад (−x)
+        { row: zs.map((_, j) => j * nx + nx - 1), out: true, edge: x1 === res - 1 }, // восток (+x)
+      ].filter((r) => !r.edge);
+      for (const { row, out } of rows) {
+        const low = row.map((k) => vert(xs[k % nx], zs[Math.floor(k / nx)], skirt));
+        for (let k = 0; k < row.length - 1; k++) {
+          const [a, b, c, d] = [row[k], row[k + 1], low[k], low[k + 1]];
+          if (out) idx.push(a, b, c, b, d, c);
+          else idx.push(a, c, b, b, c, d);
+        }
+      }
+    }
+    return { pos: new Float32Array(pos), nor: new Float32Array(nor), col: colors ? new Float32Array(col) : null, idx };
+  }
+
+  /**
+   * Земля (или вода) — квадраты по render.terrain.chunk клеток, у каждого заранее посчитаны уровни
+   * lod ({ step, until }: подробность step до until метров от камеры). Рисуются они одним мешем:
+   * когда камера отходит на rebuild метров, выбираем уровень каждого квадрата и сшиваем всё
+   * в одну геометрию. Один вызов отрисовки вместо полусотни — на слабой видеокарте (и тем более
+   * на программном рендере) каждый вызов стоит дороже, чем тысячи лишних треугольников.
+   */
+  function stitchedChunks(name, lod, material, opts) {
+    const size = render.terrain.chunk;
+    const chunks = [];
+    for (let z0 = 0; z0 < res - 1; z0 += size) {
+      for (let x0 = 0; x0 < res - 1; x0 += size) {
+        const x1 = Math.min(x0 + size, res - 1);
+        const z1 = Math.min(z0 + size, res - 1);
+        const levels = lod
+          .map((level, k) => ({ from: k ? lod[k - 1].until : 0, data: chunkData(x0, z0, x1, z1, level.step, opts) }))
+          .filter((l) => l.data);
+        if (!levels.length) continue;
+        const mid = Math.round((x0 + x1) / 2) + Math.round((z0 + z1) / 2) * res;
+        const center = new THREE.Vector3(((x0 + x1) / 2) * cell - ax, t.heights[mid] - ay, ((z0 + z1) / 2) * cell - az);
+        chunks.push({ center, levels });
+      }
+    }
+    if (!chunks.length) return null;
+    const mesh = freeze(new THREE.Mesh(new THREE.BufferGeometry(), material));
+    mesh.name = name;
+    mesh.frustumCulled = false; // камера всегда внутри долины — проверять нечего
+    let builtAt = null;
+
+    /** Пересобрать, если камера отошла от места прошлой сборки дальше render.terrain.rebuild метров. */
+    function update(cameraPos) {
+      if (builtAt && builtAt.distanceTo(cameraPos) < render.terrain.rebuild) return;
+      builtAt = cameraPos.clone();
+      const picked = chunks.map(({ center, levels }) => {
+        const d = center.distanceTo(cameraPos);
+        let best = levels[0];
+        for (const l of levels) if (d >= l.from) best = l;
+        return best.data;
+      });
+      const verts = picked.reduce((s, c) => s + c.pos.length / 3, 0);
+      const tris = picked.reduce((s, c) => s + c.idx.length, 0);
+      const pos = new Float32Array(verts * 3);
+      const nor = new Float32Array(verts * 3);
+      const col = opts.colors ? new Float32Array(verts * 3) : null;
+      const idx = verts > 65535 ? new Uint32Array(tris) : new Uint16Array(tris);
+      let v = 0;
+      let k = 0;
+      for (const c of picked) {
+        pos.set(c.pos, v * 3);
+        nor.set(c.nor, v * 3);
+        if (col) col.set(c.col, v * 3);
+        for (const i of c.idx) idx[k++] = i + v;
+        v += c.pos.length / 3;
+      }
+      const geo = new THREE.BufferGeometry();
+      geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+      geo.setAttribute('normal', new THREE.BufferAttribute(nor, 3));
+      if (col) geo.setAttribute('color', new THREE.BufferAttribute(col, 3));
+      geo.setIndex(new THREE.BufferAttribute(idx, 1));
+      mesh.geometry.dispose(); // старая геометрия уходит и из памяти видеокарты
+      mesh.geometry = geo;
+    }
+    return { mesh, update };
+  }
+
+  function buildGround() {
+    // Цвет и нормаль узла считаем по полной сетке один раз: у квадратов разной подробности
+    // на общем краю они совпадают, и шва по свету не видно.
+    const n = res * res;
+    const h = t.heights;
+    const colors = new Float32Array(n * 3);
+    const normals = new Float32Array(n * 3);
+    const surf = area.surfaces.map((s) => new THREE.Color(s.color));
+    for (let iz = 0; iz < res; iz++) {
+      for (let ix = 0; ix < res; ix++) {
+        const i = ix + iz * res;
+        const c = surf[t.surface[i]];
+        const k = 0.9 + speckle(ix, iz) * 0.16;
+        colors[i * 3] = c.r * k;
+        colors[i * 3 + 1] = c.g * k;
+        colors[i * 3 + 2] = c.b * k;
+        const dx = h[Math.max(0, ix - 1) + iz * res] - h[Math.min(res - 1, ix + 1) + iz * res];
+        const dz = h[ix + Math.max(0, iz - 1) * res] - h[ix + Math.min(res - 1, iz + 1) * res];
+        const len = Math.hypot(dx, 2 * cell, dz);
+        normals[i * 3] = dx / len;
+        normals[i * 3 + 1] = (2 * cell) / len;
+        normals[i * 3 + 2] = dz / len;
+      }
+    }
+    // Lambert вместо Standard (PBR): у земли нет бликов, а свет на пиксель считается в разы проще.
+    const material = new THREE.MeshLambertMaterial({ vertexColors: true });
+    const ground = stitchedChunks('ground', render.terrain.lod, material, { y: h, colors, normals, skirt: render.terrain.skirt });
+    ground.mesh.receiveShadow = true;
+    return ground;
+  }
+
+  /**
+   * Вода: гладь у берега продлевается на сушу (уровень ближайшей воды), а лишнее прячется под землёй.
+   * Продлеваем на шаг самого грубого уровня — иначе у редкой сетки гладь не дойдёт до берега.
+   */
+  function buildWater() {
+    const wet = t.water;
+    let wy = Float32Array.from(wet);
+    const reach = Math.max(...render.water.lod.map((l) => l.step));
+    for (let ring = 0; ring < reach; ring++) {
+      const next = Float32Array.from(wy);
+      for (let iz = 0; iz < res; iz++) {
+        for (let ix = 0; ix < res; ix++) {
+          const i = ix + iz * res;
+          if (!Number.isNaN(wy[i])) continue;
+          let best = NaN;
+          for (let dz = -1; dz <= 1; dz++) {
+            for (let dx = -1; dx <= 1; dx++) {
+              const jx = ix + dx;
+              const jz = iz + dz;
+              if (jx < 0 || jz < 0 || jx >= res || jz >= res) continue;
+              const w = wy[jx + jz * res];
+              if (!Number.isNaN(w) && !(w <= best)) best = w;
+            }
+          }
+          next[i] = best;
+        }
+      }
+      wy = next;
+    }
+    // Клетка рисуется, если все её углы получили уровень и внутри есть настоящая вода.
+    const keep = (x0, z0, x1, z1) => {
+      for (const [x, z] of [[x0, z0], [x1, z0], [x0, z1], [x1, z1]]) if (Number.isNaN(wy[x + z * res])) return false;
+      for (let z = z0; z <= z1; z++) for (let x = x0; x <= x1; x++) if (!Number.isNaN(wet[x + z * res])) return true;
+      return false;
+    };
+    const color = area.surfaces.find((s) => s.id === 'water')?.color ?? '#3d7fc0';
+    // Phong: блик на воде остаётся, но без PBR. Прозрачная гладь рисуется поверх земли — её пикселей
+    // и так много, поэтому сетка у воды реже, чем у земли.
+    const material = new THREE.MeshPhongMaterial({ color, transparent: true, opacity: 0.78, shininess: 60, specular: 0x334455 });
+    return stitchedChunks('water', render.water.lod, material, { y: wy, keep });
+  }
+
+  // ---------- объекты: деревья, камни, дома, объекты на точках (data/props.json) ----------
+  const props = placeProps(area, t, propsParams);
+  const kindById = new Map(propsParams.kinds.map((k) => [k.id, k]));
+  const kindTop = new Map(propsParams.kinds.map((k) => [k.id, kindHeight(k)]));
+  const propIndex = indexProps(props);
+  const propReach = maxSolidRadius(propsParams);
+  /** InstancedMesh объектов — по одному на вид. */
+  const propMeshes = [];
+
+  /**
+   * Вид объекта — одна склеенная геометрия (фигуры с цветом в вершинах) и один InstancedMesh на все
+   * экземпляры: вид рисуется одним вызовом. Какие экземпляры рисовать, решает cullProps.
+   * Тень отбрасывают высокие твёрдые виды (render.shadow.casterHeight, radius > 0).
+   */
+  function buildProps() {
+    const g = new THREE.Group();
+    g.name = 'props';
+    const { far, smallHeight, smallFar } = render.props;
+    const byKind = new Map();
+    for (const p of props) {
+      if (!byKind.has(p.kind)) byKind.set(p.kind, []);
+      byKind.get(p.kind).push(p);
+    }
+    const units = {};
+    const unit = (shape) => (units[shape] ??= UNIT_GEOMETRY[shape]());
+    const geoByKind = new Map();
+    const kindGeometry = (kind) => {
+      if (!geoByKind.has(kind.id)) {
+        const items = kind.parts.map((part) => ({
+          geometry: unit(part.shape),
+          matrix: new THREE.Matrix4().compose(
+            new THREE.Vector3(part.x ?? 0, part.y ?? 0, part.z ?? 0),
+            new THREE.Quaternion(),
+            new THREE.Vector3(...part.size),
+          ),
+          // Свечение (glow) — просто ярче цвет: заглушкам хватает.
+          color: new THREE.Color(part.color).multiplyScalar(1 + (part.glow ?? 0)),
+        }));
+        geoByKind.set(kind.id, mergeColored(items, { flat: true }));
+      }
+      return geoByKind.get(kind.id);
+    };
+    const material = vertexColorMaterial();
+    const m = new THREE.Matrix4();
+    const q = new THREE.Quaternion();
+    const up = new THREE.Vector3(0, 1, 0);
+    const at = new THREE.Vector3();
+    const scale = new THREE.Vector3();
+    const tint = new THREE.Color();
+    let n = 0;
+    for (const [kindId, list] of byKind) {
+      const kind = kindById.get(kindId);
+      const geo = kindGeometry(kind);
+      const mesh = new THREE.InstancedMesh(geo, material, list.length);
+      // Сфера вокруг экземпляра — для проверки «в кадре ли он».
+      if (!geo.boundingBox) geo.computeBoundingBox();
+      const box = geo.boundingBox;
+      const half = box.getSize(new THREE.Vector3()).multiplyScalar(0.5);
+      const spheres = list.map((p) => ({ x: p.x - ax, y: p.y - ay + half.y * p.scale, z: p.z - az, r: half.length() * p.scale }));
+      list.forEach((p, i) => {
+        q.setFromAxisAngle(up, p.rot);
+        m.compose(at.set(p.x - ax, p.y - ay, p.z - az), q, scale.setScalar(p.scale));
+        mesh.setMatrixAt(i, m);
+        mesh.setColorAt(i, tint.setScalar(0.88 + speckle(n++, 7) * 0.22));
+      });
+      const height = kindTop.get(kind.id);
+      // Тень — только от высокого и твёрдого (radius > 0): тростник и кусты тень почти не дают.
+      mesh.castShadow = height >= render.shadow.casterHeight && kind.radius > 0;
+      mesh.receiveShadow = true;
+      mesh.computeBoundingSphere(); // по всем экземплярам — для луча клика
+      mesh.frustumCulled = false; // отбор — свой, по экземплярам (cullProps)
+      mesh.userData = {
+        props: list, // клик по объекту → точка у его основания (propBase)
+        spheres,
+        far: height < smallHeight ? smallFar : far,
+        all: { matrix: mesh.instanceMatrix.array.slice(), color: mesh.instanceColor.array.slice() },
+        slots: Int32Array.from(list, (_, i) => i), // ячейка буфера → номер экземпляра в list
+      };
+      propMeshes.push(freeze(mesh));
+      g.add(mesh);
+    }
+    for (const geo of Object.values(units)) geo.dispose();
+    return freeze(g);
+  }
+
+  const frustum = new THREE.Frustum();
+  const projView = new THREE.Matrix4();
+  const lastCam = { pos: new THREE.Vector3(NaN, 0, 0), quat: new THREE.Quaternion(), player: new THREE.Vector3() };
+  const sphere = new THREE.Sphere();
+
+  /**
+   * Какие экземпляры рисовать: в кадре камеры и не дальше дальности вида (far/smallFar) — плюс те,
+   * что рядом с магом и отбрасывают тень (тень от дерева за спиной камеры видна в кадре).
+   * Отобранные переписываются в начало буфера, mesh.count — сколько их. Пересчёт — только когда
+   * камера или маг сдвинулись: на месте кадр берёт прошлый отбор.
+   */
+  function cullProps(camera, playerPos) {
+    camera.updateMatrixWorld();
+    const moved =
+      lastCam.pos.distanceTo(camera.position) > 0.25 ||
+      lastCam.quat.angleTo(camera.quaternion) > 0.01 ||
+      lastCam.player.distanceTo(playerPos) > 0.5;
+    if (!moved) return;
+    lastCam.pos.copy(camera.position);
+    lastCam.quat.copy(camera.quaternion);
+    lastCam.player.copy(playerPos);
+    frustum.setFromProjectionMatrix(projView.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
+    const shadowReach = render.shadow.radius * 1.5;
+    for (const mesh of propMeshes) {
+      const { spheres, far, all, slots } = mesh.userData;
+      const mat = mesh.instanceMatrix.array;
+      const col = mesh.instanceColor.array;
+      let n = 0;
+      for (let i = 0; i < spheres.length; i++) {
+        const s = spheres[i];
+        sphere.center.set(s.x, s.y, s.z);
+        sphere.radius = s.r;
+        const d = sphere.center.distanceTo(camera.position) - s.r;
+        const inView = d < far && frustum.intersectsSphere(sphere);
+        const castsHere = mesh.castShadow && Math.hypot(s.x - playerPos.x, s.z - playerPos.z) - s.r < shadowReach;
+        if (!inView && !castsHere) continue;
+        if (slots[n] !== i) {
+          // В ячейке n лежал другой экземпляр — переписываем.
+          mat.set(all.matrix.subarray(i * 16, i * 16 + 16), n * 16);
+          col.set(all.color.subarray(i * 3, i * 3 + 3), n * 3);
+          slots[n] = i;
+        }
+        n++;
+      }
+      mesh.count = n;
+      mesh.visible = n > 0;
+      mesh.instanceMatrix.needsUpdate = true;
+      mesh.instanceColor.needsUpdate = true;
+    }
+  }
+
+  /** «Твёрдый» объект (ствол, валун, стена) ближе extra к локальной точке — или null. */
+  const solidNear = (x, z, extra) => solidAt(propIndex, kindById, x + ax, z + az, extra, propReach);
+
+  /** Во что попадает заклинание в точке: «твёрдый» объект рядом или поверхность земли. */
+  function hitAt(x, z) {
+    const p = solidNear(x, z, 0.6);
+    if (p) {
+      const k = kindById.get(p.kind);
+      return { name: k.name, tags: k.tags, object: true };
+    }
+    const s = surfaceOf(x, z);
+    return { name: s.name, tags: s.tags, object: false };
+  }
+
+  /** Снаряд в точке pos упёрся в ствол или стену (ниже верха объекта)? */
+  function blocksShot(pos) {
+    const p = solidNear(pos.x, pos.z, 0.15);
+    return !!p && pos.y < p.y - ay + kindTop.get(p.kind) * p.scale;
+  }
+
+  /** Клик попал в объект: точка у его основания (локальные координаты). */
+  function propBase(mesh, instanceId) {
+    const p = mesh.userData.props?.[mesh.userData.slots[instanceId]];
+    return p ? new THREE.Vector3(p.x - ax, p.y - ay, p.z - az) : null;
+  }
+
+  /**
+   * Луч (клик мышью) → первая точка на земле или воде, или null. Идём по лучу шагом в клетку сетки
+   * и уточняем делением пополам: это сотни чтений карты высот вместо проверки полумиллиона треугольников.
+   */
+  function rayGround(origin, dir, maxDist) {
+    const p = new THREE.Vector3();
+    const under = (d) => (p.copy(origin).addScaledVector(dir, d), p.y <= topAt(p.x, p.z));
+    let prev = 0;
+    for (let d = 0; d <= maxDist; d += cell) {
+      if (under(d)) {
+        let [lo, hi] = [prev, d];
+        for (let k = 0; k < 12; k++) {
+          const mid = (lo + hi) / 2;
+          if (under(mid)) hi = mid;
+          else lo = mid;
+        }
+        under(hi);
+        return p;
+      }
+      prev = d;
+    }
+    return null;
+  }
+
+  // ---------- точки интереса ----------
+  function buildMarker(p) {
+    const style = POI_STYLE[p.kind] ?? POI_STYLE.landmark;
+    if (p.kind === 'npc') {
+      const m = makeHumanoid(new THREE.Color(style.color).getHex());
+      return { object: m.group, labelY: 2.6 };
+    }
+    if (p.kind === 'enemy') {
+      const m = makeMannequin();
+      m.mat.color.set(style.color);
+      return { object: m.group, labelY: 2.5 };
+    }
+    if (p.kind === 'puzzle') {
+      // Рунный камень: место головоломки.
+      const stone = new THREE.Mesh(
+        new THREE.BoxGeometry(0.7, 1.8, 0.35),
+        new THREE.MeshLambertMaterial({ color: '#5a5248', emissive: style.color, emissiveIntensity: 0.35 }),
+      );
+      stone.position.y = 0.9;
+      const g = new THREE.Group();
+      g.add(stone);
+      return { object: g, labelY: 2.4 };
+    }
+    // Ориентир и старт: шест с флажком.
+    const g = new THREE.Group();
+    const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, 3.2), new THREE.MeshLambertMaterial({ color: '#d8d2c4' }));
+    pole.position.y = 1.6;
+    const flag = new THREE.Mesh(new THREE.BoxGeometry(0.8, 0.5, 0.04), new THREE.MeshLambertMaterial({ color: style.color, emissive: style.color, emissiveIntensity: 0.2 }));
+    flag.position.set(0.42, 2.9, 0);
+    g.add(pole, flag);
+    return { object: g, labelY: 3.5 };
+  }
+
+  const pois = [];
+  const markerMaterial = vertexColorMaterial();
+  /**
+   * Маркер не двигается, поэтому склеивается в один меш: был бы десяток вызовов отрисовки на NPC
+   * (и столько же в тень), стал один. Склеиваем по точке, а не все вместе: маркер вне кадра
+   * или вне квадрата теней тогда просто не рисуется.
+   */
+  function bakeMarker(object) {
+    object.updateMatrixWorld(true);
+    const items = [];
+    object.traverse((o) => {
+      if (o.isMesh) items.push({ geometry: o.geometry, matrix: o.matrixWorld, color: meshColor(o) });
+    });
+    const merged = freeze(new THREE.Mesh(mergeColored(items), markerMaterial));
+    merged.castShadow = merged.receiveShadow = true;
+    object.traverse((o) => o.isMesh && o.geometry.dispose());
+    return merged;
+  }
+
+  function buildPois(group, labelsEl) {
+    for (const p of area.points) {
+      const pos = toLocal(p.pos);
+      pos.y = topAt(pos.x, pos.z);
+      // Посреди полигона маркер не ставим — только подпись; у точки с model вместо маркера её объект.
+      const isArena = p.id === area.arena;
+      const marker = isArena
+        ? { object: null, labelY: 0.5 }
+        : p.model
+          ? { object: null, labelY: Math.min(6, kindTop.get(p.model) ?? 2) + 0.8 }
+          : buildMarker(p);
+      if (marker.object) {
+        marker.object.position.copy(pos);
+        marker.object.rotation.y = Math.atan2(-pos.x, -pos.z); // лицом к центру области
+        group.add(bakeMarker(marker.object));
+      }
+      const style = POI_STYLE[p.kind] ?? POI_STYLE.landmark;
+      const el = document.createElement('div');
+      el.className = `poi poi-${p.kind}`;
+      el.style.setProperty('--c', style.color);
+      el.innerHTML = '<b></b><span></span>';
+      el.querySelector('b').textContent = p.name;
+      el.querySelector('span').textContent =
+        p.kind === 'puzzle' ? `${style.label} · ${p.solutions?.length ?? 0} решения` : style.label;
+      el.title = [p.note, ...(p.solutions ?? []).map((s) => `• ${s.text}${s.chain ? ` — ${s.chain}` : ''}`)].filter(Boolean).join('\n');
+      labelsEl.appendChild(el);
+      pois.push({ point: p, pos, labelY: marker.labelY, el, opacity: -1 });
+    }
+  }
+
+  // ---------- проходимость ----------
+  /**
+   * Можно ли шагнуть из from в to (локальные координаты). Правило одно на песочницу и проверку маршрутов
+   * (npm run walk) — src/world/walk.ts: край области, стволы и стены, глубина брода, уклон вверх.
+   */
+  const walker = makeWalker(area, t, params, props, propsParams);
+  const canStep = (from, to) => walker.canStep(from.x + ax, from.z + az, to.x + ax, to.z + az);
+
+  // ---------- подписи ----------
+  const tmp = new THREE.Vector3();
+  function updateLabels(project, playerPos) {
+    for (const p of pois) {
+      const d = p.pos.distanceTo(playerPos);
+      if (d > LABEL_DISTANCE) {
+        placeLabel(p.el, 0, 0, false);
+        continue;
+      }
+      const [x, y, vis] = project(tmp.copy(p.pos).setY(p.pos.y + p.labelY));
+      placeLabel(p.el, x, y, vis);
+      const opacity = Math.round(Math.min(1, 1.6 - d / LABEL_DISTANCE) * 20) / 20;
+      if (opacity !== p.opacity) p.el.style.opacity = String((p.opacity = opacity));
+    }
+  }
+
+  // ---------- мини-карта ----------
+  /** Подложка: цвет поверхности с тенью рельефа, вода, точки интереса. Рисуется один раз. */
+  function drawMinimapBase() {
+    const c = document.createElement('canvas');
+    c.width = c.height = MINIMAP_PX;
+    const g = c.getContext('2d');
+    const img = g.createImageData(MINIMAP_PX, MINIMAP_PX);
+    const k = area.size / MINIMAP_PX;
+    // Цвета three.js в линейном пространстве — переводим обратно в sRGB для холста (один раз на поверхность).
+    const srgb = area.surfaces.map((s) => new THREE.Color(s.color).convertLinearToSRGB());
+    const waterSrgb = new THREE.Color(area.surfaces.find((s) => s.id === 'water')?.color ?? '#3d7fc0').convertLinearToSRGB();
+    for (let py = 0; py < MINIMAP_PX; py++) {
+      for (let px = 0; px < MINIMAP_PX; px++) {
+        const u = (px + 0.5) * k;
+        const v = (py + 0.5) * k;
+        // Тень: склоны на северо-запад светлее.
+        const shade = 0.75 + (heightAt(t, u - k, v - k) - heightAt(t, u + k, v + k)) * 0.06;
+        const col = waterAt(t, u, v) !== null ? waterSrgb : srgb[surfaceAt(t, u, v)];
+        const o = (px + py * MINIMAP_PX) * 4;
+        const f = Math.max(0.4, Math.min(1.3, shade));
+        img.data[o] = Math.min(255, col.r * 255 * f);
+        img.data[o + 1] = Math.min(255, col.g * 255 * f);
+        img.data[o + 2] = Math.min(255, col.b * 255 * f);
+        img.data[o + 3] = 255;
+      }
+    }
+    g.putImageData(img, 0, 0);
+    // Объекты: деревья и камни — тёмные крапинки, дома и объекты на точках — квадратики своего цвета.
+    for (const p of props) {
+      const kind = kindById.get(p.kind);
+      if (p.from === 'scatter') {
+        if (kind.radius <= 0) continue;
+        g.fillStyle = '#00000038';
+        g.fillRect(p.x / k - 0.75, p.z / k - 0.75, 1.5, 1.5);
+      } else {
+        g.fillStyle = kind.parts[kind.parts.length > 1 ? 1 : 0].color;
+        g.fillRect(p.x / k - 1.5, p.z / k - 1.5, 3, 3);
+      }
+    }
+    for (const p of area.points) {
+      g.fillStyle = (POI_STYLE[p.kind] ?? POI_STYLE.landmark).color;
+      g.strokeStyle = '#000000aa';
+      g.beginPath();
+      g.arc(p.pos[0] / k, p.pos[1] / k, 3, 0, Math.PI * 2);
+      g.fill();
+      g.stroke();
+    }
+    return c;
+  }
+
+  /** Подключает мини-карту к холсту. Клик по карте — onPick(локальная точка). */
+  function attachMinimap(canvas, onPick) {
+    canvas.width = canvas.height = MINIMAP_PX;
+    const base = drawMinimapBase();
+    const g = canvas.getContext('2d');
+    const k = area.size / MINIMAP_PX;
+    canvas.addEventListener('click', (ev) => {
+      const r = canvas.getBoundingClientRect();
+      const u = ((ev.clientX - r.left) / r.width) * area.size;
+      const v = ((ev.clientY - r.top) / r.height) * area.size;
+      onPick?.(toLocal([u, v]));
+    });
+    let drawn = '';
+    return {
+      /** Перерисовка — только если стрелка мага заметно сдвинулась или повернулась. */
+      update(playerPos, yaw) {
+        const [u, v] = toArea(playerPos.x, playerPos.z);
+        const key = `${Math.round(u / k * 2)},${Math.round(v / k * 2)},${Math.round(yaw * 30)}`;
+        if (key === drawn) return;
+        drawn = key;
+        g.drawImage(base, 0, 0);
+        g.save();
+        g.translate(u / k, v / k);
+        g.rotate(-yaw);
+        g.fillStyle = '#ffffff';
+        g.strokeStyle = '#000000';
+        g.lineWidth = 1.5;
+        g.beginPath();
+        g.moveTo(0, -7);
+        g.lineTo(5, 5);
+        g.lineTo(0, 2);
+        g.lineTo(-5, 5);
+        g.closePath();
+        g.fill();
+        g.stroke();
+        g.restore();
+      },
+    };
+  }
+
+  const group = new THREE.Group();
+  const ground = buildGround();
+  const water = buildWater();
+  group.add(ground.mesh);
+  if (water) group.add(water.mesh);
+  group.add(buildProps());
+
+  return {
+    area,
+    params,
+    render,
+    groundAt,
+    waterLevelAt,
+    topAt,
+    surfaceAt: surfaceOf,
+    canStep,
+    hitAt,
+    blocksShot,
+    propBase,
+    rayGround,
+    /** Объекты, по которым можно кликнуть (виды, у которых сейчас что-то в кадре). */
+    pickableProps: () => propMeshes.filter((m) => m.visible),
+    /** Каждый кадр, до отрисовки: подробность земли и воды, какие объекты рисовать. */
+    update(camera, playerPos) {
+      ground.update(camera.position);
+      water?.update(camera.position);
+      cullProps(camera, playerPos);
+    },
+    updateLabels,
+    attachMinimap,
+    /** Добавить долину в сцену; подписи точек — в labelsEl. */
+    attach(scene, labelsEl) {
+      scene.add(group);
+      buildPois(group, labelsEl);
+    },
+    /**
+     * Локальная позиция точки из area.json (на земле или на воде). Если на точке стоит объект —
+     * место в паре метров перед ним (по его повороту), чтобы герой не оказался внутри двери или печати.
+     */
+    pointPos(id) {
+      const p = area.points.find((q) => q.id === id);
+      if (!p) return null;
+      const pos = toLocal(p.pos);
+      const kind = p.model && kindById.get(p.model);
+      if (kind) {
+        const rot = ((p.rot ?? 0) * Math.PI) / 180;
+        const d = kind.radius + 3;
+        pos.x += Math.sin(rot) * d;
+        pos.z += Math.cos(rot) * d;
+      }
+      pos.y = topAt(pos.x, pos.z);
+      return pos;
+    },
+  };
+}

@@ -2,7 +2,7 @@
 // Без зависимостей и без Node API.
 
 /** Псевдослучайное число 0..1 для целой точки решётки. */
-function hash(ix: number, iz: number, seed: number): number {
+export function hash(ix: number, iz: number, seed: number): number {
   let h = Math.imul(ix, 374761393) ^ Math.imul(iz, 668265263) ^ Math.imul(seed, 2147483647);
   h = Math.imul(h ^ (h >>> 13), 1274126177);
   h ^= h >>> 16;

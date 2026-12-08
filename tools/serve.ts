@@ -4,7 +4,7 @@
 import { createServer } from 'node:http';
 import { existsSync, readFileSync, statSync } from 'node:fs';
 import { extname, join, normalize } from 'node:path';
-import { compileCore, DATA_DIR, MIME, WEB_DIR } from './web.ts';
+import { BROWSER_SOURCES, compileModule, DATA_DIR, MIME, WEB_DIR } from './web.ts';
 
 const PORT = Number(process.env.PORT ?? 5173);
 
@@ -22,8 +22,10 @@ const server = createServer((req, res) => {
   };
 
   try {
-    if (path.startsWith('/core/')) {
-      const js = compileCore(path.slice('/core/'.length));
+    // /core/*.js — ядро магии, /world/*.js — мир (рельеф); TypeScript отдаётся без типов.
+    const prefix = path.split('/')[1];
+    if (prefix in BROWSER_SOURCES) {
+      const js = compileModule(prefix, path.slice(prefix.length + 2));
       return js === null ? send(404, 'Нет такого модуля') : send(200, js, MIME['.js']);
     }
     const [base, rel] = path.startsWith('/data/') ? [DATA_DIR, path.slice(6)] : [WEB_DIR, path === '/' ? 'index.html' : path];

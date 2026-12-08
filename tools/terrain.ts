@@ -7,26 +7,33 @@
 //   water.png       — уровень воды в той же шкале, 0 = воды нет
 //   surfaces.png    — номер поверхности (8-bit), расшифровка в terrain.json
 //   terrain.json    — размеры, шкала высот, список поверхностей с метками и цветами
+//   props.json      — объекты (деревья, камни, дома, объекты на точках) в координатах движка + их виды
 // И картинка для глаз: docs/world/terrain-preview.png (тени, горизонтали через 5 м, цвета поверхностей).
 
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { validateArea } from '../src/world/area.ts';
 import { generateTerrain, slopeAt } from '../src/world/terrain.ts';
-import type { Terrain } from '../src/world/terrain.ts';
-import { loadArea, loadKnownTags, loadTerrainParams } from '../src/world/load.ts';
+import { placeProps, validateProps } from '../src/world/props.ts';
+import { loadArea, loadKnownTags, loadProps, loadTerrainParams } from '../src/world/load.ts';
 import { encodePng } from './png.ts';
+import { renderPreview } from './preview.ts';
 
 const ROOT = join(import.meta.dirname, '..');
 const OUT_DIR = join(ROOT, 'build', 'terrain');
 const PREVIEW = join(ROOT, 'docs', 'world', 'terrain-preview.png');
-const CONTOUR_STEP = 5; // м, горизонтали на превью
 
 const area = loadArea();
 const params = loadTerrainParams();
+const propsParams = loadProps();
 const problems = validateArea(area, loadKnownTags());
 if (problems.length) {
   console.error('В data/area.json есть ошибки:\n- ' + problems.join('\n- '));
+  process.exit(1);
+}
+const propProblems = validateProps(propsParams, area, loadKnownTags());
+if (propProblems.length) {
+  console.error('В data/props.json есть ошибки:\n- ' + propProblems.join('\n- '));
   process.exit(1);
 }
 
@@ -78,53 +85,33 @@ const meta = {
 };
 writeFileSync(join(OUT_DIR, 'terrain.json'), JSON.stringify(meta, null, 2) + '\n');
 
+// Объекты: те же, что в песочнице. Координаты — сразу движковые (центр карты в 0), поворот в градусах.
+const props = placeProps(area, t, propsParams);
+const half = area.size / 2;
+const propsOut = {
+  _note: 'Сгенерировано npm run terrain из data/area.json и data/props.json. Не править руками.',
+  coordinates:
+    'x — на восток, z — на юг, центр карты в (0, 0); y — высота основания в метрах. rotY — градусы против часовой стрелки, если смотреть сверху (0 — лицом на юг, +z). Фигуры вида: size — [x, высота, z] при scale 1, y — низ фигуры над основанием.',
+  kinds: propsParams.kinds,
+  instances: props.map((p) => ({
+    kind: p.kind,
+    x: round(p.x - half),
+    y: round(p.y),
+    z: round(p.z - half),
+    rotY: Math.round((p.rot * 180) / Math.PI),
+    scale: Math.round(p.scale * 100) / 100,
+    ...(p.point ? { point: p.point } : {}),
+  })),
+};
+writeFileSync(join(OUT_DIR, 'props.json'), JSON.stringify(propsOut) + '\n');
+
 // ---------- превью для глаз ----------
-writeFileSync(PREVIEW, encodePng(res, res, 'rgb8', renderPreview(t)));
+writeFileSync(PREVIEW, encodePng(res, res, 'rgb8', renderPreview(area, t, props, propsParams)));
 
 function round(v: number) {
   return Math.round(v * 10) / 10;
 }
 
-function hexToRgb(hex: string): [number, number, number] {
-  const v = parseInt(hex.slice(1), 16);
-  return [(v >> 16) & 255, (v >> 8) & 255, v & 255];
-}
-
-/** Цвет поверхности × освещение с северо-запада, вода с учётом глубины, горизонтали. */
-function renderPreview(t: Terrain): Uint8Array {
-  const { res, heights, water, surface, cell } = t;
-  const colors = area.surfaces.map((s) => hexToRgb(s.color));
-  const waterRgb = hexToRgb(area.surfaces.find((s) => s.id === 'water')?.color ?? '#3d7fc0');
-  const img = new Uint8Array(res * res * 3);
-  const light = [-0.5, 0.7, -0.5]; // свет сверху с северо-запада (x, y, z)
-  const ll = Math.hypot(...light);
-  const h = (ix: number, iz: number) => heights[Math.min(res - 1, Math.max(0, ix)) + Math.min(res - 1, Math.max(0, iz)) * res];
-  for (let iz = 0; iz < res; iz++) {
-    for (let ix = 0; ix < res; ix++) {
-      const i = ix + iz * res;
-      const gx = (h(ix + 1, iz) - h(ix - 1, iz)) / (2 * cell);
-      const gz = (h(ix, iz + 1) - h(ix, iz - 1)) / (2 * cell);
-      const nl = Math.hypot(gx, 1, gz);
-      const lambert = Math.max(0, (-gx * light[0] + 1 * light[1] - gz * light[2]) / (nl * ll));
-      const shade = 0.45 + 0.75 * lambert;
-      let [r, g, b] = colors[surface[i]].map((c) => c * shade);
-      if (!Number.isNaN(water[i])) {
-        const depth = Math.min(1, (water[i] - heights[i]) / 3);
-        [r, g, b] = waterRgb.map((c) => c * (1 - 0.35 * depth));
-      }
-      const band = Math.floor(heights[i] / CONTOUR_STEP);
-      if (band !== Math.floor(h(ix + 1, iz) / CONTOUR_STEP) || band !== Math.floor(h(ix, iz + 1) / CONTOUR_STEP)) {
-        r *= 0.72;
-        g *= 0.72;
-        b *= 0.72;
-      }
-      img[i * 3] = Math.min(255, r);
-      img[i * 3 + 1] = Math.min(255, g);
-      img[i * 3 + 2] = Math.min(255, b);
-    }
-  }
-  return img;
-}
 
 // ---------- сводка ----------
 let walk = 0;
@@ -142,5 +129,8 @@ const pct = (v: number) => `${Math.round((v / n) * 1000) / 10}%`;
 console.log(`Рельеф ${area.name}: ${res}×${res} точек, шаг ${t.cell.toFixed(2)} м, ${ms} мс`);
 console.log(`  высоты ${round(minH)}–${round(maxH)} м, вода ${pct(wet)}, можно пройти пешком ${pct(walk)}`);
 console.log('  поверхности: ' + area.surfaces.map((s, k) => `${s.name} ${pct(cover[k])}`).join(', '));
+const byKind = new Map<string, number>();
+for (const p of props) byKind.set(p.kind, (byKind.get(p.kind) ?? 0) + 1);
+console.log(`  объекты: ${props.length} из бюджета ${propsParams.budget} — ` + [...byKind].map(([k, n]) => `${k} ${n}`).join(', '));
 console.log(`  файлы: ${OUT_DIR}`);
 console.log(`  превью: ${PREVIEW}`);

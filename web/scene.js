@@ -5,6 +5,7 @@ import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { makeHumanoid, makeMannequin } from './models.js';
 import { applyPose, createPose, equip, setSword } from './equipment.js';
+import { placeLabel } from './labels.js';
 
 // Поверхности под манекенами: те же метки, что у рун. Новая поверхность — одна строка.
 const SURFACES = [
@@ -24,6 +25,9 @@ const FX_COLOR = {
   'prism-flare': 0xff9ad5, 'lens-beam': 0x8af0ff,
 };
 
+// Небо и туман в долине; солнце ставится относительно мага, чтобы тени были рядом с ним.
+const SKY = 0x9cc3e6;
+const SUN_OFFSET = new THREE.Vector3(8, 16, 10);
 const PLAYER_HOME = new THREE.Vector3(0, 0, 7);
 const ALLY_HOME = new THREE.Vector3(-2.6, 0, 8);
 const CAMERA_OFFSET = new THREE.Vector3(0, 13, 17);
@@ -48,44 +52,134 @@ const CAT_COLOR = {
   action: '#d58cff', condition: '#ff8fb1', target: '#f0b85a',
 };
 
-export function createScene(container, labelsEl, { onSelect, onStrike, onCast, crosshair }) {
-  const renderer = new THREE.WebGLRenderer({ antialias: true });
-  renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+/**
+ * @param world долина из valley.js (loadValley) или null — тогда серый полигон на плоской земле.
+ *   В долине полигон с манекенами стоит на ровной тренировочной площадке (её высота = 0),
+ *   а маг может уйти в любую точку области: ходьба по рельефу, заклинания берут метки земли.
+ */
+/** WebGL работает без видеокарты: SwiftShader, llvmpipe, Microsoft Basic Render Driver (WARP). */
+function isSoftwareRenderer(renderer) {
+  const gl = renderer.getContext();
+  const ext = gl.getExtension('WEBGL_debug_renderer_info');
+  const name = String(gl.getParameter(ext ? ext.UNMASKED_RENDERER_WEBGL : gl.RENDERER));
+  return /swiftshader|llvmpipe|basic render|software|warp/i.test(name);
+}
+
+/**
+ * ?stats в адресе — счётчик для замеров скорости (docs/world/performance.md): кадров в секунду,
+ * вызовов отрисовки и треугольников за кадр (вместе с картой теней). window.sandbox.measure(n)
+ * рисует n кадров подряд и возвращает среднее время кадра в мс — так можно мерить даже во вкладке,
+ * которой браузер не даёт анимацию.
+ */
+function showStats(renderer, scene, camera, container) {
+  const el = document.createElement('div');
+  el.className = 'perf-hud';
+  container.parentElement.appendChild(el);
+  let frames = 0;
+  let since = performance.now();
+  const render = renderer.render.bind(renderer);
+  renderer.render = (s, c) => {
+    render(s, c);
+    frames++;
+    const now = performance.now();
+    if (now - since < 500) return;
+    const { calls, triangles } = renderer.info.render;
+    el.textContent = `${Math.round((frames * 1000) / (now - since))} к/с · ${calls} вызовов · ${(triangles / 1000).toFixed(0)} тыс. треуг.`;
+    frames = 0;
+    since = now;
+  };
+  window.sandbox = {
+    renderer,
+    scene,
+    camera,
+    measure(n = 20) {
+      const gl = renderer.getContext();
+      const pixel = new Uint8Array(4);
+      const t0 = performance.now();
+      for (let i = 0; i < n; i++) {
+        render(scene, camera);
+        // Прочитать пиксель — единственный надёжный способ дождаться, пока видеокарта дорисует
+        // (gl.finish на программном рендере возвращается раньше).
+        gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel);
+      }
+      return { ms: (performance.now() - t0) / n, calls: renderer.info.render.calls, triangles: renderer.info.render.triangles };
+    },
+  };
+}
+
+export function createScene(container, labelsEl, { onSelect, onStrike, onCast, crosshair, world = null }) {
+  // Качество — из data/render.json (в долине); серому полигону хватает значений по умолчанию.
+  const quality = world?.render ?? {
+    maxPixelRatio: 1.5,
+    fog: { near: 30, far: 70 },
+    shadow: { mapSize: 2048, radius: 25 },
+    software: { maxPixelRatio: 1, shadows: false },
+  };
+  const pixelRatio = Math.min(devicePixelRatio, quality.maxPixelRatio);
+  // Сглаживание (MSAA) — только на обычных экранах: на ретине пикселей и так много, а MSAA умножает их работу.
+  // high-performance — ноутбук с двумя видеокартами отдаст вкладке мощную.
+  const renderer = new THREE.WebGLRenderer({ antialias: devicePixelRatio < 1.5, powerPreference: 'high-performance' });
+  renderer.setPixelRatio(pixelRatio);
   renderer.shadowMap.enabled = true;
   container.appendChild(renderer.domElement);
+  // Браузер без видеокарты (нет драйвера, GPU в чёрном списке) рисует процессором — в разы медленнее.
+  // Тогда снижаем качество по render.json → software и честно пишем об этом в углу сцены.
+  if (quality.software && isSoftwareRenderer(renderer)) {
+    renderer.setPixelRatio(Math.min(devicePixelRatio, quality.software.maxPixelRatio));
+    renderer.shadowMap.enabled = quality.software.shadows;
+    const note = document.createElement('div');
+    note.className = 'perf-hud software';
+    note.textContent = 'рисует процессор — тени выключены (см. docs/world/performance.md)';
+    container.parentElement.appendChild(note);
+  }
 
   const scene = new THREE.Scene();
-  scene.background = new THREE.Color(0x0f1117);
-  scene.fog = new THREE.Fog(0x0f1117, 30, 70);
+  scene.background = new THREE.Color(world ? SKY : 0x0f1117);
+  scene.fog = new THREE.Fog(world ? SKY : 0x0f1117, quality.fog.near, quality.fog.far);
 
-  const camera = new THREE.PerspectiveCamera(50, 1, 0.1, 200);
+  // Дальше тумана всё равно ничего не видно — туда и не рисуем.
+  const camera = new THREE.PerspectiveCamera(50, 1, 0.1, quality.fog.far + 10);
   const controls = new OrbitControls(camera, renderer.domElement);
   controls.target.set(0, 0, 0.5);
   camera.position.copy(controls.target).add(CAMERA_OFFSET);
   controls.maxPolarAngle = Math.PI * 0.47;
   controls.minDistance = 8;
-  controls.maxDistance = 45;
+  controls.maxDistance = world ? 160 : 45;
   controls.enableDamping = true;
 
-  scene.add(new THREE.HemisphereLight(0xbcc8ff, 0x20242e, 0.9));
-  const sun = new THREE.DirectionalLight(0xffffff, 1.6);
-  sun.position.set(8, 16, 10);
+  scene.add(world ? new THREE.HemisphereLight(0xe3eeff, 0x5a5040, 1.1) : new THREE.HemisphereLight(0xbcc8ff, 0x20242e, 0.9));
+  const sun = new THREE.DirectionalLight(0xffffff, world ? 2 : 1.6);
+  sun.position.copy(SUN_OFFSET);
   sun.castShadow = true;
-  sun.shadow.mapSize.set(2048, 2048);
-  Object.assign(sun.shadow.camera, { left: -25, right: 25, top: 25, bottom: -25 });
-  scene.add(sun);
+  // Тени — в квадрате 2·radius метров вокруг мага (солнце ходит за ним). Чем меньше квадрат и карта,
+  // тем дешевле: в тень рисуются только объекты внутри квадрата.
+  const { mapSize, radius } = quality.shadow;
+  sun.shadow.mapSize.set(mapSize, mapSize);
+  Object.assign(sun.shadow.camera, { left: -radius, right: radius, top: radius, bottom: -radius });
+  scene.add(sun, sun.target);
 
-  const ground = new THREE.Mesh(
-    new THREE.PlaneGeometry(80, 80),
-    new THREE.MeshStandardMaterial({ color: 0x2a2f3a, roughness: 1 }),
-  );
-  ground.rotation.x = -Math.PI / 2;
-  ground.receiveShadow = true;
-  ground.name = 'ground';
-  scene.add(ground);
-  const grid = new THREE.GridHelper(80, 40, 0x3a4152, 0x313745);
-  grid.position.y = 0.01;
-  scene.add(grid);
+  // Земля: рельеф долины или плоский полигон с сеткой.
+  let ground = null; // плоскость полигона; в долине землю под кликом ищет world.rayGround
+  if (world) world.attach(scene, labelsEl);
+  else {
+    ground = new THREE.Mesh(
+      new THREE.PlaneGeometry(80, 80),
+      new THREE.MeshStandardMaterial({ color: 0x2a2f3a, roughness: 1 }),
+    );
+    ground.rotation.x = -Math.PI / 2;
+    ground.receiveShadow = true;
+    ground.name = 'ground';
+    scene.add(ground);
+    const grid = new THREE.GridHelper(80, 40, 0x3a4152, 0x313745);
+    grid.position.y = 0.01;
+    scene.add(grid);
+  }
+  /** Верх под точкой: вода, если есть, иначе земля. Без долины — плоскость y = 0. */
+  const topY = (x, z) => (world ? world.topAt(x, z) : 0);
+  /** Точка на земле (или на воде) под pos, приподнятая на dy. */
+  const onGround = (pos, dy = 0) => new THREE.Vector3(pos.x, topY(pos.x, pos.z) + dy, pos.z);
+  /** Точка на dy выше pos — для подписей и эффектов над сущностью, где бы она ни стояла. */
+  const above = (pos, dy) => new THREE.Vector3(pos.x, pos.y + dy, pos.z);
 
   // ---------- сущности ----------
   const entities = [];
@@ -96,6 +190,8 @@ export function createScene(container, labelsEl, { onSelect, onStrike, onCast, c
     el.innerHTML = `<div class="name"></div><div class="surf"></div><div class="st"></div><div class="hp"><div></div></div>`;
     el.querySelector('.name').textContent = entity.name;
     el.querySelector('.surf').textContent = entity.surfaceName ?? '';
+    el._st = el.querySelector('.st'); // строка состояний обновляется в цикле — не ищем её каждый кадр
+    el._stText = '';
     labelsEl.appendChild(el);
     return el;
   }
@@ -197,12 +293,21 @@ export function createScene(container, labelsEl, { onSelect, onStrike, onCast, c
     const r = renderer.domElement.getBoundingClientRect();
     mouse.set(((ev.clientX - r.left) / r.width) * 2 - 1, -((ev.clientY - r.top) / r.height) * 2 + 1);
     ray.setFromCamera(mouse, camera);
-    const hit = ray.intersectObjects(scene.children, true).find((h) => h.object.userData.entity || h.object === ground);
+    // Проверяем только то, во что можно кликнуть: сущности, видимые объекты и землю. Раньше луч
+    // проходил по всей сцене, включая полмиллиона треугольников рельефа, — клик подвисал.
+    const targets = [...entities.flatMap((e) => (e.patch ? [e.group, e.patch] : [e.group])), ...(world ? world.pickableProps() : [ground])];
+    let hit = ray.intersectObjects(targets, true)[0] ?? null;
+    if (world) {
+      const p = world.rayGround(ray.ray.origin, ray.ray.direction, camera.far);
+      const d = p ? p.distanceTo(ray.ray.origin) : Infinity;
+      if (d < (hit?.distance ?? Infinity)) hit = { object: null, point: p, onGround: true };
+    }
     if (!hit) return;
-    if (hit.object.userData.entity && hit.object.userData.entity.kind === 'dummy') select(hit.object.userData.entity);
-    else if (hit.object === ground) {
-      point = hit.point.clone().setY(0);
-      pointMarker.position.set(point.x, 0.05, point.z);
+    if (hit.object?.userData.entity?.kind === 'dummy') select(hit.object.userData.entity);
+    else if (hit.onGround || (ground && hit.object === ground) || hit.object?.userData.props) {
+      // Клик по дереву или дому — точка у его основания: заклинание попадёт в сам объект.
+      point = (hit.object?.userData.props && world.propBase(hit.object, hit.instanceId)) || onGround(hit.point);
+      pointMarker.position.set(point.x, point.y + 0.05, point.z);
       pointMarker.visible = true;
       onSelect?.(null, point);
     }
@@ -299,7 +404,7 @@ export function createScene(container, labelsEl, { onSelect, onStrike, onCast, c
     e.hp = Math.max(0, Math.min(e.maxHp, hp));
     e.label.querySelector('.hp > div').style.width = `${(e.hp / e.maxHp) * 100}%`;
     if (e.hp <= 0 && e.kind === 'dummy') {
-      floatText(e.group.position.clone().setY(2.6), 'повержен', '#ff6b6b', true);
+      floatText(above(e.group.position, 2.6), 'повержен', '#ff6b6b', true);
       tween(0.4, (k) => (e.group.rotation.x = -ease(k) * Math.PI / 2))
         .then(() => wait(1.2))
         .then(() => {
@@ -363,11 +468,11 @@ export function createScene(container, labelsEl, { onSelect, onStrike, onCast, c
       }
       case 'wall': {
         const wall = new THREE.Mesh(new THREE.BoxGeometry(4.5, 2.4 * s, 0.4), glowMat(color, 0.6));
-        const base = to.clone().setY(0);
+        const base = onGround(to);
         wall.position.copy(base);
-        wall.lookAt(player.group.position.x, 0, player.group.position.z);
+        wall.lookAt(player.group.position.x, base.y, player.group.position.z);
         temp(wall, 1.8, (k, m) => {
-          m.position.y = -1.2 * s + ease(Math.min(1, k * 4)) * 2.4 * s;
+          m.position.y = base.y - 1.2 * s + ease(Math.min(1, k * 4)) * 2.4 * s;
           m.material.opacity = k > 0.7 ? 0.6 * (1 - (k - 0.7) / 0.3) : 0.6;
         });
         await wait(0.3);
@@ -376,7 +481,7 @@ export function createScene(container, labelsEl, { onSelect, onStrike, onCast, c
       case 'ring': {
         const ring = new THREE.Mesh(new THREE.TorusGeometry(1, 0.12, 8, 48), glowMat(color));
         ring.rotation.x = Math.PI / 2;
-        ring.position.copy(to).setY(0.3);
+        ring.position.copy(onGround(to, 0.3));
         await temp(ring, 0.6, (k, m) => {
           m.scale.setScalar(0.3 + ease(k) * 6 * s);
           m.material.opacity = 1 - k;
@@ -385,7 +490,7 @@ export function createScene(container, labelsEl, { onSelect, onStrike, onCast, c
       }
       case 'aura': {
         const aura = new THREE.Mesh(new THREE.SphereGeometry(1, 24, 16), glowMat(color, 0.3));
-        aura.position.copy(to).setY(1);
+        aura.position.copy(onGround(to, 1));
         await temp(aura, 0.7, (k, m) => {
           m.scale.setScalar(0.5 + ease(k) * 6 * s);
           m.material.opacity = 0.35 * (1 - k);
@@ -396,7 +501,7 @@ export function createScene(container, labelsEl, { onSelect, onStrike, onCast, c
         const glyph = new THREE.Mesh(new THREE.RingGeometry(0.6, 1.2, 6), glowMat(color));
         glyph.material.side = THREE.DoubleSide;
         glyph.rotation.x = -Math.PI / 2;
-        glyph.position.copy(to).setY(0.06);
+        glyph.position.copy(onGround(to, 0.06));
         await temp(glyph, 0.9, (k, m) => {
           m.rotation.z = k * 3;
           m.material.opacity = 0.4 + Math.abs(Math.sin(k * 12)) * 0.6;
@@ -426,22 +531,22 @@ export function createScene(container, labelsEl, { onSelect, onStrike, onCast, c
         return tween(1.1, (k) => g.position.copy(home).addScaledVector(d, Math.sin(Math.min(1, k * 1.6) * Math.PI / 2) * (k < 0.6 ? 1 : 1 - (k - 0.6) / 0.4)));
       }
       case 'float-up':
-        return tween(1.4, (k) => (g.position.y = Math.sin(k * Math.PI) * 2.2));
+        return tween(1.4, (k) => (g.position.y = home.y + Math.sin(k * Math.PI) * 2.2));
       case 'crystallize':
         return tint(e, 0xbfefff, 2.2);
       case 'flicker':
         particles(chest(g.position), 0xff7a2a, { n: 30, speed: 2, up: 3, spread: 0.6, life: 1.2 });
         return tint(e, 0xff6a2a, 1.4);
       case 'zigzag':
-        lightning(g.position.clone().setY(9), chest(g.position), color);
+        lightning(above(g.position, 9), chest(g.position), color);
         return tween(0.5, (k) => (g.position.x = home.x + Math.sin(k * 60) * 0.12 * (1 - k)));
       case 'rise':
-        return particles(g.position.clone().setY(0.3), 0x8cff9a, { n: 40, speed: 2.5, up: 4, spread: 0.4, life: 1.3 });
+        return particles(above(g.position, 0.3), 0x8cff9a, { n: 40, speed: 2.5, up: 4, spread: 0.4, life: 1.3 });
       case 'wrap': {
         const ring = new THREE.Mesh(new THREE.TorusGeometry(0.8, 0.07, 6, 32), glowMat(color));
         ring.rotation.x = Math.PI / 2;
         return temp(ring, 1.5, (k, m) => {
-          m.position.copy(g.position).setY(0.3 + (k * 4 % 1) * 1.6);
+          m.position.copy(above(g.position, 0.3 + (k * 4 % 1) * 1.6));
           m.material.opacity = 1 - k;
         });
       }
@@ -468,7 +573,7 @@ export function createScene(container, labelsEl, { onSelect, onStrike, onCast, c
       case 'hold': {
         const shield = new THREE.Mesh(new THREE.SphereGeometry(1.4, 24, 16), glowMat(color, 0.25));
         return temp(shield, 2, (k, m) => {
-          m.position.copy(g.position).setY(1);
+          m.position.copy(above(g.position, 1));
           m.material.opacity = 0.3 * (1 - k * k);
         });
       }
@@ -495,7 +600,7 @@ export function createScene(container, labelsEl, { onSelect, onStrike, onCast, c
           stem.position.y = 0.17;
           cap.position.y = 0.33;
           m.add(stem, cap);
-          m.position.set(at.x + (Math.random() - 0.5) * 2, 0, at.z + (Math.random() - 0.5) * 2);
+          m.position.copy(onGround(new THREE.Vector3(at.x + (Math.random() - 0.5) * 2, 0, at.z + (Math.random() - 0.5) * 2)));
           m.userData.mushroom = true;
           scene.add(m);
           tween(0.4, (k) => m.scale.setScalar(ease(k)));
@@ -521,7 +626,7 @@ export function createScene(container, labelsEl, { onSelect, onStrike, onCast, c
       case 'empty_echo': {
         const ring = new THREE.Mesh(new THREE.TorusGeometry(1, 0.05, 6, 48), glowMat(0x8b93a7));
         ring.rotation.x = Math.PI / 2;
-        ring.position.copy(player.group.position).setY(1.2);
+        ring.position.copy(above(player.group.position, 1.2));
         return temp(ring, 0.8, (k, m) => {
           m.scale.setScalar(0.5 + k * 3);
           m.material.opacity = 1 - k;
@@ -539,6 +644,46 @@ export function createScene(container, labelsEl, { onSelect, onStrike, onCast, c
   function effectiveTags(e) {
     const t = now();
     return [...e.tags, ...[...e.states].filter(([, until]) => until > t).map(([tag]) => tag)];
+  }
+
+  // ---------- земля долины: метки поверхности и её временные состояния ----------
+  /** Состояния земли из реакций (горит, пар…): где, какая метка, до какого времени. */
+  const groundStates = [];
+  const GROUND_STATE_RADIUS = 3;
+  function groundStateTags(pos) {
+    const t = now();
+    return groundStates.filter((s) => s.until > t && s.pos.distanceTo(pos) < GROUND_STATE_RADIUS).map((s) => s.tag);
+  }
+
+  /**
+   * Заклинание ударило в землю или в объект на ней (дерево, валун, дом): метки поверхности или объекта
+   * (+ временные состояния этого места) реагируют с метками заклинания.
+   */
+  function playGround(result, center, findReactions, report) {
+    const surf = world.hitAt(center.x, center.z);
+    report.ground = { surface: surf.name, tags: surf.tags, object: surf.object };
+    floatText(above(center, 1.8), surf.name, '#cfd5e2', true);
+    for (const r of findReactions(result.tags, [...surf.tags, ...groundStateTags(center)])) {
+      report.worldReactions.push(r.id);
+      particles(above(center, 0.3), FX_COLOR[r.fx] ?? 0xffffff, { n: 60, speed: 3, up: 2, spread: 2, life: 1.5 });
+      floatText(above(center, 2.8), `${r.name}!`, '#f0b85a', true);
+      for (const tag of r.adds) groundStates.push({ pos: center.clone(), tag, until: now() + STATE_SECONDS, last: 0 });
+    }
+  }
+
+  /** Земля горит: угольки, пока не истечёт состояние. */
+  function updateGroundStates(t) {
+    for (let i = groundStates.length - 1; i >= 0; i--) {
+      const s = groundStates[i];
+      if (s.until <= t) {
+        groundStates.splice(i, 1);
+        continue;
+      }
+      if (s.tag === 'burning' && t - s.last > 0.15) {
+        s.last = t;
+        particles(above(s.pos, 0.2), 0xff7a2a, { n: 10, speed: 1.5, up: 4, spread: 3, life: 0.9, size: 0.2 });
+      }
+    }
   }
 
   // ---------- анимация каста ----------
@@ -615,7 +760,7 @@ export function createScene(container, labelsEl, { onSelect, onStrike, onCast, c
     if (aimAt) turnTo(aimAt);
 
     const circle = magicCircle(color, fail ? [] : result.visual.amplifiers);
-    circle.position.copy(player.group.position).setY(0.04);
+    circle.position.copy(above(player.group.position, 0.04));
     scene.add(circle);
     const light = new THREE.PointLight(color, 0, 6);
     scene.add(light);
@@ -757,7 +902,7 @@ export function createScene(container, labelsEl, { onSelect, onStrike, onCast, c
       const shot = forwardShot();
       primary = shot.hit;
       to = shot.hit ? null : shot.end;
-      center = (shot.hit?.group.position ?? shot.end).clone().setY(0);
+      center = onGround(shot.hit?.group.position ?? shot.end);
       if (!shot.hit) radius = 2;
     } else if (targetSide === 'self') primary = player;
     else if (targetSide === 'ally') primary = ally;
@@ -791,6 +936,9 @@ export function createScene(container, labelsEl, { onSelect, onStrike, onCast, c
     const support = kinds.length > 0 && kinds.every((k) => k === 'support');
     const harm = kinds.some((k) => k === 'harm' || k === 'control');
 
+    // Попали в землю (точка или «Вперёд» мимо цели): реакции с поверхностью долины — по тем же меткам.
+    if (!primary && world) playGround(result, center, findReactions, report);
+
     // Условие проверяется до того, как заклинание изменит мир.
     const outcomes = new Map(
       hitList.map((e) => [e, resolveCondition(result.condition, { tags: effectiveTags(e), hpRatio: e.hp / e.maxHp })]),
@@ -803,12 +951,12 @@ export function createScene(container, labelsEl, { onSelect, onStrike, onCast, c
         const glyph = new THREE.Mesh(new THREE.RingGeometry(0.7, 1.0, 6), glowMat(color));
         glyph.material.side = THREE.DoubleSide;
         glyph.rotation.x = -Math.PI / 2;
-        glyph.position.copy(e.group.position).setY(0.07);
+        glyph.position.copy(above(e.group.position, 0.07));
         temp(glyph, delay, (k, m) => {
           m.rotation.z = k * 6;
           m.material.opacity = 0.3 + Math.abs(Math.sin(k * (8 + k * 20))) * 0.7;
         });
-        floatText(e.group.position.clone().setY(3.3), `⏳ ${delay} с`, CAT_COLOR.condition, true);
+        floatText(above(e.group.position, 3.3), `⏳ ${delay} с`, CAT_COLOR.condition, true);
       }
       await wait(delay);
     }
@@ -817,7 +965,7 @@ export function createScene(container, labelsEl, { onSelect, onStrike, onCast, c
       const cond = outcomes.get(e);
       if (result.condition && result.condition.kind !== 'delay') {
         floatText(
-          e.group.position.clone().setY(3.6),
+          above(e.group.position, 3.6),
           `${cond.met ? '✓' : '✗'} ${result.condition.name} ×${cond.mul}`,
           cond.met ? '#6fe07a' : '#8b93a7',
           true,
@@ -839,8 +987,8 @@ export function createScene(container, labelsEl, { onSelect, onStrike, onCast, c
         report.worldReactions.push(r.id);
         r.adds.forEach((tag) => setState(e, tag));
         tintSurface(e, FX_COLOR[r.fx] ?? 0xffffff, 2.5);
-        particles(e.group.position.clone().setY(0.3), FX_COLOR[r.fx] ?? 0xffffff, { n: 50, speed: 3, up: 2, spread: 1.6, life: 1.4 });
-        floatText(e.group.position.clone().setY(3.2), `${r.name}!`, '#f0b85a', true);
+        particles(above(e.group.position, 0.3), FX_COLOR[r.fx] ?? 0xffffff, { n: 50, speed: 3, up: 2, spread: 1.6, life: 1.4 });
+        floatText(above(e.group.position, 3.2), `${r.name}!`, '#f0b85a', true);
         if (r.id === 'chain' || r.id === 'electrified') {
           // Цепь: разряд перескакивает на ближайший проводящий манекен.
           const next = dummies
@@ -849,7 +997,7 @@ export function createScene(container, labelsEl, { onSelect, onStrike, onCast, c
           if (next && next.group.position.distanceTo(e.group.position) < 12) {
             lightning(chest(e.group.position), chest(next.group.position), color);
             const dmg = Math.round(result.powerPerTarget * 0.5);
-            floatText(chest(next.group.position).setY(2.4), `−${dmg} ⚡`, '#c9a7ff');
+            floatText(above(next.group.position, 2.4), `−${dmg} ⚡`, '#c9a7ff');
             setState(next, 'stunned', 2);
             setHp(next, next.hp - dmg);
           }
@@ -859,10 +1007,10 @@ export function createScene(container, labelsEl, { onSelect, onStrike, onCast, c
       const amount = Math.round((result.powerPerTarget + bonus) * cond.mul * 10) / 10;
       const healsEnemy = support && e.kind === 'dummy';
       if (support) {
-        floatText(chest(e.group.position).setY(2.4), `+${amount}`, healsEnemy ? '#ffd84a' : '#6fe07a');
+        floatText(above(e.group.position, 2.4), `+${amount}`, healsEnemy ? '#ffd84a' : '#6fe07a');
         setHp(e, e.hp + amount);
       } else if (harm) {
-        floatText(chest(e.group.position).setY(2.4), `−${amount}`, '#ff8a5a');
+        floatText(above(e.group.position, 2.4), `−${amount}`, '#ff8a5a');
         setHp(e, e.hp - amount);
       }
 
@@ -888,6 +1036,11 @@ export function createScene(container, labelsEl, { onSelect, onStrike, onCast, c
       setHp(e, e.maxHp);
     }
     scene.children.filter((o) => o.userData.mushroom).forEach((o) => scene.remove(o));
+    groundStates.length = 0;
+    if (world && view === 'overview') {
+      controls.target.set(0, 0, 0.5);
+      placeOverviewCamera();
+    }
     yaw = 0;
     pitch = DEFAULT_PITCH;
     Object.assign(pose, createPose());
@@ -906,7 +1059,7 @@ export function createScene(container, labelsEl, { onSelect, onStrike, onCast, c
     enchantUntil = e ? now() + e.duration : 0;
     if (!e) return;
     for (const r of e.reactions) {
-      floatText(chest(player.group.position).setY(2.6), `${r.name}!`, '#f0b85a', true);
+      floatText(above(player.group.position, 2.6), `${r.name}!`, '#f0b85a', true);
       for (let i = 0; i < 3; i++) particles(bladePoint(), FX_COLOR[r.fx] ?? 0xffffff, { n: 12, speed: 2, up: 2 });
     }
     if (e.conflict) playBackfire(e.conflict.id);
@@ -920,7 +1073,7 @@ export function createScene(container, labelsEl, { onSelect, onStrike, onCast, c
     m.material.side = THREE.DoubleSide;
     m.rotation.x = -Math.PI / 2;
     g.add(m);
-    g.position.copy(player.group.position).setY(1.2);
+    g.position.copy(above(player.group.position, 1.2));
     g.rotation.set(0, yaw, 0.35);
     scene.add(g);
     return tween(0.28, (k) => (m.material.opacity = 0.7 * (1 - k))).then(() => {
@@ -958,12 +1111,12 @@ export function createScene(container, labelsEl, { onSelect, onStrike, onCast, c
         const at = chest(d.group.position);
         particles(at, color, { n: 18, speed: 3 });
         for (const r of res.reactions) {
-          particles(d.group.position.clone().setY(0.3), FX_COLOR[r.fx] ?? 0xffffff, { n: 30, speed: 2.5, up: 2, spread: 1.4 });
+          particles(above(d.group.position, 0.3), FX_COLOR[r.fx] ?? 0xffffff, { n: 30, speed: 2.5, up: 2, spread: 1.4 });
           tintSurface(d, FX_COLOR[r.fx] ?? 0xffffff, 2);
-          floatText(at.clone().setY(3.1), `${r.name}!`, '#f0b85a', true);
+          floatText(above(d.group.position, 3.1), `${r.name}!`, '#f0b85a', true);
         }
         res.adds.forEach((tag) => setState(d, tag));
-        floatText(at.clone().setY(2.4), `−${res.damage}`, enchant ? enchant.color : '#ffd0a0');
+        floatText(above(d.group.position, 2.4), `−${res.damage}`, enchant ? enchant.color : '#ffd0a0');
         setHp(d, d.hp - res.damage);
         // Отдача: манекен качается от удара.
         const tilt = to.normalize();
@@ -982,7 +1135,7 @@ export function createScene(container, labelsEl, { onSelect, onStrike, onCast, c
 
   /** Линия «Вперёд»: первый манекен рядом с линией взгляда или точка в конце полёта. */
   function forwardShot() {
-    const origin = chest(player.group.position).setY(1.4);
+    const origin = above(player.group.position, 1.4);
     const dir = aimDir();
     let hit = null;
     let best = FORWARD_RANGE;
@@ -995,15 +1148,27 @@ export function createScene(container, labelsEl, { onSelect, onStrike, onCast, c
         best = t;
       }
     }
-    let len = FORWARD_RANGE;
-    if (dir.y < -0.01) len = Math.min(len, origin.y / -dir.y); // упирается в землю
+    let len = best;
+    if (!world) {
+      if (dir.y < -0.01) len = Math.min(len, origin.y / -dir.y); // упирается в землю
+    } else {
+      // Рельеф: идём по лучу шагами по полметра, пока не уткнёмся в склон, воду, ствол или стену.
+      for (let s = 0.5; s < len; s += 0.5) {
+        const p = origin.clone().addScaledVector(dir, s);
+        if (p.y <= topY(p.x, p.z) || world.blocksShot(p)) {
+          len = s;
+          if (hit && s < best) hit = null; // склон закрыл цель
+          break;
+        }
+      }
+    }
     return { hit, end: origin.clone().addScaledVector(dir, len) };
   }
 
   /** Автонаводка от лица: манекен ближе всех к прицелу становится целью «Врага». */
   function autoLock() {
     if (view === 'overview' || point) return;
-    const origin = player.group.position.clone().setY(1.4);
+    const origin = above(player.group.position, 1.4);
     const dir = aimDir();
     let best = null;
     let bestAngle = AUTO_LOCK_ANGLE;
@@ -1052,6 +1217,8 @@ export function createScene(container, labelsEl, { onSelect, onStrike, onCast, c
     view = ['overview', 'third', 'first'].includes(mode) ? mode : 'overview';
     controls.enabled = view === 'overview';
     for (const m of player.rig.body) m.visible = view !== 'first';
+    // В долине обзор всегда над магом: он мог уйти далеко от полигона.
+    if (world && view === 'overview') controls.target.copy(player.group.position);
     if (view === 'overview') placeOverviewCamera();
     else updateCamera(1, true);
   }
@@ -1079,13 +1246,41 @@ export function createScene(container, labelsEl, { onSelect, onStrike, onCast, c
     if (!moving) return;
     const base = view === 'overview' ? Math.atan2(camera.position.x - controls.target.x, camera.position.z - controls.target.z) : yaw;
     const move = new THREE.Vector3(-Math.sin(base) * fwd + Math.cos(base) * side, 0, -Math.cos(base) * fwd - Math.sin(base) * side).normalize();
-    const p = player.group.position.addScaledVector(move, WALK_SPEED * dt * (striking ? 0.4 : 1));
-    p.x = THREE.MathUtils.clamp(p.x, -WORLD_EDGE, WORLD_EDGE);
-    p.z = THREE.MathUtils.clamp(p.z, -WORLD_EDGE, WORLD_EDGE);
+    const speed = world?.params.walkSpeed ?? WALK_SPEED; // в долине — из data/terrain.json
+    const step = move.clone().multiplyScalar(speed * dt * (striking ? 0.4 : 1));
+    if (world) walkOnTerrain(step);
+    else {
+      const p = player.group.position.add(step);
+      p.x = THREE.MathUtils.clamp(p.x, -WORLD_EDGE, WORLD_EDGE);
+      p.z = THREE.MathUtils.clamp(p.z, -WORLD_EDGE, WORLD_EDGE);
+    }
     pose.walkPhase += dt * 9;
     if (view === 'overview' && !striking) {
       const to = Math.atan2(-move.x, -move.z);
       yaw += Math.atan2(Math.sin(to - yaw), Math.cos(to - yaw)) * Math.min(1, dt * 12);
+    }
+  }
+
+  /**
+   * Шаг по рельефу: не круче walkableSlope вверх, не глубже wadeDepth, не за край области
+   * (правила — world.canStep). Если прямо нельзя, маг скользит вдоль препятствия по одной из осей.
+   */
+  function walkOnTerrain(step) {
+    const from = player.group.position.clone();
+    const tries = [step, new THREE.Vector3(step.x, 0, 0), new THREE.Vector3(0, 0, step.z)];
+    const ok = tries.map((s) => from.clone().add(s)).find((to) => world.canStep(from, to));
+    if (ok) moveTo(ok);
+  }
+
+  /** Поставить мага в точку на земле. В обзоре камера едет вместе с ним. */
+  function moveTo(pos) {
+    const p = player.group.position;
+    const next = new THREE.Vector3(pos.x, world ? world.groundAt(pos.x, pos.z) : 0, pos.z);
+    const delta = next.clone().sub(p);
+    p.copy(next);
+    if (view === 'overview') {
+      controls.target.add(delta);
+      camera.position.add(delta);
     }
   }
 
@@ -1097,7 +1292,7 @@ export function createScene(container, labelsEl, { onSelect, onStrike, onCast, c
     } else {
       const right = new THREE.Vector3(Math.cos(yaw), 0, -Math.sin(yaw));
       const want = pos.clone().add(new THREE.Vector3(0, 2.3, 0)).addScaledVector(right, 0.8).addScaledVector(dir, -followDist);
-      want.y = Math.max(0.4, want.y);
+      want.y = Math.max(topY(want.x, want.z) + 0.5, want.y); // камера не уходит под склон
       camera.position.lerp(want, snap ? 1 : 1 - Math.exp(-dt * 10));
     }
     camera.lookAt(camera.position.clone().add(dir));
@@ -1189,14 +1384,19 @@ export function createScene(container, labelsEl, { onSelect, onStrike, onCast, c
 
   // ---------- цикл ----------
   const v = new THREE.Vector3();
+  const tmp = new THREE.Vector3();
+  // Размер холста запоминаем в resize(): getBoundingClientRect в каждом project() — это пересчёт
+  // раскладки страницы десятки раз за кадр.
+  const view2d = { width: 1, height: 1 };
   function project(pos) {
     v.copy(pos).project(camera);
-    const r = renderer.domElement.getBoundingClientRect();
-    return [(v.x * 0.5 + 0.5) * r.width, (-v.y * 0.5 + 0.5) * r.height, v.z < 1];
+    return [(v.x * 0.5 + 0.5) * view2d.width, (-v.y * 0.5 + 0.5) * view2d.height, v.z < 1];
   }
 
   function resize() {
     const r = container.getBoundingClientRect();
+    view2d.width = r.width;
+    view2d.height = r.height;
     renderer.setSize(r.width, r.height, false);
     camera.aspect = r.width / Math.max(1, r.height);
     camera.updateProjectionMatrix();
@@ -1216,12 +1416,10 @@ export function createScene(container, labelsEl, { onSelect, onStrike, onCast, c
         tw.resolve();
       }
     }
-    const target = point ?? selected.group.position;
-    marker.position.set(selected.group.position.x, 0.05, selected.group.position.z);
+    marker.position.copy(selected.group.position).setY(selected.group.position.y + 0.05);
     marker.visible = !point;
     marker.rotation.z = t;
     pointMarker.scale.setScalar(1 + Math.sin(t * 4) * 0.1);
-    void target;
 
     const dt = Math.min(0.05, t - lastFrame);
     lastFrame = t;
@@ -1234,27 +1432,38 @@ export function createScene(container, labelsEl, { onSelect, onStrike, onCast, c
     autoLock();
     crosshair?.classList.toggle('moving', t - lastLookMove < 0.12 || pose.walk > 0.5);
     updateBlade(t);
+    if (world) {
+      // Тени считаются в квадрате вокруг мага (render.json → shadow.radius) — солнце ходит за ним.
+      sun.position.copy(player.group.position).add(SUN_OFFSET);
+      sun.target.position.copy(player.group.position);
+      updateGroundStates(t);
+      world.update(camera, player.group.position);
+    }
     renderer.render(scene, camera);
+    world?.updateLabels(project, player.group.position);
 
     for (const e of entities) {
-      const [x, y, vis] = project(e.group.position.clone().setY(2.5));
+      const [x, y, vis] = project(tmp.copy(e.group.position).setY(e.group.position.y + 2.5));
       // От 1-го лица своя подпись не нужна — она висела бы над головой камеры.
-      e.label.style.display = vis && !(view === 'first' && e === player) ? '' : 'none';
-      e.label.style.left = `${x}px`;
-      e.label.style.top = `${y}px`;
+      placeLabel(e.label, x, y, vis && !(view === 'first' && e === player));
       const isSel = e === selected && !point;
       if (e.label.classList.contains('selected') !== isSel) {
         e.label.classList.toggle('selected', isSel);
         e.label.querySelector('.surf').textContent = isSel && e.surfaceTags ? e.surfaceTags : e.surfaceName;
       }
-      // Временные состояния: подпись и угольки, пока горит.
-      const active = [...e.states].filter(([, until]) => until > t).map(([tag]) => tag);
-      const stText = active.map((tag) => STATE_NAMES[tag] ?? tag).join(' · ');
-      const stEl = e.label.querySelector('.st');
-      if (stEl.textContent !== stText) stEl.textContent = stText;
-      if (active.includes('burning') && t - e.lastEmber > 0.3) {
+      // Временные состояния: подпись и угольки, пока горит. Без состояний — ничего не считаем.
+      if (!e.states.size && !e.label._stText) continue;
+      let stText = '';
+      let burning = false;
+      for (const [tag, until] of e.states) {
+        if (until <= t) continue;
+        stText += (stText ? ' · ' : '') + (STATE_NAMES[tag] ?? tag);
+        burning ||= tag === 'burning';
+      }
+      if (e.label._stText !== stText) e.label._st.textContent = e.label._stText = stText;
+      if (burning && t - e.lastEmber > 0.3) {
         e.lastEmber = t;
-        particles(e.group.position.clone().setY(0.4), 0xff7a2a, { n: 8, speed: 1.5, up: 4, spread: 0.8, life: 0.8, size: 0.14 });
+        particles(above(e.group.position, 0.4), 0xff7a2a, { n: 8, speed: 1.5, up: 4, spread: 0.8, life: 0.8, size: 0.14 });
       }
     }
     for (let i = floats.length - 1; i >= 0; i--) {
@@ -1265,12 +1474,23 @@ export function createScene(container, labelsEl, { onSelect, onStrike, onCast, c
         floats.splice(i, 1);
         continue;
       }
-      const [x, y] = project(f.pos.clone().setY(f.pos.y + k * 1.2));
-      f.el.style.left = `${x}px`;
-      f.el.style.top = `${y}px`;
-      f.el.style.opacity = String(1 - k * k);
+      const [x, y] = project(tmp.copy(f.pos).setY(f.pos.y + k * 1.2));
+      placeLabel(f.el, x, y, true, '-50%');
+      f.el.style.opacity = String(Math.round((1 - k * k) * 20) / 20);
+    }
+
+    // Мини-карта и «Под ногами» (app.js) — только когда маг сдвинулся или повернулся.
+    const pos = player.group.position;
+    if (onMove && (pos.x !== lastPos.x || pos.z !== lastPos.z || yaw !== lastYaw)) {
+      lastPos.copy(pos);
+      lastYaw = yaw;
+      onMove();
     }
   });
+  let onMove = null;
+  const lastPos = new THREE.Vector3(NaN, 0, 0);
+  let lastYaw = NaN;
+  if (new URLSearchParams(location.search).has('stats')) showStats(renderer, scene, camera, container);
 
   return {
     playCast,
@@ -1286,5 +1506,26 @@ export function createScene(container, labelsEl, { onSelect, onStrike, onCast, c
     get point() { return point; },
     get enchantLeft() { return enchant ? Math.max(0, enchantUntil - now()) : 0; },
     dummies,
+    world,
+    /** Перенести мага в точку (мини-карта, «Перейти к…»). Только в долине. */
+    teleport(pos) {
+      if (!world || castingNow || striking) return;
+      moveTo(pos);
+      if (view !== 'overview') updateCamera(1, true);
+    },
+    get playerPos() { return player.group.position; },
+    get yaw() { return yaw; },
+    /** fn() — после кадра, в котором маг сдвинулся или повернулся (мини-карта, «Под ногами»). */
+    onMove(fn) {
+      onMove = fn;
+      lastYaw = NaN; // первый вызов — сразу в ближайшем кадре
+    },
+    /** Что под ногами мага: поверхность, её метки, высота над уровнем площадки, глубина воды. */
+    groundInfo() {
+      if (!world) return null;
+      const p = player.group.position;
+      const w = world.waterLevelAt(p.x, p.z);
+      return { surface: world.surfaceAt(p.x, p.z), height: p.y, depth: w === null ? 0 : Math.max(0, w - p.y) };
+    },
   };
 }

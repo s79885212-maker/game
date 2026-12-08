@@ -5,6 +5,8 @@
   "name": "Долина Речной Руны",
   "size": 400,
   "waterLevel": 10,
+  "_arena": "Точка, где в веб-песочнице стоит полигон с манекенами. Площадка под ней должна быть ровной (зона training_ground).",
+  "arena": "training",
 
   "_surfaces": "Поверхности земли и их метки — те же, что у рун (data/tags.json). Новая поверхность = одна строка. color — только для превью и серой болванки.",
   "surfaces": [
@@ -46,6 +48,8 @@
       "polygon": [[255, 106], [292, 101], [294, 113], [258, 118]] },
     { "id": "village",      "name": "Деревня",              "surface": "earth",   "relief": "flat",    "height": [16, 16],
       "circle": { "center": [115, 282], "radius": 42 } },
+    { "id": "training_ground", "name": "Тренировочная площадка", "surface": "earth", "relief": "flat", "height": [16, 16], "labelAt": [146, 330],
+      "circle": { "center": [146, 314], "radius": 24 } },
     { "id": "wolf_meadow",  "name": "Волчий луг",           "surface": "meadow",  "relief": "flat",    "height": [14, 14], "labelAt": [146, 196],
       "circle": { "center": [148, 180], "radius": 30 } },
     { "id": "falls_pool",   "name": "Чаша водопада",        "surface": "water",   "relief": "water",   "height": [7, 7],
@@ -88,7 +92,7 @@
     { "id": "serpentine",   "name": "Серпантин",        "width": 2, "points": [[100, 244], [82, 196], [96, 150], [118, 130], [100, 118], [128, 102], [150, 88], [172, 66]] }
   ],
 
-  "_points": "Точки на карте. kind: start, npc, enemy, puzzle, landmark. У головоломок — 3+ решения (chain — пример цепочки, проверяется тестами). quest — к какому квесту относится. on: cliff/water — точка нарочно на обрыве или в воде (иначе тест требует, чтобы до неё можно было дойти пешком).",
+  "_points": "Точки на карте. kind: start, npc, enemy, puzzle, landmark. У головоломок — 3+ решения (chain — пример цепочки, проверяется тестами). quest — к какому квесту относится. on: cliff/water — точка нарочно на обрыве или в воде (иначе тест требует, чтобы до неё можно было дойти пешком). model — объект из data/props.json на месте точки (иначе маркер по kind), rot — его поворот в градусах против часовой стрелки (0 — лицом на юг), y — своя высота основания в метрах (иначе по земле или воде).",
   "points": [
     { "id": "start",      "kind": "start",    "name": "Старт",                    "pos": [64, 350],
       "note": "Герой входит в долину по тракту. Видна деревня и водопад вдали." },
@@ -113,13 +117,13 @@
     { "id": "bog_things", "kind": "enemy",    "name": "Болотники",                "pos": [306, 346],
       "note": "Необязательные. Стоят в воде (wet) — уязвимы к разряду." },
 
-    { "id": "waterfall",  "kind": "landmark", "name": "Водопад",                  "pos": [216, 110], "on": "cliff",
+    { "id": "waterfall",  "kind": "landmark", "name": "Водопад",                  "pos": [216, 110], "on": "cliff", "model": "waterfall", "y": 13,
       "note": "Ориентир: виден почти из любой точки долины." },
-    { "id": "ruins_gate", "kind": "landmark", "name": "Ворота руин",              "pos": [172, 66] },
-    { "id": "rune_shrine","kind": "landmark", "name": "Святилище руны",           "pos": [246, 80], "quest": "q2",
+    { "id": "ruins_gate", "kind": "landmark", "name": "Ворота руин",              "pos": [172, 66], "model": "gate", "rot": -45 },
+    { "id": "rune_shrine","kind": "landmark", "name": "Святилище руны",           "pos": [246, 80], "quest": "q2", "model": "shrine",
       "note": "Награда: новая руна (кандидат — STORM)." },
 
-    { "id": "p1_bridge",  "kind": "puzzle",   "name": "Сгоревший мост",           "pos": [218, 292], "quest": "q1", "on": "water",
+    { "id": "p1_bridge",  "kind": "puzzle",   "name": "Сгоревший мост",           "pos": [218, 292], "quest": "q1", "on": "water", "model": "bridge_burnt", "rot": 35,
       "solutions": [
         { "text": "Ледяной мост по воде", "chain": "FROST-WATER-WALL-FREEZE-POINT" },
         { "text": "Вырастить мост из корней", "chain": "LIFE-WOOD-WALL-GROW-POINT" },
@@ -131,25 +135,25 @@
         { "text": "Подняться самому", "chain": "STORM-AIR-LIFT-SELF" },
         { "text": "Серпантин через западные холмы — долго" }
       ] },
-    { "id": "p3_thicket", "kind": "puzzle",   "name": "Колючие заросли",          "pos": [266, 214],
+    { "id": "p3_thicket", "kind": "puzzle",   "name": "Колючие заросли",          "pos": [266, 214], "model": "thicket",
       "solutions": [
         { "text": "Сжечь (огонь может перекинуться на лес!)", "chain": "FIRE-BOLT-BURN-POINT" },
         { "text": "Заморозить и расколоть", "chain": "FROST-WATER-CONE-FREEZE-SHATTER-POINT" },
         { "text": "Прорубить мечом — медленно" }
       ] },
-    { "id": "p4_ore_door","kind": "puzzle",   "name": "Дверь на рудной жиле",     "pos": [274, 110], "quest": "q2", "on": "cliff",
+    { "id": "p4_ore_door","kind": "puzzle",   "name": "Дверь на рудной жиле",     "pos": [274, 113], "quest": "q2", "on": "cliff", "model": "ore_door",
       "solutions": [
         { "text": "Разряд в жилу", "chain": "STORM-BOLT-SHOCK-POINT" },
         { "text": "Зачаровать клинок и ударить по жиле", "chain": "STORM-METAL-SHOCK-WEAPON" },
         { "text": "Грозовой клинок от кузнеца" }
       ] },
-    { "id": "p5_crystal", "kind": "puzzle",   "name": "Печать в кристальном зале","pos": [222, 72], "quest": "q2",
+    { "id": "p5_crystal", "kind": "puzzle",   "name": "Печать в кристальном зале","pos": [222, 72], "quest": "q2", "model": "seal",
       "solutions": [
         { "text": "Луч света через кристалл-линзу", "chain": "FIRE-LIGHT-BEAM-BURN-POINT" },
         { "text": "Расколоть кристалл (печать откроется, награда хуже)", "chain": "VOID-CRYSTAL-ORB-SHATTER-POINT" },
         { "text": "Найти обходной ход по каналу ручья" }
       ] },
-    { "id": "p6_marsh",   "kind": "puzzle",   "name": "Тайник на болоте",         "pos": [322, 352],
+    { "id": "p6_marsh",   "kind": "puzzle",   "name": "Тайник на болоте",         "pos": [322, 352], "model": "chest",
       "solutions": [
         { "text": "Заморозить болото в тропу", "chain": "FROST-RING-FREEZE-AREA" },
         { "text": "Пробежать по кочкам, пока не засосало", "chain": "STORM-HASTE-SELF" },
@@ -165,5 +169,19 @@
     { "id": "q2", "name": "Огни на руинах",
       "steps": ["elder", "wolves", "p2_ledge", "p4_ore_door", "p5_crystal", "rune_mage", "rune_shrine"],
       "note": "Подъём на плато, механизм руин и бой с магом. Награда — новая руна (метроидвания)." }
+  ],
+
+  "_placed": "Объекты, расставленные руками (дома, шатры, костры). kind — вид из data/props.json, rot — поворот в градусах против часовой стрелки (0 — лицом на юг). Деревья и камни вокруг рассыпаются сами и обходят эти объекты.",
+  "placed": [
+    { "kind": "house",    "pos": [88, 276],  "rot": 77 },
+    { "kind": "house",    "pos": [116, 262], "rot": 0 },
+    { "kind": "house",    "pos": [140, 276], "rot": -77 },
+    { "kind": "house",    "pos": [112, 304], "rot": 172 },
+    { "kind": "forge",    "pos": [88, 306],  "rot": 132 },
+    { "kind": "house",    "pos": [312, 290], "rot": -39 },
+    { "kind": "tent",     "pos": [306, 212], "rot": 50 },
+    { "kind": "tent",     "pos": [330, 212], "rot": -50 },
+    { "kind": "tent",     "pos": [318, 236], "rot": 180 },
+    { "kind": "campfire", "pos": [323, 228] }
   ]
 }

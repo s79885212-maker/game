@@ -5,6 +5,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { Area } from './area.ts';
 import type { TerrainParams } from './terrain.ts';
+import type { PropsParams } from './props.ts';
 
 export const DATA_DIR = join(import.meta.dirname, '..', '..', 'data');
 
@@ -23,6 +24,10 @@ export function loadArea(): Area {
 
 export function loadTerrainParams(): TerrainParams {
   return readJson('terrain.json') as TerrainParams;
+}
+
+export function loadProps(): PropsParams {
+  return readJson('props.json') as PropsParams;
 }
 
 /** Все метки, известные игре (ключи data/tags.json). */

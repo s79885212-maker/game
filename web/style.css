@@ -181,10 +181,18 @@ h2 { margin: 0 0 8px; font-size: 12px; text-transform: uppercase; letter-spacing
 /* ---------- сцена ---------- */
 .stage { position: relative; overflow: hidden; }
 #scene, #scene canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
-#labels { position: absolute; inset: 0; pointer-events: none; }
+#labels { position: absolute; inset: 0; pointer-events: none; overflow: hidden; }
+/* Счётчик скорости (?stats) и пометка «рисует процессор» — web/scene.js. */
+.perf-hud {
+  position: absolute; right: 12px; top: 12px; z-index: 5; pointer-events: none;
+  background: #0f1117cc; border: 1px solid var(--line); border-radius: 6px;
+  padding: 3px 8px; font: 11px ui-monospace, Menlo, monospace; color: #cfd5e2;
+}
+.perf-hud.software { top: auto; bottom: 64px; color: #ffb36b; }
+/* Подписи стоят в углу слоя, на место их двигает transform (web/labels.js) — без пересчёта раскладки. */
+.lbl, .float, .poi { left: 0; top: 0; will-change: transform; }
 .lbl {
   position: absolute;
-  transform: translate(-50%, -100%);
   text-align: center;
   white-space: nowrap;
   font-size: 11px;
@@ -199,7 +207,6 @@ h2 { margin: 0 0 8px; font-size: 12px; text-transform: uppercase; letter-spacing
 .lbl.selected .name { color: var(--accent); font-weight: 600; }
 .float {
   position: absolute;
-  transform: translate(-50%, -50%);
   font-weight: 700;
   font-size: 15px;
   text-shadow: 0 1px 3px #000, 0 0 8px #000;
@@ -287,6 +294,58 @@ h2 { margin: 0 0 8px; font-size: 12px; text-transform: uppercase; letter-spacing
 .issue-fix { margin-top: 4px; color: #a9f0b1; }
 .issue-fix b { color: #a9f0b1; }
 .issue-bf { margin-top: 4px; color: var(--muted); font-style: italic; }
+
+/* ---------- долина: локация, что под ногами, мини-карта, точки интереса ---------- */
+.place-switch {
+  position: absolute; top: 12px; left: 50%; transform: translateX(-50%);
+  display: flex; gap: 2px; align-items: center;
+  background: #0f1117cc; border: 1px solid var(--line); border-radius: 8px; padding: 2px;
+}
+.place-switch button {
+  background: transparent; color: var(--muted); border: 0; border-radius: 6px;
+  padding: 6px 10px; font: inherit; cursor: pointer;
+}
+.place-switch button:hover { color: var(--text); }
+.place-switch button.on { background: #3f7a3c; color: #fff; font-weight: 600; }
+.place-switch select {
+  background: #161a23; color: var(--text); border: 1px solid var(--line); border-radius: 6px;
+  padding: 5px 6px; font: inherit; font-size: 12px; max-width: 190px;
+}
+.ground-info {
+  position: absolute; top: 54px; left: 50%; transform: translateX(-50%);
+  background: #0f1117cc; border: 1px solid var(--line); border-radius: 8px;
+  padding: 4px 10px; font-size: 12px; color: #cfd5e2; white-space: nowrap; pointer-events: none;
+}
+.ground-info b { color: var(--text); }
+.ground-info .wet { color: #8fc8ff; }
+.minimap {
+  position: absolute; right: 12px; bottom: 12px; width: 180px; height: 180px;
+  border: 1px solid var(--line); border-radius: 8px; cursor: crosshair; image-rendering: auto;
+  box-shadow: 0 4px 16px #0006;
+}
+.loading {
+  position: absolute; inset: 0; display: grid; place-items: center;
+  background: #0f1117e6; color: var(--text); font-size: 16px;
+}
+.loading[hidden], .minimap[hidden], .ground-info[hidden] { display: none; }
+.poi {
+  position: absolute;
+  text-align: center; white-space: nowrap; font-size: 11px; line-height: 1.25;
+  text-shadow: 0 1px 2px #000, 0 0 6px #000; pointer-events: none;
+}
+.poi b { display: block; color: #fff; font-weight: 600; }
+.poi span { color: var(--c); font-size: 10px; }
+.stage.full .place-switch, .stage:fullscreen .place-switch,
+.stage.full .ground-info, .stage:fullscreen .ground-info { top: 12px; }
+.stage.full .place-switch, .stage:fullscreen .place-switch { display: none; }
+.stage.valley .toasts { top: 90px; }
+.stage.valley.full .toasts, .stage.valley:fullscreen .toasts { top: 44px; }
+@media (max-width: 800px) {
+  .place-switch { top: 52px; }
+  .ground-info { top: 94px; font-size: 11px; }
+  .stage.valley .toasts { top: 126px; }
+  .minimap { width: 120px; height: 120px; }
+}
 
 /* ---------- вид камеры ---------- */
 .view-switch {

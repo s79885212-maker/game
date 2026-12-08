@@ -34,7 +34,7 @@ test('рельеф: до всех точек можно дойти пешком 
 
 test('рельеф: по всем тропам и серпантину можно пройти пешком', () => {
   for (const road of area.roads) {
-    const worst = maxPathSlope(t, road.points);
+    const worst = maxPathSlope(t, road.points, params.slopeProbe);
     assert.ok(worst.slope <= params.walkableSlope, `${road.id}: ${worst.slope.toFixed(1)}° в точке [${worst.at.map(Math.round)}]`);
   }
 });

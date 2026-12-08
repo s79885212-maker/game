@@ -26,9 +26,15 @@ export interface TerrainParams {
   blend: Partial<Record<Relief, number>> & { default: number };
   cliff: { blend: number; edgeTolerance: number };
   roads: { maxSlope: number; shoulder: number };
-  river: { bank: number; shallowDepth: number; shoreAbove: number };
+  river: { bank: number; bankSlope: number; shallowDepth: number; shoreAbove: number };
   surfaces: { jitter: number; jitterScale: number; rockSlope: number; shore: string };
   walkableSlope: number;
+  wadeDepth: number;
+  /** Длина отрезка (м), на котором меряется уклон при ходьбе и в maxPathSlope. */
+  slopeProbe: number;
+  /** Скорость ходьбы героя, м/с: песочница и время маршрутов в отчёте. */
+  walkSpeed: number;
+  walkCheck: { step: number; onRadius: number; maxTrapArea: number };
   smoothPasses: number;
 }
 
@@ -231,6 +237,76 @@ function gradeRoad(h: Float32Array, res: number, cell: number, road: { width: nu
 
 // ---------- генерация ----------
 
+/**
+ * Расстояние (м) от каждой клетки до ближайшей клетки набора `from` и уровень воды той клетки.
+ * Два прохода «фаской» по сетке (соседи по стороне и по диагонали) — быстро и достаточно точно.
+ */
+function distanceTo(from: (i: number) => boolean, level: Float32Array, res: number, cell: number) {
+  const n = res * res;
+  const dist = new Float32Array(n);
+  const lvl = new Float32Array(n);
+  for (let i = 0; i < n; i++) {
+    dist[i] = from(i) ? 0 : Infinity;
+    lvl[i] = level[i];
+  }
+  const diag = cell * Math.SQRT2;
+  const relax = (i: number, jx: number, jz: number, w: number) => {
+    if (jx < 0 || jz < 0 || jx >= res || jz >= res) return;
+    const j = jx + jz * res;
+    if (dist[j] + w < dist[i]) {
+      dist[i] = dist[j] + w;
+      lvl[i] = lvl[j];
+    }
+  };
+  for (let iz = 0; iz < res; iz++) {
+    for (let ix = 0; ix < res; ix++) {
+      const i = ix + iz * res;
+      relax(i, ix - 1, iz, cell);
+      relax(i, ix - 1, iz - 1, diag);
+      relax(i, ix, iz - 1, cell);
+      relax(i, ix + 1, iz - 1, diag);
+    }
+  }
+  for (let iz = res - 1; iz >= 0; iz--) {
+    for (let ix = res - 1; ix >= 0; ix--) {
+      const i = ix + iz * res;
+      relax(i, ix + 1, iz, cell);
+      relax(i, ix + 1, iz + 1, diag);
+      relax(i, ix, iz + 1, cell);
+      relax(i, ix - 1, iz + 1, diag);
+    }
+  }
+  return { dist, lvl };
+}
+
+/**
+ * Берега любой воды (реки, заводь, чаша водопада) не круче river.bankSlope: сушу у кромки срезаем
+ * по этому склону, дно у кромки поднимаем до пологого. Иначе герой спустится к воде и не выберется.
+ * У обрывов не трогаем — там стена нужна (водопад падает с обрыва в чашу).
+ */
+function limitShores(area: Area, heights: Float32Array, water: Float32Array, res: number, cell: number, p: TerrainParams, coord: (i: number) => Vec2) {
+  const tan = Math.tan((p.river.bankSlope * Math.PI) / 180);
+  const wet = (i: number) => !Number.isNaN(water[i]) && water[i] > heights[i];
+  const out = distanceTo(wet, water, res, cell); // от суши до воды
+  const inside = distanceTo((i) => !wet(i), water, res, cell); // от воды до суши
+  const cliffGap = p.cliff.edgeTolerance + 6;
+  const nearCliff = (i: number) => {
+    const [x, z] = coord(i);
+    return area.cliffs.some((c) => polylineDistance(x, z, c.points) < cliffGap);
+  };
+  // Кромка воды лежит посередине между последним сухим и первым мокрым узлом — расстояния считаем от неё.
+  const edge = cell / 2;
+  for (let i = 0; i < res * res; i++) {
+    if (wet(i)) {
+      const floor = water[i] - (inside.dist[i] - edge) * tan;
+      if (heights[i] < floor && !nearCliff(i)) heights[i] = floor;
+    } else if (out.dist[i] < p.river.bank) {
+      const ceil = out.lvl[i] + (out.dist[i] - edge) * tan;
+      if (heights[i] > ceil && !nearCliff(i)) heights[i] = ceil;
+    }
+  }
+}
+
 export function generateTerrain(area: Area, p: TerrainParams): Terrain {
   const res = p.resolution;
   const size = area.size;
@@ -266,6 +342,7 @@ export function generateTerrain(area: Area, p: TerrainParams): Terrain {
   for (const road of area.roads) gradeRoad(heights, res, cell, road, p);
 
   // 5. Русла рек и вода.
+  const bankTan = Math.tan((p.river.bankSlope * Math.PI) / 180);
   for (const river of area.rivers) {
     const level = river.waterLevel ?? area.waterLevel;
     const half = river.width / 2;
@@ -278,13 +355,15 @@ export function generateTerrain(area: Area, p: TerrainParams): Terrain {
       const depth = shallow ? p.river.shallowDepth : river.depth;
       let target: number;
       if (d < half) {
-        // Дно: самое глубокое посередине, у кромки — чуть ниже воды.
-        const k = 1 - (d / half) ** 2;
+        // Дно: самое глубокое посередине, у кромки — чуть ниже воды и почти ровно (S-кривая), чтобы
+        // из мелкой полосы у берега можно было выйти на сушу.
+        const k = smooth01(1 - d / half);
         target = level - p.river.shoreAbove - (depth - p.river.shoreAbove) * k;
         water[i] = Number.isNaN(water[i]) ? level : Math.max(water[i], level);
       } else {
-        // Берег: спускается от рельефа к кромке воды.
-        target = lerp(level + p.river.shoreAbove, heights[i], smooth01((d - half) / p.river.bank));
+        // Берег: не круче bankSlope от кромки воды. Срезаем только то, что выше этого склона,
+        // поэтому низкий луг у реки не трогаем, а крутые места становятся проходимыми.
+        target = level + p.river.shoreAbove + (d - half) * bankTan;
       }
       heights[i] = Math.min(heights[i], target);
     }
@@ -296,6 +375,7 @@ export function generateTerrain(area: Area, p: TerrainParams): Terrain {
       if (heights[i] < area.waterLevel && insideDistance(zone, x, z) > 0) water[i] = area.waterLevel;
     }
   }
+  limitShores(area, heights, water, res, cell, p, coord);
   // Вода не может стоять ниже дна.
   for (let i = 0; i < n; i++) if (!Number.isNaN(water[i]) && water[i] <= heights[i]) water[i] = NaN;
 
@@ -361,8 +441,10 @@ export function heightAt(t: Terrain, x: number, z: number): number {
   const iz = Math.floor(fz);
   const ax = fx - ix;
   const az = fz - iz;
-  const h = (dx: number, dz: number) => t.heights[ix + dx + (iz + dz) * t.res];
-  return lerp(lerp(h(0, 0), h(1, 0), ax), lerp(h(0, 1), h(1, 1), ax), az);
+  // Без вспомогательных функций: heightAt зовут тысячи раз за кадр (ходьба, луч клика, снаряды).
+  const i = ix + iz * t.res;
+  const h = t.heights;
+  return lerp(lerp(h[i], h[i + 1], ax), lerp(h[i + t.res], h[i + t.res + 1], ax), az);
 }
 
 /** Крутизна склона в градусах в ближайшем узле. */
