@@ -53,14 +53,14 @@
     { "id": "AREA",  "name": "Область",  "cost": 3, "side": "any",   "costMul": 1.3, "targetsMul": 2 },
     { "id": "POINT", "name": "Точка",    "cost": 1, "side": "any",   "costMul": 1.0, "targetsMul": 1 }
   ],
-  "_amplifiers": "Усилители: слот после формы, до rules.maxAmplifiers штук. Меняют силу, цели, время каста и цену. Любое поле можно не указывать.",
+  "_amplifiers": "Усилители: слот после формы, до rules.maxAmplifiers штук. Значения — для уровня +1; шкала уровней — в rules.json. В цепочке уровень пишется через двоеточие: AMPLIFY:2, AMPLIFY:-1. guard — насколько уровень смягчает штраф побочек; backfire — побочка только при усилении; weakName — как называется ослабление.",
   "amplifiers": [
-    { "id": "AMPLIFY",     "name": "Усиление",     "cost": 6, "powerMul": 1.5, "hint": "Сила ×1,5" },
-    { "id": "WIDEN",       "name": "Расширение",   "cost": 5, "powerMul": 0.8, "targetsAdd": 2, "hint": "+2 цели, сила ×0,8" },
-    { "id": "QUICKEN",     "name": "Быстрый каст", "cost": 4, "castTimeMul": 0.5, "hint": "Время каста ×0,5" },
-    { "id": "CONCENTRATE", "name": "Концентрация", "cost": 2, "costMul": 0.8, "castTimeMul": 1.8, "hint": "Энергия ×0,8, но каст ×1,8 дольше" },
-    { "id": "STABILIZE",   "name": "Стабилизация", "cost": 4, "guard": true, "hint": "Смягчает побочные эффекты" },
-    { "id": "OVERCHARGE",  "name": "Перегрузка",   "cost": 3, "powerMul": 2.0, "backfire": "overload", "hint": "Сила ×2, но обжигает руку" }
+    { "id": "AMPLIFY",     "name": "Усиление",     "weakName": "Приглушение", "cost": 6, "powerMul": 1.5 },
+    { "id": "WIDEN",       "name": "Расширение",   "weakName": "Сужение",     "cost": 5, "powerMul": 0.8, "targetsAdd": 2 },
+    { "id": "QUICKEN",     "name": "Быстрый каст", "weakName": "Медленный каст", "cost": 4, "castTimeMul": 0.5 },
+    { "id": "CONCENTRATE", "name": "Концентрация", "weakName": "Спешка",      "cost": 2, "costMul": 0.8, "castTimeMul": 1.8 },
+    { "id": "STABILIZE",   "name": "Стабилизация", "weakName": "Дестабилизация", "cost": 4, "guard": 0.4 },
+    { "id": "OVERCHARGE",  "name": "Перегрузка",   "weakName": "Недогрузка",  "cost": 3, "powerMul": 2.0, "backfire": "overload" }
   ],
   "_conditions": "Условия: слот перед целью, не больше одного. kind: tag — у цели есть одна из меток requires; hp — здоровье цели ниже hpBelow; delay — срабатывает через delay секунд.",
   "conditions": [

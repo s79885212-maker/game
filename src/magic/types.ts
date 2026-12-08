@@ -53,18 +53,41 @@ export interface TargetRune extends RuneBase {
   targetsMul: number;
 }
 
-/** Усилитель: меняет параметры всего заклинания. Любое поле необязательно. */
+/**
+ * Усилитель: меняет параметры всего заклинания. Значения — для уровня +1.
+ * Уровень L (шкала из rules): множители возводятся в степень L, прибавки умножаются на L.
+ * Отрицательный уровень — ослабление: эффект наоборот, зато энергия всего заклинания дешевле.
+ */
 export interface AmplifierRune extends RuneBase {
   category: 'amplifier';
   powerMul?: number;
   targetsAdd?: number;
   castTimeMul?: number;
   costMul?: number;
-  /** Смягчает побочные эффекты (rules.guardedBackfirePowerMul вместо backfirePowerMul). */
-  guard?: boolean;
-  /** Побочный эффект, который усилитель даёт всегда (цена за мощь). */
+  /** На сколько каждый уровень смягчает штраф силы от побочек (минус — усиливает штраф). */
+  guard?: number;
+  /** Побочный эффект, который усилитель даёт при усилении (цена за мощь). */
   backfire?: string;
-  hint?: string;
+  /** Название при отрицательном уровне («Приглушение» для «Усиления»). */
+  weakName?: string;
+}
+
+/** Действующие параметры усилителя на конкретном уровне. */
+export interface AmplifierEffect {
+  id: string;
+  /** Название с учётом знака уровня. */
+  name: string;
+  level: number;
+  powerMul: number;
+  targetsAdd: number;
+  castTimeMul: number;
+  costMul: number;
+  /** Цена самой руны на этом уровне (ослабление бесплатно). */
+  runeCost: number;
+  /** Скидка ослабления на всё заклинание (1 — нет скидки). */
+  discountMul: number;
+  guardDelta: number;
+  backfire?: string;
 }
 
 export type ConditionKind = 'tag' | 'hp' | 'delay';
@@ -109,7 +132,10 @@ export interface Rules {
   maxAmplifiers: number;
   baseCastTime: number;
   castTimePerRune: number;
-  guardedBackfirePowerMul: number;
+  minBackfirePowerMul: number;
+  amplifierLevelMin: number;
+  amplifierLevelMax: number;
+  weakenDiscountPerLevel: number;
   masteryMaxDiscount: number;
   repeatCostMul: number;
   affinityMul: number;
@@ -132,6 +158,8 @@ export interface RuneBook {
   backfires: Map<string, Backfire>;
   conflicts: ConflictRule[];
   rules: Rules;
+  /** Человеческие названия меток (data/tags.json). */
+  tagNames: Record<string, string>;
 }
 
 export type DiagnosticCode =
@@ -143,18 +171,42 @@ export type DiagnosticCode =
   | 'missing_target'
   | 'duplicate_slot'
   | 'too_many_actions'
-  | 'too_many_amplifiers';
+  | 'too_many_amplifiers'
+  | 'bad_level';
 
 export interface Diagnostic {
   code: DiagnosticCode;
   message: string;
   /** Позиция токена в цепочке, если ошибка относится к конкретной руне. */
   index?: number;
+  /** Id рун, из-за которых ошибка. */
+  runes?: string[];
+  /** Как исправить. */
+  fix?: string;
+}
+
+/** Насколько серьёзна проблема: error — заклинание не собирается, backfire — побочка,
+ * empty — ничего не делает, weak — работает слабее возможного, tip — подсказка. */
+export type IssueLevel = 'error' | 'backfire' | 'empty' | 'weak' | 'tip';
+
+/** Объяснение для игрока: что именно мешает заклинанию и как это исправить. */
+export interface Issue {
+  level: IssueLevel;
+  /** Руны-виновники (id) — их подсвечивает интерфейс. */
+  runes: string[];
+  /** Что мешает, простыми словами. */
+  text: string;
+  /** Как исправить. */
+  fix?: string;
+  /** Id побочного эффекта, если проблема его вызывает. */
+  backfire?: string;
 }
 
 export interface ParsedChain {
   text: string;
   runes: Rune[];
+  /** Уровни рун (только у усилителей; у остальных undefined). Параллельно runes. */
+  levels: (number | undefined)[];
   codes: number[];
   diagnostics: Diagnostic[];
   ok: boolean;
@@ -167,8 +219,8 @@ export interface Visual {
   motion: string[];
   scale: number;
   reactionFx: string[];
-  /** Id усилителей — для дополнительных колец в анимации каста. */
-  amplifiers: string[];
+  /** Усилители с уровнями — для колец круга каста (усиление и ослабление разного цвета). */
+  amplifiers: { id: string; level: number }[];
 }
 
 /** Состояние цели в мире, нужное для проверки условия. */
@@ -181,6 +233,8 @@ export interface TargetState {
 export interface ConditionOutcome {
   met: boolean;
   mul: number;
+  /** Почему условие выполнено или нет — для игрока. */
+  reason: string;
   /** Задержка срабатывания в секундах (для kind = delay). */
   delay: number;
 }
@@ -208,6 +262,9 @@ export interface CastResult {
   totalPower: number;
   efficiency: number;
   condition: ConditionRune | null;
+  amplifiers: AmplifierEffect[];
+  /** Что мешает заклинанию и как исправить, от самого серьёзного. */
+  issues: Issue[];
   tags: string[];
   reactions: Reaction[];
   backfires: Backfire[];

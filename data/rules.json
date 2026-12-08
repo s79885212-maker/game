@@ -5,11 +5,16 @@
   "maxAmplifiers": 2,
   "baseCastTime": 0.5,
   "castTimePerRune": 0.12,
-  "guardedBackfirePowerMul": 0.7,
   "masteryMaxDiscount": 0.5,
   "repeatCostMul": 1.5,
   "affinityMul": 1.5,
   "backfirePowerMul": 0.3,
+  "minBackfirePowerMul": 0.05,
   "scatterCostMul": 0.5,
-  "echoPowerMul": 0.5
+  "echoPowerMul": 0.5,
+
+  "_amplifierLevels": "Шкала усилителя: от amplifierLevelMin до amplifierLevelMax, без нуля. +N — усиление: множители усилителя в степени N, цена руны ×N. −N — ослабление: множители в степени −N (эффект наоборот), руна бесплатна, а энергия всего заклинания ×(1 − weakenDiscountPerLevel)^N.",
+  "amplifierLevelMin": -3,
+  "amplifierLevelMax": 3,
+  "weakenDiscountPerLevel": 0.12
 }

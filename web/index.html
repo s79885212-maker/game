@@ -29,6 +29,7 @@
       <div class="chips" id="chips"></div>
       <input id="chainInput" class="chain-input" spellcheck="false" autocomplete="off"
              placeholder="FIRE-WOOD-BOLT-BURN-ENEMY">
+      <div class="scales" id="scales" hidden></div>
       <div class="chain-actions">
         <button class="btn primary" id="castBtn" title="Пробел или Enter">✦ Колдовать</button>
         <button class="btn" id="undoBtn" title="Backspace">⌫</button>
@@ -59,11 +60,17 @@
     </section>
   </aside>
 
-  <main class="stage">
+  <main class="stage" id="stage" data-view="overview">
     <div id="scene"></div>
     <div id="labels"></div>
+    <div class="crosshair" aria-hidden="true"></div>
+    <div class="view-switch" role="group" aria-label="Вид камеры">
+      <button data-view="overview" class="on">Обзор</button>
+      <button data-view="third">3-е лицо</button>
+      <button data-view="first">1-е лицо</button>
+    </div>
     <div class="stage-help">
-      Клик по манекену — выбрать цель · клик по земле — точка · мышь — вращать камеру
+      <span id="helpText">Клик по манекену — цель · клик по земле — точка · мышь — вращать камеру · V — вид</span>
       <button class="btn small" id="resetSceneBtn">Сбросить сцену</button>
     </div>
     <div class="toasts" id="toasts"></div>

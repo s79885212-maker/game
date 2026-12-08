@@ -224,7 +224,7 @@ h2 { margin: 0 0 8px; font-size: 12px; text-transform: uppercase; letter-spacing
 .toast.react { border-left-color: var(--accent); }
 .toast b { display: block; }
 @keyframes in { from { opacity: 0; transform: translateY(-6px); } }
-.error {
+#error {  /* по id: класс .error занят уровнем проблемы */
   position: absolute; inset: 40px; background: #2a1414; border: 1px solid var(--danger);
   border-radius: 10px; padding: 16px; white-space: pre-wrap; font: 12px ui-monospace, Menlo, monospace;
 }
@@ -236,3 +236,70 @@ h2 { margin: 0 0 8px; font-size: 12px; text-transform: uppercase; letter-spacing
   .toasts { width: auto; left: 12px; }
   .stage-help { font-size: 10px; }
 }
+
+/* ---------- подсветка рун-виновников ---------- */
+.chip.warn { border-color: #e0b040; color: #ffd98a; }
+.lvl { font-size: 11px; padding: 0 4px; border-radius: 4px; margin-left: 2px; }
+.lvl.pos { background: #173b38; color: var(--amplifier); }
+.lvl.neg { background: #2a2342; color: #b8a6ff; }
+
+/* ---------- шкала усилителей ---------- */
+.scales { display: flex; flex-direction: column; gap: 6px; }
+.scales h2 { margin: 2px 0 0; }
+.scale { background: #13171f; border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px; }
+.scale-head { display: flex; justify-content: space-between; align-items: center; }
+.scale-name { font-weight: 600; }
+.scale input[type=range] {
+  width: 100%;
+  margin: 8px 0 2px;
+  accent-color: var(--amplifier);
+  -webkit-appearance: none;
+  appearance: none;
+  height: 6px;
+  border-radius: 3px;
+  background: linear-gradient(90deg, #7a64d8 0%, #3a3550 var(--zero), #1f4a46 var(--zero), var(--amplifier) 100%);
+}
+.scale input[type=range]::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  width: 16px; height: 16px; border-radius: 50%;
+  background: #e7e9ee; border: 2px solid var(--amplifier); cursor: pointer;
+}
+.scale input[type=range]::-moz-range-thumb {
+  width: 14px; height: 14px; border-radius: 50%;
+  background: #e7e9ee; border: 2px solid var(--amplifier); cursor: pointer;
+}
+.scale.neg input[type=range]::-webkit-slider-thumb { border-color: #b8a6ff; }
+.scale.neg input[type=range]::-moz-range-thumb { border-color: #b8a6ff; }
+.scale-ends { display: flex; justify-content: space-between; font-size: 10px; color: var(--muted); }
+.scale-fx { font-size: 12px; margin-top: 4px; color: #cfd5e2; }
+
+/* ---------- что мешает заклинанию ---------- */
+.issues { display: flex; flex-direction: column; gap: 6px; }
+.issues h2 { margin-bottom: 0; }
+.issue { border-radius: 8px; padding: 8px 10px; font-size: 12px; border-left: 3px solid; }
+.issue.error    { background: #2a1d2c; border-color: #f0a8ff; }
+.issue.backfire { background: #3a1f1f; border-color: var(--danger); }
+.issue.empty    { background: #262a35; border-color: var(--muted); }
+.issue.weak     { background: #322a16; border-color: #e0b040; }
+.issue.tip      { background: #172430; border-color: #6fb7ff; }
+.issue-head { display: flex; gap: 6px; align-items: center; font-weight: 600; margin-bottom: 2px; }
+.issue-text { color: var(--text); }
+.issue-fix { margin-top: 4px; color: #a9f0b1; }
+.issue-fix b { color: #a9f0b1; }
+.issue-bf { margin-top: 4px; color: var(--muted); font-style: italic; }
+
+/* ---------- вид камеры ---------- */
+.view-switch {
+  position: absolute; top: 12px; left: 12px;
+  display: flex; background: #0f1117cc; border: 1px solid var(--line); border-radius: 8px; padding: 2px;
+}
+.view-switch button {
+  background: transparent; color: var(--muted); border: 0; border-radius: 6px;
+  padding: 6px 10px; font: inherit; cursor: pointer;
+}
+.view-switch button:hover { color: var(--text); }
+.view-switch button.on { background: var(--accent); color: #1b1408; font-weight: 600; }
+.crosshair { display: none; position: absolute; left: 50%; top: 50%; width: 6px; height: 6px; margin: -3px 0 0 -3px;
+  border-radius: 50%; background: #ffffffcc; box-shadow: 0 0 0 2px #00000080; pointer-events: none; }
+.stage[data-view=first] .crosshair { display: block; }
+.stage[data-view=first] #scene, .stage[data-view=third] #scene { cursor: grab; }

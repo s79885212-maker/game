@@ -23,6 +23,7 @@ export interface RawTables {
   reactions: any;
   backfires: any;
   rules: any;
+  tags?: any;
 }
 
 export const DATA_FILES = {
@@ -30,6 +31,7 @@ export const DATA_FILES = {
   reactions: 'reactions.json',
   backfires: 'backfires.json',
   rules: 'rules.json',
+  tags: 'tags.json',
 } as const;
 
 export function createRuneBook(raw: RawTables): RuneBook {
@@ -59,6 +61,7 @@ export function createRuneBook(raw: RawTables): RuneBook {
     backfires: new Map((raw.backfires.backfires as Backfire[]).map((b) => [b.id, b])),
     conflicts: raw.backfires.conflicts as ConflictRule[],
     rules: raw.rules as Rules,
+    tagNames: raw.tags?.names ?? {},
   };
 
   validate(book);
@@ -82,6 +85,13 @@ function validate(book: RuneBook): void {
   }
   for (const a of book.amplifiers) {
     if (a.backfire && !book.backfires.has(a.backfire)) problems.push(`усилитель ${a.id}: нет побочного эффекта ${a.backfire}`);
+    for (const k of ['powerMul', 'castTimeMul', 'costMul'] as const) {
+      if (a[k] !== undefined && !(a[k]! > 0)) problems.push(`усилитель ${a.id}: ${k} должен быть > 0`);
+    }
+  }
+  const { amplifierLevelMin: lo, amplifierLevelMax: hi } = book.rules;
+  if (!(Number.isInteger(lo) && Number.isInteger(hi) && lo <= -1 && hi >= 1)) {
+    problems.push('rules: шкала усилителей должна включать −1 и +1 (amplifierLevelMin ≤ −1, amplifierLevelMax ≥ 1)');
   }
   // Условие может требовать метку руны или метку, которую добавляет реакция (например, burning).
   const reachableTags = new Set([...knownTags, ...book.reactions.flatMap((r) => r.adds)]);

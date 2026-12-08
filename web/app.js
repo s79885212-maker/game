@@ -2,15 +2,21 @@
 // Вся логика магии — из ядра (src/magic), здесь только интерфейс.
 
 import {
+  amplifierEffect,
   cast,
+  describeAmplifier,
+  describeCondition,
   fetchRuneBook,
   findReactions,
   formatChain,
+  formatToken,
   parseChain,
   REPEATABLE,
   REQUIRED,
   resolveCondition,
   SLOT_ORDER,
+  tagName,
+  tokenize,
 } from './core/browser.js';
 import { createScene } from './scene.js';
 
@@ -23,18 +29,19 @@ const CAT_KEYS = {
   energy: 'energies', object: 'objects', form: 'forms', amplifier: 'amplifiers',
   action: 'actions', condition: 'conditions', target: 'targets',
 };
-const TAG_RU = { wet: 'мокрое', burning: 'горит', conductive: 'металл', organic: 'органика', living: 'живое' };
+const ISSUE_ICON = { error: '⛔', backfire: '⚠', empty: '∅', weak: '↓', tip: 'ℹ' };
+const ISSUE_TITLE = { error: 'Не собирается', backfire: 'Побочный эффект', empty: 'Ничего не сделает', weak: 'Слабее, чем могло бы', tip: 'Подсказка' };
+const signed = (n) => (n > 0 ? `+${n}` : `−${Math.abs(n)}`);
 
 /** Человеческое описание руны для подсказки. */
 function describe(r) {
-  if (r.category === 'amplifier') return r.hint ?? '';
-  if (r.category === 'condition') {
-    const effect = `×${r.metMul}, иначе ×${r.missMul}`;
-    if (r.kind === 'tag') return `Если цель: ${r.requires.map((t) => TAG_RU[t] ?? t).join(' или ')} — ${effect}`;
-    if (r.kind === 'hp') return `Если здоровье цели ниже ${Math.round(r.hpBelow * 100)}% — ${effect}`;
-    if (r.kind === 'delay') return `Срабатывает через ${r.delay} с, сила ×${r.metMul}`;
+  if (r.category === 'amplifier') {
+    const up = describeAmplifier(amplifierEffect(r, 1, book));
+    const down = describeAmplifier(amplifierEffect(r, -1, book));
+    return `+1: ${up}\n−1 (${r.weakName ?? 'ослабление'}): ${down}\nУровень: от ${signed(book.rules.amplifierLevelMin)} до ${signed(book.rules.amplifierLevelMax)}`;
   }
-  return r.tags?.length ? `метки: ${r.tags.join(', ')}` : '';
+  if (r.category === 'condition') return `Условие ${describeCondition(r, book)}`;
+  return r.tags?.length ? `метки: ${r.tags.map((t) => tagName(t, book)).join(', ')}` : '';
 }
 
 // Готовые заклинания — «рецепты наставников»: весёлые с первой минуты и показывают, как устроены цепочки.
@@ -51,6 +58,10 @@ const RECIPES = [
   ['Отложенный обвал', 'VOID-STONE-TRAP-SHATTER-DELAY-ENEMY'],
   ['Быстрая искра', 'STORM-BOLT-QUICKEN-SHOCK-ENEMY'],
   ['Перегрузка', 'FIRE-OVERCHARGE-BURN-ENEMY'],
+  ['Максимум силы (шкала +3)', 'FIRE-WOOD-ORB-AMPLIFY:3-BURN-ENEMY'],
+  ['Дёшево, но слабо (шкала −2)', 'FIRE-WOOD-BOLT-AMPLIFY:-2-BURN-ENEMY'],
+  ['Сфокусированное кольцо (сужение)', 'STORM-WATER-RING-WIDEN:-1-SHOCK-ENEMY'],
+  ['Безопасная недогрузка', 'FIRE-OVERCHARGE:-1-BURN-ENEMY'],
   ['Не делайте так', 'FROST-BURN-ENEMY'],
   ['…или хотя бы стабилизируйте', 'FROST-STABILIZE-BURN-ENEMY'],
 ];
@@ -84,11 +95,16 @@ function setText(value, { fromInput = false } = {}) {
   if (!fromInput) $('chainInput').value = value;
   render();
 }
-const tokens = () => text.toUpperCase().split(/[\s\-,>+]+/).filter(Boolean);
+const tokens = () => tokenize(text);
+const formatTokens = (ts) => ts.map((t) => formatToken(t.id, t.level)).join('-');
 function appendRune(id) {
-  setText(formatTokens([...tokens(), id]));
+  setText(formatTokens([...tokens(), { id }]));
 }
-const formatTokens = (ts) => ts.join('-');
+function setLevel(index, level) {
+  const ts = tokens();
+  ts[index] = { ...ts[index], level };
+  setText(formatTokens(ts));
+}
 
 // ---------- отрисовка ----------
 function renderRunes() {
@@ -121,22 +137,37 @@ function render() {
   const parsed = parseChain(text, book);
   const result = cast(parsed, book);
 
-  // Фишки цепочки.
+  // Фишки цепочки. Руны-виновники проблем подсвечены: красным — ошибка или побочка, жёлтым — слабое место.
   const chips = $('chips');
   chips.innerHTML = '';
   const ts = tokens();
   if (!ts.length) chips.innerHTML = '<span class="empty">Нажимайте руны ниже или вставьте код</span>';
   const badIdx = new Set(parsed.diagnostics.filter((d) => d.index !== undefined).map((d) => d.index));
+  const blame = new Map();
+  for (const is of result.issues) {
+    for (const id of is.runes) {
+      const sev = is.level === 'weak' || is.level === 'tip' ? (is.level === 'weak' ? 'warn' : '') : 'bad';
+      if (sev && blame.get(id) !== 'bad') blame.set(id, sev);
+    }
+  }
   ts.forEach((tok, i) => {
-    const rune = book.byId.get(tok);
+    const rune = book.byId.get(tok.id);
     const chip = document.createElement('span');
-    chip.className = 'chip' + (!rune || badIdx.has(i) ? ' bad' : '');
+    const sev = !rune || badIdx.has(i) ? 'bad' : blame.get(tok.id) ?? '';
+    chip.className = `chip ${sev}`;
     if (rune) chip.dataset.cat = rune.category;
+    let label = rune ? rune.name : tok.raw;
+    if (rune?.category === 'amplifier') {
+      const level = tok.level ?? 1;
+      label = `${level < 0 && rune.weakName ? rune.weakName : rune.name} <b class="lvl ${level < 0 ? 'neg' : 'pos'}">${signed(level)}</b>`;
+    }
     chip.title = 'Убрать';
-    chip.innerHTML = `${rune ? rune.name : tok}<span class="x">×</span>`;
+    chip.innerHTML = `${label}<span class="x">×</span>`;
     chip.onclick = () => setText(formatTokens(ts.filter((_, j) => j !== i)));
     chips.appendChild(chip);
   });
+
+  renderScales(ts);
 
   // Подсказка: какой слот следующий.
   const lastRank = parsed.runes.reduce((m, r) => Math.max(m, SLOT_ORDER.indexOf(r.category)), -1);
@@ -160,6 +191,56 @@ function render() {
   renderPreview(parsed, result);
 }
 
+/** Шкала для каждого усилителя в цепочке: плюс — усиление, минус — ослабление и экономия энергии. */
+function renderScales(ts) {
+  const box = $('scales');
+  const { amplifierLevelMin: lo, amplifierLevelMax: hi } = book.rules;
+  const rows = ts
+    .map((tok, index) => ({ tok, index, rune: book.byId.get(tok.id) }))
+    .filter((x) => x.rune?.category === 'amplifier');
+  box.hidden = rows.length === 0;
+  box.innerHTML = rows.length ? '<h2>Шкала усилителей</h2>' : '';
+  for (const { tok, index, rune } of rows) {
+    const level = Math.min(hi, Math.max(lo, tok.level ?? 1)) || 1;
+    const fx = amplifierEffect(rune, level, book);
+    const row = document.createElement('div');
+    row.className = `scale ${level < 0 ? 'neg' : 'pos'}`;
+    row.innerHTML = `
+      <div class="scale-head"><span class="scale-name"></span><b class="lvl ${level < 0 ? 'neg' : 'pos'}">${signed(level)}</b></div>
+      <input type="range" min="${lo}" max="${hi}" step="1" value="${level}" aria-label="Уровень ${esc(rune.name)}">
+      <div class="scale-ends"><span>ослабить · дешевле</span><span>усилить · дороже</span></div>
+      <div class="scale-fx"></div>`;
+    row.querySelector('.scale-name').textContent = fx.name;
+    row.querySelector('.scale-fx').textContent = describeAmplifier(fx);
+    const input = row.querySelector('input');
+    input.style.setProperty('--zero', `${((0 - lo) / (hi - lo)) * 100}%`);
+    input.oninput = () => {
+      let v = Number(input.value);
+      // Нуля на шкале нет: проскакиваем его в сторону движения.
+      if (v === 0) v = level > 0 ? -1 : 1;
+      setLevel(index, v);
+    };
+    box.appendChild(row);
+  }
+}
+
+function renderIssues(r) {
+  const real = r.issues.filter((i) => i.level !== 'tip');
+  if (!r.issues.length) return r.clean ? '<div class="note ok">Заклинание стабильно — ничего не мешает</div>' : '';
+  let html = `<div class="issues"><h2>${real.length ? `Что мешает заклинанию · ${real.length}` : 'Подсказки'}</h2>`;
+  for (const is of r.issues) {
+    const bf = is.backfire ? book.backfires.get(is.backfire) : null;
+    html += `<div class="issue ${is.level}">
+      <div class="issue-head"><span class="ic">${ISSUE_ICON[is.level]}</span><span class="kind">${ISSUE_TITLE[is.level]}${bf ? `: ${esc(bf.name)}` : ''}</span></div>
+      <div class="issue-text">${esc(is.text)}</div>
+      ${is.fix ? `<div class="issue-fix"><b>Как исправить:</b> ${esc(is.fix)}</div>` : ''}
+      ${bf && is.level !== 'error' ? `<div class="issue-bf">${esc(bf.text)}</div>` : ''}
+    </div>`;
+  }
+  if (r.clean && !real.length) html += '<div class="note ok">Заклинание стабильно</div>';
+  return html + '</div>';
+}
+
 function renderPreview(parsed, r) {
   const el = $('preview');
   if (!tokens().length) {
@@ -178,18 +259,15 @@ function renderPreview(parsed, r) {
       <dt>Сила</dt><dd>${r.powerPerTarget} × ${r.targets} ${plural(r.targets, 'цель', 'цели', 'целей')}${r.condition ? ` × ${Math.max(r.condition.metMul, r.condition.missMul)}` : ''} = <b>${r.totalPower}</b></dd>
       <dt>Эффективность</dt><dd>${r.efficiency}${r.condition ? ' <span class="muted">(если условие выполнено)</span>' : ''}</dd>
       <dt>Время каста</dt><dd>${r.castTime} с</dd>
-      ${r.condition ? `<dt>Условие</dt><dd>${esc(describe(r.condition))}</dd>` : ''}
+
     </dl>`;
     const chips = [
       ...r.reactions.map((x) => `<span class="tag reaction">${x.name}</span>`),
-      ...r.tags.map((t) => `<span class="tag">${t}</span>`),
+      ...r.tags.map((t) => `<span class="tag" title="${t}">${esc(tagName(t, book))}</span>`),
     ];
     if (chips.length) html += `<div class="tags">${chips.join('')}</div>`;
   }
-  for (const d of parsed.diagnostics) html += `<div class="note err">${esc(d.message)}</div>`;
-  for (const b of r.backfires) html += `<div class="note warn"><b>⚠ ${esc(b.name)}</b>${esc(b.text)}</div>`;
-  if (r.empty && !r.backfires.length && parsed.ok) html += `<div class="note err">Заклинание ничего не делает</div>`;
-  if (r.clean) html += `<div class="note ok">Заклинание стабильно</div>`;
+  html += renderIssues(r);
   el.innerHTML = html;
 }
 
@@ -237,8 +315,12 @@ async function doCast() {
   const target = parsed.runes.find((r) => r.category === 'target');
   const kinds = parsed.runes.filter((r) => r.category === 'action').map((r) => r.kind);
 
-  for (const b of result.backfires) toast(`⚠ ${b.name}`, b.text);
-  if (parsed.ok) history.replaceState(null, '', `#${formatChain(parsed.runes)}`);
+  // Тост называет причину, а не только последствие.
+  for (const is of result.issues.filter((i) => i.level === 'error' || i.level === 'backfire').slice(0, 2)) {
+    const bf = is.backfire ? book.backfires.get(is.backfire) : null;
+    toast(`⚠ ${bf?.name ?? 'Ошибка'}`, is.text);
+  }
+  if (parsed.ok) history.replaceState(null, '', `#${formatChain(parsed.runes, parsed.levels)}`);
 
   try {
     const report = await scene.playCast(result, {
@@ -246,8 +328,11 @@ async function doCast() {
       kinds,
       runes: parsed.runes,
       findReactions: (a, b) => findReactions(a, b, book),
-      resolveCondition,
+      resolveCondition: (c, state) => resolveCondition(c, state, book),
     });
+    for (const c of report.conditions.filter((x) => !x.met)) {
+      toast(`✗ «${c.name}» не сработало`, `${c.target}: ${c.reason}. Сила ×${c.mul}.`);
+    }
     const world = [...new Set(report.worldReactions)];
     if (world.length) {
       const names = world.map((id) => book.reactions.find((r) => r.id === id)?.name ?? id);
@@ -356,6 +441,36 @@ async function main() {
   };
   $('resetSceneBtn').onclick = () => scene.reset();
 
+  // Вид: обзор, от 3-го лица, от 1-го лица.
+  const VIEWS = ['overview', 'third', 'first'];
+  const HELP = {
+    overview: 'Клик по манекену — цель · клик по земле — точка · мышь — вращать камеру · V — вид',
+    third: 'WASD — идти · тянуть мышью — осмотреться · клик по манекену — цель · V — вид',
+    first: 'WASD — идти · тянуть мышью — осмотреться · клик по манекену — цель · V — вид',
+  };
+  const setView = (mode) => {
+    scene.setView(mode);
+    document.querySelectorAll('.view-switch button').forEach((b) => b.classList.toggle('on', b.dataset.view === mode));
+    $('stage').dataset.view = mode;
+    $('helpText').textContent = HELP[mode];
+    try {
+      localStorage.setItem('openfw.sandbox.view', mode);
+    } catch {
+      /* без сохранения */
+    }
+  };
+  document.querySelectorAll('.view-switch button').forEach((b) => (b.onclick = () => {
+    setView(b.dataset.view);
+    b.blur(); // иначе пробел «нажмёт» кнопку вида вместо каста
+  }));
+  let savedView = 'overview';
+  try {
+    savedView = localStorage.getItem('openfw.sandbox.view') ?? 'overview';
+  } catch {
+    /* приватный режим */
+  }
+  setView(VIEWS.includes(savedView) ? savedView : 'overview');
+
   document.addEventListener('keydown', (e) => {
     if (e.target instanceof HTMLInputElement) return;
     if (e.key === ' ' || e.key === 'Enter') {
@@ -365,6 +480,9 @@ async function main() {
       setText(formatTokens(tokens().slice(0, -1)));
     } else if (e.key === 'Escape') {
       setText('');
+    } else if (e.code === 'KeyV') {
+      const order = ['overview', 'third', 'first'];
+      setView(order[(order.indexOf($('stage').dataset.view) + 1) % order.length]);
     }
   });
 

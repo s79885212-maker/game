@@ -26,6 +26,11 @@ const PLAYER_HOME = new THREE.Vector3(0, 0, 7);
 const ALLY_HOME = new THREE.Vector3(-2.6, 0, 8);
 const CAMERA_OFFSET = new THREE.Vector3(0, 13, 17);
 const ARM_LEN = 0.75;
+const WEAK_COLOR = '#b8a6ff';
+// Камера от 3-го и 1-го лица.
+const WALK_SPEED = 5;
+const WORLD_EDGE = 35;
+const EYE_HEIGHT = 1.75;
 const STATE_SECONDS = 6;
 // Подписи временных состояний (метки, которые добавляют реакции).
 const STATE_NAMES = {
@@ -578,16 +583,18 @@ export function createScene(container, labelsEl, { onSelect }) {
       mats.push(m);
       g.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts), m));
     }
-    // Каждый усилитель — дополнительное внешнее кольцо.
-    amplifiers.forEach((_, i) => add(new THREE.RingGeometry(1.62 + i * 0.28, 1.68 + i * 0.28, 64), new THREE.Color(CAT_COLOR.amplifier), 0.8));
+    // Усилители — внешние кольца: по одному на каждую ступень шкалы.
+    // Бирюзовые — усиление, фиолетовые — ослабление.
+    let ring = 0;
+    for (const { level } of amplifiers) {
+      const col = new THREE.Color(level > 0 ? CAT_COLOR.amplifier : WEAK_COLOR);
+      for (let j = 0; j < Math.abs(level); j++, ring++) {
+        add(new THREE.RingGeometry(1.62 + ring * 0.2, 1.67 + ring * 0.2, 64), col, level > 0 ? 0.8 : 0.5);
+      }
+    }
     g.rotation.x = -Math.PI / 2;
     g.userData.mats = mats;
     return g;
-  }
-
-  function faceTowards(e, pos) {
-    const d = pos.clone().sub(e.group.position);
-    if (d.lengthSq() > 0.01) e.group.rotation.y = Math.atan2(-d.x, -d.z);
   }
 
   /**
@@ -598,7 +605,8 @@ export function createScene(container, labelsEl, { onSelect }) {
     const fail = !result.visual;
     const color = new THREE.Color(fail ? '#ff6b6b' : result.visual.color);
     const dur = Math.min(3, Math.max(0.3, result.castTime));
-    faceTowards(player, aimAt);
+    castingNow = true;
+    turnTo(aimAt);
 
     const circle = magicCircle(color, fail ? [] : result.visual.amplifiers);
     circle.position.copy(player.group.position).setY(0.04);
@@ -663,6 +671,7 @@ export function createScene(container, labelsEl, { onSelect }) {
       sp.material.dispose();
     });
 
+    castingNow = false;
     // Круг и руки гаснут уже после срыва — не ждём.
     tween(0.5, (k) => {
       for (const m of circle.userData.mats) m.opacity = m.userData.max * (1 - k);
@@ -754,7 +763,7 @@ export function createScene(container, labelsEl, { onSelect }) {
           cond.met ? '#6fe07a' : '#8b93a7',
           true,
         );
-        report.conditions.push({ id: result.condition.id, met: cond.met });
+        report.conditions.push({ id: result.condition.id, name: result.condition.name, met: cond.met, mul: cond.mul, reason: cond.reason, target: e.name });
       }
 
       particles(chest(e.group.position), color, { n: 30, speed: 3.5 });
@@ -821,7 +830,111 @@ export function createScene(container, labelsEl, { onSelect }) {
       setHp(e, e.maxHp);
     }
     scene.children.filter((o) => o.userData.mushroom).forEach((o) => scene.remove(o));
+    yaw = 0;
+    pitch = DEFAULT_PITCH;
   }
+
+  // ---------- камера: обзор, 3-е и 1-е лицо ----------
+  // Обзор — свободная орбита над полигоном. 3-е лицо — камера за плечом мага,
+  // 1-е — из его глаз (тело и голова скрыты, руки видны во время каста).
+  // В обоих режимах: WASD — ходьба, перетаскивание мышью — поворот взгляда.
+  const DEFAULT_PITCH = -0.12;
+  let view = 'overview';
+  let yaw = 0;
+  let pitch = DEFAULT_PITCH;
+  let followDist = 4.5;
+  let castingNow = false;
+  let lastFrame = now();
+  const keys = new Set();
+  const [playerBody, playerHead] = player.group.children;
+
+  function placeOverviewCamera() {
+    // На узком экране отодвигаем камеру, чтобы все манекены были в кадре.
+    const k = Math.min(2, Math.max(0.85, 1.35 / camera.aspect));
+    camera.position.copy(controls.target).add(CAMERA_OFFSET.clone().multiplyScalar(k));
+    camera.lookAt(controls.target);
+  }
+
+  function setView(mode) {
+    view = ['overview', 'third', 'first'].includes(mode) ? mode : 'overview';
+    controls.enabled = view === 'overview';
+    playerBody.visible = playerHead.visible = view !== 'first';
+    if (view === 'overview') placeOverviewCamera();
+    else {
+      yaw = player.group.rotation.y;
+      updateFollowCamera(1, true);
+    }
+  }
+
+  /** Плавно повернуть мага (и камеру за ним) к точке. */
+  function turnTo(pos) {
+    const d = pos.clone().sub(player.group.position);
+    if (d.lengthSq() < 0.01) return;
+    const from = yaw;
+    let to = Math.atan2(-d.x, -d.z);
+    // Кратчайший поворот, без оборота через спину.
+    to = from + Math.atan2(Math.sin(to - from), Math.cos(to - from));
+    tween(0.2, (k) => (yaw = from + (to - from) * ease(k)));
+  }
+
+  const lookDir = () =>
+    new THREE.Vector3(-Math.sin(yaw) * Math.cos(pitch), Math.sin(pitch), -Math.cos(yaw) * Math.cos(pitch));
+
+  function updateFollowCamera(dt, snap = false) {
+    // Ходьба относительно взгляда. Во время каста маг стоит.
+    if (!castingNow) {
+      const fwd = (keys.has('KeyW') || keys.has('ArrowUp') ? 1 : 0) - (keys.has('KeyS') || keys.has('ArrowDown') ? 1 : 0);
+      const side = (keys.has('KeyD') || keys.has('ArrowRight') ? 1 : 0) - (keys.has('KeyA') || keys.has('ArrowLeft') ? 1 : 0);
+      if (fwd || side) {
+        const move = new THREE.Vector3(-Math.sin(yaw) * fwd + Math.cos(yaw) * side, 0, -Math.cos(yaw) * fwd - Math.sin(yaw) * side);
+        const p = player.group.position.addScaledVector(move.normalize(), WALK_SPEED * dt);
+        p.x = THREE.MathUtils.clamp(p.x, -WORLD_EDGE, WORLD_EDGE);
+        p.z = THREE.MathUtils.clamp(p.z, -WORLD_EDGE, WORLD_EDGE);
+      }
+    }
+    const dir = lookDir();
+    const pos = player.group.position;
+    let want;
+    if (view === 'first') {
+      want = pos.clone().add(new THREE.Vector3(0, EYE_HEIGHT, 0)).addScaledVector(dir, 0.15);
+      camera.position.copy(want); // от 1-го лица без сглаживания — иначе укачивает
+    } else {
+      const right = new THREE.Vector3(Math.cos(yaw), 0, -Math.sin(yaw));
+      want = pos.clone().add(new THREE.Vector3(0, 2.3, 0)).addScaledVector(right, 0.8).addScaledVector(dir, -followDist);
+      want.y = Math.max(0.4, want.y);
+      camera.position.lerp(want, snap ? 1 : 1 - Math.exp(-dt * 10));
+    }
+    camera.lookAt(camera.position.clone().add(dir));
+  }
+
+  // Перетаскивание мышью — поворот взгляда (короткий клик по-прежнему выбирает цель).
+  let dragFrom = null;
+  renderer.domElement.addEventListener('pointerdown', (ev) => {
+    if (view === 'overview') return;
+    dragFrom = [ev.clientX, ev.clientY];
+    renderer.domElement.setPointerCapture(ev.pointerId);
+  });
+  renderer.domElement.addEventListener('pointermove', (ev) => {
+    if (!dragFrom || view === 'overview') return;
+    yaw -= (ev.clientX - dragFrom[0]) * 0.005;
+    pitch = THREE.MathUtils.clamp(pitch - (ev.clientY - dragFrom[1]) * 0.004, -1.2, 1.1);
+    dragFrom = [ev.clientX, ev.clientY];
+  });
+  renderer.domElement.addEventListener('pointerup', () => (dragFrom = null));
+  renderer.domElement.addEventListener('wheel', (ev) => {
+    if (view !== 'third') return;
+    ev.preventDefault();
+    followDist = THREE.MathUtils.clamp(followDist + ev.deltaY * 0.005, 2.5, 9);
+  }, { passive: false });
+
+  const MOVE_KEYS = ['KeyW', 'KeyA', 'KeyS', 'KeyD', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'];
+  addEventListener('keydown', (ev) => {
+    if (view === 'overview' || ev.target instanceof HTMLInputElement || !MOVE_KEYS.includes(ev.code)) return;
+    ev.preventDefault();
+    keys.add(ev.code);
+  });
+  addEventListener('keyup', (ev) => keys.delete(ev.code));
+  addEventListener('blur', () => keys.clear());
 
   // ---------- цикл ----------
   const v = new THREE.Vector3();
@@ -836,9 +949,7 @@ export function createScene(container, labelsEl, { onSelect }) {
     renderer.setSize(r.width, r.height, false);
     camera.aspect = r.width / Math.max(1, r.height);
     camera.updateProjectionMatrix();
-    // На узком экране отодвигаем камеру, чтобы все манекены были в кадре.
-    const k = Math.min(2, Math.max(0.85, 1.35 / camera.aspect));
-    camera.position.copy(controls.target).add(CAMERA_OFFSET.clone().multiplyScalar(k));
+    if (view === 'overview') placeOverviewCamera();
   }
   new ResizeObserver(resize).observe(container);
   resize();
@@ -861,12 +972,17 @@ export function createScene(container, labelsEl, { onSelect }) {
     pointMarker.scale.setScalar(1 + Math.sin(t * 4) * 0.1);
     void target;
 
-    controls.update();
+    const dt = Math.min(0.05, t - lastFrame);
+    lastFrame = t;
+    player.group.rotation.y = yaw;
+    if (view === 'overview') controls.update();
+    else updateFollowCamera(dt);
     renderer.render(scene, camera);
 
     for (const e of entities) {
       const [x, y, vis] = project(e.group.position.clone().setY(2.5));
-      e.label.style.display = vis ? '' : 'none';
+      // От 1-го лица своя подпись не нужна — она висела бы над головой камеры.
+      e.label.style.display = vis && !(view === 'first' && e === player) ? '' : 'none';
       e.label.style.left = `${x}px`;
       e.label.style.top = `${y}px`;
       const isSel = e === selected && !point;
@@ -899,5 +1015,5 @@ export function createScene(container, labelsEl, { onSelect }) {
     }
   });
 
-  return { playCast, reset, select, get selected() { return selected; }, get point() { return point; }, dummies };
+  return { playCast, reset, select, setView, get view() { return view; }, get selected() { return selected; }, get point() { return point; }, dummies };
 }

@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { cast, findReactions, loadRuneBook, parseChain, resolveCondition, runeCost } from '../src/magic/index.ts';
+import { cast, findReactions, formatChain, loadRuneBook, parseChain, resolveCondition, runeCost } from '../src/magic/index.ts';
 
 const book = loadRuneBook();
 
@@ -65,7 +65,7 @@ test('стабилизация смягчает паровой хлопок', ()
 
 test('условие проверяется по цели в мире', () => {
   const r = cast('STORM-SHOCK-IF_WET-ENEMY', book);
-  assert.deepEqual(resolveCondition(r.condition, { tags: ['wet', 'liquid'] }), { met: true, mul: 1.6, delay: 0 });
+  assert.equal(resolveCondition(r.condition, { tags: ['wet', 'liquid'] }).mul, 1.6);
   assert.equal(resolveCondition(r.condition, { tags: ['dry'] }).mul, 0.5);
   assert.equal(r.totalPower, Math.round(r.powerPerTarget * 1.6 * 10) / 10);
 });
@@ -87,7 +87,7 @@ test('добивание и отсрочка', () => {
 });
 
 test('без условия — множитель 1', () => {
-  assert.deepEqual(resolveCondition(null, { tags: [] }), { met: true, mul: 1, delay: 0 });
+  assert.equal(resolveCondition(null, { tags: [] }).mul, 1);
 });
 
 test('разбор: цепочка превращается в номера рун', () => {
@@ -174,4 +174,94 @@ test('визуал собирается из блоков', () => {
   assert.equal(v.geometry, 'ring');
   assert.deepEqual(v.motion, ['zigzag']);
   assert.ok(v.reactionFx.includes('arc-field'));
+});
+
+// ---------- шкала усилителей ----------
+
+test('уровень усилителя пишется через двоеточие, без уровня = +1', () => {
+  const p = parseChain('FIRE-AMPLIFY:-2-WIDEN-BURN-ENEMY', book);
+  assert.equal(p.ok, true);
+  assert.deepEqual(p.levels, [undefined, -2, 1, undefined, undefined]);
+  assert.equal(formatChain(p.runes, p.levels), 'FIRE-AMPLIFY:-2-WIDEN-BURN-ENEMY');
+});
+
+test('уровень вне шкалы, ноль и уровень у не-усилителя — ошибки с подсказкой', () => {
+  for (const chain of ['FIRE-AMPLIFY:4-BURN-ENEMY', 'FIRE-AMPLIFY:0-BURN-ENEMY', 'FIRE:2-BURN-ENEMY']) {
+    const d = parseChain(chain, book).diagnostics.find((x) => x.code === 'bad_level');
+    assert.ok(d, chain);
+    assert.ok(d.fix);
+  }
+});
+
+test('усиление +2 сильнее и дороже +1', () => {
+  const one = cast('FIRE-AMPLIFY-BURN-ENEMY', book);
+  const two = cast('FIRE-AMPLIFY:2-BURN-ENEMY', book);
+  assert.ok(two.powerPerTarget > one.powerPerTarget);
+  assert.ok(two.cost > one.cost);
+});
+
+test('ослабление снижает затраты всего заклинания и силу', () => {
+  const base = cast('FIRE-BURN-ENEMY', book);
+  const weak = cast('FIRE-AMPLIFY:-2-BURN-ENEMY', book);
+  assert.ok(weak.cost < base.cost);
+  assert.ok(weak.powerPerTarget < base.powerPerTarget);
+  assert.equal(weak.amplifiers[0].name, 'Приглушение');
+});
+
+test('ослабление «Расширения» сужает: меньше целей, но сильнее', () => {
+  const base = cast('STORM-RING-SHOCK-ENEMY', book);
+  const narrow = cast('STORM-RING-WIDEN:-1-SHOCK-ENEMY', book);
+  assert.equal(narrow.targets, base.targets - 2);
+  assert.ok(narrow.powerPerTarget > base.powerPerTarget);
+});
+
+test('недогрузка не обжигает руку', () => {
+  assert.ok(cast('FIRE-OVERCHARGE-BURN-ENEMY', book).backfires.some((b) => b.id === 'overload'));
+  assert.equal(cast('FIRE-OVERCHARGE:-1-BURN-ENEMY', book).backfires.length, 0);
+});
+
+test('дестабилизация делает побочки больнее', () => {
+  const raw = cast('FROST-BURN-ENEMY', book);
+  const worse = cast('FROST-STABILIZE:-1-BURN-ENEMY', book);
+  assert.ok(worse.powerPerTarget < raw.powerPerTarget);
+});
+
+// ---------- что мешает заклинанию ----------
+
+test('конфликт стихий объясняет виновников и предлагает замену', () => {
+  const i = cast('FROST-BURN-ENEMY', book).issues[0];
+  assert.equal(i.level, 'backfire');
+  assert.deepEqual(i.runes, ['FROST', 'BURN']);
+  assert.match(i.text, /холод/);
+  assert.match(i.fix!, /Огонь/);
+});
+
+test('ошибки разбора превращаются в объяснения с исправлением', () => {
+  const r = cast('BOLT-FIRE-BURN', book);
+  assert.ok(r.issues.length >= 2);
+  assert.ok(r.issues.every((i) => i.level === 'error' && i.fix));
+  assert.deepEqual(r.issues.find((i) => i.runes.length)!.runes, ['FIRE', 'BOLT']);
+});
+
+test('истощение называет дорогие руны и сколько не хватает', () => {
+  const i = cast('VOID-CRYSTAL-AURA-SWAP-SWAP-SHATTER-AREA', book).issues.find((x) => x.backfire === 'exhaustion')!;
+  assert.match(i.text, /не хватает/);
+  assert.ok(i.runes.length > 0);
+});
+
+test('действие без сродства — подсказка, а не побочка', () => {
+  const r = cast('STORM-BURN-ENEMY', book);
+  assert.equal(r.clean, true);
+  assert.equal(r.issues[0].level, 'weak');
+});
+
+test('чистое заклинание без условия — без проблем', () => {
+  assert.deepEqual(cast('FIRE-WOOD-BOLT-BURN-ENEMY', book).issues, []);
+});
+
+test('условие объясняет, почему не сработало', () => {
+  const r = cast('STORM-SHOCK-IF_WET-ENEMY', book);
+  const out = resolveCondition(r.condition, { tags: ['flammable'] }, book);
+  assert.equal(out.met, false);
+  assert.match(out.reason, /нет: влага/);
 });
