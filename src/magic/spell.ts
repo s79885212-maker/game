@@ -378,6 +378,14 @@ export function cast(input: string | ParsedChain, book: RuneBook, options: CastO
       fix: 'Добавьте действие с силой: Поджог, Разряд, Толчок…',
     });
   }
+  if (target.aim === 'weapon' && !empty) {
+    const er = book.enchantRules;
+    issue({
+      level: 'tip',
+      runes: [target.id],
+      text: `Заклинание ляжет на оружие: ${er.charges} ударов (до ${er.duration} с), каждый удар +${round(powerPerTarget * er.powerShare)} и метки заклинания`,
+    });
+  }
   if (condition) {
     issue({
       level: 'tip',

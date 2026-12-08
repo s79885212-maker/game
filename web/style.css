@@ -303,3 +303,52 @@ h2 { margin: 0 0 8px; font-size: 12px; text-transform: uppercase; letter-spacing
   border-radius: 50%; background: #ffffffcc; box-shadow: 0 0 0 2px #00000080; pointer-events: none; }
 .stage[data-view=first] .crosshair { display: block; }
 .stage[data-view=first] #scene, .stage[data-view=third] #scene { cursor: grab; }
+
+/* ---------- оружие ---------- */
+.weapon-box { display: flex; flex-direction: column; gap: 6px; }
+.weapon-head { display: flex; justify-content: space-between; align-items: center; }
+.weapon-head h2 { margin: 0; }
+.weapon-list { display: flex; flex-wrap: wrap; gap: 4px; }
+.weapon {
+  display: flex; align-items: center; gap: 6px;
+  background: #13171f; color: var(--text); border: 1px solid var(--line); border-left: 3px solid var(--blade);
+  border-radius: 6px; padding: 5px 8px; font: inherit; font-size: 12px; cursor: pointer;
+}
+.weapon .key { color: var(--muted); font-size: 10px; }
+.weapon.on { background: #222836; border-color: var(--blade); box-shadow: 0 0 10px -4px var(--blade); }
+.weapon-info { font-size: 12px; color: var(--muted); }
+.enchant { font-size: 12px; color: var(--muted); padding: 6px 8px; border-radius: 6px; background: #13171f; }
+.enchant.on { color: var(--text); border-left: 3px solid var(--glow); box-shadow: inset 0 0 18px -10px var(--glow); }
+
+/* ---------- прицел: живой, а не статичный ---------- */
+.crosshair {
+  width: 22px; height: 22px; margin: -11px 0 0 -11px; background: none; box-shadow: none;
+  transition: transform .12s ease-out;
+}
+.crosshair::before, .crosshair::after { content: ''; position: absolute; inset: 0; border-radius: 50%; }
+.crosshair::before { inset: 9px; background: #fff; box-shadow: 0 0 0 1.5px #0009; }
+.crosshair::after { border: 1.5px solid #ffffffb0; box-shadow: 0 0 0 1px #0006; transition: inset .12s ease-out, border-color .15s; }
+.crosshair.moving::after { inset: -4px; }
+.crosshair.on-target::after { border-color: #ff6b6b; inset: 2px; }
+.crosshair.on-target::before { background: #ff6b6b; }
+.crosshair.pulse { animation: cross-pulse .3s ease-out; }
+@keyframes cross-pulse { 0% { transform: scale(1.7); } 100% { transform: scale(1); } }
+.stage[data-view=third] .crosshair { display: block; }
+
+/* ---------- полный экран (Shift) ---------- */
+.hud { display: none; }
+.stage.full .hud, .stage:fullscreen .hud {
+  display: flex; flex-direction: column; gap: 4px; align-items: center;
+  position: absolute; left: 50%; bottom: 18px; transform: translateX(-50%);
+  max-width: min(900px, 90%); pointer-events: none; text-align: center;
+}
+.hud-chain { font: 600 14px ui-monospace, Menlo, monospace; background: #0f1117cc; padding: 6px 12px; border-radius: 8px; }
+.hud-weapon { font-size: 13px; background: #0f1117aa; padding: 4px 10px; border-radius: 6px; }
+.hud-keys { font-size: 11px; color: var(--muted); }
+.stage.full .stage-help, .stage:fullscreen .stage-help { display: none; }
+.stage.full .crosshair, .stage:fullscreen .crosshair { display: block; }
+.stage:fullscreen { background: #0f1117; }
+/* Полный экран без Fullscreen API (встроенное окно): сцена поверх всего, курсор скрыт. */
+body.full .stage { position: fixed; inset: 0; z-index: 50; }
+body.full .panel { visibility: hidden; }
+.stage.full #scene, .stage.full #scene canvas { cursor: none; }

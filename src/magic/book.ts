@@ -24,6 +24,7 @@ export interface RawTables {
   backfires: any;
   rules: any;
   tags?: any;
+  weapons?: any;
 }
 
 export const DATA_FILES = {
@@ -32,6 +33,7 @@ export const DATA_FILES = {
   backfires: 'backfires.json',
   rules: 'rules.json',
   tags: 'tags.json',
+  weapons: 'weapons.json',
 } as const;
 
 export function createRuneBook(raw: RawTables): RuneBook {
@@ -62,7 +64,11 @@ export function createRuneBook(raw: RawTables): RuneBook {
     conflicts: raw.backfires.conflicts as ConflictRule[],
     rules: raw.rules as Rules,
     tagNames: raw.tags?.names ?? {},
+    weapons: raw.weapons?.weapons ?? [],
+    enchantRules: raw.weapons?.enchant ?? { charges: 0, duration: 0, powerShare: 0 },
   };
+  // Цели, добавленные позже, — в конец общего списка (коды старых рун не сдвигаются), но в тот же слот.
+  book.targets.push(...add<TargetRune>(raw.runes.moreTargets ?? [], 'target'));
 
   validate(book);
   return book;
@@ -105,6 +111,23 @@ function validate(book: RuneBook): void {
     }
     if (c.kind === 'hp' && !(c.hpBelow! > 0 && c.hpBelow! <= 1)) problems.push(`условие ${c.id}: hpBelow должно быть в (0, 1]`);
     if (c.kind === 'delay' && !(c.delay! > 0)) problems.push(`условие ${c.id}: delay должно быть > 0`);
+  }
+  const aims = new Set(['auto', 'forward', 'weapon']);
+  for (const t of book.targets) {
+    if (t.aim !== undefined && !aims.has(t.aim)) problems.push(`цель ${t.id}: неизвестный aim «${t.aim}»`);
+  }
+  const weaponIds = new Set<string>();
+  for (const w of book.weapons) {
+    if (weaponIds.has(w.id)) problems.push(`оружие ${w.id} объявлено дважды`);
+    weaponIds.add(w.id);
+    for (const k of ['damage', 'swingTime', 'reach', 'arc', 'length'] as const) {
+      if (!(w[k] > 0)) problems.push(`оружие ${w.id}: ${k} должно быть > 0`);
+    }
+    for (const t of w.tags) if (!book.tagNames[t] && !knownTags.has(t)) problems.push(`оружие ${w.id}: неизвестная метка «${t}»`);
+  }
+  const er = book.enchantRules;
+  if (book.weapons.length && !(er.charges >= 1 && er.duration > 0 && er.powerShare >= 0)) {
+    problems.push('weapons.enchant: нужны charges ≥ 1, duration > 0, powerShare ≥ 0');
   }
   for (const id of ['rune_scatter', 'dissonance', 'enemy_buffed', 'self_harm', 'exhaustion', 'empty_echo']) {
     if (!book.backfires.has(id)) problems.push(`нет обязательного побочного эффекта ${id}`);

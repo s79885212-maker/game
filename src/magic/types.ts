@@ -46,11 +46,19 @@ export interface ActionRune extends RuneBase {
 
 export type TargetSide = 'self' | 'ally' | 'enemy' | 'any';
 
+/**
+ * Как заклинание находит цель: auto — автонаводка на выбранного врага (дороже);
+ * forward — летит туда, куда смотрит маг; weapon — ложится на оружие и срабатывает при ударах.
+ * Без aim — по side (на себя, на союзника, в точку).
+ */
+export type TargetAim = 'auto' | 'forward' | 'weapon';
+
 export interface TargetRune extends RuneBase {
   category: 'target';
   side: TargetSide;
   costMul: number;
   targetsMul: number;
+  aim?: TargetAim;
 }
 
 /**
@@ -160,6 +168,69 @@ export interface RuneBook {
   rules: Rules;
   /** Человеческие названия меток (data/tags.json). */
   tagNames: Record<string, string>;
+  /** Оружие и правила зачарования (data/weapons.json). */
+  weapons: Weapon[];
+  enchantRules: EnchantRules;
+}
+
+/** Оружие: свой урон, скорость и собственный эффект клинка (метки). */
+export interface Weapon {
+  id: string;
+  name: string;
+  damage: number;
+  /** Длительность удара, с. */
+  swingTime: number;
+  /** Дальность удара, м. */
+  reach: number;
+  /** Ширина удара, градусы. */
+  arc: number;
+  /** Собственный эффект клинка: метки участвуют в реакциях с целью. */
+  tags: string[];
+  color: string;
+  /** Цвет излучения клинка; null — не светится. */
+  glow: string | null;
+  /** Длина клинка (для модели), м. */
+  length: number;
+}
+
+export interface EnchantRules {
+  /** Сколько ударов держится зачарование. */
+  charges: number;
+  /** Сколько секунд держится зачарование. */
+  duration: number;
+  /** Какая доля силы заклинания добавляется к каждому удару. */
+  powerShare: number;
+}
+
+/** Заклинание, наложенное на оружие (цель «На оружие»). */
+export interface Enchant {
+  /** Название заклинания для подписи — его цепочка. */
+  chain: string;
+  /** Метки заклинания: переходят в каждый удар. */
+  tags: string[];
+  /** Прибавка к урону каждого удара. */
+  powerPerHit: number;
+  charges: number;
+  duration: number;
+  /** Цвет излучения — от энергии заклинания. */
+  color: string;
+  /** Реакции между клинком и заклинанием при наложении (заряд клинка + жар → расплав). */
+  reactions: Reaction[];
+  /** Конфликт клинка и заклинания (пламенный клинок + мороз): побочка, сила зачарования ослаблена. */
+  conflict: Backfire | null;
+}
+
+/** Итог одного удара по цели. */
+export interface StrikeResult {
+  damage: number;
+  /** Все метки удара: клинок + зачарование. */
+  tags: string[];
+  /** Реакции удара с целью (метки поверхности и состояния). */
+  reactions: Reaction[];
+  /** Метки-состояния, которые удар оставляет на цели. */
+  adds: string[];
+  /** Из чего сложился урон — для подсказки игроку. */
+  parts: string[];
 }
 
 export type DiagnosticCode =

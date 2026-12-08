@@ -49,7 +49,7 @@
   "targets": [
     { "id": "SELF",  "name": "На себя",  "cost": 0, "side": "self",  "costMul": 1.0, "targetsMul": 1 },
     { "id": "ALLY",  "name": "Союзник",  "cost": 1, "side": "ally",  "costMul": 1.0, "targetsMul": 1 },
-    { "id": "ENEMY", "name": "Враг",     "cost": 1, "side": "enemy", "costMul": 1.0, "targetsMul": 1 },
+    { "id": "ENEMY", "name": "Враг",     "cost": 3, "side": "enemy", "costMul": 1.2, "targetsMul": 1, "aim": "auto" },
     { "id": "AREA",  "name": "Область",  "cost": 3, "side": "any",   "costMul": 1.3, "targetsMul": 2 },
     { "id": "POINT", "name": "Точка",    "cost": 1, "side": "any",   "costMul": 1.0, "targetsMul": 1 }
   ],
@@ -70,5 +70,10 @@
     { "id": "IF_ALIVE",   "name": "Если живое",  "cost": 2, "kind": "tag",   "requires": ["organic", "living"],  "metMul": 1.4, "missMul": 0.6 },
     { "id": "FINISHER",   "name": "Добивание",   "cost": 4, "kind": "hp",    "hpBelow": 0.4,                     "metMul": 2.0, "missMul": 0.7 },
     { "id": "DELAY",      "name": "Отсрочка",    "cost": 2, "kind": "delay", "delay": 1.5,                       "metMul": 1.3, "missMul": 1.3 }
+  ],
+  "_moreTargets": "Цели, добавленные позже (в конце, чтобы коды старых рун не сдвигались). aim: auto — автонаводка на выбранного врага (дороже), forward — летит туда, куда смотрит маг (без наводки, дешевле), weapon — заклинание ложится на оружие и срабатывает при ударах (data/weapons.json).",
+  "moreTargets": [
+    { "id": "FORWARD", "name": "Вперёд",     "cost": 0, "side": "enemy", "costMul": 0.9, "targetsMul": 1, "aim": "forward" },
+    { "id": "WEAPON",  "name": "На оружие",  "cost": 2, "side": "enemy", "costMul": 1.0, "targetsMul": 1, "aim": "weapon" }
   ]
 }

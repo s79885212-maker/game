@@ -6,6 +6,8 @@ import {
   cast,
   describeAmplifier,
   describeCondition,
+  describeWeapon,
+  enchantFromCast,
   fetchRuneBook,
   findReactions,
   formatChain,
@@ -15,6 +17,7 @@ import {
   REQUIRED,
   resolveCondition,
   SLOT_ORDER,
+  strike,
   tagName,
   tokenize,
 } from './core/browser.js';
@@ -47,6 +50,9 @@ function describe(r) {
 // Готовые заклинания — «рецепты наставников»: весёлые с первой минуты и показывают, как устроены цепочки.
 const RECIPES = [
   ['Фаербол', 'FIRE-WOOD-BOLT-BURN-ENEMY'],
+  ['Фаербол без наводки — дешевле, целься сам', 'FIRE-WOOD-BOLT-BURN-FORWARD'],
+  ['Огненный клинок (на оружие)', 'FIRE-WOOD-BURN-WEAPON'],
+  ['Грозовой клинок (на оружие)', 'STORM-METAL-SHOCK-WEAPON'],
   ['Цепная молния', 'STORM-METAL-BEAM-SHOCK-ENEMY'],
   ['Ледяная ловушка', 'FROST-WATER-TRAP-FREEZE-ENEMY'],
   ['Песчаный вихрь', 'STORM-SAND-RING-PUSH-AREA'],
@@ -71,6 +77,11 @@ let book;
 let scene;
 let text = '';
 let casting = false;
+/** Оружие в руке и зачарование на нём (из ядра: enchantFromCast). */
+let weapon = null;
+let enchant = null;
+let charges = 0;
+let setViewMode = () => {};
 
 // ---------- журнал метрик (localStorage) ----------
 function loadLog() {
@@ -189,6 +200,10 @@ function render() {
   });
 
   renderPreview(parsed, result);
+  // Цепочка в HUD полного экрана: панель там скрыта.
+  $('hudChain').textContent = parsed.runes.length
+    ? `✦ ${formatChain(parsed.runes, parsed.levels)} · энергия ${result.cost} · сила ${result.totalPower}${result.issues[0] && result.issues[0].level !== 'tip' ? ` · ⚠ ${result.issues[0].text}` : ''}`
+    : 'Соберите цепочку в панели';
 }
 
 /** Шкала для каждого усилителя в цепочке: плюс — усиление, минус — ослабление и экономия энергии. */
@@ -325,11 +340,25 @@ async function doCast() {
   try {
     const report = await scene.playCast(result, {
       targetSide: target?.side ?? 'enemy',
+      aim: target?.aim,
       kinds,
       runes: parsed.runes,
       findReactions: (a, b) => findReactions(a, b, book),
       resolveCondition: (c, state) => resolveCondition(c, state, book),
     });
+    if (!report) return; // маг занят: идёт удар или другой каст
+    pulse();
+    if (report.weapon) {
+      enchant = enchantFromCast(result, weapon, book);
+      charges = enchant?.charges ?? 0;
+      scene.setEnchant(enchant);
+      if (enchant) {
+        toast('Клинок зачарован', `${enchant.chain}: ${charges} ударов, каждый +${enchant.powerPerHit}`, 'good');
+        if (enchant.conflict) toast(`⚠ ${enchant.conflict.name}`, `${weapon.name} и заклинание спорят: зачарование ослаблено. ${enchant.conflict.text}`);
+        for (const r of enchant.reactions) toast(`Клинок + заклинание: ${r.name}`, 'реакция при наложении', 'react');
+      }
+      renderWeapon();
+    }
     for (const c of report.conditions.filter((x) => !x.met)) {
       toast(`✗ «${c.name}» не сработало`, `${c.target}: ${c.reason}. Сила ×${c.mul}.`);
     }
@@ -359,6 +388,103 @@ async function doCast() {
   } finally {
     casting = false;
   }
+}
+
+// ---------- оружие ----------
+function renderWeapons() {
+  const box = $('weapons');
+  box.innerHTML = '';
+  book.weapons.forEach((w, i) => {
+    const b = document.createElement('button');
+    b.className = 'weapon' + (w === weapon ? ' on' : '');
+    b.style.setProperty('--blade', w.glow ?? w.color);
+    b.innerHTML = `<span class="key">${i + 1}</span><span></span>`;
+    b.lastChild.textContent = w.name;
+    b.title = describeWeapon(w, book);
+    b.onclick = () => {
+      setWeapon(w);
+      b.blur();
+    };
+    box.appendChild(b);
+  });
+}
+
+function setWeapon(w) {
+  weapon = w;
+  scene.setWeapon(w);
+  try {
+    localStorage.setItem('openfw.sandbox.weapon', w.id);
+  } catch {
+    /* без сохранения */
+  }
+  renderWeapons();
+  renderWeapon();
+}
+
+/** Подпись оружия и зачарования — в панели и в HUD полного экрана. */
+function renderWeapon() {
+  if (!weapon) return;
+  $('weaponInfo').textContent = describeWeapon(weapon, book);
+  const left = scene.enchantLeft;
+  if (enchant && (charges <= 0 || left <= 0)) {
+    enchant = null;
+    scene.setEnchant(null);
+  }
+  const text = enchant
+    ? `✦ ${enchant.chain}: +${enchant.powerPerHit} к удару · ${charges} ${plural(charges, 'удар', 'удара', 'ударов')} · ${Math.ceil(left)} с`
+    : 'Без зачарования — наложите заклинание с целью «На оружие»';
+  $('enchantInfo').textContent = text;
+  $('enchantInfo').classList.toggle('on', !!enchant);
+  if (enchant) $('enchantInfo').style.setProperty('--glow', enchant.color);
+  $('hudWeapon').textContent = `⚔ ${weapon.name}${enchant ? ` · ${text}` : ''}`;
+}
+
+async function doStrike() {
+  if (!weapon || casting) return;
+  const report = await scene.playStrike((tags) => strike(weapon, enchant, tags, book));
+  if (!report) return;
+  pulse();
+  if (enchant && report.hits.length) charges--;
+  const world = [...new Set(report.hits.flatMap((h) => h.reactions))];
+  if (world.length) toast('Удар: реакция', world.map((id) => book.reactions.find((r) => r.id === id)?.name ?? id).join(', '), 'react');
+  for (const h of report.hits) {
+    log.push({
+      t: new Date().toISOString(),
+      chain: `⚔ ${weapon.id}${enchant ? `+${enchant.chain}` : ''}`,
+      ok: true, clean: true, empty: false, cost: 0, power: h.damage,
+      backfires: [], reactions: [], world: h.reactions, condition: '', target: h.surface, isNew: false,
+    });
+  }
+  if (report.hits.length) {
+    saveLog(log);
+    renderLog();
+  }
+  renderWeapon();
+}
+
+// ---------- полный экран ----------
+// Shift: сцена на весь экран, мышь захвачена — курсор становится прицелом в центре,
+// движение мыши поворачивает камеру. ЛКМ — удар, ПКМ или пробел — заклинание.
+// Если браузер запрещает настоящий полный экран (встроенное окно), сцена всё равно растягивается
+// на всё окно, а взгляд работает по движению мыши.
+let fullMode = false;
+function setFullMode(on) {
+  if (fullMode === on) return;
+  fullMode = on;
+  document.body.classList.toggle('full', on);
+  $('stage').classList.toggle('full', on);
+  if (on && $('stage').dataset.view === 'overview') setViewMode('third');
+  scene.setFreeLook(on);
+  if (on) $('stage').requestFullscreen?.().catch(() => {});
+  else if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
+}
+const toggleFullscreen = () => setFullMode(!fullMode);
+
+function pulse() {
+  const c = document.querySelector('.crosshair');
+  c.classList.remove('pulse');
+  void c.offsetWidth;
+  c.classList.add('pulse');
 }
 
 // ---------- утилиты ----------
@@ -402,7 +528,11 @@ async function main() {
     return;
   }
 
-  scene = createScene($('scene'), $('labels'), {});
+  scene = createScene($('scene'), $('labels'), {
+    onStrike: doStrike,
+    onCast: doCast,
+    crosshair: document.querySelector('.crosshair'),
+  });
   renderRunes();
 
   const recipes = $('recipes');
@@ -440,13 +570,33 @@ async function main() {
     renderLog();
   };
   $('resetSceneBtn').onclick = () => scene.reset();
+  $('strikeBtn').onclick = (e) => {
+    doStrike();
+    e.currentTarget.blur();
+  };
+  $('fullscreenBtn').onclick = (e) => {
+    toggleFullscreen();
+    e.currentTarget.blur();
+  };
+  let savedWeapon;
+  try {
+    savedWeapon = localStorage.getItem('openfw.sandbox.weapon');
+  } catch {
+    /* приватный режим */
+  }
+  setWeapon(book.weapons.find((w) => w.id === savedWeapon) ?? book.weapons[0]);
+  setInterval(renderWeapon, 500);
+  // Выход из полного экрана браузером (Esc) — выходим и из режима.
+  document.addEventListener('fullscreenchange', () => {
+    if (!document.fullscreenElement) setFullMode(false);
+  });
 
   // Вид: обзор, от 3-го лица, от 1-го лица.
   const VIEWS = ['overview', 'third', 'first'];
   const HELP = {
-    overview: 'Клик по манекену — цель · клик по земле — точка · мышь — вращать камеру · V — вид',
-    third: 'WASD — идти · тянуть мышью — осмотреться · клик по манекену — цель · V — вид',
-    first: 'WASD — идти · тянуть мышью — осмотреться · клик по манекену — цель · V — вид',
+    overview: 'Клик по манекену — цель · по земле — точка · WASD — идти · F — удар · 1–5 — оружие · V — вид · Shift — полный экран',
+    third: 'WASD — идти · тянуть мышью — осмотреться · цель — по прицелу · F — удар · V — вид · Shift — полный экран',
+    first: 'WASD — идти · тянуть мышью — осмотреться · цель — по прицелу · F — удар · V — вид · Shift — полный экран',
   };
   const setView = (mode) => {
     scene.setView(mode);
@@ -470,6 +620,7 @@ async function main() {
     /* приватный режим */
   }
   setView(VIEWS.includes(savedView) ? savedView : 'overview');
+  setViewMode = setView;
 
   document.addEventListener('keydown', (e) => {
     if (e.target instanceof HTMLInputElement) return;
@@ -479,7 +630,14 @@ async function main() {
     } else if (e.key === 'Backspace') {
       setText(formatTokens(tokens().slice(0, -1)));
     } else if (e.key === 'Escape') {
-      setText('');
+      if (fullMode) setFullMode(false);
+      else setText('');
+    } else if (e.code === 'KeyF') {
+      doStrike();
+    } else if (e.key === 'Shift' && !e.repeat) {
+      toggleFullscreen();
+    } else if (/^Digit[1-9]$/.test(e.code) && book.weapons[Number(e.code.slice(5)) - 1]) {
+      setWeapon(book.weapons[Number(e.code.slice(5)) - 1]);
     } else if (e.code === 'KeyV') {
       const order = ['overview', 'third', 'first'];
       setView(order[(order.indexOf($('stage').dataset.view) + 1) % order.length]);

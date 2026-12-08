@@ -1,0 +1,12 @@
+{
+  "_note": "Оружие. damage — урон удара; swingTime — длительность удара, с; reach — дальность, м; arc — ширина удара, градусы; tags — свой эффект клинка: метки участвуют в реакциях с целью так же, как метки заклинаний; color — цвет клинка; glow — цвет излучения (null — клинок не светится). Новое оружие — одна строка.",
+  "weapons": [
+    { "id": "SWORD",       "name": "Меч",              "damage": 10, "swingTime": 0.45, "reach": 2.4, "arc": 100, "tags": ["solid"],            "color": "#c9d1dc", "glow": null,      "length": 1.0 },
+    { "id": "FLAME_BLADE", "name": "Пламенный клинок", "damage": 8,  "swingTime": 0.45, "reach": 2.4, "arc": 100, "tags": ["hot"],              "color": "#e0a070", "glow": "#ff7a45", "length": 1.0 },
+    { "id": "FROST_BLADE", "name": "Ледяной клинок",   "damage": 8,  "swingTime": 0.5,  "reach": 2.4, "arc": 100, "tags": ["cold", "brittle"],  "color": "#bfe6ff", "glow": "#7fd6ff", "length": 1.05 },
+    { "id": "STORM_BLADE", "name": "Грозовой клинок",  "damage": 7,  "swingTime": 0.35, "reach": 2.3, "arc": 90,  "tags": ["charged", "conductive"], "color": "#c8c0ff", "glow": "#b48cff", "length": 0.95 },
+    { "id": "GREATSWORD",  "name": "Двуручник",        "damage": 18, "swingTime": 0.9,  "reach": 2.9, "arc": 140, "tags": ["heavy", "force"],   "color": "#a8b0bb", "glow": null,      "length": 1.45 }
+  ],
+  "_enchant": "Заклинание с целью «На оружие» ложится на клинок: charges ударов или duration секунд (что раньше). Каждый удар добавляет powerShare от силы заклинания и метки заклинания. Если метки клинка и заклинания реагируют между собой (жар + холод), реакция случается сразу при наложении.",
+  "enchant": { "charges": 6, "duration": 30, "powerShare": 0.5 }
+}

@@ -13,6 +13,7 @@ export {
   describeCondition,
   tagName,
 } from './spell.ts';
+export { enchantFromCast, strike, describeWeapon } from './weapon.ts';
 
 import { createRuneBook, DATA_FILES } from './book.ts';
 import type { RawTables } from './book.ts';

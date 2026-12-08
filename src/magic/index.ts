@@ -13,3 +13,4 @@ export {
   describeCondition,
   tagName,
 } from './spell.ts';
+export { enchantFromCast, strike, describeWeapon } from './weapon.ts';

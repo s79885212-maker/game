@@ -1,15 +1,16 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { cast, findReactions, formatChain, loadRuneBook, parseChain, resolveCondition, runeCost } from '../src/magic/index.ts';
+import { cast, enchantFromCast, strike, findReactions, formatChain, loadRuneBook, parseChain, resolveCondition, runeCost } from '../src/magic/index.ts';
 
 const book = loadRuneBook();
 
-test('данные: 5 энергий, 10 объектов, 8 форм, 15 действий, 5 целей', () => {
+test('данные: 5 энергий, 10 объектов, 8 форм, 15 действий, 7 целей', () => {
   assert.equal(book.energies.length, 5);
   assert.equal(book.objects.length, 10);
   assert.equal(book.forms.length, 8);
   assert.equal(book.actions.length, 15);
-  assert.equal(book.targets.length, 5);
+  assert.equal(book.targets.length, 7);
+  assert.equal(book.weapons.length, 5);
   assert.equal(book.amplifiers.length, 6);
   assert.equal(book.conditions.length, 6);
 });
@@ -17,6 +18,8 @@ test('данные: 5 энергий, 10 объектов, 8 форм, 15 дей
 test('новые слоты не сдвигают номера старых рун', () => {
   assert.equal(book.byId.get('FIRE')!.code, 0);
   assert.equal(book.byId.get('POINT')!.code, 42);
+  // Цели, добавленные позже, получают коды после условий.
+  assert.equal(book.byId.get('FORWARD')!.code, 55);
 });
 
 test('усилитель стоит между формой и действием', () => {
@@ -264,4 +267,51 @@ test('условие объясняет, почему не сработало', 
   const out = resolveCondition(r.condition, { tags: ['flammable'] }, book);
   assert.equal(out.met, false);
   assert.match(out.reason, /нет: влага/);
+});
+
+test('автонаводка «Враг» дороже, чем «Вперёд»', () => {
+  const auto = cast('FIRE-BURN-ENEMY', book);
+  const fwd = cast('FIRE-BURN-FORWARD', book);
+  assert.equal(auto.powerPerTarget, fwd.powerPerTarget);
+  assert.ok(auto.cost > fwd.cost * 1.3, `${auto.cost} vs ${fwd.cost}`);
+});
+
+test('«Вперёд» и «На оружие» стоят в слоте цели', () => {
+  assert.ok(parseChain('FIRE-BOLT-BURN-FORWARD', book).ok);
+  assert.ok(parseChain('FIRE-BURN-WEAPON', book).ok);
+  assert.ok(parseChain('FIRE-WEAPON-BURN', book).diagnostics.some((d) => d.code === 'bad_order'));
+});
+
+test('зачарование оружия: заклинание переходит в удары', () => {
+  const sword = book.weapons.find((w) => w.id === 'SWORD')!;
+  const r = cast('FIRE-BURN-WEAPON', book);
+  assert.ok(r.issues.some((i) => i.level === 'tip' && /ляжет на оружие/.test(i.text)));
+  const enchant = enchantFromCast(r, sword, book)!;
+  assert.equal(enchant.charges, book.enchantRules.charges);
+  assert.ok(enchant.powerPerHit > 0);
+  const plain = strike(sword, null, ['flammable', 'organic'], book);
+  const fiery = strike(sword, enchant, ['flammable', 'organic'], book);
+  assert.ok(fiery.damage > plain.damage);
+  assert.ok(fiery.tags.includes('hot'));
+  assert.ok(fiery.adds.includes('burning'), 'огненный удар поджигает траву');
+});
+
+test('у клинка свой эффект: пламенный клинок поджигает без заклинания', () => {
+  const blade = book.weapons.find((w) => w.id === 'FLAME_BLADE')!;
+  assert.ok(strike(blade, null, ['flammable'], book).adds.includes('burning'));
+});
+
+test('клинок и зачарование реагируют между собой', () => {
+  const storm = book.weapons.find((w) => w.id === 'STORM_BLADE')!;
+  const molten = enchantFromCast(cast('FIRE-BURN-WEAPON', book), storm, book)!;
+  assert.ok(molten.reactions.some((r) => r.id === 'molten'), 'проводящий клинок + жар');
+  const flame = book.weapons.find((w) => w.id === 'FLAME_BLADE')!;
+  const frost = cast('FROST-FREEZE-WEAPON', book);
+  const clash = enchantFromCast(frost, flame, book)!;
+  assert.equal(clash.conflict?.id, 'steam_burst', 'жар клинка + холод заклинания');
+  assert.ok(clash.powerPerHit < enchantFromCast(frost, book.weapons[0], book)!.powerPerHit);
+});
+
+test('сорвавшееся заклинание не зачаровывает оружие', () => {
+  assert.equal(enchantFromCast(cast('FIRE-WEAPON', book), book.weapons[0], book), null);
 });

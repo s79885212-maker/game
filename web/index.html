@@ -40,6 +40,16 @@
 
     <section class="preview" id="preview"></section>
 
+    <section class="weapon-box">
+      <div class="weapon-head">
+        <h2>Оружие</h2>
+        <button class="btn small" id="strikeBtn" title="F (в полном экране — ЛКМ)">⚔ Удар</button>
+      </div>
+      <div class="weapon-list" id="weapons"></div>
+      <div class="weapon-info" id="weaponInfo"></div>
+      <div class="enchant" id="enchantInfo"></div>
+    </section>
+
     <section class="runes" id="runes"></section>
 
     <section class="recipes">
@@ -69,7 +79,13 @@
       <button data-view="third">3-е лицо</button>
       <button data-view="first">1-е лицо</button>
     </div>
+    <div class="hud" id="hud">
+      <div class="hud-chain" id="hudChain"></div>
+      <div class="hud-weapon" id="hudWeapon"></div>
+      <div class="hud-keys">ЛКМ — удар · ПКМ / пробел — заклинание · WASD — идти · 1–5 — оружие · Shift — выйти</div>
+    </div>
     <div class="stage-help">
+      <button class="btn small" id="fullscreenBtn" title="Shift">⛶ Полный экран</button>
       <span id="helpText">Клик по манекену — цель · клик по земле — точка · мышь — вращать камеру · V — вид</span>
       <button class="btn small" id="resetSceneBtn">Сбросить сцену</button>
     </div>

@@ -3,6 +3,8 @@
 
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import { makeHumanoid, makeMannequin } from './models.js';
+import { applyPose, createPose, equip, setSword } from './equipment.js';
 
 // Поверхности под манекенами: те же метки, что у рун. Новая поверхность — одна строка.
 const SURFACES = [
@@ -25,12 +27,16 @@ const FX_COLOR = {
 const PLAYER_HOME = new THREE.Vector3(0, 0, 7);
 const ALLY_HOME = new THREE.Vector3(-2.6, 0, 8);
 const CAMERA_OFFSET = new THREE.Vector3(0, 13, 17);
-const ARM_LEN = 0.75;
 const WEAK_COLOR = '#b8a6ff';
 // Камера от 3-го и 1-го лица.
 const WALK_SPEED = 5;
 const WORLD_EDGE = 35;
-const EYE_HEIGHT = 1.75;
+const EYE_HEIGHT = 1.8;
+// «Вперёд»: дальность полёта и насколько близко к линии прицела должен стоять манекен.
+const FORWARD_RANGE = 30;
+const FORWARD_HIT_RADIUS = 0.8;
+// Автонаводка в режимах от лица: манекен ближе всех к прицелу в пределах угла.
+const AUTO_LOCK_ANGLE = 0.35;
 const STATE_SECONDS = 6;
 // Подписи временных состояний (метки, которые добавляют реакции).
 const STATE_NAMES = {
@@ -42,7 +48,7 @@ const CAT_COLOR = {
   action: '#d58cff', condition: '#ff8fb1', target: '#f0b85a',
 };
 
-export function createScene(container, labelsEl, { onSelect }) {
+export function createScene(container, labelsEl, { onSelect, onStrike, onCast, crosshair }) {
   const renderer = new THREE.WebGLRenderer({ antialias: true });
   renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
   renderer.shadowMap.enabled = true;
@@ -94,30 +100,10 @@ export function createScene(container, labelsEl, { onSelect }) {
     return el;
   }
 
-  function makeHumanoid(color, height = 1.8) {
-    const group = new THREE.Group();
-    const mat = new THREE.MeshStandardMaterial({ color, roughness: 0.75 });
-    const body = new THREE.Mesh(new THREE.BoxGeometry(0.8, height * 0.62, 0.5), mat);
-    body.position.y = height * 0.42;
-    const head = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.5, 0.5), mat);
-    head.position.y = height * 0.88;
-    for (const m of [body, head]) { m.castShadow = true; group.add(m); }
-    // Руки на шарнирах в плечах: нужны для анимации каста.
-    const arms = [-1, 1].map((side) => {
-      const pivot = new THREE.Group();
-      pivot.position.set(side * 0.52, height * 0.7, 0);
-      const arm = new THREE.Mesh(new THREE.BoxGeometry(0.2, ARM_LEN, 0.2), mat);
-      arm.position.y = -ARM_LEN / 2;
-      arm.castShadow = true;
-      pivot.add(arm);
-      group.add(pivot);
-      return pivot;
-    });
-    return { group, mat, arms };
-  }
-
   function addEntity({ kind, name, pos, color, surface }) {
-    const { group, mat, arms } = makeHumanoid(color, kind === 'player' ? 1.9 : 1.8);
+    // Люди — гуманоиды на шарнирах, противники — тренировочные манекены.
+    const model = kind === 'dummy' ? makeMannequin() : makeHumanoid(color);
+    const { group, mat } = model;
     group.position.copy(pos);
     scene.add(group);
     let patch = null;
@@ -142,11 +128,12 @@ export function createScene(container, labelsEl, { onSelect }) {
       }
     }
     const e = {
-      kind, name, group, mat, patch, arms,
+      kind, name, group, mat, patch,
+      rig: kind === 'dummy' ? null : model,
       /** Временные состояния из реакций: метка → время окончания. Участвуют в условиях. */
       states: new Map(),
       lastEmber: 0,
-      baseColor: new THREE.Color(color),
+      baseColor: mat.color.clone(),
       surfaceBase: surface ? new THREE.Color(surface.color) : null,
       home: pos.clone(),
       tags: surface ? surface.tags : kind === 'player' || kind === 'ally' ? ['organic', 'living'] : [],
@@ -169,6 +156,17 @@ export function createScene(container, labelsEl, { onSelect }) {
     const z = -3 - Math.cos(((i - 2.5) / 3) * Math.PI * 0.5) * 2;
     return addEntity({ kind: 'dummy', name: `Манекен ${i + 1}`, pos: new THREE.Vector3(x, 0, z), color: 0x9aa0ab, surface: s });
   });
+
+  // Снаряжение мага: гримуар в левой руке, меч в правой (setWeapon). Поза — каждый кадр из pose.
+  const gear = equip(player.rig);
+  const pose = createPose();
+  const allyPose = createPose();
+  const allyGear = { book: { setOpen() {} } };
+  let weapon = null;
+  let enchant = null;
+  let enchantUntil = 0;
+  let striking = false;
+  let lastEmit = 0;
 
   let selected = dummies[0];
   const marker = new THREE.Mesh(new THREE.RingGeometry(0.9, 1.1, 40), new THREE.MeshBasicMaterial({ color: 0xf0b85a, side: THREE.DoubleSide }));
@@ -312,10 +310,17 @@ export function createScene(container, labelsEl, { onSelect }) {
   }
 
   // ---------- эффекты форм ----------
-  // Ладонь — кончик правой руки мага (после замаха она поднята).
-  const hand = () => {
+  // Заклинания вылетают из раскрытого гримуара.
+  const bookPos = () => {
     player.group.updateMatrixWorld(true);
-    return player.arms[1].localToWorld(new THREE.Vector3(0, -ARM_LEN, 0));
+    return gear.book.group.localToWorld(new THREE.Vector3(0, 0, -0.08));
+  };
+  /** Случайная точка на клинке (для излучения). */
+  const bladePoint = () => {
+    player.group.updateMatrixWorld(true);
+    const a = gear.sword.mid.getWorldPosition(new THREE.Vector3());
+    const b = gear.sword.tip.getWorldPosition(new THREE.Vector3());
+    return a.lerp(b, Math.random() * 1.6 - 0.4);
   };
   const chest = (pos) => pos.clone().add(new THREE.Vector3(0, 1.1, 0));
 
@@ -501,7 +506,7 @@ export function createScene(container, labelsEl, { onSelect }) {
         particles(p, 0xc9a7ff, { n: 40, speed: 3 });
         return tween(0.8, (k) => (player.group.position.x += Math.sin(k * 80) * 0.02));
       case 'overload':
-        particles(hand(), 0xff3030, { n: 40, speed: 3 });
+        particles(bookPos(), 0xff3030, { n: 40, speed: 3 });
         return tint(player, 0xff5a2a, 1.2);
       case 'self_harm':
         return tint(player, 0xff3030, 1);
@@ -598,15 +603,16 @@ export function createScene(container, labelsEl, { onSelect }) {
   }
 
   /**
-   * Замах: круг под магом, руны цепочки по очереди вспыхивают вокруг него, руки поднимаются,
-   * в конце руны сходятся в ладонь. Длительность — castTime из ядра (усилители её меняют).
+   * Каст из гримуара: маг поднимает книгу, она раскрывается и страницы светятся цветом энергии,
+   * под ногами — круг, руны цепочки по очереди вспыхивают вокруг и в конце втягиваются в книгу.
+   * Длительность — castTime из ядра (усилители её меняют). aimAt = null — не поворачиваться.
    */
   async function playCasting(result, runes, aimAt) {
     const fail = !result.visual;
     const color = new THREE.Color(fail ? '#ff6b6b' : result.visual.color);
     const dur = Math.min(3, Math.max(0.3, result.castTime));
     castingNow = true;
-    turnTo(aimAt);
+    if (aimAt) turnTo(aimAt);
 
     const circle = magicCircle(color, fail ? [] : result.visual.amplifiers);
     circle.position.copy(player.group.position).setY(0.04);
@@ -623,8 +629,13 @@ export function createScene(container, labelsEl, { onSelect }) {
       scene.add(sp);
       return sp;
     });
-    const [armL, armR] = player.arms;
-    const base = player.group.position.clone();
+    // От 1-го лица руны кружат перед магом, а не сквозь камеру.
+    const first = view === 'first';
+    const base = first
+      ? player.group.position.clone().add(new THREE.Vector3(-Math.sin(yaw), 0, -Math.cos(yaw)).multiplyScalar(2.6))
+      : player.group.position.clone();
+    const orbit = first ? 0.9 : 1.5;
+    const pages = gear.book.pageMat.emissive;
 
     await tween(dur, (k) => {
       const t = now();
@@ -634,51 +645,48 @@ export function createScene(container, labelsEl, { onSelect }) {
         const flicker = fail ? 0.5 + Math.abs(Math.sin(t * 25)) * 0.5 : 1;
         m.opacity = m.userData.max * Math.min(1, k * 3) * flicker;
       }
-      // Руки: вверх и вперёд к концу замаха.
-      const raise = ease(Math.min(1, k / 0.5));
-      armL.rotation.x = raise * Math.PI * 0.85;
-      armR.rotation.x = raise * Math.PI * 0.85;
-      armL.rotation.z = -raise * 0.35;
-      armR.rotation.z = raise * 0.35;
-      light.position.copy(base).setY(2.2);
-      light.intensity = k * 25;
+      // Книга: поднять (первые 30%), раскрыть, страницы разгораются.
+      pose.cast = Math.min(1, k / 0.3);
+      pose.bookOpen = Math.min(1, Math.max(0, (k - 0.15) / 0.3));
+      pages.copy(color).multiplyScalar(Math.min(1, k * 1.5) * (fail ? Math.abs(Math.sin(t * 25)) : 1));
+      light.position.copy(bookPos()).y += 0.3;
+      light.intensity = k * 20;
       // Руны кружат вокруг мага и загораются по очереди.
       sprites.forEach((sp) => {
         const local = Math.max(0, (k - sp.userData.appear) / 0.2);
         const a = sp.userData.angle + t * 1.2;
-        sp.position.set(base.x + Math.cos(a) * 1.5, 1.6 + Math.sin(t * 3 + sp.userData.angle) * 0.12, base.z + Math.sin(a) * 1.5);
+        sp.position.set(base.x + Math.cos(a) * orbit, 1.6 + Math.sin(t * 3 + sp.userData.angle) * 0.12, base.z + Math.sin(a) * orbit);
         sp.material.opacity = Math.min(1, local);
         sp.scale.set(1.05 * (0.6 + Math.min(1, local) * 0.4), 0.36 * (0.6 + Math.min(1, local) * 0.4), 1);
       });
     });
 
-    // Руны сходятся в ладонь (или разлетаются, если цепочка неверна).
-    const palm = hand();
+    // Руны втягиваются в книгу (или разлетаются, если цепочка неверна).
+    const into = bookPos();
     const starts = sprites.map((sp) => sp.position.clone());
     const dirs = sprites.map(() => new THREE.Vector3((Math.random() - 0.5) * 6, Math.random() * 3, (Math.random() - 0.5) * 6));
     await tween(fail ? 0.5 : 0.18, (k) => {
       sprites.forEach((sp, i) => {
         if (fail) sp.position.copy(starts[i]).addScaledVector(dirs[i], k);
-        else sp.position.copy(starts[i]).lerp(palm, ease(k));
+        else sp.position.copy(starts[i]).lerp(into, ease(k));
         sp.material.opacity = 1 - k;
       });
-      // Толчок рук вперёд в момент срыва.
-      armL.rotation.x = armR.rotation.x = Math.PI * (0.85 - 0.35 * k);
     });
     sprites.forEach((sp) => {
       scene.remove(sp);
       sp.material.map.dispose();
       sp.material.dispose();
     });
+    if (!fail) particles(into, color, { n: 20, speed: 2.5, up: 1 });
 
     castingNow = false;
-    // Круг и руки гаснут уже после срыва — не ждём.
-    tween(0.5, (k) => {
+    // Круг гаснет, книга закрывается и опускается уже после срыва — не ждём.
+    tween(0.6, (k) => {
       for (const m of circle.userData.mats) m.opacity = m.userData.max * (1 - k);
-      light.intensity = 25 * (1 - k);
-      armL.rotation.x = armR.rotation.x = Math.PI * 0.5 * (1 - k);
-      armL.rotation.z = -0.35 * (1 - k);
-      armR.rotation.z = 0.35 * (1 - k);
+      light.intensity = 20 * (1 - k);
+      pages.copy(color).multiplyScalar(1 - k);
+      pose.bookOpen = 1 - ease(k);
+      pose.cast = 1 - ease(k);
     }).then(() => {
       scene.remove(circle, light);
       circle.traverse((o) => {
@@ -688,25 +696,77 @@ export function createScene(container, labelsEl, { onSelect }) {
     });
   }
 
+  /** Заклинание «На оружие»: свет стекает со страниц гримуара на клинок. */
+  async function playImbue(color) {
+    const c = new THREE.Color(color);
+    const from = bookPos();
+    const motes = Array.from({ length: 7 }, (_, i) => {
+      const m = new THREE.Mesh(new THREE.SphereGeometry(0.06, 8, 6), glowMat(c));
+      m.userData.delay = i * 0.05;
+      scene.add(m);
+      return m;
+    });
+    await tween(0.55, (k) => {
+      for (const m of motes) {
+        const local = Math.min(1, Math.max(0, (k - m.userData.delay) / 0.6));
+        const to = bladePoint();
+        m.position.copy(from).lerp(to, ease(local));
+        m.position.y += Math.sin(local * Math.PI) * 0.4;
+        m.material.opacity = 1 - local * 0.5;
+      }
+    });
+    for (const m of motes) {
+      scene.remove(m);
+      m.geometry.dispose();
+      m.material.dispose();
+    }
+    for (let i = 0; i < 4; i++) particles(bladePoint(), c, { n: 10, speed: 2, up: 2 });
+  }
+
   // ---------- главный вход: сыграть результат каста ----------
   /**
    * @param result CastResult из ядра
-   * @param ctx { runes, targetSide, kinds, findReactions, resolveCondition }
+   * @param ctx { runes, targetSide, aim, kinds, findReactions, resolveCondition }
+   *   aim: auto — по выбранной цели, forward — по линии взгляда, weapon — на клинок (см. TargetAim в ядре)
    * @returns список попаданий с мировыми реакциями и условиями — для журнала метрик
    */
-  async function playCast(result, { runes = [], targetSide, kinds, findReactions, resolveCondition }) {
-    const report = { hits: [], worldReactions: [], conditions: [] };
+  async function playCast(result, { runes = [], targetSide, aim, kinds, findReactions, resolveCondition }) {
+    const report = { hits: [], worldReactions: [], conditions: [], weapon: false };
+    if (castingNow || striking) return null;
+
+    // На оружие: каст без цели, энергия уходит в клинок. Само зачарование хранит app (setEnchant).
+    if (aim === 'weapon') {
+      await playCasting(result, runes, null);
+      if (!result.visual) {
+        await playBackfire('rune_scatter');
+        return report;
+      }
+      if (!result.empty) await playImbue(result.visual.color);
+      for (const id of result.backfires.map((b) => b.id)) playBackfire(id);
+      report.weapon = !result.empty;
+      return report;
+    }
 
     // Кого задевает заклинание.
     let primary;
     let center;
-    if (targetSide === 'self') primary = player;
+    let to;
+    let radius = 7.5;
+    if (aim === 'forward') {
+      // Без наводки: летит по линии взгляда, задевает первый манекен на пути.
+      const shot = forwardShot();
+      primary = shot.hit;
+      to = shot.hit ? null : shot.end;
+      center = (shot.hit?.group.position ?? shot.end).clone().setY(0);
+      if (!shot.hit) radius = 2;
+    } else if (targetSide === 'self') primary = player;
     else if (targetSide === 'ally') primary = ally;
     else if (targetSide === 'any' && point) center = point.clone();
     else primary = selected;
     center ??= primary.group.position.clone();
 
-    await playCasting(result, runes, center);
+    // Автонаводка и точка — маг разворачивается к цели; «Вперёд» — бьёт туда, куда смотрит.
+    await playCasting(result, runes, aim === 'forward' ? null : center);
     if (!result.visual) {
       await playBackfire('rune_scatter');
       return report;
@@ -715,15 +775,14 @@ export function createScene(container, labelsEl, { onSelect }) {
     const others = dummies
       .filter((d) => d !== primary)
       .map((d) => ({ d, dist: d.group.position.distanceTo(center) }))
-      .filter((x) => x.dist < 7.5)
+      .filter((x) => x.dist < radius)
       .sort((a, b) => a.dist - b.dist)
       .map((x) => x.d);
     const hitList = primary ? [primary] : [];
     for (const d of others) if (hitList.length < result.targets) hitList.push(d);
 
-    const from = hand();
-    const to = chest(center);
-    await playForm(result.visual, from, to);
+    const from = bookPos();
+    await playForm(result.visual, from, to ?? chest(center));
 
     for (const id of result.backfires.map((b) => b.id)) playBackfire(id, primary);
     if (result.empty) return report;
@@ -825,19 +884,153 @@ export function createScene(container, labelsEl, { onSelect }) {
       e.group.scale.setScalar(1);
       e.mat.color.copy(e.baseColor);
       e.states.clear();
-      e.arms.forEach((a) => a.rotation.set(0, 0, 0));
       if (e.patch) e.patch.material.color.copy(e.surfaceBase);
       setHp(e, e.maxHp);
     }
     scene.children.filter((o) => o.userData.mushroom).forEach((o) => scene.remove(o));
     yaw = 0;
     pitch = DEFAULT_PITCH;
+    Object.assign(pose, createPose());
+  }
+
+  // ---------- оружие: удар и зачарование ----------
+  /** Меняет оружие в руке (строка data/weapons.json). Зачарование остаётся на руке мага. */
+  function setWeapon(w) {
+    weapon = w;
+    setSword(player.rig, gear, w);
+  }
+
+  /** Накладывает зачарование (из ядра: enchantFromCast) или снимает его (null). */
+  function setEnchant(e) {
+    enchant = e;
+    enchantUntil = e ? now() + e.duration : 0;
+    if (!e) return;
+    for (const r of e.reactions) {
+      floatText(chest(player.group.position).setY(2.6), `${r.name}!`, '#f0b85a', true);
+      for (let i = 0; i < 3; i++) particles(bladePoint(), FX_COLOR[r.fx] ?? 0xffffff, { n: 12, speed: 2, up: 2 });
+    }
+    if (e.conflict) playBackfire(e.conflict.id);
+  }
+
+  /** Дуга следа от клинка: тонкое полукольцо по ширине удара, гаснет за долю секунды. */
+  function slashTrail(color, reach, arcDeg) {
+    const arc = THREE.MathUtils.degToRad(arcDeg);
+    const g = new THREE.Group();
+    const m = new THREE.Mesh(new THREE.RingGeometry(reach * 0.55, reach * 0.95, 32, 1, Math.PI / 2 - arc / 2, arc), glowMat(color, 0.7));
+    m.material.side = THREE.DoubleSide;
+    m.rotation.x = -Math.PI / 2;
+    g.add(m);
+    g.position.copy(player.group.position).setY(1.2);
+    g.rotation.set(0, yaw, 0.35);
+    scene.add(g);
+    return tween(0.28, (k) => (m.material.opacity = 0.7 * (1 - k))).then(() => {
+      scene.remove(g);
+      m.geometry.dispose();
+      m.material.dispose();
+    });
+  }
+
+  /**
+   * Удар мечом. computeStrike(targetTags) — правило из ядра (strike): урон, метки, реакции.
+   * Задевает манекены в пределах reach и ширины arc перед магом. Возвращает отчёт для журнала.
+   */
+  async function playStrike(computeStrike) {
+    if (!weapon || striking || castingNow) return null;
+    striking = true;
+    pulseCrosshair();
+    const report = { hits: [] };
+    const dur = weapon.swingTime + 0.3;
+    const hitAt = 0.48;
+    let done = false;
+    const color = new THREE.Color(enchant?.color ?? weapon.glow ?? '#e7e9ee');
+    await tween(dur, (k) => {
+      pose.strike = k;
+      if (done || k < hitAt) return;
+      done = true;
+      slashTrail(color, weapon.reach, weapon.arc);
+      const facing = new THREE.Vector3(-Math.sin(yaw), 0, -Math.cos(yaw));
+      for (const d of dummies) {
+        const to = d.group.position.clone().sub(player.group.position).setY(0);
+        const dist = to.length();
+        if (dist > weapon.reach + 0.45) continue;
+        if (dist > 0.3 && facing.angleTo(to) > THREE.MathUtils.degToRad(weapon.arc) / 2) continue;
+        const res = computeStrike(effectiveTags(d));
+        const at = chest(d.group.position);
+        particles(at, color, { n: 18, speed: 3 });
+        for (const r of res.reactions) {
+          particles(d.group.position.clone().setY(0.3), FX_COLOR[r.fx] ?? 0xffffff, { n: 30, speed: 2.5, up: 2, spread: 1.4 });
+          tintSurface(d, FX_COLOR[r.fx] ?? 0xffffff, 2);
+          floatText(at.clone().setY(3.1), `${r.name}!`, '#f0b85a', true);
+        }
+        res.adds.forEach((tag) => setState(d, tag));
+        floatText(at.clone().setY(2.4), `−${res.damage}`, enchant ? enchant.color : '#ffd0a0');
+        setHp(d, d.hp - res.damage);
+        // Отдача: манекен качается от удара.
+        const tilt = to.normalize();
+        tween(0.5, (q) => d.group.rotation.set(tilt.z * Math.sin(q * Math.PI) * 0.25 * (1 - q), 0, -tilt.x * Math.sin(q * Math.PI) * 0.25 * (1 - q)));
+        report.hits.push({ name: d.name, surface: d.surfaceName, damage: res.damage, parts: res.parts, reactions: res.reactions.map((r) => r.id) });
+      }
+    });
+    pose.strike = -1;
+    striking = false;
+    return report;
+  }
+
+  // ---------- прицеливание ----------
+  /** Направление взгляда: в обзоре — куда повёрнут маг (по горизонтали), от лица — куда смотрит камера. */
+  const aimDir = () => (view === 'overview' ? new THREE.Vector3(-Math.sin(yaw), 0, -Math.cos(yaw)) : lookDir());
+
+  /** Линия «Вперёд»: первый манекен рядом с линией взгляда или точка в конце полёта. */
+  function forwardShot() {
+    const origin = chest(player.group.position).setY(1.4);
+    const dir = aimDir();
+    let hit = null;
+    let best = FORWARD_RANGE;
+    for (const d of dummies) {
+      const v = chest(d.group.position).sub(origin);
+      const t = v.dot(dir);
+      if (t <= 0 || t >= best) continue;
+      if (v.addScaledVector(dir, -t).length() < FORWARD_HIT_RADIUS) {
+        hit = d;
+        best = t;
+      }
+    }
+    let len = FORWARD_RANGE;
+    if (dir.y < -0.01) len = Math.min(len, origin.y / -dir.y); // упирается в землю
+    return { hit, end: origin.clone().addScaledVector(dir, len) };
+  }
+
+  /** Автонаводка от лица: манекен ближе всех к прицелу становится целью «Врага». */
+  function autoLock() {
+    if (view === 'overview' || point) return;
+    const origin = player.group.position.clone().setY(1.4);
+    const dir = aimDir();
+    let best = null;
+    let bestAngle = AUTO_LOCK_ANGLE;
+    for (const d of dummies) {
+      const v = chest(d.group.position).sub(origin);
+      if (v.length() > 40) continue;
+      const a = dir.angleTo(v);
+      if (a < bestAngle) {
+        bestAngle = a;
+        best = d;
+      }
+    }
+    if (best && best !== selected) select(best);
+    crosshair?.classList.toggle('on-target', !!best);
+  }
+
+  function pulseCrosshair() {
+    if (!crosshair) return;
+    crosshair.classList.remove('pulse');
+    void crosshair.offsetWidth; // перезапуск CSS-анимации
+    crosshair.classList.add('pulse');
   }
 
   // ---------- камера: обзор, 3-е и 1-е лицо ----------
   // Обзор — свободная орбита над полигоном. 3-е лицо — камера за плечом мага,
-  // 1-е — из его глаз (тело и голова скрыты, руки видны во время каста).
-  // В обоих режимах: WASD — ходьба, перетаскивание мышью — поворот взгляда.
+  // 1-е — из его глаз (тело скрыто, руки с мечом и гримуаром видны).
+  // WASD — ходьба во всех видах; перетаскивание мышью или захват мыши (полный экран) — взгляд.
   const DEFAULT_PITCH = -0.12;
   let view = 'overview';
   let yaw = 0;
@@ -845,8 +1038,8 @@ export function createScene(container, labelsEl, { onSelect }) {
   let followDist = 4.5;
   let castingNow = false;
   let lastFrame = now();
+  let lastLookMove = 0;
   const keys = new Set();
-  const [playerBody, playerHead] = player.group.children;
 
   function placeOverviewCamera() {
     // На узком экране отодвигаем камеру, чтобы все манекены были в кадре.
@@ -858,12 +1051,9 @@ export function createScene(container, labelsEl, { onSelect }) {
   function setView(mode) {
     view = ['overview', 'third', 'first'].includes(mode) ? mode : 'overview';
     controls.enabled = view === 'overview';
-    playerBody.visible = playerHead.visible = view !== 'first';
+    for (const m of player.rig.body) m.visible = view !== 'first';
     if (view === 'overview') placeOverviewCamera();
-    else {
-      yaw = player.group.rotation.y;
-      updateFollowCamera(1, true);
-    }
+    else updateCamera(1, true);
   }
 
   /** Плавно повернуть мага (и камеру за ним) к точке. */
@@ -880,61 +1070,122 @@ export function createScene(container, labelsEl, { onSelect }) {
   const lookDir = () =>
     new THREE.Vector3(-Math.sin(yaw) * Math.cos(pitch), Math.sin(pitch), -Math.cos(yaw) * Math.cos(pitch));
 
-  function updateFollowCamera(dt, snap = false) {
-    // Ходьба относительно взгляда. Во время каста маг стоит.
-    if (!castingNow) {
-      const fwd = (keys.has('KeyW') || keys.has('ArrowUp') ? 1 : 0) - (keys.has('KeyS') || keys.has('ArrowDown') ? 1 : 0);
-      const side = (keys.has('KeyD') || keys.has('ArrowRight') ? 1 : 0) - (keys.has('KeyA') || keys.has('ArrowLeft') ? 1 : 0);
-      if (fwd || side) {
-        const move = new THREE.Vector3(-Math.sin(yaw) * fwd + Math.cos(yaw) * side, 0, -Math.cos(yaw) * fwd - Math.sin(yaw) * side);
-        const p = player.group.position.addScaledVector(move.normalize(), WALK_SPEED * dt);
-        p.x = THREE.MathUtils.clamp(p.x, -WORLD_EDGE, WORLD_EDGE);
-        p.z = THREE.MathUtils.clamp(p.z, -WORLD_EDGE, WORLD_EDGE);
-      }
+  /** Ходьба. От лица — относительно взгляда; в обзоре — относительно камеры, маг поворачивается по ходу. */
+  function updateMovement(dt) {
+    const fwd = (keys.has('KeyW') || keys.has('ArrowUp') ? 1 : 0) - (keys.has('KeyS') || keys.has('ArrowDown') ? 1 : 0);
+    const side = (keys.has('KeyD') || keys.has('ArrowRight') ? 1 : 0) - (keys.has('KeyA') || keys.has('ArrowLeft') ? 1 : 0);
+    const moving = !castingNow && (fwd || side);
+    pose.walk += ((moving ? 1 : 0) - pose.walk) * Math.min(1, dt * 10);
+    if (!moving) return;
+    const base = view === 'overview' ? Math.atan2(camera.position.x - controls.target.x, camera.position.z - controls.target.z) : yaw;
+    const move = new THREE.Vector3(-Math.sin(base) * fwd + Math.cos(base) * side, 0, -Math.cos(base) * fwd - Math.sin(base) * side).normalize();
+    const p = player.group.position.addScaledVector(move, WALK_SPEED * dt * (striking ? 0.4 : 1));
+    p.x = THREE.MathUtils.clamp(p.x, -WORLD_EDGE, WORLD_EDGE);
+    p.z = THREE.MathUtils.clamp(p.z, -WORLD_EDGE, WORLD_EDGE);
+    pose.walkPhase += dt * 9;
+    if (view === 'overview' && !striking) {
+      const to = Math.atan2(-move.x, -move.z);
+      yaw += Math.atan2(Math.sin(to - yaw), Math.cos(to - yaw)) * Math.min(1, dt * 12);
     }
+  }
+
+  function updateCamera(dt, snap = false) {
     const dir = lookDir();
     const pos = player.group.position;
-    let want;
     if (view === 'first') {
-      want = pos.clone().add(new THREE.Vector3(0, EYE_HEIGHT, 0)).addScaledVector(dir, 0.15);
-      camera.position.copy(want); // от 1-го лица без сглаживания — иначе укачивает
+      camera.position.copy(pos).add(new THREE.Vector3(0, EYE_HEIGHT, 0)).addScaledVector(dir, 0.12);
     } else {
       const right = new THREE.Vector3(Math.cos(yaw), 0, -Math.sin(yaw));
-      want = pos.clone().add(new THREE.Vector3(0, 2.3, 0)).addScaledVector(right, 0.8).addScaledVector(dir, -followDist);
+      const want = pos.clone().add(new THREE.Vector3(0, 2.3, 0)).addScaledVector(right, 0.8).addScaledVector(dir, -followDist);
       want.y = Math.max(0.4, want.y);
       camera.position.lerp(want, snap ? 1 : 1 - Math.exp(-dt * 10));
     }
     camera.lookAt(camera.position.clone().add(dir));
   }
 
+  function look(dx, dy, k) {
+    if (view === 'overview') return;
+    yaw -= dx * k;
+    pitch = THREE.MathUtils.clamp(pitch - dy * k * 0.8, -1.2, 1.1);
+    lastLookMove = now();
+  }
+
   // Перетаскивание мышью — поворот взгляда (короткий клик по-прежнему выбирает цель).
   let dragFrom = null;
+  // Свободный взгляд (полный экран): мышь без нажатия крутит камеру. С захватом мыши курсор
+  // не упирается в край экрана; если браузер захват запретил — работает по обычным движениям мыши.
+  let freeLook = false;
+  const locked = () => document.pointerLockElement === renderer.domElement;
+  const aiming = () => freeLook || locked();
   renderer.domElement.addEventListener('pointerdown', (ev) => {
+    if (aiming()) {
+      if (freeLook && !locked()) lockPointer();
+      // Полный экран: ЛКМ — удар, ПКМ — заклинание.
+      if (ev.button === 0) onStrike?.();
+      if (ev.button === 2) onCast?.();
+      return;
+    }
     if (view === 'overview') return;
     dragFrom = [ev.clientX, ev.clientY];
     renderer.domElement.setPointerCapture(ev.pointerId);
   });
   renderer.domElement.addEventListener('pointermove', (ev) => {
-    if (!dragFrom || view === 'overview') return;
-    yaw -= (ev.clientX - dragFrom[0]) * 0.005;
-    pitch = THREE.MathUtils.clamp(pitch - (ev.clientY - dragFrom[1]) * 0.004, -1.2, 1.1);
+    if (aiming()) return look(ev.movementX, ev.movementY, 0.0024);
+    if (!dragFrom) return;
+    look(ev.clientX - dragFrom[0], ev.clientY - dragFrom[1], 0.005);
     dragFrom = [ev.clientX, ev.clientY];
   });
   renderer.domElement.addEventListener('pointerup', () => (dragFrom = null));
+  renderer.domElement.addEventListener('contextmenu', (ev) => ev.preventDefault());
   renderer.domElement.addEventListener('wheel', (ev) => {
     if (view !== 'third') return;
     ev.preventDefault();
     followDist = THREE.MathUtils.clamp(followDist + ev.deltaY * 0.005, 2.5, 9);
   }, { passive: false });
 
+  /** Захват мыши: курсор пропадает, мышь двигает только камеру, прицел — в центре экрана. */
+  function lockPointer() {
+    if (view === 'overview') setView('third');
+    try {
+      renderer.domElement.requestPointerLock()?.catch?.(() => {});
+    } catch {
+      /* браузер отказал — остаётся перетаскивание */
+    }
+  }
+  function unlockPointer() {
+    if (locked()) document.exitPointerLock();
+  }
+  function setFreeLook(on) {
+    freeLook = on;
+    if (on) lockPointer();
+    else unlockPointer();
+  }
+
   const MOVE_KEYS = ['KeyW', 'KeyA', 'KeyS', 'KeyD', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'];
   addEventListener('keydown', (ev) => {
-    if (view === 'overview' || ev.target instanceof HTMLInputElement || !MOVE_KEYS.includes(ev.code)) return;
+    if (ev.target instanceof HTMLInputElement || !MOVE_KEYS.includes(ev.code)) return;
     ev.preventDefault();
     keys.add(ev.code);
   });
   addEventListener('keyup', (ev) => keys.delete(ev.code));
   addEventListener('blur', () => keys.clear());
+
+  /** Свечение и излучение клинка: своё (glow оружия) и от зачарования — ярче и чаще. */
+  function updateBlade(t) {
+    if (!gear.sword) return;
+    if (enchant && t > enchantUntil) setEnchant(null);
+    const glow = enchant?.color ?? weapon?.glow;
+    const mat = gear.sword.bladeMat;
+    if (glow) {
+      mat.emissive.set(glow);
+      mat.emissiveIntensity = (enchant ? 1.1 : 0.55) + Math.sin(t * 6) * 0.2;
+    } else mat.emissiveIntensity = 0;
+    const every = enchant ? 0.07 : 0.22;
+    if (glow && t - lastEmit > every) {
+      lastEmit = t;
+      particles(bladePoint(), glow, { n: enchant ? 3 : 2, speed: 0.6, up: 2, spread: 0.4, life: 0.6, size: 0.07 });
+    }
+  }
 
   // ---------- цикл ----------
   const v = new THREE.Vector3();
@@ -974,9 +1225,15 @@ export function createScene(container, labelsEl, { onSelect }) {
 
     const dt = Math.min(0.05, t - lastFrame);
     lastFrame = t;
+    updateMovement(dt);
     player.group.rotation.y = yaw;
+    applyPose(player.rig, gear, pose);
+    applyPose(ally.rig, allyGear, allyPose);
     if (view === 'overview') controls.update();
-    else updateFollowCamera(dt);
+    else updateCamera(dt);
+    autoLock();
+    crosshair?.classList.toggle('moving', t - lastLookMove < 0.12 || pose.walk > 0.5);
+    updateBlade(t);
     renderer.render(scene, camera);
 
     for (const e of entities) {
@@ -1015,5 +1272,19 @@ export function createScene(container, labelsEl, { onSelect }) {
     }
   });
 
-  return { playCast, reset, select, setView, get view() { return view; }, get selected() { return selected; }, get point() { return point; }, dummies };
+  return {
+    playCast,
+    playStrike,
+    setWeapon,
+    setEnchant,
+    reset,
+    select,
+    setView,
+    setFreeLook,
+    get view() { return view; },
+    get selected() { return selected; },
+    get point() { return point; },
+    get enchantLeft() { return enchant ? Math.max(0, enchantUntil - now()) : 0; },
+    dummies,
+  };
 }
