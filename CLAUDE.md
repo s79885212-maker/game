@@ -26,7 +26,16 @@
 - `src/magic/` — ядро магии на TypeScript, без зависимостей и без привязки к движку:
   `parser.ts` (разбор цепочки), `spell.ts` (энергия, реакции, побочки, визуал), `weapon.ts` (удар оружием,
   зачарование клинка), `data.ts` (загрузка + проверка данных).
-- `tools/` — `cast.ts` (проверить одно заклинание), `autocheck.ts` (перебор всех комбинаций → `reports/autocheck.md`).
+- `src/world/` — мир без привязки к движку и без Node API (кроме `load.ts`): `area.ts` (схема области: типы,
+  геометрия, `validateArea`), `terrain.ts` (генератор рельефа: высоты, вода, поверхности; `heightAt`, `tagsAt`,
+  `maxPathSlope`), `noise.ts` (детерминированный шум), `load.ts` (чтение `data/*.json`, только Node).
+- `data/terrain.json` — параметры генератора: разрешение 513, seed, шум, ширина переходов, обрывы, тропы, берега.
+- `data/area.json` — схема области среза 400×400 м: поверхности с метками, зоны с высотами, реки, обрывы,
+  тропы, точки (NPC, враги, головоломки с 3+ решениями), квесты. Описание — `docs/world/area.md`.
+- `tools/` — `cast.ts` (проверить одно заклинание), `autocheck.ts` (перебор всех комбинаций → `reports/autocheck.md`),
+  `area-map.ts` (карта области → `docs/world/area-map.svg`), `terrain.ts` (рельеф → `build/terrain/`:
+  heightmap.png 16-bit, heightmap.r16, water.png, surfaces.png, terrain.json; превью `docs/world/terrain-preview.png`),
+  `png.ts` (кодировщик PNG без зависимостей).
 - `web/` — веб-песочница (three.js из CDN, без сборщика): `app.js` — интерфейс и журнал,
   `scene.js` — сцена, манекены, поверхности с метками, эффекты из `CastResult.visual`,
   камера: обзор / 3-е лицо / 1-е лицо (V, WASD, перетаскивание мышью), полный экран на Shift;
@@ -48,6 +57,8 @@ npm run autocheck                             # баланс, 1 действие
 npm run autocheck:deep                        # до 2 действий (~600 тыс.)
 npm run sandbox                               # веб-песочница на http://localhost:5173
 npm run build:web                             # статическая сборка песочницы в dist/
+npm run area:map                              # карта области из data/area.json → docs/world/area-map.svg
+npm run terrain                               # рельеф области → build/terrain/ (+ превью в docs/world/)
 ```
 
 После любого изменения `data/` или `src/magic/`: `npm test && npm run autocheck`, и посмотреть
