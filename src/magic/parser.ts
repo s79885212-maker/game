@@ -1,18 +1,26 @@
 // Разбор текстовой записи заклинания (блок 2.2 плана).
-// Формат для обмена: руны через дефис или пробел, например «FIRE-WOOD-BOLT-BURN-ENEMY».
-// Порядок слотов: энергия → объект? → форма? → действия (1..maxActions) → цель.
+// Формат для обмена: руны через дефис или пробел, например «FIRE-WOOD-BOLT-AMPLIFY-BURN-IF_WET-ENEMY».
+// Порядок слотов: энергия → объект? → форма? → усилители (0..maxAmplifiers) → действия (1..maxActions)
+// → условие? → цель.
 
 import type { Category, Diagnostic, ParsedChain, Rune, RuneBook } from './types.ts';
 
-export const SLOT_ORDER: Category[] = ['energy', 'object', 'form', 'action', 'target'];
+export const SLOT_ORDER: Category[] = ['energy', 'object', 'form', 'amplifier', 'action', 'condition', 'target'];
 
-const SLOT_NAMES: Record<Category, string> = {
+export const SLOT_NAMES: Record<Category, string> = {
   energy: 'энергия',
   object: 'объект',
   form: 'форма',
+  amplifier: 'усилитель',
   action: 'действие',
+  condition: 'условие',
   target: 'цель',
 };
+
+/** Слоты, в которые можно положить несколько рун подряд. */
+export const REPEATABLE: ReadonlySet<Category> = new Set(['amplifier', 'action']);
+/** Слоты, которые нельзя пропустить. */
+export const REQUIRED: ReadonlySet<Category> = new Set(['energy', 'action', 'target']);
 
 export function parseChain(text: string, book: RuneBook): ParsedChain {
   const tokens = text
@@ -58,11 +66,16 @@ export function parseChain(text: string, book: RuneBook): ParsedChain {
     single('energy', 'missing_energy');
     single('object');
     single('form');
+    single('condition');
     single('target', 'missing_target');
     const actions = count('action');
     if (actions === 0) diagnostics.push({ code: 'missing_action', message: 'Нужно хотя бы одно действие' });
     if (actions > book.rules.maxActions) {
       diagnostics.push({ code: 'too_many_actions', message: `Действий ${actions}, максимум ${book.rules.maxActions}` });
+    }
+    const amps = count('amplifier');
+    if (amps > book.rules.maxAmplifiers) {
+      diagnostics.push({ code: 'too_many_amplifiers', message: `Усилителей ${amps}, максимум ${book.rules.maxAmplifiers}` });
     }
   }
 

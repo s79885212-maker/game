@@ -41,6 +41,7 @@ npm run build:web    # статическая сборка в dist/ — выло
 | 2.3 Бюджет энергии, мастерство снижает цену | `src/magic/spell.ts` → `runeCost` |
 | 2.4 Метки и реакции | `src/magic/spell.ts` → `findReactions` |
 | 2.5 Плохие заклинания → побочный эффект | `data/backfires.json` + `cast` |
-| 2.7 Автопроверка ~30 000 комбинаций | `tools/autocheck.ts` |
+| 2.7 Автопроверка (~1,8 млн комбинаций с усилителями и условиями) | `tools/autocheck.ts` |
+| Усилители и условия, время каста | `data/runes.json` → `amplifiers`, `conditions`; `resolveCondition` |
 
 Руны в `data/` — черновые заглушки. Замените на свои из дизайн-документа магии.

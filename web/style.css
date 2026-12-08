@@ -13,6 +13,8 @@
   --form: #7fb8ff;
   --action: #d58cff;
   --target: #f0b85a;
+  --amplifier: #4fd1c5;
+  --condition: #ff8fb1;
   color-scheme: dark;
 }
 
@@ -72,6 +74,8 @@ h2 { margin: 0 0 8px; font-size: 12px; text-transform: uppercase; letter-spacing
 .chip[data-cat=form]   { border-left: 3px solid var(--form); }
 .chip[data-cat=action] { border-left: 3px solid var(--action); }
 .chip[data-cat=target] { border-left: 3px solid var(--target); }
+.chip[data-cat=amplifier] { border-left: 3px solid var(--amplifier); }
+.chip[data-cat=condition] { border-left: 3px solid var(--condition); }
 .chips .empty { color: var(--muted); font-style: italic; padding: 4px 0; }
 
 .chain-input {
@@ -126,6 +130,8 @@ h2 { margin: 0 0 8px; font-size: 12px; text-transform: uppercase; letter-spacing
 .rune-group[data-cat=form]   { --c: var(--form); }
 .rune-group[data-cat=action] { --c: var(--action); }
 .rune-group[data-cat=target] { --c: var(--target); }
+.rune-group[data-cat=amplifier] { --c: var(--amplifier); }
+.rune-group[data-cat=condition] { --c: var(--condition); }
 .rune-group.dim { opacity: .45; }
 .rune-group.next h2 { color: var(--text); }
 .rune-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; }
@@ -186,6 +192,8 @@ h2 { margin: 0 0 8px; font-size: 12px; text-transform: uppercase; letter-spacing
 }
 .lbl .name { color: #cfd5e2; }
 .lbl .surf { color: var(--muted); font-size: 10px; }
+.lbl .st { color: #ffb36b; font-size: 10px; font-weight: 600; }
+.muted { color: var(--muted); font-size: 11px; }
 .lbl .hp { width: 60px; height: 5px; background: #00000080; border-radius: 3px; margin: 2px auto 0; overflow: hidden; }
 .lbl .hp > div { height: 100%; background: var(--ok); transition: width .25s; }
 .lbl.selected .name { color: var(--accent); font-weight: 600; }

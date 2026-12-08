@@ -3,6 +3,8 @@
 
 import type {
   ActionRune,
+  AmplifierRune,
+  ConditionRune,
   Backfire,
   ConflictRule,
   EnergyRune,
@@ -50,6 +52,9 @@ export function createRuneBook(raw: RawTables): RuneBook {
     forms: add<FormRune>(raw.runes.forms, 'form'),
     actions: add<ActionRune>(raw.runes.actions, 'action'),
     targets: add<TargetRune>(raw.runes.targets, 'target'),
+    // Новые слоты добавляются в конец, чтобы номера старых рун не сдвигались.
+    amplifiers: add<AmplifierRune>(raw.runes.amplifiers ?? [], 'amplifier'),
+    conditions: add<ConditionRune>(raw.runes.conditions ?? [], 'condition'),
     reactions: raw.reactions.reactions as Reaction[],
     backfires: new Map((raw.backfires.backfires as Backfire[]).map((b) => [b.id, b])),
     conflicts: raw.backfires.conflicts as ConflictRule[],
@@ -74,6 +79,22 @@ function validate(book: RuneBook): void {
   }
   for (const c of book.conflicts) {
     if (!book.backfires.has(c.backfire)) problems.push(`конфликт ${c.tags.join('+')}: нет побочного эффекта ${c.backfire}`);
+  }
+  for (const a of book.amplifiers) {
+    if (a.backfire && !book.backfires.has(a.backfire)) problems.push(`усилитель ${a.id}: нет побочного эффекта ${a.backfire}`);
+  }
+  // Условие может требовать метку руны или метку, которую добавляет реакция (например, burning).
+  const reachableTags = new Set([...knownTags, ...book.reactions.flatMap((r) => r.adds)]);
+  for (const c of book.conditions) {
+    if (!(c.metMul > 0) || !(c.missMul >= 0)) problems.push(`условие ${c.id}: нужны metMul > 0 и missMul >= 0`);
+    if (c.kind === 'tag') {
+      if (!c.requires?.length) problems.push(`условие ${c.id}: для kind=tag нужен список requires`);
+      for (const t of c.requires ?? []) {
+        if (!reachableTags.has(t)) problems.push(`условие ${c.id}: метка «${t}» недостижима`);
+      }
+    }
+    if (c.kind === 'hp' && !(c.hpBelow! > 0 && c.hpBelow! <= 1)) problems.push(`условие ${c.id}: hpBelow должно быть в (0, 1]`);
+    if (c.kind === 'delay' && !(c.delay! > 0)) problems.push(`условие ${c.id}: delay должно быть > 0`);
   }
   for (const id of ['rune_scatter', 'dissonance', 'enemy_buffed', 'self_harm', 'exhaustion', 'empty_echo']) {
     if (!book.backfires.has(id)) problems.push(`нет обязательного побочного эффекта ${id}`);

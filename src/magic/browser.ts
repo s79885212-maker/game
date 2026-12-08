@@ -2,8 +2,8 @@
 
 export * from './types.ts';
 export { createRuneBook, DATA_FILES } from './book.ts';
-export { parseChain, formatChain, SLOT_ORDER } from './parser.ts';
-export { cast, runeCost, findReactions } from './spell.ts';
+export { parseChain, formatChain, SLOT_ORDER, SLOT_NAMES, REPEATABLE, REQUIRED } from './parser.ts';
+export { cast, runeCost, findReactions, resolveCondition } from './spell.ts';
 
 import { createRuneBook, DATA_FILES } from './book.ts';
 import type { RawTables } from './book.ts';

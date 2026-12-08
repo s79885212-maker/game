@@ -25,6 +25,17 @@ const FX_COLOR = {
 const PLAYER_HOME = new THREE.Vector3(0, 0, 7);
 const ALLY_HOME = new THREE.Vector3(-2.6, 0, 8);
 const CAMERA_OFFSET = new THREE.Vector3(0, 13, 17);
+const ARM_LEN = 0.75;
+const STATE_SECONDS = 6;
+// Подписи временных состояний (метки, которые добавляют реакции).
+const STATE_NAMES = {
+  burning: '🔥 горит', obscured: 'в пару', molten: 'раскалён', stuck: '❄ вмёрз', slippery: 'скользко',
+  stunned: '⚡ оглушён', blinded: 'ослеплён', rooted: 'опутан', knocked_down: 'сбит с ног',
+};
+const CAT_COLOR = {
+  energy: '#ff7a45', object: '#9fb3c8', form: '#7fb8ff', amplifier: '#4fd1c5',
+  action: '#d58cff', condition: '#ff8fb1', target: '#f0b85a',
+};
 
 export function createScene(container, labelsEl, { onSelect }) {
   const renderer = new THREE.WebGLRenderer({ antialias: true });
@@ -71,7 +82,7 @@ export function createScene(container, labelsEl, { onSelect }) {
   function makeLabel(entity) {
     const el = document.createElement('div');
     el.className = 'lbl';
-    el.innerHTML = `<div class="name"></div><div class="surf"></div><div class="hp"><div></div></div>`;
+    el.innerHTML = `<div class="name"></div><div class="surf"></div><div class="st"></div><div class="hp"><div></div></div>`;
     el.querySelector('.name').textContent = entity.name;
     el.querySelector('.surf').textContent = entity.surfaceName ?? '';
     labelsEl.appendChild(el);
@@ -86,11 +97,22 @@ export function createScene(container, labelsEl, { onSelect }) {
     const head = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.5, 0.5), mat);
     head.position.y = height * 0.88;
     for (const m of [body, head]) { m.castShadow = true; group.add(m); }
-    return { group, mat };
+    // Руки на шарнирах в плечах: нужны для анимации каста.
+    const arms = [-1, 1].map((side) => {
+      const pivot = new THREE.Group();
+      pivot.position.set(side * 0.52, height * 0.7, 0);
+      const arm = new THREE.Mesh(new THREE.BoxGeometry(0.2, ARM_LEN, 0.2), mat);
+      arm.position.y = -ARM_LEN / 2;
+      arm.castShadow = true;
+      pivot.add(arm);
+      group.add(pivot);
+      return pivot;
+    });
+    return { group, mat, arms };
   }
 
   function addEntity({ kind, name, pos, color, surface }) {
-    const { group, mat } = makeHumanoid(color, kind === 'player' ? 1.9 : 1.8);
+    const { group, mat, arms } = makeHumanoid(color, kind === 'player' ? 1.9 : 1.8);
     group.position.copy(pos);
     scene.add(group);
     let patch = null;
@@ -115,11 +137,14 @@ export function createScene(container, labelsEl, { onSelect }) {
       }
     }
     const e = {
-      kind, name, group, mat, patch,
+      kind, name, group, mat, patch, arms,
+      /** Временные состояния из реакций: метка → время окончания. Участвуют в условиях. */
+      states: new Map(),
+      lastEmber: 0,
       baseColor: new THREE.Color(color),
       surfaceBase: surface ? new THREE.Color(surface.color) : null,
       home: pos.clone(),
-      tags: surface ? surface.tags : kind === 'player' || kind === 'ally' ? ['organic'] : [],
+      tags: surface ? surface.tags : kind === 'player' || kind === 'ally' ? ['organic', 'living'] : [],
       surfaceName: surface ? surface.name : kind === 'player' ? 'вы' : 'союзник',
       surfaceTags: surface ? `${surface.name} · ${surface.tags.join(', ')}` : null,
       hp: 100,
@@ -282,7 +307,11 @@ export function createScene(container, labelsEl, { onSelect }) {
   }
 
   // ---------- эффекты форм ----------
-  const hand = () => player.group.position.clone().add(new THREE.Vector3(0, 1.4, 0));
+  // Ладонь — кончик правой руки мага (после замаха она поднята).
+  const hand = () => {
+    player.group.updateMatrixWorld(true);
+    return player.arms[1].localToWorld(new THREE.Vector3(0, -ARM_LEN, 0));
+  };
   const chest = (pos) => pos.clone().add(new THREE.Vector3(0, 1.1, 0));
 
   async function playForm(v, from, to) {
@@ -466,6 +495,9 @@ export function createScene(container, labelsEl, { onSelect }) {
       case 'static_jam':
         particles(p, 0xc9a7ff, { n: 40, speed: 3 });
         return tween(0.8, (k) => (player.group.position.x += Math.sin(k * 80) * 0.02));
+      case 'overload':
+        particles(hand(), 0xff3030, { n: 40, speed: 3 });
+        return tint(player, 0xff5a2a, 1.2);
       case 'self_harm':
         return tint(player, 0xff3030, 1);
       case 'exhaustion':
@@ -490,18 +522,171 @@ export function createScene(container, labelsEl, { onSelect }) {
     }
   }
 
+  // ---------- состояния мира ----------
+  function setState(e, tag, seconds = STATE_SECONDS) {
+    e.states.set(tag, now() + seconds);
+  }
+  function effectiveTags(e) {
+    const t = now();
+    return [...e.tags, ...[...e.states].filter(([, until]) => until > t).map(([tag]) => tag)];
+  }
+
+  // ---------- анимация каста ----------
+  function runeTexture(rune) {
+    const c = document.createElement('canvas');
+    c.width = 256;
+    c.height = 88;
+    const g = c.getContext('2d');
+    const col = rune.color ?? CAT_COLOR[rune.category] ?? '#ffffff';
+    g.fillStyle = 'rgba(15,17,23,0.85)';
+    g.strokeStyle = col;
+    g.lineWidth = 6;
+    g.beginPath();
+    g.roundRect(4, 4, 248, 80, 18);
+    g.fill();
+    g.stroke();
+    g.fillStyle = col;
+    g.font = '600 34px system-ui, sans-serif';
+    g.textAlign = 'center';
+    g.textBaseline = 'middle';
+    g.fillText(rune.name.length > 12 ? rune.name.slice(0, 11) + '…' : rune.name, 128, 46);
+    const tex = new THREE.CanvasTexture(c);
+    tex.colorSpace = THREE.SRGBColorSpace;
+    return tex;
+  }
+
+  function magicCircle(color, amplifiers) {
+    const g = new THREE.Group();
+    const mats = [];
+    const add = (geo, col, opacity = 0.9) => {
+      const m = glowMat(col, 0);
+      m.side = THREE.DoubleSide;
+      m.userData.max = opacity;
+      mats.push(m);
+      g.add(new THREE.Mesh(geo, m));
+    };
+    add(new THREE.RingGeometry(1.32, 1.42, 64), color);
+    add(new THREE.RingGeometry(0.88, 0.93, 64), color, 0.7);
+    // Гексаграмма из двух треугольников.
+    for (const rot of [0, Math.PI]) {
+      const pts = [0, 1, 2, 3].map((i) => {
+        const a = rot + Math.PI / 2 + (i * Math.PI * 2) / 3;
+        return new THREE.Vector3(Math.cos(a) * 1.3, Math.sin(a) * 1.3, 0);
+      });
+      const m = new THREE.LineBasicMaterial({ color, transparent: true, opacity: 0, blending: THREE.AdditiveBlending });
+      m.userData.max = 0.8;
+      mats.push(m);
+      g.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts), m));
+    }
+    // Каждый усилитель — дополнительное внешнее кольцо.
+    amplifiers.forEach((_, i) => add(new THREE.RingGeometry(1.62 + i * 0.28, 1.68 + i * 0.28, 64), new THREE.Color(CAT_COLOR.amplifier), 0.8));
+    g.rotation.x = -Math.PI / 2;
+    g.userData.mats = mats;
+    return g;
+  }
+
+  function faceTowards(e, pos) {
+    const d = pos.clone().sub(e.group.position);
+    if (d.lengthSq() > 0.01) e.group.rotation.y = Math.atan2(-d.x, -d.z);
+  }
+
+  /**
+   * Замах: круг под магом, руны цепочки по очереди вспыхивают вокруг него, руки поднимаются,
+   * в конце руны сходятся в ладонь. Длительность — castTime из ядра (усилители её меняют).
+   */
+  async function playCasting(result, runes, aimAt) {
+    const fail = !result.visual;
+    const color = new THREE.Color(fail ? '#ff6b6b' : result.visual.color);
+    const dur = Math.min(3, Math.max(0.3, result.castTime));
+    faceTowards(player, aimAt);
+
+    const circle = magicCircle(color, fail ? [] : result.visual.amplifiers);
+    circle.position.copy(player.group.position).setY(0.04);
+    scene.add(circle);
+    const light = new THREE.PointLight(color, 0, 6);
+    scene.add(light);
+
+    const n = Math.max(1, runes.length);
+    const sprites = runes.map((rune, i) => {
+      const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: runeTexture(rune), transparent: true, opacity: 0, depthWrite: false }));
+      sp.scale.set(1.05, 0.36, 1);
+      sp.userData.angle = (i / n) * Math.PI * 2;
+      sp.userData.appear = (i / n) * 0.65;
+      scene.add(sp);
+      return sp;
+    });
+    const [armL, armR] = player.arms;
+    const base = player.group.position.clone();
+
+    await tween(dur, (k) => {
+      const t = now();
+      circle.rotation.z = t * 1.5;
+      circle.scale.setScalar(0.6 + ease(Math.min(1, k * 2)) * 0.4);
+      for (const m of circle.userData.mats) {
+        const flicker = fail ? 0.5 + Math.abs(Math.sin(t * 25)) * 0.5 : 1;
+        m.opacity = m.userData.max * Math.min(1, k * 3) * flicker;
+      }
+      // Руки: вверх и вперёд к концу замаха.
+      const raise = ease(Math.min(1, k / 0.5));
+      armL.rotation.x = raise * Math.PI * 0.85;
+      armR.rotation.x = raise * Math.PI * 0.85;
+      armL.rotation.z = -raise * 0.35;
+      armR.rotation.z = raise * 0.35;
+      light.position.copy(base).setY(2.2);
+      light.intensity = k * 25;
+      // Руны кружат вокруг мага и загораются по очереди.
+      sprites.forEach((sp) => {
+        const local = Math.max(0, (k - sp.userData.appear) / 0.2);
+        const a = sp.userData.angle + t * 1.2;
+        sp.position.set(base.x + Math.cos(a) * 1.5, 1.6 + Math.sin(t * 3 + sp.userData.angle) * 0.12, base.z + Math.sin(a) * 1.5);
+        sp.material.opacity = Math.min(1, local);
+        sp.scale.set(1.05 * (0.6 + Math.min(1, local) * 0.4), 0.36 * (0.6 + Math.min(1, local) * 0.4), 1);
+      });
+    });
+
+    // Руны сходятся в ладонь (или разлетаются, если цепочка неверна).
+    const palm = hand();
+    const starts = sprites.map((sp) => sp.position.clone());
+    const dirs = sprites.map(() => new THREE.Vector3((Math.random() - 0.5) * 6, Math.random() * 3, (Math.random() - 0.5) * 6));
+    await tween(fail ? 0.5 : 0.18, (k) => {
+      sprites.forEach((sp, i) => {
+        if (fail) sp.position.copy(starts[i]).addScaledVector(dirs[i], k);
+        else sp.position.copy(starts[i]).lerp(palm, ease(k));
+        sp.material.opacity = 1 - k;
+      });
+      // Толчок рук вперёд в момент срыва.
+      armL.rotation.x = armR.rotation.x = Math.PI * (0.85 - 0.35 * k);
+    });
+    sprites.forEach((sp) => {
+      scene.remove(sp);
+      sp.material.map.dispose();
+      sp.material.dispose();
+    });
+
+    // Круг и руки гаснут уже после срыва — не ждём.
+    tween(0.5, (k) => {
+      for (const m of circle.userData.mats) m.opacity = m.userData.max * (1 - k);
+      light.intensity = 25 * (1 - k);
+      armL.rotation.x = armR.rotation.x = Math.PI * 0.5 * (1 - k);
+      armL.rotation.z = -0.35 * (1 - k);
+      armR.rotation.z = 0.35 * (1 - k);
+    }).then(() => {
+      scene.remove(circle, light);
+      circle.traverse((o) => {
+        o.geometry?.dispose();
+        o.material?.dispose();
+      });
+    });
+  }
+
   // ---------- главный вход: сыграть результат каста ----------
   /**
    * @param result CastResult из ядра
-   * @param ctx { targetSide, kinds, findReactions }
-   * @returns список попаданий с мировыми реакциями — для журнала метрик
+   * @param ctx { runes, targetSide, kinds, findReactions, resolveCondition }
+   * @returns список попаданий с мировыми реакциями и условиями — для журнала метрик
    */
-  async function playCast(result, { targetSide, kinds, findReactions }) {
-    const report = { hits: [], worldReactions: [] };
-    if (!result.visual) {
-      await playBackfire('rune_scatter');
-      return report;
-    }
+  async function playCast(result, { runes = [], targetSide, kinds, findReactions, resolveCondition }) {
+    const report = { hits: [], worldReactions: [], conditions: [] };
 
     // Кого задевает заклинание.
     let primary;
@@ -511,6 +696,12 @@ export function createScene(container, labelsEl, { onSelect }) {
     else if (targetSide === 'any' && point) center = point.clone();
     else primary = selected;
     center ??= primary.group.position.clone();
+
+    await playCasting(result, runes, center);
+    if (!result.visual) {
+      await playBackfire('rune_scatter');
+      return report;
+    }
 
     const others = dummies
       .filter((d) => d !== primary)
@@ -532,36 +723,72 @@ export function createScene(container, labelsEl, { onSelect }) {
     const support = kinds.length > 0 && kinds.every((k) => k === 'support');
     const harm = kinds.some((k) => k === 'harm' || k === 'control');
 
+    // Условие проверяется до того, как заклинание изменит мир.
+    const outcomes = new Map(
+      hitList.map((e) => [e, resolveCondition(result.condition, { tags: effectiveTags(e), hpRatio: e.hp / e.maxHp })]),
+    );
+
+    // «Отсрочка»: глиф пульсирует на целях, потом срабатывает.
+    const delay = Math.max(0, ...[...outcomes.values()].map((o) => o.delay));
+    if (delay > 0) {
+      for (const e of hitList) {
+        const glyph = new THREE.Mesh(new THREE.RingGeometry(0.7, 1.0, 6), glowMat(color));
+        glyph.material.side = THREE.DoubleSide;
+        glyph.rotation.x = -Math.PI / 2;
+        glyph.position.copy(e.group.position).setY(0.07);
+        temp(glyph, delay, (k, m) => {
+          m.rotation.z = k * 6;
+          m.material.opacity = 0.3 + Math.abs(Math.sin(k * (8 + k * 20))) * 0.7;
+        });
+        floatText(e.group.position.clone().setY(3.3), `⏳ ${delay} с`, CAT_COLOR.condition, true);
+      }
+      await wait(delay);
+    }
+
     for (const e of hitList) {
+      const cond = outcomes.get(e);
+      if (result.condition && result.condition.kind !== 'delay') {
+        floatText(
+          e.group.position.clone().setY(3.6),
+          `${cond.met ? '✓' : '✗'} ${result.condition.name} ×${cond.mul}`,
+          cond.met ? '#6fe07a' : '#8b93a7',
+          true,
+        );
+        report.conditions.push({ id: result.condition.id, met: cond.met });
+      }
+
       particles(chest(e.group.position), color, { n: 30, speed: 3.5 });
-      // Реакции внутри самого заклинания (из ядра) — вспышка на цели.
+      // Реакции внутри самого заклинания (из ядра) — вспышка на цели и состояние.
       for (const r of result.reactions) {
         particles(chest(e.group.position), FX_COLOR[r.fx] ?? 0xffffff, { n: 25, speed: 2.5, up: 2 });
+        r.adds.forEach((tag) => setState(e, tag));
       }
-      // Реакции с поверхностью мира: те же правила, другие метки.
-      const world = findReactions(result.tags, e.tags);
+      // Реакции с поверхностью и состояниями мира: те же правила, другие метки.
+      const world = findReactions(result.tags, effectiveTags(e));
       let bonus = 0;
       for (const r of world) {
         bonus += r.powerBonus;
         report.worldReactions.push(r.id);
+        r.adds.forEach((tag) => setState(e, tag));
         tintSurface(e, FX_COLOR[r.fx] ?? 0xffffff, 2.5);
         particles(e.group.position.clone().setY(0.3), FX_COLOR[r.fx] ?? 0xffffff, { n: 50, speed: 3, up: 2, spread: 1.6, life: 1.4 });
         floatText(e.group.position.clone().setY(3.2), `${r.name}!`, '#f0b85a', true);
         if (r.id === 'chain' || r.id === 'electrified') {
           // Цепь: разряд перескакивает на ближайший проводящий манекен.
           const next = dummies
-            .filter((d) => d !== e && !hitList.includes(d) && d.tags.some((t) => t === 'conductive' || t === 'wet'))
+            .filter((d) => d !== e && !hitList.includes(d) && effectiveTags(d).some((t) => t === 'conductive' || t === 'wet'))
             .sort((a, b) => a.group.position.distanceTo(e.group.position) - b.group.position.distanceTo(e.group.position))[0];
           if (next && next.group.position.distanceTo(e.group.position) < 12) {
             lightning(chest(e.group.position), chest(next.group.position), color);
             const dmg = Math.round(result.powerPerTarget * 0.5);
             floatText(chest(next.group.position).setY(2.4), `−${dmg} ⚡`, '#c9a7ff');
+            setState(next, 'stunned', 2);
             setHp(next, next.hp - dmg);
           }
         }
       }
 
-      const amount = Math.round((result.powerPerTarget + bonus) * 10) / 10;
+      const amount = Math.round((result.powerPerTarget + bonus) * cond.mul * 10) / 10;
       const healsEnemy = support && e.kind === 'dummy';
       if (support) {
         floatText(chest(e.group.position).setY(2.4), `+${amount}`, healsEnemy ? '#ffd84a' : '#6fe07a');
@@ -577,7 +804,7 @@ export function createScene(container, labelsEl, { onSelect }) {
         if (motion) await playMotion(motion, e, color);
         prev = motion;
       }
-      report.hits.push({ name: e.name, surface: e.surfaceName, amount, world: world.map((r) => r.id) });
+      report.hits.push({ name: e.name, surface: e.surfaceName, amount, world: world.map((r) => r.id), conditionMet: cond.met });
     }
     return report;
   }
@@ -588,6 +815,8 @@ export function createScene(container, labelsEl, { onSelect }) {
       e.group.rotation.set(0, 0, 0);
       e.group.scale.setScalar(1);
       e.mat.color.copy(e.baseColor);
+      e.states.clear();
+      e.arms.forEach((a) => a.rotation.set(0, 0, 0));
       if (e.patch) e.patch.material.color.copy(e.surfaceBase);
       setHp(e, e.maxHp);
     }
@@ -644,6 +873,15 @@ export function createScene(container, labelsEl, { onSelect }) {
       if (e.label.classList.contains('selected') !== isSel) {
         e.label.classList.toggle('selected', isSel);
         e.label.querySelector('.surf').textContent = isSel && e.surfaceTags ? e.surfaceTags : e.surfaceName;
+      }
+      // Временные состояния: подпись и угольки, пока горит.
+      const active = [...e.states].filter(([, until]) => until > t).map(([tag]) => tag);
+      const stText = active.map((tag) => STATE_NAMES[tag] ?? tag).join(' · ');
+      const stEl = e.label.querySelector('.st');
+      if (stEl.textContent !== stText) stEl.textContent = stText;
+      if (active.includes('burning') && t - e.lastEmber > 0.3) {
+        e.lastEmber = t;
+        particles(e.group.position.clone().setY(0.4), 0xff7a2a, { n: 8, speed: 1.5, up: 4, spread: 0.8, life: 0.8, size: 0.14 });
       }
     }
     for (let i = floats.length - 1; i >= 0; i--) {

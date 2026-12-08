@@ -1,12 +1,41 @@
 // Интерфейс песочницы: сборка цепочки, предпросмотр, каст в сцене, журнал метрик.
 // Вся логика магии — из ядра (src/magic), здесь только интерфейс.
 
-import { cast, fetchRuneBook, findReactions, formatChain, parseChain, SLOT_ORDER } from './core/browser.js';
+import {
+  cast,
+  fetchRuneBook,
+  findReactions,
+  formatChain,
+  parseChain,
+  REPEATABLE,
+  REQUIRED,
+  resolveCondition,
+  SLOT_ORDER,
+} from './core/browser.js';
 import { createScene } from './scene.js';
 
 const $ = (id) => document.getElementById(id);
-const CAT_NAMES = { energy: 'Энергия', object: 'Объект', form: 'Форма', action: 'Действие', target: 'Цель' };
-const CAT_KEYS = { energy: 'energies', object: 'objects', form: 'forms', action: 'actions', target: 'targets' };
+const CAT_NAMES = {
+  energy: 'Энергия', object: 'Объект', form: 'Форма', amplifier: 'Усилитель',
+  action: 'Действие', condition: 'Условие', target: 'Цель',
+};
+const CAT_KEYS = {
+  energy: 'energies', object: 'objects', form: 'forms', amplifier: 'amplifiers',
+  action: 'actions', condition: 'conditions', target: 'targets',
+};
+const TAG_RU = { wet: 'мокрое', burning: 'горит', conductive: 'металл', organic: 'органика', living: 'живое' };
+
+/** Человеческое описание руны для подсказки. */
+function describe(r) {
+  if (r.category === 'amplifier') return r.hint ?? '';
+  if (r.category === 'condition') {
+    const effect = `×${r.metMul}, иначе ×${r.missMul}`;
+    if (r.kind === 'tag') return `Если цель: ${r.requires.map((t) => TAG_RU[t] ?? t).join(' или ')} — ${effect}`;
+    if (r.kind === 'hp') return `Если здоровье цели ниже ${Math.round(r.hpBelow * 100)}% — ${effect}`;
+    if (r.kind === 'delay') return `Срабатывает через ${r.delay} с, сила ×${r.metMul}`;
+  }
+  return r.tags?.length ? `метки: ${r.tags.join(', ')}` : '';
+}
 
 // Готовые заклинания — «рецепты наставников»: весёлые с первой минуты и показывают, как устроены цепочки.
 const RECIPES = [
@@ -17,7 +46,13 @@ const RECIPES = [
   ['Обмен местами', 'VOID-SWAP-ENEMY'],
   ['Лечение союзника', 'LIFE-ORB-HEAL-ALLY'],
   ['Обвал', 'VOID-STONE-SHATTER-ENEMY'],
+  ['Поджечь и добить: сначала Фаербол', 'FIRE-AMPLIFY-BURN-IF_BURNING-ENEMY'],
+  ['Мокрый разряд (цель — лужа)', 'STORM-SHOCK-IF_WET-ENEMY'],
+  ['Отложенный обвал', 'VOID-STONE-TRAP-SHATTER-DELAY-ENEMY'],
+  ['Быстрая искра', 'STORM-BOLT-QUICKEN-SHOCK-ENEMY'],
+  ['Перегрузка', 'FIRE-OVERCHARGE-BURN-ENEMY'],
   ['Не делайте так', 'FROST-BURN-ENEMY'],
+  ['…или хотя бы стабилизируйте', 'FROST-STABILIZE-BURN-ENEMY'],
 ];
 
 const LOG_KEY = 'openfw.sandbox.log.v1';
@@ -63,14 +98,16 @@ function renderRunes() {
     const group = document.createElement('div');
     group.className = 'rune-group';
     group.dataset.cat = cat;
-    const optional = cat === 'object' || cat === 'form' ? ' · по желанию' : cat === 'action' ? ` · 1–${book.rules.maxActions}` : '';
+    const optional =
+      cat === 'action' ? ` · 1–${book.rules.maxActions}`
+      : cat === 'amplifier' ? ` · по желанию, до ${book.rules.maxAmplifiers}`
+      : REQUIRED.has(cat) ? '' : ' · по желанию';
     group.innerHTML = `<h2>${CAT_NAMES[cat]}${optional}</h2><div class="rune-grid"></div>`;
     const grid = group.querySelector('.rune-grid');
     for (const r of book[CAT_KEYS[cat]]) {
       const b = document.createElement('button');
       b.className = 'rune';
-      const tags = r.tags?.length ? `метки: ${r.tags.join(', ')}` : '';
-      b.title = [r.name, tags, `цена ${r.cost}`].filter(Boolean).join('\n');
+      b.title = [r.name, describe(r), `цена ${r.cost}`].filter(Boolean).join('\n');
       const dot = r.color ? `<span class="dot" style="background:${r.color}"></span>` : '';
       b.innerHTML = `<span class="nm">${dot}${r.name}</span><span class="id">${r.id}</span><span class="cost">${r.cost}</span>`;
       b.onclick = () => appendRune(r.id);
@@ -104,16 +141,20 @@ function render() {
   // Подсказка: какой слот следующий.
   const lastRank = parsed.runes.reduce((m, r) => Math.max(m, SLOT_ORDER.indexOf(r.category)), -1);
   const hasTarget = parsed.runes.some((r) => r.category === 'target');
-  let next;
-  if (hasTarget) next = null;
-  else if (lastRank < 0) next = 'energy';
-  else if (lastRank < 3) next = SLOT_ORDER[lastRank + 1];
-  else next = 'action';
-  $('slotHint').textContent = hasTarget ? 'готово к касту' : `дальше: ${CAT_NAMES[next].toLowerCase()}${next === 'object' || next === 'form' ? ' (или пропустить)' : ''}`;
+  // Следующий обязательный слот и необязательные, которые ещё можно вставить перед ним.
+  const lastCat = SLOT_ORDER[lastRank];
+  const next = hasTarget ? null : SLOT_ORDER.find((c, i) => REQUIRED.has(c) && i > lastRank);
+  const nextRank = next ? SLOT_ORDER.indexOf(next) : -1;
+  const open = new Set(SLOT_ORDER.filter((c, i) => i > lastRank && i < nextRank));
+  if (lastCat && REPEATABLE.has(lastCat) && !hasTarget) open.add(lastCat);
+  const optionalText = [...open].filter((c) => c !== next).map((c) => CAT_NAMES[c].toLowerCase());
+  $('slotHint').textContent = hasTarget
+    ? 'готово к касту'
+    : `дальше: ${CAT_NAMES[next].toLowerCase()}${optionalText.length ? ` · можно: ${optionalText.join(', ')}` : ''}`;
   document.querySelectorAll('.rune-group').forEach((g) => {
-    const rank = SLOT_ORDER.indexOf(g.dataset.cat);
-    g.classList.toggle('dim', rank < lastRank || hasTarget);
-    g.classList.toggle('next', g.dataset.cat === next);
+    const cat = g.dataset.cat;
+    g.classList.toggle('dim', hasTarget || !(cat === next || open.has(cat)));
+    g.classList.toggle('next', cat === next);
   });
 
   renderPreview(parsed, result);
@@ -134,8 +175,10 @@ function renderPreview(parsed, r) {
     </div>`;
   if (parsed.ok) {
     html += `<dl class="kv">
-      <dt>Сила</dt><dd>${r.powerPerTarget} × ${r.targets} ${plural(r.targets, 'цель', 'цели', 'целей')} = <b>${r.totalPower}</b></dd>
-      <dt>Эффективность</dt><dd>${r.efficiency}</dd>
+      <dt>Сила</dt><dd>${r.powerPerTarget} × ${r.targets} ${plural(r.targets, 'цель', 'цели', 'целей')}${r.condition ? ` × ${Math.max(r.condition.metMul, r.condition.missMul)}` : ''} = <b>${r.totalPower}</b></dd>
+      <dt>Эффективность</dt><dd>${r.efficiency}${r.condition ? ' <span class="muted">(если условие выполнено)</span>' : ''}</dd>
+      <dt>Время каста</dt><dd>${r.castTime} с</dd>
+      ${r.condition ? `<dt>Условие</dt><dd>${esc(describe(r.condition))}</dd>` : ''}
     </dl>`;
     const chips = [
       ...r.reactions.map((x) => `<span class="tag reaction">${x.name}</span>`),
@@ -201,7 +244,9 @@ async function doCast() {
     const report = await scene.playCast(result, {
       targetSide: target?.side ?? 'enemy',
       kinds,
+      runes: parsed.runes,
       findReactions: (a, b) => findReactions(a, b, book),
+      resolveCondition,
     });
     const world = [...new Set(report.worldReactions)];
     if (world.length) {
@@ -220,6 +265,7 @@ async function doCast() {
       backfires: result.backfires.map((b) => b.id),
       reactions: result.reactions.map((r) => r.id),
       world,
+      condition: report.conditions.length ? `${report.conditions[0].id}:${report.conditions.some((c) => c.met) ? 'met' : 'miss'}` : '',
       target: scene.point ? 'point' : scene.selected?.surfaceName ?? '',
       isNew,
     });
@@ -251,7 +297,7 @@ function plural(n, one, few, many) {
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
 
 function exportCsv() {
-  const cols = ['t', 'chain', 'ok', 'clean', 'empty', 'cost', 'power', 'backfires', 'reactions', 'world', 'target', 'isNew'];
+  const cols = ['t', 'chain', 'ok', 'clean', 'empty', 'cost', 'power', 'backfires', 'reactions', 'world', 'condition', 'target', 'isNew'];
   const rows = log.map((x) => cols.map((c) => `"${String(Array.isArray(x[c]) ? x[c].join(' ') : x[c] ?? '').replace(/"/g, '""')}"`).join(','));
   const blob = new Blob(['﻿' + [cols.join(','), ...rows].join('\n')], { type: 'text/csv;charset=utf-8' });
   const a = document.createElement('a');

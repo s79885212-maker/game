@@ -52,5 +52,23 @@
     { "id": "ENEMY", "name": "Враг",     "cost": 1, "side": "enemy", "costMul": 1.0, "targetsMul": 1 },
     { "id": "AREA",  "name": "Область",  "cost": 3, "side": "any",   "costMul": 1.3, "targetsMul": 2 },
     { "id": "POINT", "name": "Точка",    "cost": 1, "side": "any",   "costMul": 1.0, "targetsMul": 1 }
+  ],
+  "_amplifiers": "Усилители: слот после формы, до rules.maxAmplifiers штук. Меняют силу, цели, время каста и цену. Любое поле можно не указывать.",
+  "amplifiers": [
+    { "id": "AMPLIFY",     "name": "Усиление",     "cost": 6, "powerMul": 1.5, "hint": "Сила ×1,5" },
+    { "id": "WIDEN",       "name": "Расширение",   "cost": 5, "powerMul": 0.8, "targetsAdd": 2, "hint": "+2 цели, сила ×0,8" },
+    { "id": "QUICKEN",     "name": "Быстрый каст", "cost": 4, "castTimeMul": 0.5, "hint": "Время каста ×0,5" },
+    { "id": "CONCENTRATE", "name": "Концентрация", "cost": 2, "costMul": 0.8, "castTimeMul": 1.8, "hint": "Энергия ×0,8, но каст ×1,8 дольше" },
+    { "id": "STABILIZE",   "name": "Стабилизация", "cost": 4, "guard": true, "hint": "Смягчает побочные эффекты" },
+    { "id": "OVERCHARGE",  "name": "Перегрузка",   "cost": 3, "powerMul": 2.0, "backfire": "overload", "hint": "Сила ×2, но обжигает руку" }
+  ],
+  "_conditions": "Условия: слот перед целью, не больше одного. kind: tag — у цели есть одна из меток requires; hp — здоровье цели ниже hpBelow; delay — срабатывает через delay секунд.",
+  "conditions": [
+    { "id": "IF_WET",     "name": "Если мокро",  "cost": 3, "kind": "tag",   "requires": ["wet"],                "metMul": 1.6, "missMul": 0.5 },
+    { "id": "IF_BURNING", "name": "Если горит",  "cost": 3, "kind": "tag",   "requires": ["burning"],            "metMul": 1.8, "missMul": 0.5 },
+    { "id": "IF_METAL",   "name": "Если металл", "cost": 3, "kind": "tag",   "requires": ["conductive"],         "metMul": 1.5, "missMul": 0.6 },
+    { "id": "IF_ALIVE",   "name": "Если живое",  "cost": 2, "kind": "tag",   "requires": ["organic", "living"],  "metMul": 1.4, "missMul": 0.6 },
+    { "id": "FINISHER",   "name": "Добивание",   "cost": 4, "kind": "hp",    "hpBelow": 0.4,                     "metMul": 2.0, "missMul": 0.7 },
+    { "id": "DELAY",      "name": "Отсрочка",    "cost": 2, "kind": "delay", "delay": 1.5,                       "metMul": 1.3, "missMul": 1.3 }
   ]
 }

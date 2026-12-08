@@ -1,6 +1,6 @@
 // Типы ядра рунной магии. Ядро не зависит от движка: только данные и функции.
 
-export type Category = 'energy' | 'object' | 'form' | 'action' | 'target';
+export type Category = 'energy' | 'object' | 'form' | 'amplifier' | 'action' | 'condition' | 'target';
 
 interface RuneBase {
   id: string;
@@ -53,7 +53,34 @@ export interface TargetRune extends RuneBase {
   targetsMul: number;
 }
 
-export type Rune = EnergyRune | ObjectRune | FormRune | ActionRune | TargetRune;
+/** Усилитель: меняет параметры всего заклинания. Любое поле необязательно. */
+export interface AmplifierRune extends RuneBase {
+  category: 'amplifier';
+  powerMul?: number;
+  targetsAdd?: number;
+  castTimeMul?: number;
+  costMul?: number;
+  /** Смягчает побочные эффекты (rules.guardedBackfirePowerMul вместо backfirePowerMul). */
+  guard?: boolean;
+  /** Побочный эффект, который усилитель даёт всегда (цена за мощь). */
+  backfire?: string;
+  hint?: string;
+}
+
+export type ConditionKind = 'tag' | 'hp' | 'delay';
+
+/** Условие: сила умножается на metMul, если условие выполнено, иначе на missMul. */
+export interface ConditionRune extends RuneBase {
+  category: 'condition';
+  kind: ConditionKind;
+  requires?: string[];
+  hpBelow?: number;
+  delay?: number;
+  metMul: number;
+  missMul: number;
+}
+
+export type Rune = EnergyRune | ObjectRune | FormRune | AmplifierRune | ActionRune | ConditionRune | TargetRune;
 
 export interface Reaction {
   id: string;
@@ -79,6 +106,10 @@ export interface ConflictRule {
 export interface Rules {
   capacity: number;
   maxActions: number;
+  maxAmplifiers: number;
+  baseCastTime: number;
+  castTimePerRune: number;
+  guardedBackfirePowerMul: number;
   masteryMaxDiscount: number;
   repeatCostMul: number;
   affinityMul: number;
@@ -94,6 +125,8 @@ export interface RuneBook {
   objects: ObjectRune[];
   forms: FormRune[];
   actions: ActionRune[];
+  amplifiers: AmplifierRune[];
+  conditions: ConditionRune[];
   targets: TargetRune[];
   reactions: Reaction[];
   backfires: Map<string, Backfire>;
@@ -109,7 +142,8 @@ export type DiagnosticCode =
   | 'missing_action'
   | 'missing_target'
   | 'duplicate_slot'
-  | 'too_many_actions';
+  | 'too_many_actions'
+  | 'too_many_amplifiers';
 
 export interface Diagnostic {
   code: DiagnosticCode;
@@ -133,6 +167,22 @@ export interface Visual {
   motion: string[];
   scale: number;
   reactionFx: string[];
+  /** Id усилителей — для дополнительных колец в анимации каста. */
+  amplifiers: string[];
+}
+
+/** Состояние цели в мире, нужное для проверки условия. */
+export interface TargetState {
+  tags: Iterable<string>;
+  /** Доля здоровья 0..1. */
+  hpRatio?: number;
+}
+
+export interface ConditionOutcome {
+  met: boolean;
+  mul: number;
+  /** Задержка срабатывания в секундах (для kind = delay). */
+  delay: number;
 }
 
 export interface CastOptions {
@@ -149,10 +199,15 @@ export interface CastResult {
   /** Заклинание ничего не делает (пустой результат). */
   empty: boolean;
   cost: number;
+  /** Время каста в секундах: сколько длится замах до срабатывания. */
+  castTime: number;
+  /** Сила на цель без учёта условия (условие проверяется по цели в мире: resolveCondition). */
   powerPerTarget: number;
   targets: number;
+  /** Сила по всем целям в лучшем случае (условие выполнено). */
   totalPower: number;
   efficiency: number;
+  condition: ConditionRune | null;
   tags: string[];
   reactions: Reaction[];
   backfires: Backfire[];

@@ -1,12 +1,16 @@
 // Расчёт заклинания: бюджет энергии (2.3), метки и реакции (2.4), плохие заклинания (2.5),
-// параметры визуала из блоков (риск №2 плана: эффекты не рисуются под каждое заклинание).
+// усилители и условия, время каста, параметры визуала из блоков
+// (риск №2 плана: эффекты не рисуются под каждое заклинание).
 
 import { parseChain } from './parser.ts';
 import type {
   ActionRune,
+  AmplifierRune,
   Backfire,
   CastOptions,
   CastResult,
+  ConditionOutcome,
+  ConditionRune,
   EnergyRune,
   FormRune,
   ObjectRune,
@@ -15,9 +19,12 @@ import type {
   Rune,
   RuneBook,
   TargetRune,
+  TargetState,
 } from './types.ts';
 
 const round = (n: number) => Math.round(n * 10) / 10;
+const round2 = (n: number) => Math.round(n * 100) / 100;
+const product = (xs: number[]) => xs.reduce((p, x) => p * x, 1);
 
 /** Цена одной руны с учётом мастерства. Мастерство снижает цену, но не до нуля. */
 export function runeCost(rune: Rune, book: RuneBook, mastery: Record<string, number> = {}): number {
@@ -30,6 +37,37 @@ export function findReactions(tagsA: Iterable<string>, tagsB: Iterable<string>, 
   const a = new Set(tagsA);
   const b = new Set(tagsB);
   return book.reactions.filter((r) => (a.has(r.a) && b.has(r.b)) || (a.has(r.b) && b.has(r.a)));
+}
+
+/** Проверка условия заклинания по конкретной цели в мире. Без условия — всегда ×1. */
+export function resolveCondition(condition: ConditionRune | null, target: TargetState): ConditionOutcome {
+  if (!condition) return { met: true, mul: 1, delay: 0 };
+  let met: boolean;
+  switch (condition.kind) {
+    case 'tag': {
+      const tags = new Set(target.tags);
+      met = (condition.requires ?? []).some((t) => tags.has(t));
+      break;
+    }
+    case 'hp':
+      met = (target.hpRatio ?? 1) < (condition.hpBelow ?? 0);
+      break;
+    case 'delay':
+      met = true;
+      break;
+    default:
+      met = false;
+  }
+  return {
+    met,
+    mul: met ? condition.metMul : condition.missMul,
+    delay: condition.kind === 'delay' ? (condition.delay ?? 0) : 0,
+  };
+}
+
+function castTimeOf(runes: Rune[], amplifiers: AmplifierRune[], book: RuneBook): number {
+  const { baseCastTime, castTimePerRune } = book.rules;
+  return round2((baseCastTime + castTimePerRune * runes.length) * product(amplifiers.map((a) => a.castTimeMul ?? 1)));
 }
 
 export function cast(input: string | ParsedChain, book: RuneBook, options: CastOptions = {}): CastResult {
@@ -46,10 +84,12 @@ export function cast(input: string | ParsedChain, book: RuneBook, options: CastO
       clean: false,
       empty: false,
       cost: round(cost),
+      castTime: castTimeOf(parsed.runes, [], book),
       powerPerTarget: 0,
       targets: 0,
       totalPower: 0,
       efficiency: 0,
+      condition: null,
       tags: [],
       reactions: [],
       backfires: [bf('rune_scatter')],
@@ -58,35 +98,42 @@ export function cast(input: string | ParsedChain, book: RuneBook, options: CastO
     };
   }
 
-  const energy = parsed.runes.find((r) => r.category === 'energy') as EnergyRune;
-  const object = parsed.runes.find((r) => r.category === 'object') as ObjectRune | undefined;
-  const form = parsed.runes.find((r) => r.category === 'form') as FormRune | undefined;
-  const actions = parsed.runes.filter((r) => r.category === 'action') as ActionRune[];
-  const target = parsed.runes.find((r) => r.category === 'target') as TargetRune;
+  const pick = <T extends Rune>(c: T['category']) => parsed.runes.filter((r) => r.category === c) as T[];
+  const energy = pick<EnergyRune>('energy')[0];
+  const object = pick<ObjectRune>('object')[0] as ObjectRune | undefined;
+  const form = pick<FormRune>('form')[0] as FormRune | undefined;
+  const amplifiers = pick<AmplifierRune>('amplifier');
+  const actions = pick<ActionRune>('action');
+  const condition = (pick<ConditionRune>('condition')[0] as ConditionRune | undefined) ?? null;
+  const target = pick<TargetRune>('target')[0];
 
-  // --- Энергия: повтор того же действия дорожает геометрически.
+  // --- Энергия: повтор того же действия или усилителя дорожает геометрически.
   const seen = new Map<string, number>();
   let cost = 0;
   for (const r of parsed.runes) {
     let c = runeCost(r, book, mastery);
-    if (r.category === 'action') {
+    if (r.category === 'action' || r.category === 'amplifier') {
       const k = seen.get(r.id) ?? 0;
       c *= rules.repeatCostMul ** k;
       seen.set(r.id, k + 1);
     }
     cost += c;
   }
-  cost *= target.costMul;
+  cost *= target.costMul * product(amplifiers.map((a) => a.costMul ?? 1));
 
   // --- Метки и реакции внутри заклинания.
   const tags = new Set<string>([...energy.tags, ...(object?.tags ?? []), ...actions.flatMap((a) => a.tags)]);
   const reactions = findReactions(tags, tags, book);
 
-  // --- Действия: сродство усиливает, конфликт даёт побочный эффект.
+  // --- Побочные эффекты: «Стабилизация» смягчает штраф к силе.
+  const guarded = amplifiers.some((a) => a.guard);
+  const backfireMul = guarded ? rules.guardedBackfirePowerMul : rules.backfirePowerMul;
   const backfires: Backfire[] = [];
   const pushBackfire = (b: Backfire) => {
     if (!backfires.some((x) => x.id === b.id)) backfires.push(b);
   };
+
+  // --- Действия: сродство усиливает, конфликт даёт побочный эффект.
   const ownTags = new Set([...energy.tags, ...(object?.tags ?? [])]);
   let actionPower = 0;
   let meaningfulActions = 0;
@@ -106,7 +153,7 @@ export function cast(input: string | ParsedChain, book: RuneBook, options: CastO
       if (action.affinity.some((t) => ownTags.has(t))) p *= rules.affinityMul;
       const conflict = action.conflicts.find((t) => energy.tags.includes(t));
       if (conflict) {
-        p *= rules.backfirePowerMul;
+        p *= backfireMul;
         // Конкретный эффект — если пара «метка энергии + сродство действия» описана в таблице.
         const rule = book.conflicts.find(
           (c) => c.tags.includes(conflict) && c.tags.some((t) => t !== conflict && action.affinity.includes(t)),
@@ -122,17 +169,23 @@ export function cast(input: string | ParsedChain, book: RuneBook, options: CastO
     prevPower = p;
   }
 
+  for (const a of amplifiers) if (a.backfire) pushBackfire(bf(a.backfire));
+
   const reactionBonus = reactions.reduce((s, r) => s + r.powerBonus, 0);
   let powerPerTarget =
-    meaningfulActions > 0 ? (actionPower + (object?.power ?? 0) + reactionBonus) * (form?.powerMul ?? 1) : 0;
+    meaningfulActions > 0
+      ? (actionPower + (object?.power ?? 0) + reactionBonus) * (form?.powerMul ?? 1) * product(amplifiers.map((a) => a.powerMul ?? 1))
+      : 0;
 
   if (cost > capacity) {
     pushBackfire(bf('exhaustion'));
-    powerPerTarget *= rules.backfirePowerMul;
+    powerPerTarget *= backfireMul;
   }
 
-  const targets = (form?.targets ?? 1) * target.targetsMul;
-  const totalPower = powerPerTarget * targets;
+  const targets = (form?.targets ?? 1) * target.targetsMul + amplifiers.reduce((s, a) => s + (a.targetsAdd ?? 0), 0);
+  // Лучший случай: условие выполнено. Реальный множитель считает resolveCondition по цели в мире.
+  const bestConditionMul = condition ? Math.max(condition.metMul, condition.missMul) : 1;
+  const totalPower = powerPerTarget * targets * bestConditionMul;
   const empty = totalPower <= 0;
 
   return {
@@ -140,10 +193,12 @@ export function cast(input: string | ParsedChain, book: RuneBook, options: CastO
     clean: backfires.length === 0 && !empty,
     empty,
     cost: round(cost),
+    castTime: castTimeOf(parsed.runes, amplifiers, book),
     powerPerTarget: round(powerPerTarget),
     targets,
     totalPower: round(totalPower),
-    efficiency: cost > 0 ? round((totalPower / cost) * 100) / 100 : 0,
+    efficiency: cost > 0 ? round2(totalPower / cost) : 0,
+    condition,
     tags: [...tags, ...reactions.flatMap((r) => r.adds)],
     reactions,
     backfires,
@@ -154,6 +209,7 @@ export function cast(input: string | ParsedChain, book: RuneBook, options: CastO
       motion: actions.map((a) => a.motion),
       scale: round(Math.min(3, Math.max(0.5, 0.5 + powerPerTarget / 20))),
       reactionFx: reactions.map((r) => r.fx),
+      amplifiers: amplifiers.map((a) => a.id),
     },
     diagnostics: [],
   };

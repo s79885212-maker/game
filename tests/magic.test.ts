@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { cast, findReactions, loadRuneBook, parseChain, runeCost } from '../src/magic/index.ts';
+import { cast, findReactions, loadRuneBook, parseChain, resolveCondition, runeCost } from '../src/magic/index.ts';
 
 const book = loadRuneBook();
 
@@ -10,6 +10,84 @@ test('данные: 5 энергий, 10 объектов, 8 форм, 15 дей
   assert.equal(book.forms.length, 8);
   assert.equal(book.actions.length, 15);
   assert.equal(book.targets.length, 5);
+  assert.equal(book.amplifiers.length, 6);
+  assert.equal(book.conditions.length, 6);
+});
+
+test('новые слоты не сдвигают номера старых рун', () => {
+  assert.equal(book.byId.get('FIRE')!.code, 0);
+  assert.equal(book.byId.get('POINT')!.code, 42);
+});
+
+test('усилитель стоит между формой и действием', () => {
+  assert.equal(parseChain('FIRE-BOLT-AMPLIFY-BURN-ENEMY', book).ok, true);
+  assert.ok(parseChain('FIRE-BURN-AMPLIFY-ENEMY', book).diagnostics.some((d) => d.code === 'bad_order'));
+  assert.ok(parseChain('FIRE-AMPLIFY-AMPLIFY-AMPLIFY-BURN-ENEMY', book).diagnostics.some((d) => d.code === 'too_many_amplifiers'));
+});
+
+test('условие стоит перед целью, не больше одного', () => {
+  assert.equal(parseChain('STORM-SHOCK-IF_WET-ENEMY', book).ok, true);
+  assert.ok(parseChain('STORM-SHOCK-ENEMY-IF_WET', book).diagnostics.some((d) => d.code === 'bad_order'));
+  assert.ok(parseChain('STORM-SHOCK-IF_WET-IF_METAL-ENEMY', book).diagnostics.some((d) => d.code === 'duplicate_slot'));
+});
+
+test('усиление умножает силу и цену', () => {
+  const base = cast('FIRE-BURN-ENEMY', book);
+  const amp = cast('FIRE-AMPLIFY-BURN-ENEMY', book);
+  assert.equal(amp.powerPerTarget, Math.round(base.powerPerTarget * 1.5 * 10) / 10);
+  assert.ok(amp.cost > base.cost);
+});
+
+test('расширение добавляет цели', () => {
+  assert.equal(cast('FIRE-WIDEN-BURN-ENEMY', book).targets, cast('FIRE-BURN-ENEMY', book).targets + 2);
+});
+
+test('быстрый каст и концентрация меняют время каста', () => {
+  const base = cast('FIRE-BURN-ENEMY', book).castTime;
+  assert.ok(cast('FIRE-QUICKEN-BURN-ENEMY', book).castTime < base);
+  const conc = cast('FIRE-CONCENTRATE-BURN-ENEMY', book);
+  assert.ok(conc.castTime > base);
+  assert.ok(conc.cost < cast('FIRE-BURN-ENEMY', book).cost + 2);
+});
+
+test('перегрузка: сила ×2, но всегда побочка', () => {
+  const r = cast('FIRE-OVERCHARGE-BURN-ENEMY', book);
+  assert.ok(r.backfires.some((b) => b.id === 'overload'));
+  assert.equal(r.clean, false);
+});
+
+test('стабилизация смягчает паровой хлопок', () => {
+  const raw = cast('FROST-BURN-ENEMY', book);
+  const stable = cast('FROST-STABILIZE-BURN-ENEMY', book);
+  assert.ok(stable.powerPerTarget > raw.powerPerTarget);
+  assert.ok(stable.backfires.some((b) => b.id === 'steam_burst'));
+});
+
+test('условие проверяется по цели в мире', () => {
+  const r = cast('STORM-SHOCK-IF_WET-ENEMY', book);
+  assert.deepEqual(resolveCondition(r.condition, { tags: ['wet', 'liquid'] }), { met: true, mul: 1.6, delay: 0 });
+  assert.equal(resolveCondition(r.condition, { tags: ['dry'] }).mul, 0.5);
+  assert.equal(r.totalPower, Math.round(r.powerPerTarget * 1.6 * 10) / 10);
+});
+
+test('условие «если горит» срабатывает от метки, которую даёт реакция', () => {
+  const ignite = cast('FIRE-WOOD-BURN-ENEMY', book);
+  assert.ok(ignite.tags.includes('burning'));
+  const r = cast('FIRE-BURN-IF_BURNING-ENEMY', book);
+  assert.equal(resolveCondition(r.condition, { tags: ignite.tags }).met, true);
+});
+
+test('добивание и отсрочка', () => {
+  const fin = cast('FIRE-BURN-FINISHER-ENEMY', book).condition;
+  assert.equal(resolveCondition(fin, { tags: [], hpRatio: 0.2 }).mul, 2);
+  assert.equal(resolveCondition(fin, { tags: [], hpRatio: 0.9 }).mul, 0.7);
+  const delay = resolveCondition(cast('FIRE-BURN-DELAY-ENEMY', book).condition, { tags: [] });
+  assert.equal(delay.met, true);
+  assert.equal(delay.delay, 1.5);
+});
+
+test('без условия — множитель 1', () => {
+  assert.deepEqual(resolveCondition(null, { tags: [] }), { met: true, mul: 1, delay: 0 });
 });
 
 test('разбор: цепочка превращается в номера рун', () => {

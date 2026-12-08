@@ -1,22 +1,28 @@
 // Автопроверка баланса (блок 2.7 плана): перебирает все цепочки и пишет отчёт
 // в reports/autocheck.md — слишком дешёвые и сильные, пустые, «зависания», мёртвый контент.
-//   npm run autocheck              — 1 действие в цепочке (~37 000 комбинаций)
-//   npm run autocheck -- --actions=2  — до 2 действий (~600 000 комбинаций)
+//   npm run autocheck                       — 1 действие, до 1 усилителя, любое условие (~1,8 млн комбинаций)
+//   npm run autocheck -- --actions=2 --amps=0  — до 2 действий без усилителей
+// Сила с условием считается по лучшему случаю (условие выполнено).
 
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { cast, formatChain, loadRuneBook, parseChain } from '../src/magic/index.ts';
-import type { ActionRune, CastResult, Rune } from '../src/magic/index.ts';
+import type { CastResult, Rune } from '../src/magic/index.ts';
 
-const maxActions = Number(process.argv.find((a) => a.startsWith('--actions='))?.split('=')[1] ?? 1);
+const arg = (name: string, def: number) => Number(process.argv.find((a) => a.startsWith(`--${name}=`))?.split('=')[1] ?? def);
+const maxActions = arg('actions', 1);
+const maxAmps = arg('amps', 1);
 const SLOW_MS = 5;
 const book = loadRuneBook();
 
-function* actionSeqs(n: number, prefix: ActionRune[] = []): Generator<ActionRune[]> {
-  if (prefix.length > 0) yield prefix;
-  if (prefix.length === n) return;
-  for (const a of book.actions) yield* actionSeqs(n, [...prefix, a]);
+/** Все последовательности из list длиной от min до max. */
+function* seqs<T>(list: T[], min: number, max: number, prefix: T[] = []): Generator<T[]> {
+  if (prefix.length >= min) yield prefix;
+  if (prefix.length === max) return;
+  for (const x of list) yield* seqs(list, min, max, [...prefix, x]);
 }
+const ampSeqs = [...seqs(book.amplifiers, 0, maxAmps)];
+const actSeqs = [...seqs(book.actions, 1, maxActions)];
 
 const results: CastResult[] = [];
 const slow: { chain: string; ms: number }[] = [];
@@ -29,9 +35,11 @@ const t0 = performance.now();
 for (const e of book.energies)
   for (const o of [undefined, ...book.objects])
     for (const f of [undefined, ...book.forms])
-      for (const acts of actionSeqs(maxActions))
+      for (const amps of ampSeqs)
+      for (const acts of actSeqs)
+      for (const c of [undefined, ...book.conditions])
         for (const t of book.targets) {
-          const runes = [e, o, f, ...acts, t].filter(Boolean) as Rune[];
+          const runes = [e, o, f, ...amps, ...acts, c, t].filter(Boolean) as Rune[];
           const chain = formatChain(runes);
           const s = performance.now();
           let r: CastResult;
@@ -68,19 +76,38 @@ const empty = results.filter((r) => r.empty);
 const deadReactions = [...reactionCount].filter(([, n]) => n === 0).map(([id]) => id);
 const rarelyClean = [...runeUse].filter(([, u]) => u.total > 0 && u.clean / u.total < 0.2);
 
-// Эффективность по формам — главный индикатор перекоса «область против одиночной цели».
-const byForm = new Map<string, number[]>();
-for (const r of clean) {
-  const form = book.forms.find((f) => r.chain.split('-').includes(f.id))?.id ?? '(без формы)';
-  byForm.set(form, [...(byForm.get(form) ?? []), r.efficiency]);
+// Средняя эффективность по рунам одного слота: форма — главный индикатор перекоса
+// «область против одиночной цели», усилители и условия — проверка, не обязательны ли они.
+function bySlot(list: Rune[], none: string): Map<string, { sum: number; n: number }> {
+  const m = new Map<string, { sum: number; n: number }>();
+  for (const r of clean) {
+    const ids = r.chain.split('-');
+    const keys = list.filter((x) => ids.includes(x.id)).map((x) => x.id);
+    for (const k of keys.length ? keys : [none]) {
+      const v = m.get(k) ?? { sum: 0, n: 0 };
+      v.sum += r.efficiency;
+      v.n++;
+      m.set(k, v);
+    }
+  }
+  return m;
 }
-const avg = (xs: number[]) => xs.reduce((s, x) => s + x, 0) / xs.length;
+const slotTable = (title: string, m: Map<string, { sum: number; n: number }>) => [
+  `## Средняя эффективность: ${title}`,
+  ``,
+  `| Руна | Среднее | Чистых комбинаций |`,
+  `|---|---|---|`,
+  ...[...m].sort((a, b) => b[1].sum / b[1].n - a[1].sum / a[1].n).map(([k, v]) => `| ${k} | ${fmt(v.sum / v.n)} | ${fmt(v.n)} |`),
+  ``,
+];
 
 const fmt = (n: number) => n.toLocaleString('ru-RU', { maximumFractionDigits: 2 });
 const lines: string[] = [
   `# Автопроверка магии`,
   ``,
-  `Дата: ${new Date().toISOString().slice(0, 16).replace('T', ' ')} · действий в цепочке: до ${maxActions} · время: ${fmt(elapsed)} с`,
+  `Дата: ${new Date().toISOString().slice(0, 16).replace('T', ' ')} · действий: до ${maxActions} · усилителей: до ${maxAmps} · время: ${fmt(elapsed)} с`,
+  ``,
+  `Сила заклинаний с условием — лучший случай (условие выполнено).`,
   ``,
   `## Итог`,
   ``,
@@ -100,14 +127,9 @@ const lines: string[] = [
   `|---|---|---|---|---|`,
   ...overpowered.map((r) => `| \`${r.chain}\` | ${r.cost} | ${r.totalPower} | ${r.efficiency} | ${fmt(r.efficiency / p50)} |`),
   ``,
-  `## Средняя эффективность по формам`,
-  ``,
-  `| Форма | Среднее | Чистых комбинаций |`,
-  `|---|---|---|`,
-  ...[...byForm]
-    .sort((a, b) => avg(b[1]) - avg(a[1]))
-    .map(([f, xs]) => `| ${f} | ${fmt(avg(xs))} | ${fmt(xs.length)} |`),
-  ``,
+  ...slotTable('формы', bySlot(book.forms, '(без формы)')),
+  ...slotTable('усилители', bySlot(book.amplifiers, '(без усилителя)')),
+  ...slotTable('условия', bySlot(book.conditions, '(без условия)')),
   `## Побочные эффекты`,
   ``,
   `| Эффект | Сколько раз |`,
