@@ -1,0 +1,19 @@
+{
+  "_note": "Реакции задаются на МЕТКАХ, а не на материалах: новый материал с метками реагирует со всем автоматически. Те же правила применяются к поверхностям мира (лужа = wet, трава = flammable+organic).",
+  "reactions": [
+    { "id": "ignite",       "name": "Возгорание",       "a": "hot",      "b": "flammable",  "powerBonus": 4, "fx": "fire-spread",  "adds": ["burning"] },
+    { "id": "steam",        "name": "Пар",              "a": "hot",      "b": "wet",        "powerBonus": 1, "fx": "steam-cloud",  "adds": ["obscured"] },
+    { "id": "flash",        "name": "Вспышка",          "a": "hot",      "b": "gas",        "powerBonus": 3, "fx": "flash-burst",  "adds": [] },
+    { "id": "molten",       "name": "Расплав",          "a": "hot",      "b": "conductive", "powerBonus": 2, "fx": "glow-drip",    "adds": ["molten"] },
+    { "id": "freeze_solid", "name": "Ледяная корка",    "a": "cold",     "b": "wet",        "powerBonus": 2, "fx": "ice-crust",    "adds": ["stuck", "slippery"] },
+    { "id": "brittle_cold", "name": "Хрупкость",        "a": "cold",     "b": "brittle",    "powerBonus": 3, "fx": "frost-crack",  "adds": [] },
+    { "id": "electrified",  "name": "Наэлектризовано",  "a": "charged",  "b": "wet",        "powerBonus": 3, "fx": "arc-field",    "adds": ["stunned"] },
+    { "id": "chain",        "name": "Цепная молния",    "a": "charged",  "b": "conductive", "powerBonus": 3, "fx": "chain-arc",    "adds": [] },
+    { "id": "sandstorm",    "name": "Песчаный вихрь",   "a": "force",    "b": "granular",   "powerBonus": 2, "fx": "dust-swirl",   "adds": ["blinded"] },
+    { "id": "overgrowth",   "name": "Буйный рост",      "a": "living",   "b": "organic",    "powerBonus": 3, "fx": "vines",        "adds": ["rooted"] },
+    { "id": "purify",       "name": "Очищение",         "a": "living",   "b": "dead",       "powerBonus": 4, "fx": "light-motes",  "adds": [] },
+    { "id": "collapse",     "name": "Обвал",            "a": "unstable", "b": "heavy",      "powerBonus": 4, "fx": "rubble",       "adds": ["knocked_down"] },
+    { "id": "flare",        "name": "Искажённый свет",  "a": "unstable", "b": "radiant",    "powerBonus": 3, "fx": "prism-flare",  "adds": ["blinded"] },
+    { "id": "focus",        "name": "Фокус",            "a": "radiant",  "b": "focus",      "powerBonus": 2, "fx": "lens-beam",    "adds": [] }
+  ]
+}

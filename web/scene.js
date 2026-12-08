@@ -1,0 +1,665 @@
+// 3D-сцена песочницы: серые манекены на поверхностях с метками.
+// Визуал собирается из CastResult.visual: цвет — от энергии, геометрия — от формы, движение — от действия.
+
+import * as THREE from 'three';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+
+// Поверхности под манекенами: те же метки, что у рун. Новая поверхность — одна строка.
+const SURFACES = [
+  { id: 'grass',   name: 'Трава',     tags: ['flammable', 'organic'],          color: 0x3f7d3a },
+  { id: 'puddle',  name: 'Лужа',      tags: ['wet', 'liquid', 'conductive'],   color: 0x2d6aa0 },
+  { id: 'metal',   name: 'Железо',    tags: ['conductive', 'heavy'],           color: 0x8a9099 },
+  { id: 'sand',    name: 'Песок',     tags: ['granular', 'dry'],               color: 0xc8b27a },
+  { id: 'oil',     name: 'Масло',     tags: ['flammable', 'liquid'],           color: 0x3a2f22 },
+  { id: 'crystal', name: 'Кристаллы', tags: ['focus', 'brittle'],              color: 0x7fc8dc },
+];
+
+// Цвет вспышки реакции по её fx.
+const FX_COLOR = {
+  'fire-spread': 0xff7a2a, 'steam-cloud': 0xf0f4f8, 'flash-burst': 0xffe680, 'glow-drip': 0xff4a1a,
+  'ice-crust': 0xd8f4ff, 'frost-crack': 0x9fe0ff, 'arc-field': 0xb48cff, 'chain-arc': 0xc9a7ff,
+  'dust-swirl': 0xd9c08a, 'vines': 0x4fc05a, 'light-motes': 0xfff2a8, 'rubble': 0x8a6a4a,
+  'prism-flare': 0xff9ad5, 'lens-beam': 0x8af0ff,
+};
+
+const PLAYER_HOME = new THREE.Vector3(0, 0, 7);
+const ALLY_HOME = new THREE.Vector3(-2.6, 0, 8);
+const CAMERA_OFFSET = new THREE.Vector3(0, 13, 17);
+
+export function createScene(container, labelsEl, { onSelect }) {
+  const renderer = new THREE.WebGLRenderer({ antialias: true });
+  renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+  renderer.shadowMap.enabled = true;
+  container.appendChild(renderer.domElement);
+
+  const scene = new THREE.Scene();
+  scene.background = new THREE.Color(0x0f1117);
+  scene.fog = new THREE.Fog(0x0f1117, 30, 70);
+
+  const camera = new THREE.PerspectiveCamera(50, 1, 0.1, 200);
+  const controls = new OrbitControls(camera, renderer.domElement);
+  controls.target.set(0, 0, 0.5);
+  camera.position.copy(controls.target).add(CAMERA_OFFSET);
+  controls.maxPolarAngle = Math.PI * 0.47;
+  controls.minDistance = 8;
+  controls.maxDistance = 45;
+  controls.enableDamping = true;
+
+  scene.add(new THREE.HemisphereLight(0xbcc8ff, 0x20242e, 0.9));
+  const sun = new THREE.DirectionalLight(0xffffff, 1.6);
+  sun.position.set(8, 16, 10);
+  sun.castShadow = true;
+  sun.shadow.mapSize.set(2048, 2048);
+  Object.assign(sun.shadow.camera, { left: -25, right: 25, top: 25, bottom: -25 });
+  scene.add(sun);
+
+  const ground = new THREE.Mesh(
+    new THREE.PlaneGeometry(80, 80),
+    new THREE.MeshStandardMaterial({ color: 0x2a2f3a, roughness: 1 }),
+  );
+  ground.rotation.x = -Math.PI / 2;
+  ground.receiveShadow = true;
+  ground.name = 'ground';
+  scene.add(ground);
+  const grid = new THREE.GridHelper(80, 40, 0x3a4152, 0x313745);
+  grid.position.y = 0.01;
+  scene.add(grid);
+
+  // ---------- сущности ----------
+  const entities = [];
+
+  function makeLabel(entity) {
+    const el = document.createElement('div');
+    el.className = 'lbl';
+    el.innerHTML = `<div class="name"></div><div class="surf"></div><div class="hp"><div></div></div>`;
+    el.querySelector('.name').textContent = entity.name;
+    el.querySelector('.surf').textContent = entity.surfaceName ?? '';
+    labelsEl.appendChild(el);
+    return el;
+  }
+
+  function makeHumanoid(color, height = 1.8) {
+    const group = new THREE.Group();
+    const mat = new THREE.MeshStandardMaterial({ color, roughness: 0.75 });
+    const body = new THREE.Mesh(new THREE.BoxGeometry(0.8, height * 0.62, 0.5), mat);
+    body.position.y = height * 0.42;
+    const head = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.5, 0.5), mat);
+    head.position.y = height * 0.88;
+    for (const m of [body, head]) { m.castShadow = true; group.add(m); }
+    return { group, mat };
+  }
+
+  function addEntity({ kind, name, pos, color, surface }) {
+    const { group, mat } = makeHumanoid(color, kind === 'player' ? 1.9 : 1.8);
+    group.position.copy(pos);
+    scene.add(group);
+    let patch = null;
+    if (surface) {
+      patch = new THREE.Mesh(
+        new THREE.CircleGeometry(2.1, 40),
+        new THREE.MeshStandardMaterial({ color: surface.color, roughness: surface.id === 'oil' || surface.id === 'puddle' ? 0.2 : 0.9, metalness: surface.id === 'metal' ? 0.6 : 0 }),
+      );
+      patch.rotation.x = -Math.PI / 2;
+      patch.position.set(pos.x, 0.02, pos.z);
+      patch.receiveShadow = true;
+      scene.add(patch);
+      if (surface.id === 'crystal') {
+        for (let i = 0; i < 6; i++) {
+          const c = new THREE.Mesh(new THREE.OctahedronGeometry(0.35 + Math.random() * 0.3), new THREE.MeshStandardMaterial({ color: 0xa8e6f5, roughness: 0.1, metalness: 0.2 }));
+          const a = (i / 6) * Math.PI * 2;
+          c.position.set(pos.x + Math.cos(a) * 1.5, 0.35, pos.z + Math.sin(a) * 1.5);
+          c.scale.y = 1.8;
+          c.castShadow = true;
+          scene.add(c);
+        }
+      }
+    }
+    const e = {
+      kind, name, group, mat, patch,
+      baseColor: new THREE.Color(color),
+      surfaceBase: surface ? new THREE.Color(surface.color) : null,
+      home: pos.clone(),
+      tags: surface ? surface.tags : kind === 'player' || kind === 'ally' ? ['organic'] : [],
+      surfaceName: surface ? surface.name : kind === 'player' ? 'вы' : 'союзник',
+      surfaceTags: surface ? `${surface.name} · ${surface.tags.join(', ')}` : null,
+      hp: 100,
+      maxHp: 100,
+    };
+    e.label = makeLabel(e);
+    group.traverse((o) => (o.userData.entity = e));
+    if (patch) patch.userData.entity = e;
+    entities.push(e);
+    return e;
+  }
+
+  const player = addEntity({ kind: 'player', name: 'Маг', pos: PLAYER_HOME, color: 0x4d7cff });
+  const ally = addEntity({ kind: 'ally', name: 'Союзник', pos: ALLY_HOME, color: 0x3fae6a });
+  const dummies = SURFACES.map((s, i) => {
+    const x = -12.5 + i * 5;
+    const z = -3 - Math.cos(((i - 2.5) / 3) * Math.PI * 0.5) * 2;
+    return addEntity({ kind: 'dummy', name: `Манекен ${i + 1}`, pos: new THREE.Vector3(x, 0, z), color: 0x9aa0ab, surface: s });
+  });
+
+  let selected = dummies[0];
+  const marker = new THREE.Mesh(new THREE.RingGeometry(0.9, 1.1, 40), new THREE.MeshBasicMaterial({ color: 0xf0b85a, side: THREE.DoubleSide }));
+  marker.rotation.x = -Math.PI / 2;
+  marker.position.y = 0.05;
+  scene.add(marker);
+  const pointMarker = new THREE.Mesh(new THREE.RingGeometry(0.25, 0.4, 24), new THREE.MeshBasicMaterial({ color: 0xf0b85a, side: THREE.DoubleSide }));
+  pointMarker.rotation.x = -Math.PI / 2;
+  pointMarker.position.y = 0.05;
+  pointMarker.visible = false;
+  scene.add(pointMarker);
+  let point = null;
+
+  function select(e) {
+    selected = e;
+    point = null;
+    pointMarker.visible = false;
+    onSelect?.(e);
+  }
+
+  // ---------- выбор кликом ----------
+  const ray = new THREE.Raycaster();
+  const mouse = new THREE.Vector2();
+  let downAt = null;
+  renderer.domElement.addEventListener('pointerdown', (ev) => (downAt = [ev.clientX, ev.clientY]));
+  renderer.domElement.addEventListener('pointerup', (ev) => {
+    if (!downAt || Math.hypot(ev.clientX - downAt[0], ev.clientY - downAt[1]) > 5) return;
+    const r = renderer.domElement.getBoundingClientRect();
+    mouse.set(((ev.clientX - r.left) / r.width) * 2 - 1, -((ev.clientY - r.top) / r.height) * 2 + 1);
+    ray.setFromCamera(mouse, camera);
+    const hit = ray.intersectObjects(scene.children, true).find((h) => h.object.userData.entity || h.object === ground);
+    if (!hit) return;
+    if (hit.object.userData.entity && hit.object.userData.entity.kind === 'dummy') select(hit.object.userData.entity);
+    else if (hit.object === ground) {
+      point = hit.point.clone().setY(0);
+      pointMarker.position.set(point.x, 0.05, point.z);
+      pointMarker.visible = true;
+      onSelect?.(null, point);
+    }
+  });
+
+  // ---------- анимации ----------
+  const tweens = [];
+  const now = () => performance.now() / 1000;
+  function tween(dur, fn) {
+    return new Promise((resolve) => tweens.push({ t0: now(), dur, fn, resolve }));
+  }
+  const wait = (s) => tween(s, () => {});
+  const ease = (k) => 1 - (1 - k) ** 3;
+
+  function temp(mesh, dur, fn) {
+    scene.add(mesh);
+    return tween(dur, (k) => fn(k, mesh)).then(() => {
+      scene.remove(mesh);
+      mesh.geometry?.dispose();
+      mesh.material?.dispose();
+    });
+  }
+
+  function glowMat(color, opacity = 0.9) {
+    return new THREE.MeshBasicMaterial({ color, transparent: true, opacity, blending: THREE.AdditiveBlending, depthWrite: false });
+  }
+
+  function particles(pos, color, { n = 40, speed = 4, life = 0.9, size = 0.18, up = 1, spread = 1 } = {}) {
+    const geo = new THREE.BufferGeometry();
+    const arr = new Float32Array(n * 3);
+    const vel = [];
+    for (let i = 0; i < n; i++) {
+      arr.set([pos.x, pos.y, pos.z], i * 3);
+      vel.push(new THREE.Vector3((Math.random() - 0.5) * spread, Math.random() * up, (Math.random() - 0.5) * spread).normalize().multiplyScalar(speed * (0.4 + Math.random())));
+    }
+    geo.setAttribute('position', new THREE.BufferAttribute(arr, 3));
+    const pts = new THREE.Points(geo, new THREE.PointsMaterial({ color, size, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending }));
+    let last = 0;
+    return temp(pts, life, (k) => {
+      const dt = (k - last) * life;
+      last = k;
+      const p = geo.attributes.position;
+      for (let i = 0; i < n; i++) {
+        vel[i].y -= 6 * dt;
+        p.setXYZ(i, p.getX(i) + vel[i].x * dt, p.getY(i) + vel[i].y * dt, p.getZ(i) + vel[i].z * dt);
+      }
+      p.needsUpdate = true;
+      pts.material.opacity = 1 - k;
+    });
+  }
+
+  function lightning(from, to, color) {
+    const pts = [];
+    const segs = 10;
+    for (let i = 0; i <= segs; i++) {
+      const p = from.clone().lerp(to, i / segs);
+      if (i > 0 && i < segs) p.add(new THREE.Vector3((Math.random() - 0.5) * 0.8, (Math.random() - 0.5) * 0.8, (Math.random() - 0.5) * 0.8));
+      pts.push(p);
+    }
+    const line = new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts), new THREE.LineBasicMaterial({ color, transparent: true }));
+    return temp(line, 0.45, (k, m) => (m.material.opacity = 1 - k));
+  }
+
+  function tint(e, color, dur) {
+    const c = new THREE.Color(color);
+    return tween(dur, (k) => {
+      const f = k < 0.15 ? k / 0.15 : 1 - (k - 0.15) / 0.85;
+      e.mat.color.copy(e.baseColor).lerp(c, Math.max(0, f));
+    });
+  }
+
+  function tintSurface(e, color, dur) {
+    if (!e.patch) return Promise.resolve();
+    const c = new THREE.Color(color);
+    return tween(dur, (k) => {
+      const flicker = 0.75 + Math.sin(k * 40) * 0.25;
+      const f = (k < 0.1 ? k / 0.1 : 1 - (k - 0.1) / 0.9) * flicker;
+      e.patch.material.color.copy(e.surfaceBase).lerp(c, Math.max(0, f));
+    });
+  }
+
+  // ---------- подписи и всплывающий текст ----------
+  const floats = [];
+  function floatText(pos, text, color = '#fff', small = false) {
+    const el = document.createElement('div');
+    el.className = 'float' + (small ? ' small' : '');
+    el.textContent = text;
+    el.style.color = color;
+    labelsEl.appendChild(el);
+    floats.push({ el, pos: pos.clone(), t0: now(), life: 1.4 });
+  }
+
+  function setHp(e, hp) {
+    e.hp = Math.max(0, Math.min(e.maxHp, hp));
+    e.label.querySelector('.hp > div').style.width = `${(e.hp / e.maxHp) * 100}%`;
+    if (e.hp <= 0 && e.kind === 'dummy') {
+      floatText(e.group.position.clone().setY(2.6), 'повержен', '#ff6b6b', true);
+      tween(0.4, (k) => (e.group.rotation.x = -ease(k) * Math.PI / 2))
+        .then(() => wait(1.2))
+        .then(() => {
+          e.group.rotation.x = 0;
+          setHp(e, e.maxHp);
+        });
+    }
+  }
+
+  // ---------- эффекты форм ----------
+  const hand = () => player.group.position.clone().add(new THREE.Vector3(0, 1.4, 0));
+  const chest = (pos) => pos.clone().add(new THREE.Vector3(0, 1.1, 0));
+
+  async function playForm(v, from, to) {
+    const color = new THREE.Color(v.color);
+    const s = v.scale;
+    const dir = to.clone().sub(from);
+    switch (v.geometry) {
+      case 'projectile':
+      case 'sphere': {
+        const big = v.geometry === 'sphere';
+        const ball = new THREE.Mesh(new THREE.SphereGeometry((big ? 0.55 : 0.28) * s, 20, 14), glowMat(color));
+        const light = new THREE.PointLight(color, 30, 8);
+        ball.add(light);
+        await temp(ball, big ? 0.9 : 0.45, (k, m) => {
+          m.position.copy(from).lerp(to, k);
+          if (big) m.position.y += Math.sin(k * Math.PI) * 2;
+        });
+        break;
+      }
+      case 'beam': {
+        const len = dir.length();
+        const beam = new THREE.Mesh(new THREE.CylinderGeometry(0.12 * s, 0.12 * s, len, 12), glowMat(color));
+        beam.position.copy(from).add(dir.clone().multiplyScalar(0.5));
+        beam.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir.clone().normalize());
+        await temp(beam, 0.45, (k, m) => {
+          m.material.opacity = 1 - k;
+          m.scale.x = m.scale.z = 1 + k * 1.5;
+        });
+        break;
+      }
+      case 'cone': {
+        const len = dir.length();
+        const cone = new THREE.Mesh(new THREE.ConeGeometry(2.6 * s, len, 24, 1, true), glowMat(color, 0.35));
+        cone.material.side = THREE.DoubleSide;
+        cone.position.copy(from).add(dir.clone().multiplyScalar(0.5));
+        cone.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir.clone().normalize().negate());
+        await temp(cone, 0.5, (k, m) => (m.material.opacity = 0.4 * (1 - k)));
+        break;
+      }
+      case 'wall': {
+        const wall = new THREE.Mesh(new THREE.BoxGeometry(4.5, 2.4 * s, 0.4), glowMat(color, 0.6));
+        const base = to.clone().setY(0);
+        wall.position.copy(base);
+        wall.lookAt(player.group.position.x, 0, player.group.position.z);
+        temp(wall, 1.8, (k, m) => {
+          m.position.y = -1.2 * s + ease(Math.min(1, k * 4)) * 2.4 * s;
+          m.material.opacity = k > 0.7 ? 0.6 * (1 - (k - 0.7) / 0.3) : 0.6;
+        });
+        await wait(0.3);
+        break;
+      }
+      case 'ring': {
+        const ring = new THREE.Mesh(new THREE.TorusGeometry(1, 0.12, 8, 48), glowMat(color));
+        ring.rotation.x = Math.PI / 2;
+        ring.position.copy(to).setY(0.3);
+        await temp(ring, 0.6, (k, m) => {
+          m.scale.setScalar(0.3 + ease(k) * 6 * s);
+          m.material.opacity = 1 - k;
+        });
+        break;
+      }
+      case 'aura': {
+        const aura = new THREE.Mesh(new THREE.SphereGeometry(1, 24, 16), glowMat(color, 0.3));
+        aura.position.copy(to).setY(1);
+        await temp(aura, 0.7, (k, m) => {
+          m.scale.setScalar(0.5 + ease(k) * 6 * s);
+          m.material.opacity = 0.35 * (1 - k);
+        });
+        break;
+      }
+      case 'glyph': {
+        const glyph = new THREE.Mesh(new THREE.RingGeometry(0.6, 1.2, 6), glowMat(color));
+        glyph.material.side = THREE.DoubleSide;
+        glyph.rotation.x = -Math.PI / 2;
+        glyph.position.copy(to).setY(0.06);
+        await temp(glyph, 0.9, (k, m) => {
+          m.rotation.z = k * 3;
+          m.material.opacity = 0.4 + Math.abs(Math.sin(k * 12)) * 0.6;
+        });
+        break;
+      }
+      default: {
+        const burst = new THREE.Mesh(new THREE.SphereGeometry(1, 20, 14), glowMat(color, 0.7));
+        burst.position.copy(to);
+        await temp(burst, 0.35, (k, m) => {
+          m.scale.setScalar(0.2 + k * 1.6 * s);
+          m.material.opacity = 0.7 * (1 - k);
+        });
+      }
+    }
+  }
+
+  // ---------- движения действий (что происходит с целью) ----------
+  async function playMotion(motion, e, color) {
+    const g = e.group;
+    const away = g.position.clone().sub(player.group.position).setY(0).normalize();
+    const home = g.position.clone();
+    switch (motion) {
+      case 'push-out':
+      case 'pull-in': {
+        const d = away.multiplyScalar(motion === 'push-out' ? 2.2 : -2.2);
+        return tween(1.1, (k) => g.position.copy(home).addScaledVector(d, Math.sin(Math.min(1, k * 1.6) * Math.PI / 2) * (k < 0.6 ? 1 : 1 - (k - 0.6) / 0.4)));
+      }
+      case 'float-up':
+        return tween(1.4, (k) => (g.position.y = Math.sin(k * Math.PI) * 2.2));
+      case 'crystallize':
+        return tint(e, 0xbfefff, 2.2);
+      case 'flicker':
+        particles(chest(g.position), 0xff7a2a, { n: 30, speed: 2, up: 3, spread: 0.6, life: 1.2 });
+        return tint(e, 0xff6a2a, 1.4);
+      case 'zigzag':
+        lightning(g.position.clone().setY(9), chest(g.position), color);
+        return tween(0.5, (k) => (g.position.x = home.x + Math.sin(k * 60) * 0.12 * (1 - k)));
+      case 'rise':
+        return particles(g.position.clone().setY(0.3), 0x8cff9a, { n: 40, speed: 2.5, up: 4, spread: 0.4, life: 1.3 });
+      case 'wrap': {
+        const ring = new THREE.Mesh(new THREE.TorusGeometry(0.8, 0.07, 6, 32), glowMat(color));
+        ring.rotation.x = Math.PI / 2;
+        return temp(ring, 1.5, (k, m) => {
+          m.position.copy(g.position).setY(0.3 + (k * 4 % 1) * 1.6);
+          m.material.opacity = 1 - k;
+        });
+      }
+      case 'blink': {
+        // Телепорт-лайт из плана: обмен позициями с эффектом.
+        const a = player.group.position.clone();
+        particles(chest(a), color, { n: 50, speed: 3 });
+        particles(chest(home), color, { n: 50, speed: 3 });
+        player.group.position.copy(home);
+        g.position.copy(a);
+        return wait(0.2);
+      }
+      case 'expand':
+        return tween(1.2, (k) => g.scale.setScalar(1 + Math.sin(k * Math.PI) * 0.4));
+      case 'burst':
+        particles(chest(g.position), color, { n: 60, speed: 6 });
+        return tween(0.4, (k) => (g.position.x = home.x + Math.sin(k * 70) * 0.2 * (1 - k)));
+      case 'drag':
+        return tween(1.6, (k) => (g.rotation.z = Math.sin(k * 6) * 0.12 * (1 - k)));
+      case 'streak': {
+        const side = new THREE.Vector3(-away.z, 0, away.x).multiplyScalar(1.5);
+        return tween(0.5, (k) => g.position.copy(home).addScaledVector(side, Math.sin(k * Math.PI)));
+      }
+      case 'hold': {
+        const shield = new THREE.Mesh(new THREE.SphereGeometry(1.4, 24, 16), glowMat(color, 0.25));
+        return temp(shield, 2, (k, m) => {
+          m.position.copy(g.position).setY(1);
+          m.material.opacity = 0.3 * (1 - k * k);
+        });
+      }
+      default:
+        return Promise.resolve();
+    }
+  }
+
+  // ---------- побочные эффекты ----------
+  async function playBackfire(id, target) {
+    const p = chest(player.group.position);
+    switch (id) {
+      case 'rune_scatter':
+        for (const c of [0xff6a2a, 0x7fd6ff, 0xc9a7ff, 0x6fe07a]) particles(p, c, { n: 18, speed: 5 });
+        return wait(0.6);
+      case 'steam_burst':
+        return particles(p, 0xf0f4f8, { n: 120, speed: 2.5, size: 0.5, up: 2, life: 2 });
+      case 'wild_mutation': {
+        const at = target?.group.position ?? player.group.position;
+        for (let i = 0; i < 5; i++) {
+          const m = new THREE.Group();
+          const stem = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.08, 0.35), new THREE.MeshStandardMaterial({ color: 0xf2e8d0 }));
+          const cap = new THREE.Mesh(new THREE.SphereGeometry(0.22, 12, 8, 0, Math.PI * 2, 0, Math.PI / 2), new THREE.MeshStandardMaterial({ color: 0xd64545 }));
+          stem.position.y = 0.17;
+          cap.position.y = 0.33;
+          m.add(stem, cap);
+          m.position.set(at.x + (Math.random() - 0.5) * 2, 0, at.z + (Math.random() - 0.5) * 2);
+          m.userData.mushroom = true;
+          scene.add(m);
+          tween(0.4, (k) => m.scale.setScalar(ease(k)));
+        }
+        return wait(0.4);
+      }
+      case 'static_jam':
+        particles(p, 0xc9a7ff, { n: 40, speed: 3 });
+        return tween(0.8, (k) => (player.group.position.x += Math.sin(k * 80) * 0.02));
+      case 'self_harm':
+        return tint(player, 0xff3030, 1);
+      case 'exhaustion':
+        return tween(1.2, (k) => (player.group.scale.y = 1 - Math.sin(k * Math.PI) * 0.35));
+      case 'enemy_buffed':
+        if (target) {
+          particles(chest(target.group.position), 0xffe680, { n: 40, speed: 2, up: 3 });
+          return tint(target, 0xffd84a, 1.5);
+        }
+        return;
+      case 'empty_echo': {
+        const ring = new THREE.Mesh(new THREE.TorusGeometry(1, 0.05, 6, 48), glowMat(0x8b93a7));
+        ring.rotation.x = Math.PI / 2;
+        ring.position.copy(player.group.position).setY(1.2);
+        return temp(ring, 0.8, (k, m) => {
+          m.scale.setScalar(0.5 + k * 3);
+          m.material.opacity = 1 - k;
+        });
+      }
+      default:
+        return particles(p, 0x8b93a7, { n: 30, speed: 2 });
+    }
+  }
+
+  // ---------- главный вход: сыграть результат каста ----------
+  /**
+   * @param result CastResult из ядра
+   * @param ctx { targetSide, kinds, findReactions }
+   * @returns список попаданий с мировыми реакциями — для журнала метрик
+   */
+  async function playCast(result, { targetSide, kinds, findReactions }) {
+    const report = { hits: [], worldReactions: [] };
+    if (!result.visual) {
+      await playBackfire('rune_scatter');
+      return report;
+    }
+
+    // Кого задевает заклинание.
+    let primary;
+    let center;
+    if (targetSide === 'self') primary = player;
+    else if (targetSide === 'ally') primary = ally;
+    else if (targetSide === 'any' && point) center = point.clone();
+    else primary = selected;
+    center ??= primary.group.position.clone();
+
+    const others = dummies
+      .filter((d) => d !== primary)
+      .map((d) => ({ d, dist: d.group.position.distanceTo(center) }))
+      .filter((x) => x.dist < 7.5)
+      .sort((a, b) => a.dist - b.dist)
+      .map((x) => x.d);
+    const hitList = primary ? [primary] : [];
+    for (const d of others) if (hitList.length < result.targets) hitList.push(d);
+
+    const from = hand();
+    const to = chest(center);
+    await playForm(result.visual, from, to);
+
+    for (const id of result.backfires.map((b) => b.id)) playBackfire(id, primary);
+    if (result.empty) return report;
+
+    const color = new THREE.Color(result.visual.color);
+    const support = kinds.length > 0 && kinds.every((k) => k === 'support');
+    const harm = kinds.some((k) => k === 'harm' || k === 'control');
+
+    for (const e of hitList) {
+      particles(chest(e.group.position), color, { n: 30, speed: 3.5 });
+      // Реакции внутри самого заклинания (из ядра) — вспышка на цели.
+      for (const r of result.reactions) {
+        particles(chest(e.group.position), FX_COLOR[r.fx] ?? 0xffffff, { n: 25, speed: 2.5, up: 2 });
+      }
+      // Реакции с поверхностью мира: те же правила, другие метки.
+      const world = findReactions(result.tags, e.tags);
+      let bonus = 0;
+      for (const r of world) {
+        bonus += r.powerBonus;
+        report.worldReactions.push(r.id);
+        tintSurface(e, FX_COLOR[r.fx] ?? 0xffffff, 2.5);
+        particles(e.group.position.clone().setY(0.3), FX_COLOR[r.fx] ?? 0xffffff, { n: 50, speed: 3, up: 2, spread: 1.6, life: 1.4 });
+        floatText(e.group.position.clone().setY(3.2), `${r.name}!`, '#f0b85a', true);
+        if (r.id === 'chain' || r.id === 'electrified') {
+          // Цепь: разряд перескакивает на ближайший проводящий манекен.
+          const next = dummies
+            .filter((d) => d !== e && !hitList.includes(d) && d.tags.some((t) => t === 'conductive' || t === 'wet'))
+            .sort((a, b) => a.group.position.distanceTo(e.group.position) - b.group.position.distanceTo(e.group.position))[0];
+          if (next && next.group.position.distanceTo(e.group.position) < 12) {
+            lightning(chest(e.group.position), chest(next.group.position), color);
+            const dmg = Math.round(result.powerPerTarget * 0.5);
+            floatText(chest(next.group.position).setY(2.4), `−${dmg} ⚡`, '#c9a7ff');
+            setHp(next, next.hp - dmg);
+          }
+        }
+      }
+
+      const amount = Math.round((result.powerPerTarget + bonus) * 10) / 10;
+      const healsEnemy = support && e.kind === 'dummy';
+      if (support) {
+        floatText(chest(e.group.position).setY(2.4), `+${amount}`, healsEnemy ? '#ffd84a' : '#6fe07a');
+        setHp(e, e.hp + amount);
+      } else if (harm) {
+        floatText(chest(e.group.position).setY(2.4), `−${amount}`, '#ff8a5a');
+        setHp(e, e.hp - amount);
+      }
+
+      let prev = null;
+      for (const m of result.visual.motion) {
+        const motion = m === 'repeat' ? prev : m;
+        if (motion) await playMotion(motion, e, color);
+        prev = motion;
+      }
+      report.hits.push({ name: e.name, surface: e.surfaceName, amount, world: world.map((r) => r.id) });
+    }
+    return report;
+  }
+
+  function reset() {
+    for (const e of entities) {
+      e.group.position.copy(e.home);
+      e.group.rotation.set(0, 0, 0);
+      e.group.scale.setScalar(1);
+      e.mat.color.copy(e.baseColor);
+      if (e.patch) e.patch.material.color.copy(e.surfaceBase);
+      setHp(e, e.maxHp);
+    }
+    scene.children.filter((o) => o.userData.mushroom).forEach((o) => scene.remove(o));
+  }
+
+  // ---------- цикл ----------
+  const v = new THREE.Vector3();
+  function project(pos) {
+    v.copy(pos).project(camera);
+    const r = renderer.domElement.getBoundingClientRect();
+    return [(v.x * 0.5 + 0.5) * r.width, (-v.y * 0.5 + 0.5) * r.height, v.z < 1];
+  }
+
+  function resize() {
+    const r = container.getBoundingClientRect();
+    renderer.setSize(r.width, r.height, false);
+    camera.aspect = r.width / Math.max(1, r.height);
+    camera.updateProjectionMatrix();
+    // На узком экране отодвигаем камеру, чтобы все манекены были в кадре.
+    const k = Math.min(2, Math.max(0.85, 1.35 / camera.aspect));
+    camera.position.copy(controls.target).add(CAMERA_OFFSET.clone().multiplyScalar(k));
+  }
+  new ResizeObserver(resize).observe(container);
+  resize();
+
+  renderer.setAnimationLoop(() => {
+    const t = now();
+    for (let i = tweens.length - 1; i >= 0; i--) {
+      const tw = tweens[i];
+      const k = Math.min(1, (t - tw.t0) / tw.dur);
+      tw.fn(k);
+      if (k >= 1) {
+        tweens.splice(i, 1);
+        tw.resolve();
+      }
+    }
+    const target = point ?? selected.group.position;
+    marker.position.set(selected.group.position.x, 0.05, selected.group.position.z);
+    marker.visible = !point;
+    marker.rotation.z = t;
+    pointMarker.scale.setScalar(1 + Math.sin(t * 4) * 0.1);
+    void target;
+
+    controls.update();
+    renderer.render(scene, camera);
+
+    for (const e of entities) {
+      const [x, y, vis] = project(e.group.position.clone().setY(2.5));
+      e.label.style.display = vis ? '' : 'none';
+      e.label.style.left = `${x}px`;
+      e.label.style.top = `${y}px`;
+      const isSel = e === selected && !point;
+      if (e.label.classList.contains('selected') !== isSel) {
+        e.label.classList.toggle('selected', isSel);
+        e.label.querySelector('.surf').textContent = isSel && e.surfaceTags ? e.surfaceTags : e.surfaceName;
+      }
+    }
+    for (let i = floats.length - 1; i >= 0; i--) {
+      const f = floats[i];
+      const k = (t - f.t0) / f.life;
+      if (k >= 1) {
+        f.el.remove();
+        floats.splice(i, 1);
+        continue;
+      }
+      const [x, y] = project(f.pos.clone().setY(f.pos.y + k * 1.2));
+      f.el.style.left = `${x}px`;
+      f.el.style.top = `${y}px`;
+      f.el.style.opacity = String(1 - k * k);
+    }
+  });
+
+  return { playCast, reset, select, get selected() { return selected; }, get point() { return point; }, dummies };
+}

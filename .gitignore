@@ -1,0 +1,14 @@
+node_modules/
+.DS_Store
+reports/*.md
+!reports/.gitkeep
+.env
+.claude/settings.local.json
+
+# Unity / Godot (когда появится движок)
+/game/Library/
+/game/Temp/
+/game/Logs/
+/game/obj/
+/game/.godot/
+dist/

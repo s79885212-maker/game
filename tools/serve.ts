@@ -1,0 +1,40 @@
+// Локальный сервер песочницы: npm run sandbox → http://localhost:5173
+// Ядро и data/*.json читаются на каждый запрос: поправили таблицу — обновили страницу.
+
+import { createServer } from 'node:http';
+import { existsSync, readFileSync, statSync } from 'node:fs';
+import { extname, join, normalize } from 'node:path';
+import { compileCore, DATA_DIR, MIME, WEB_DIR } from './web.ts';
+
+const PORT = Number(process.env.PORT ?? 5173);
+
+function safeJoin(base: string, rel: string): string | null {
+  const p = normalize(join(base, rel));
+  return p.startsWith(base) ? p : null;
+}
+
+const server = createServer((req, res) => {
+  const url = new URL(req.url ?? '/', 'http://localhost');
+  let path = decodeURIComponent(url.pathname);
+  const send = (status: number, body: string | Buffer, type = 'text/plain; charset=utf-8') => {
+    res.writeHead(status, { 'content-type': type, 'cache-control': 'no-store' });
+    res.end(body);
+  };
+
+  try {
+    if (path.startsWith('/core/')) {
+      const js = compileCore(path.slice('/core/'.length));
+      return js === null ? send(404, 'Нет такого модуля') : send(200, js, MIME['.js']);
+    }
+    const [base, rel] = path.startsWith('/data/') ? [DATA_DIR, path.slice(6)] : [WEB_DIR, path === '/' ? 'index.html' : path];
+    const file = safeJoin(base, rel);
+    if (!file || !existsSync(file) || !statSync(file).isFile()) return send(404, 'Не найдено');
+    send(200, readFileSync(file), MIME[extname(file)] ?? 'application/octet-stream');
+  } catch (err) {
+    send(500, (err as Error).stack ?? String(err));
+  }
+});
+
+server.listen(PORT, () => {
+  console.log(`Песочница рун: http://localhost:${PORT}`);
+});

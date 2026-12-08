@@ -1,0 +1,11 @@
+{
+  "_note": "Общие числа баланса. Геймдизайнер меняет их без программиста.",
+  "capacity": 50,
+  "maxActions": 3,
+  "masteryMaxDiscount": 0.5,
+  "repeatCostMul": 1.5,
+  "affinityMul": 1.5,
+  "backfirePowerMul": 0.3,
+  "scatterCostMul": 0.5,
+  "echoPowerMul": 0.5
+}

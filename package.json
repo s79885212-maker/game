@@ -1,0 +1,18 @@
+{
+  "name": "openfw",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Fluxenweb RPG: ядро системы рунной магии (прототип, раздел 2 плана)",
+  "type": "module",
+  "engines": {
+    "node": ">=23.6"
+  },
+  "scripts": {
+    "test": "node --test \"tests/*.test.ts\"",
+    "cast": "node tools/cast.ts",
+    "autocheck": "node tools/autocheck.ts",
+    "autocheck:deep": "node tools/autocheck.ts --actions=2",
+    "sandbox": "node --disable-warning=ExperimentalWarning tools/serve.ts",
+    "build:web": "node --disable-warning=ExperimentalWarning tools/build-web.ts"
+  }
+}
