@@ -107,6 +107,10 @@
         { "shape": "sphere", "size": [2.6, 1.9, 2.6], "x": -1.4, "y": -0.2, "color": "#3d5a2a" },
         { "shape": "sphere", "size": [2.8, 2.2, 2.8], "x": 1.2, "y": -0.2, "z": 0.4, "color": "#36522a" },
         { "shape": "sphere", "size": [2.2, 1.7, 2.2], "z": -1.3, "y": -0.2, "color": "#425f2c" } ] },
+    { "id": "hedge", "name": "Колючая изгородь", "tags": ["flammable", "organic"], "radius": 1.3, "scale": [1, 1],
+      "parts": [
+        { "shape": "sphere", "size": [2.6, 1.8, 2], "x": -0.5, "y": -0.2, "color": "#36522a" },
+        { "shape": "sphere", "size": [2, 1.5, 1.7], "x": 0.8, "y": -0.2, "z": 0.2, "color": "#3d5a2a" } ] },
     { "id": "chest", "name": "Тайник", "tags": ["flammable", "solid"], "radius": 0.5, "scale": [1, 1],
       "parts": [
         { "shape": "box", "size": [1, 0.6, 0.7], "color": "#6b4a2b" },

@@ -23,8 +23,9 @@ test('объекты: проверка ловит ошибки в данных',
   broken.kinds[0].parts[0].shape = 'pyramid' as never;
   broken.scatter.forest.items.ghost = 0.1;
   broken.scatter.forest.items.pine = 0.9;
-  const problems = validateProps(broken, { ...area, placed: [{ kind: 'castle', pos: [500, 10] }] }, loadKnownTags());
-  for (const part of ['no_such_tag', 'pyramid', 'нет вида ghost', 'сумма вероятностей', 'castle', 'вне карты']) {
+  const placed = [{ kind: 'castle', pos: [500, 10] as [number, number] }, { kind: 'hedge', along: [[10, 10] as [number, number]] }];
+  const problems = validateProps(broken, { ...area, placed }, loadKnownTags());
+  for (const part of ['no_such_tag', 'pyramid', 'нет вида ghost', 'сумма вероятностей', 'castle', 'вне карты', 'две точки', 'spacing']) {
     assert.ok(problems.some((p) => p.includes(part)), `нет проблемы про «${part}»:\n${problems.join('\n')}`);
   }
 });
@@ -93,6 +94,16 @@ test('объекты: у точек с model стоит свой объект, �
   }
   for (const p of all.filter((q) => q.from === 'placed')) {
     assert.equal(waterAt(t, p.x, p.z), null, `${p.kind} [${p.x}, ${p.z}] в воде`);
+  }
+});
+
+test('объекты: ряд along — изгородь сплошная, без щелей шире героя', () => {
+  const hedge = kinds.get('hedge')!;
+  const row = all.filter((p) => p.kind === 'hedge');
+  assert.ok(row.length > 50, `в изгороди ${row.length} кустов`);
+  for (let k = 1; k < row.length; k++) {
+    const gap = Math.hypot(row[k].x - row[k - 1].x, row[k].z - row[k - 1].z) - 2 * hedge.radius;
+    assert.ok(gap < 2 * props.heroRadius, `щель ${gap.toFixed(2)} м у [${row[k].x.toFixed(0)}, ${row[k].z.toFixed(0)}]`);
   }
 });
 

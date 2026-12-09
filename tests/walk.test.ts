@@ -52,7 +52,8 @@ test('ходьба: сгоревший мост держит путь — обх
   assert.ok(bridge.walkLength >= bridge.roadLength * 2, `обход ${Math.round(bridge.walkLength)} м при тропе ${Math.round(bridge.roadLength)} м`);
 });
 
-test('ходьба: без магии на плато — только долгим серпантином', { todo: 'ждёт решения команды: у западного края обрыва подъём ~100 м (docs/world/area.md, вопрос 8)' }, () => {
+// Вопрос 8 решён 9 дек 2026: обрыв продлён, под плато — терраса с обрывом на восток (west_terrace).
+test('ходьба: без магии на плато — только долгим серпантином', () => {
   const g = report.grid;
   const serpentine = area.roads.find((r) => r.id === 'serpentine')!;
   const r = reach(g, [...cellsNear(g, [170, 124], 3)], { goals: cellsNear(g, area.points.find((p) => p.id === 'ruins_gate')!.pos, 3) });
@@ -60,7 +61,13 @@ test('ходьба: без магии на плато — только долг�
   assert.ok(walk >= pathLength(serpentine.points) * 0.8, `от подножия у p2 до ворот руин ${Math.round(walk)} м пешком`);
 });
 
-test('ходьба: колючие заросли держат тропу к лагерю', { todo: 'ждёт решения команды: в открытом лесу заросли обходятся (docs/world/area.md, вопрос 7)' }, () => {
+// Вопрос 7 решён 9 дек 2026: лагерь обнесён колючей изгородью, заросли закрывают единственный проход.
+test('ходьба: колючие заросли держат тропу к лагерю — обхода нет', () => {
   const thicket = report.bypasses.find((b) => b.puzzle === 'p3_thicket')!;
-  assert.ok(thicket.walkLength >= thicket.roadLength * 2, `обход ${Math.round(thicket.walkLength)} м при тропе ${Math.round(thicket.roadLength)} м`);
+  assert.equal(thicket.walkLength, Infinity, `обход ${Math.round(thicket.walkLength)} м при тропе ${Math.round(thicket.roadLength)} м`);
+});
+
+test('ходьба: за решённой головоломкой можно дойти — разбойники в лагере досягаемы', () => {
+  const bandits = report.points.find((p) => p.point.id === 'bandits')!;
+  assert.ok(bandits.length < Infinity);
 });

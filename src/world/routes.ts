@@ -95,8 +95,13 @@ function arcPosition(points: Vec2[], [x, z]: Vec2): number {
 const pathLength = (pts: Vec2[]) => pts.reduce((sum, p, k) => (k ? sum + Math.hypot(p[0] - pts[k - 1][0], p[1] - pts[k - 1][1]) : 0), 0);
 
 export function checkRoutes(area: Area, t: Terrain, p: TerrainParams, props: Prop[], pp: PropsParams): RouteReport {
-  const walker = makeWalker(area, t, p, props, pp);
+  // Досягаемость и квесты — когда головоломки решены: объекты на точках-головоломках (заросли, печать)
+  // не мешают, иначе лагерь за зарослями «недосягаем». Обход головоломок — наоборот, с объектами.
+  const puzzles = new Set(area.points.filter((q) => q.kind === 'puzzle').map((q) => q.id));
+  const solved = props.filter((pr) => !(pr.point && puzzles.has(pr.point)));
+  const walker = makeWalker(area, t, p, solved, pp);
   const grid = walkGrid(area, walker, p.walkCheck.step);
+  const blockedGrid = walkGrid(area, makeWalker(area, t, p, props, pp), p.walkCheck.step);
   const kinds = new Map(pp.kinds.map((k) => [k.id, k]));
   const cellArea = grid.step * grid.step;
 
@@ -161,13 +166,13 @@ export function checkRoutes(area: Area, t: Terrain, p: TerrainParams, props: Pro
       if (s - s0 < 5 || s1 - s < 5) continue; // головоломка в конце тропы — обходить нечего
       const a = pointAlong(road.points, s0);
       const b = pointAlong(road.points, s1);
-      const r = reach(grid, [...cellsNear(grid, a, 1.5)], { goals: cellsNear(grid, b, 1.5) });
+      const r = reach(blockedGrid, [...cellsNear(blockedGrid, a, 1.5)], { goals: cellsNear(blockedGrid, b, 1.5) });
       bypasses.push({
         puzzle: pt.id,
         road: road.id,
         roadLength: s1 - s0,
         walkLength: r.reached < 0 ? Infinity : r.dist[r.reached],
-        path: r.reached < 0 ? [] : pathTo(grid, r, r.reached),
+        path: r.reached < 0 ? [] : pathTo(blockedGrid, r, r.reached),
       });
     }
   }

@@ -76,11 +76,17 @@ export interface AreaPoint {
   y?: number;
 }
 
-/** Объект, поставленный руками: дом, шатёр, костёр. */
+/**
+ * Объект, поставленный руками: дом, шатёр, костёр (pos) — или ряд одинаковых объектов вдоль ломаной
+ * (along + spacing): изгородь, частокол. В ряду объекты повёрнуты вдоль линии.
+ */
 export interface Placed {
   kind: string;
-  pos: Vec2;
+  pos?: Vec2;
   rot?: number;
+  along?: Vec2[];
+  /** Шаг ряда вдоль линии, м. */
+  spacing?: number;
 }
 
 export interface Quest {

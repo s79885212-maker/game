@@ -127,11 +127,17 @@ export function validateProps(p: PropsParams, area: Area, knownTags: Iterable<st
   for (const pt of area.points) {
     if (pt.model !== undefined && !kinds.has(pt.model)) problems.push(`точка ${pt.id}: нет вида ${pt.model} в props.json`);
   }
+  const onMap = ([x, z]: Vec2 | number[] = []) => x >= 0 && x <= area.size && z >= 0 && z <= area.size;
   for (const [i, pl] of (area.placed ?? []).entries()) {
     const where = `placed[${i}] (${pl.kind})`;
     if (!kinds.has(pl.kind)) problems.push(`${where}: нет такого вида в props.json`);
-    const [x, z] = pl.pos ?? [];
-    if (!(x >= 0 && x <= area.size && z >= 0 && z <= area.size)) problems.push(`${where}: позиция вне карты`);
+    if (pl.along) {
+      if (pl.along.length < 2) problems.push(`${where}: в along нужно хотя бы две точки`);
+      if (!pl.along.every((q) => onMap(q))) problems.push(`${where}: точка along вне карты`);
+      if (!(pl.spacing! > 0)) problems.push(`${where}: у ряда along нужен spacing > 0`);
+    } else if (!onMap(pl.pos)) {
+      problems.push(`${where}: позиция вне карты`);
+    }
   }
   return problems;
 }
@@ -145,6 +151,28 @@ function baseHeight(t: Terrain, x: number, z: number, r: number): number {
   for (const [dx, dz] of [[r, 0], [-r, 0], [0, r], [0, -r]]) h = Math.min(h, heightAt(t, x + dx, z + dz));
   const w = waterAt(t, x, z);
   return w === null ? h : Math.max(h, w);
+}
+
+/**
+ * Места ряда вдоль ломаной через spacing метров, от первой точки до последней включительно.
+ * Поворот — вдоль отрезка: ось x объекта смотрит по ходу линии.
+ */
+function alongLine(points: Vec2[], spacing: number): { x: number; z: number; rot: number }[] {
+  const out: { x: number; z: number; rot: number }[] = [];
+  let next = 0; // где стоит следующий объект, м от начала текущего отрезка
+  for (let k = 1; k < points.length; k++) {
+    const [ax, az] = points[k - 1];
+    const [bx, bz] = points[k];
+    const len = Math.hypot(bx - ax, bz - az);
+    if (!len) continue;
+    const rot = Math.atan2(-(bz - az), bx - ax);
+    for (; next <= len + 1e-6; next += spacing) out.push({ x: ax + ((bx - ax) * next) / len, z: az + ((bz - az) * next) / len, rot });
+    next -= len;
+  }
+  const [lx, lz] = points[points.length - 1];
+  const last = out[out.length - 1];
+  if (last && Math.hypot(last.x - lx, last.z - lz) > spacing / 2) out.push({ x: lx, z: lz, rot: last.rot });
+  return out;
 }
 
 /** Пятна рощ и полян: множитель вероятности от 1 − strength до 1 + strength. */
@@ -165,9 +193,11 @@ export function placeProps(area: Area, t: Terrain, p: PropsParams): Prop[] {
     fixed.push({ kind: pt.model, x, z, y: pt.y ?? baseHeight(t, x, z, 0), rot: (pt.rot ?? 0) * DEG, scale: 1, from: 'point', point: pt.id });
   }
   for (const pl of area.placed ?? []) {
-    const [x, z] = pl.pos;
     const k = kinds.get(pl.kind)!;
-    fixed.push({ kind: pl.kind, x, z, y: baseHeight(t, x, z, Math.max(0.3, k.radius)), rot: (pl.rot ?? 0) * DEG, scale: 1, from: 'placed' });
+    const spots = pl.along ? alongLine(pl.along, pl.spacing!) : [{ x: pl.pos![0], z: pl.pos![1], rot: (pl.rot ?? 0) * DEG }];
+    for (const { x, z, rot } of spots) {
+      fixed.push({ kind: pl.kind, x, z, y: baseHeight(t, x, z, Math.max(0.3, k.radius)), rot, scale: 1, from: 'placed' });
+    }
   }
 
   const surfaceIndex = new Map(area.surfaces.map((s, i) => [s.id, i]));
