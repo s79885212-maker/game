@@ -1,6 +1,8 @@
 // Долина в песочнице: рельеф из data/area.json + data/terrain.json (тот же генератор, что и
 // npm run terrain), вода, цвета поверхностей, объекты из data/props.json (деревья, камни, дома,
 // мост, дверь, печать), точки интереса и мини-карта. Сколько рисовать — data/render.json.
+// Магия меняет мир по data/effects.json (src/world/effects.ts): лес горит, река замерзает, заросли
+// сгорают — ходьба, попадания и объекты это видят; как это выглядит — web/valley-magic.js.
 //
 // Координаты. В схеме области (x, z) отсчитываются от северо-западного угла. В сцене начало
 // координат — точка area.arena (тренировочная площадка), а её высота принята за 0. Поэтому полигон
@@ -16,6 +18,8 @@ import { validateArea } from './world/area.js';
 import { generateTerrain, heightAt, surfaceAt, waterAt } from './world/terrain.js';
 import { indexProps, kindHeight, maxSolidRadius, placeProps, solidAt, validateProps } from './world/props.js';
 import { makeWalker } from './world/walk.js';
+import { createWorldMagic, impactFromCast, validateEffects } from './world/effects.js';
+import { createMagicView } from './valley-magic.js';
 import { makeHumanoid, makeMannequin, mergeColored, meshColor, vertexColorMaterial } from './models.js';
 import { placeLabel } from './labels.js';
 
@@ -61,22 +65,28 @@ function buildTerrain(area, params) {
   });
 }
 
-/** Загружает схему, проверяет её и строит долину. Ошибки данных — понятным текстом. */
-export async function loadValley(base = './data') {
-  const [area, params, propsParams, tags, render] = await Promise.all([
+/**
+ * Загружает схему, проверяет её и строит долину. Ошибки данных — понятным текстом.
+ * react(a, b) — реакции между метками (findReactions ядра), reactionIds — id реакций для проверки effects.json.
+ */
+export async function loadValley(base, { react, reactionIds }) {
+  const [area, params, propsParams, tags, render, effects] = await Promise.all([
     fetchJson(base, 'area.json'),
     fetchJson(base, 'terrain.json'),
     fetchJson(base, 'props.json'),
     fetchJson(base, 'tags.json'),
     fetchJson(base, 'render.json'),
+    fetchJson(base, 'effects.json'),
   ]);
   const known = Object.keys(tags.names);
   const problems = validateArea(area, known);
   if (problems.length) throw new Error('В data/area.json есть ошибки:\n- ' + problems.join('\n- '));
   const propProblems = validateProps(propsParams, area, known);
   if (propProblems.length) throw new Error('В data/props.json есть ошибки:\n- ' + propProblems.join('\n- '));
+  const effectProblems = validateEffects(effects, reactionIds, known, propsParams);
+  if (effectProblems.length) throw new Error('В data/effects.json есть ошибки:\n- ' + effectProblems.join('\n- '));
   const terrain = await buildTerrain(area, params);
-  return createValley(area, params, terrain, propsParams, render);
+  return createValley(area, params, terrain, propsParams, render, effects, react);
 }
 
 // ---------- объекты: фигуры размером 1×1×1, низ на нуле ----------
@@ -112,7 +122,7 @@ function freeze(o) {
   return o;
 }
 
-function createValley(area, params, t, propsParams, render) {
+function createValley(area, params, t, propsParams, render, effects, react) {
   const anchor = area.points.find((p) => p.id === area.arena) ?? area.points.find((p) => p.kind === 'start');
   const [ax, az] = anchor.pos;
   const ay = heightAt(t, ax, az);
@@ -332,6 +342,9 @@ function createValley(area, params, t, propsParams, render) {
   const kindTop = new Map(propsParams.kinds.map((k) => [k.id, kindHeight(k)]));
   const propIndex = indexProps(props);
   const propReach = maxSolidRadius(propsParams);
+  /** Магия в мире: состояния земли и объектов (горит, лёд, сгорело), их время и распространение. */
+  const magic = createWorldMagic(area, t, props, propsParams, effects, react);
+  const kindOf = (p) => magic.kindOf(p);
   /** InstancedMesh объектов — по одному на вид. */
   const propMeshes = [];
 
@@ -344,10 +357,17 @@ function createValley(area, params, t, propsParams, render) {
     const g = new THREE.Group();
     g.name = 'props';
     const { far, smallHeight, smallFar } = render.props;
+    // Вид → его объекты. Плюс «запасные» меши для видов, в которые объекты превращаются от магии
+    // (props.json → becomes: дерево → пень): в них те же места, но видны только превращённые.
     const byKind = new Map();
+    const add = (key, kindId, p, alt) => {
+      let g = byKind.get(key);
+      if (!g) byKind.set(key, (g = { kindId, list: [], alt }));
+      g.list.push(p);
+    };
+    for (const p of props) add(p.kind, p.kind, p, false);
     for (const p of props) {
-      if (!byKind.has(p.kind)) byKind.set(p.kind, []);
-      byKind.get(p.kind).push(p);
+      for (const to of new Set(Object.values(kindById.get(p.kind).becomes ?? {}))) if (to) add(`→${to}`, to, p, true);
     }
     const units = {};
     const unit = (shape) => (units[shape] ??= UNIT_GEOMETRY[shape]());
@@ -376,7 +396,7 @@ function createValley(area, params, t, propsParams, render) {
     const scale = new THREE.Vector3();
     const tint = new THREE.Color();
     let n = 0;
-    for (const [kindId, list] of byKind) {
+    for (const { kindId, list, alt } of byKind.values()) {
       const kind = kindById.get(kindId);
       const geo = kindGeometry(kind);
       const mesh = new THREE.InstancedMesh(geo, material, list.length);
@@ -403,7 +423,11 @@ function createValley(area, params, t, propsParams, render) {
         far: height < smallHeight ? smallFar : far,
         all: { matrix: mesh.instanceMatrix.array.slice(), color: mesh.instanceColor.array.slice() },
         slots: Int32Array.from(list, (_, i) => i), // ячейка буфера → номер экземпляра в list
+        tinted: new Uint8Array(list.length), // в ячейке лежит цвет состояния (горит, лёд) — при смене переписать
+        kindId,
+        alt, // запасной меш: рисует только объекты, которые магия превратила в этот вид
       };
+      if (alt) mesh.count = 0;
       propMeshes.push(freeze(mesh));
       g.add(mesh);
     }
@@ -413,7 +437,8 @@ function createValley(area, params, t, propsParams, render) {
 
   const frustum = new THREE.Frustum();
   const projView = new THREE.Matrix4();
-  const lastCam = { pos: new THREE.Vector3(NaN, 0, 0), quat: new THREE.Quaternion(), player: new THREE.Vector3() };
+  const lastCam = { pos: new THREE.Vector3(NaN, 0, 0), quat: new THREE.Quaternion(), player: new THREE.Vector3(), props: -1 };
+  const stateColors = effects.states.map((s) => new THREE.Color(s.color));
   const sphere = new THREE.Sphere();
 
   /**
@@ -427,19 +452,30 @@ function createValley(area, params, t, propsParams, render) {
     const moved =
       lastCam.pos.distanceTo(camera.position) > 0.25 ||
       lastCam.quat.angleTo(camera.quaternion) > 0.01 ||
-      lastCam.player.distanceTo(playerPos) > 0.5;
+      lastCam.player.distanceTo(playerPos) > 0.5 ||
+      lastCam.props !== magic.propVersion; // магия изменила объекты: сгорели, замёрзли, вернулись
     if (!moved) return;
     lastCam.pos.copy(camera.position);
     lastCam.quat.copy(camera.quaternion);
     lastCam.player.copy(playerPos);
+    lastCam.props = magic.propVersion;
     frustum.setFromProjectionMatrix(projView.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
     const shadowReach = render.shadow.radius * 1.5;
+    // Пока магия ничего не изменила (почти всегда), вид объекта не спрашиваем: запасные меши пусты.
+    const changed = magic.activeProps.size > 0;
     for (const mesh of propMeshes) {
-      const { spheres, far, all, slots } = mesh.userData;
+      const { spheres, far, all, slots, tinted, kindId, alt, props: list } = mesh.userData;
       const mat = mesh.instanceMatrix.array;
       const col = mesh.instanceColor.array;
       let n = 0;
       for (let i = 0; i < spheres.length; i++) {
+        if (alt && !changed) break;
+        let state = null;
+        if (changed) {
+          const now = magic.kindOf(list[i]);
+          if (!now || now.id !== kindId) continue; // сгорело, раскололось или стало другим видом
+          state = magic.propState(list[i]);
+        }
         const s = spheres[i];
         sphere.center.set(s.x, s.y, s.z);
         sphere.radius = s.r;
@@ -447,11 +483,19 @@ function createValley(area, params, t, propsParams, render) {
         const inView = d < far && frustum.intersectsSphere(sphere);
         const castsHere = mesh.castShadow && Math.hypot(s.x - playerPos.x, s.z - playerPos.z) - s.r < shadowReach;
         if (!inView && !castsHere) continue;
-        if (slots[n] !== i) {
-          // В ячейке n лежал другой экземпляр — переписываем.
+        if (slots[n] !== i || state || tinted[n]) {
+          // В ячейке n лежал другой экземпляр (или цвет состояния) — переписываем.
           mat.set(all.matrix.subarray(i * 16, i * 16 + 16), n * 16);
           col.set(all.color.subarray(i * 3, i * 3 + 3), n * 3);
+          if (state) {
+            // Цвет состояния поверх своего: горящее дерево рыжее, замёрзшее — белёсое.
+            const c = stateColors[effects.states.indexOf(state)];
+            col[n * 3] = col[n * 3] * 0.4 + c.r * 0.6;
+            col[n * 3 + 1] = col[n * 3 + 1] * 0.4 + c.g * 0.6;
+            col[n * 3 + 2] = col[n * 3 + 2] * 0.4 + c.b * 0.6;
+          }
           slots[n] = i;
+          tinted[n] = state ? 1 : 0;
         }
         n++;
       }
@@ -463,23 +507,28 @@ function createValley(area, params, t, propsParams, render) {
   }
 
   /** «Твёрдый» объект (ствол, валун, стена) ближе extra к локальной точке — или null. */
-  const solidNear = (x, z, extra) => solidAt(propIndex, kindById, x + ax, z + az, extra, propReach);
+  const solidNear = (x, z, extra) => solidAt(propIndex, kindById, x + ax, z + az, extra, propReach, kindOf);
 
-  /** Во что попадает заклинание в точке: «твёрдый» объект рядом или поверхность земли. */
-  function hitAt(x, z) {
-    const p = solidNear(x, z, 0.6);
-    if (p) {
-      const k = kindById.get(p.kind);
-      return { name: k.name, tags: k.tags, object: true };
-    }
-    const s = surfaceOf(x, z);
-    return { name: s.name, tags: s.tags, object: false };
-  }
-
-  /** Снаряд в точке pos упёрся в ствол или стену (ниже верха объекта)? */
+  /** Снаряд в точке pos упёрся в ствол или стену (ниже верха объекта)? Сгоревшие заросли не держат. */
   function blocksShot(pos) {
     const p = solidNear(pos.x, pos.z, 0.15);
-    return !!p && pos.y < p.y - ay + kindTop.get(p.kind) * p.scale;
+    return !!p && pos.y < p.y - ay + kindTop.get(kindOf(p).id) * p.scale;
+  }
+
+  /**
+   * Заклинание попало в землю или объект в локальной точке: мир меняется (src/world/effects.ts).
+   * dir — откуда летело (от мага к точке): по нему ложится «стена». harm — есть ли среди действий вред.
+   * Возвращает отчёт: во что попали, реакции, что изменилось. null — заклинание пустое.
+   */
+  function castAt(result, harm, pos, dir, now) {
+    const impact = impactFromCast(result, harm);
+    if (!impact) return null;
+    return magic.cast(impact, [pos.x + ax, pos.z + az], [dir.x, dir.z], now);
+  }
+
+  /** Удар оружием по объектам перед магом (заросли рубятся, пламенный клинок поджигает). */
+  function strikeAt(pos, dir, reach, arc, hit, now) {
+    return magic.strike([pos.x + ax, pos.z + az], [dir.x, dir.z], reach, arc, hit, now);
   }
 
   /** Клик попал в объект: точка у его основания (локальные координаты). */
@@ -599,7 +648,7 @@ function createValley(area, params, t, propsParams, render) {
    * Можно ли шагнуть из from в to (локальные координаты). Правило одно на песочницу и проверку маршрутов
    * (npm run walk) — src/world/walk.ts: край области, стволы и стены, глубина брода, уклон вверх.
    */
-  const walker = makeWalker(area, t, params, props, propsParams);
+  const walker = makeWalker(area, t, params, props, propsParams, magic);
   const canStep = (from, to) => walker.canStep(from.x + ax, from.z + az, to.x + ax, to.z + az);
 
   // ---------- подписи ----------
@@ -714,28 +763,50 @@ function createValley(area, params, t, propsParams, render) {
   group.add(ground.mesh);
   if (water) group.add(water.mesh);
   group.add(buildProps());
+  const magicView = createMagicView(magic, {
+    ax,
+    az,
+    ay,
+    topAt: (x, z) => Math.max(heightAt(t, x, z), waterAt(t, x, z) ?? -Infinity),
+    propTop: (p) => (kindTop.get(kindOf(p)?.id ?? p.kind) ?? 1) * p.scale,
+    quality: render.magic,
+  });
+  group.add(magicView.group);
+  let lastUpdate = 0;
 
   return {
     area,
     params,
     render,
-    groundAt,
+    magic,
+    /** Где стоит герой: земля, а на льду и корнях над водой — гладь. */
+    groundAt: (x, z) => (magic.holdsAt(x + ax, z + az) ? topAt(x, z) : groundAt(x, z)),
     waterLevelAt,
     topAt,
     surfaceAt: surfaceOf,
+    /** Состояние места от магии (горит, лёд…) или null; метки места с учётом состояния. */
+    stateAt: (x, z) => magic.stateAt(x + ax, z + az),
+    tagsAt: (x, z) => magic.tagsAt(x + ax, z + az),
     canStep,
-    hitAt,
+    castAt,
+    strikeAt,
     blocksShot,
     propBase,
     rayGround,
     /** Объекты, по которым можно кликнуть (виды, у которых сейчас что-то в кадре). */
     pickableProps: () => propMeshes.filter((m) => m.visible),
-    /** Каждый кадр, до отрисовки: подробность земли и воды, какие объекты рисовать. */
-    update(camera, playerPos) {
+    /** Каждый кадр, до отрисовки: время мира, подробность земли и воды, какие объекты рисовать. t — секунды. */
+    update(camera, playerPos, t) {
+      const dt = Math.min(0.1, t - lastUpdate);
+      lastUpdate = t;
+      magic.tick(t);
+      magicView.update(t, dt);
       ground.update(camera.position);
       water?.update(camera.position);
       cullProps(camera, playerPos);
     },
+    /** Мир как был: огонь погас, лёд растаял, заросли на месте. */
+    resetMagic: () => magic.reset(),
     updateLabels,
     attachMinimap,
     /** Добавить долину в сцену; подписи точек — в labelsEl. */

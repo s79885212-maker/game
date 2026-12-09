@@ -39,6 +39,13 @@ export interface PropKind {
   /** Разброс размера при россыпи: [мин, макс]. */
   scale: [number, number];
   parts: PropPart[];
+  /**
+   * Во что объект превращается в состоянии из data/effects.json: id состояния → id вида
+   * ("" — объекта нет). Когда состояние кончается, объект возвращается (src/world/effects.ts).
+   */
+  becomes?: Record<string, string>;
+  /** Прочность: удары и вредящие заклинания снимают её, на нуле — состояние effects.broken. Нет — не ломается. */
+  hp?: number;
 }
 
 export interface ScatterRule {
@@ -102,6 +109,13 @@ export function validateProps(p: PropsParams, area: Area, knownTags: Iterable<st
         problems.push(`${where}, фигура ${i + 1}: size — три положительных числа [x, высота, z]`);
       }
       if (!/^#[0-9a-f]{6}$/i.test(part.color ?? '')) problems.push(`${where}, фигура ${i + 1}: цвет в виде #rrggbb`);
+    }
+    if (k.hp !== undefined && !(num(k.hp) && k.hp > 0)) problems.push(`${where}: hp должен быть > 0`);
+  }
+  // becomes ссылается на виды — проверяем, когда все виды уже известны.
+  for (const k of p.kinds ?? []) {
+    for (const [state, to] of Object.entries(k.becomes ?? {})) {
+      if (to !== '' && !kinds.has(to)) problems.push(`вид ${k.id}: becomes.${state} — нет вида ${to}`);
     }
   }
 
@@ -287,14 +301,30 @@ export function maxSolidRadius(p: PropsParams): number {
 }
 
 /**
+ * Текущий вид объекта, если магия его изменила (src/world/effects.ts): вид, null — объекта нет,
+ * undefined — не менялся (берётся вид из данных).
+ */
+export type KindOf = (pr: Prop) => PropKind | null | undefined;
+
+/**
  * «Твёрдый» объект (radius > 0), чья твёрдая часть ближе extra к точке (x, z), — ближайший из таких.
  * extra — толщина того, кто проверяет: героя при ходьбе, снаряда при попадании.
+ * kindOf — текущий вид с учётом магии (сгоревшие заросли не мешают, пень мешает меньше дерева).
  */
-export function solidAt(index: PropIndex, kinds: Map<string, PropKind>, x: number, z: number, extra: number, reach: number): Prop | null {
+export function solidAt(
+  index: PropIndex,
+  kinds: Map<string, PropKind>,
+  x: number,
+  z: number,
+  extra: number,
+  reach: number,
+  kindOf?: KindOf,
+): Prop | null {
   let best: Prop | null = null;
   let bestGap = Infinity;
   for (const pr of index.near(x, z, reach + extra)) {
-    const k = kinds.get(pr.kind);
+    const changed = kindOf?.(pr);
+    const k = changed === undefined ? kinds.get(pr.kind) : changed;
     if (!k || k.radius <= 0) continue;
     const gap = Math.hypot(x - pr.x, z - pr.z) - k.radius * pr.scale;
     if (gap < extra && gap < bestGap) {

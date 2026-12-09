@@ -3,7 +3,9 @@
 // Тот же рельеф и объекты, что в песочнице, то же правило шага (src/world/walk.ts). Считает:
 //   • куда герой доходит от старта и где застревает (дошёл, а назад к старту не выйти);
 //   • путь и время по каждому квесту, от шага к шагу;
-//   • можно ли обойти пешком головоломки, стоящие на тропах.
+//   • можно ли обойти пешком головоломки, стоящие на тропах;
+//   • работают ли решения головоломок с проходом (passage): цепочка кастуется по-настоящему, мир
+//     меняется по data/effects.json (src/world/puzzles.ts). Квесты считаются в мире, где они решены.
 // Выход: reports/area-walk.md (не в git, пересобирается) и карта docs/world/walk-map.png.
 
 import { mkdirSync, writeFileSync } from 'node:fs';
@@ -14,7 +16,11 @@ import { generateTerrain } from '../src/world/terrain.ts';
 import { placeProps, validateProps } from '../src/world/props.ts';
 import { checkRoutes } from '../src/world/routes.ts';
 import { cellOf } from '../src/world/walk.ts';
-import { loadArea, loadKnownTags, loadProps, loadTerrainParams } from '../src/world/load.ts';
+import type { FrozenOverlay } from '../src/world/effects.ts';
+import { impactFromCast, mergeOverlays, validateEffects } from '../src/world/effects.ts';
+import { checkPuzzles } from '../src/world/puzzles.ts';
+import { loadArea, loadEffects, loadKnownTags, loadProps, loadTerrainParams } from '../src/world/load.ts';
+import { cast, findReactions, loadRuneBook, parseChain, strike } from '../src/magic/index.ts';
 import { encodePng } from './png.ts';
 import { hexToRgb, renderPreview } from './preview.ts';
 
@@ -25,7 +31,13 @@ const MAP = join(ROOT, 'docs', 'world', 'walk-map.png');
 const area = loadArea();
 const params = loadTerrainParams();
 const propsParams = loadProps();
-const problems = [...validateArea(area, loadKnownTags()), ...validateProps(propsParams, area, loadKnownTags())];
+const effects = loadEffects();
+const book = loadRuneBook();
+const problems = [
+  ...validateArea(area, loadKnownTags()),
+  ...validateProps(propsParams, area, loadKnownTags()),
+  ...validateEffects(effects, book.reactions.map((x) => x.id), loadKnownTags(), propsParams),
+];
 if (problems.length) {
   console.error('В данных есть ошибки:\n- ' + problems.join('\n- '));
   process.exit(1);
@@ -34,7 +46,28 @@ if (problems.length) {
 const started = performance.now();
 const t = generateTerrain(area, params);
 const props = placeProps(area, t, propsParams);
-const r = checkRoutes(area, t, params, props, propsParams);
+const puzzles = checkPuzzles(area, t, params, props, propsParams, effects, (a, b) => findReactions(a, b, book), {
+  spell(chain) {
+    const parsed = parseChain(chain, book);
+    const res = cast(parsed, book);
+    const harm = parsed.runes.some((x) => x.category === 'action' && x.kind === 'harm');
+    return impactFromCast(res, harm) ?? `заклинание не сработало: ${res.issues[0]?.text ?? 'пустое'}`;
+  },
+  weapon(id) {
+    const w = book.weapons.find((x) => x.id === id);
+    return w ? { name: w.name, swingTime: w.swingTime, reach: w.reach, arc: w.arc, hit: (tags: string[]) => strike(w, null, tags, book) } : null;
+  },
+});
+// Квесты — в мире, где каждая головоломка решена первым сработавшим решением.
+const worlds: FrozenOverlay[] = [];
+const solvedIds = new Set<string>();
+for (const pz of puzzles) {
+  const first = pz.solutions.find((s) => s.opened && s.overlay);
+  if (!first) continue;
+  worlds.push(first.overlay!);
+  solvedIds.add(pz.puzzle.id);
+}
+const r = checkRoutes(area, t, params, props, propsParams, { overlay: mergeOverlays(worlds), puzzles: solvedIds });
 const ms = Math.round(performance.now() - started);
 
 // ---------- текст ----------
@@ -108,6 +141,33 @@ else {
   lines.push('');
 }
 
+lines.push('## Решения головоломок', '');
+const conditional = area.points.filter((q) => q.kind === 'puzzle' && !solvedIds.has(q.id)).map((q) => q.id);
+lines.push(
+  'Проверены по-настоящему у головоломок с проходом (`passage` в area.json): цепочка кастуется в точку головоломки, ' +
+    'мир меняется по `data/effects.json`, и ищется путь через проход. Решение работает, если путь не длиннее ' +
+    `${params.walkCheck.puzzleDetour} × прямая. Квесты выше посчитаны в мире, где головоломка решена первым сработавшим ` +
+    `решением; остальные головоломки (${conditional.join(', ') || 'нет'}) — условно: их объекты просто убраны.`,
+  '',
+);
+const secs = (v: number) => (v === Infinity ? `дольше ${params.walkCheck.puzzleWatch} с` : `${Math.round(v)} с`);
+for (const pz of puzzles) {
+  lines.push(`### ${pz.puzzle.name} (${pz.puzzle.id})`, '');
+  lines.push(`Без решения: ${m(pz.closedLength)} (по прямой ${m(pz.straight)}).`, '');
+  lines.push('| Решение | Как | Работает | Открылось через | Держится | Путь |', '|---|---|---|---|---|---|');
+  for (const s of pz.solutions) {
+    const how = s.solution.chain
+      ? '`' + s.solution.chain + '`'
+      : s.solution.weapon
+        ? `${s.solution.weapon}, ударов: ${s.hits || '—'}`
+        : 'пешком';
+    const ok = s.opened ? 'да' : s.how === 'walk' ? '—' : `**нет**: ${s.why}`;
+    const when = s.opened ? `${s.openAt} с` : '—';
+    lines.push(`| ${s.solution.text} | ${how} | ${ok} | ${when} | ${s.opened ? secs(s.openFor) : '—'} | ${m(s.length)} |`);
+  }
+  lines.push('');
+}
+
 lines.push('## Все точки от старта', '');
 lines.push('| Точка | Вид | Пешком | Время |', '|---|---|---|---|');
 for (const p of [...r.points].sort((a, b) => a.length - b.length)) {
@@ -177,5 +237,10 @@ console.log(`  дойти от старта: ${Math.round(r.reachArea)} из ${M
 console.log(`  не дойти: ${unreachable.length ? unreachable.map((p) => p.point.id).join(', ') : 'нет'}`);
 for (const q of r.quests) console.log(`  ${q.name}: ${m(q.length)}, ${time(q.length)}`);
 for (const b of r.bypasses) console.log(`  обход ${b.puzzle} по ${b.road}: ${m(b.walkLength)} вместо ${m(b.roadLength)}`);
+for (const pz of puzzles) {
+  const tried = pz.solutions.filter((s) => s.how !== 'walk');
+  const failed = tried.filter((s) => !s.opened).map((s) => ` — нет: ${s.solution.text} (${s.why})`);
+  console.log(`  ${pz.puzzle.id}: работает решений ${tried.length - failed.length} из ${tried.length}${failed.join('')}`);
+}
 console.log(`  отчёт: ${REPORT}`);
 console.log(`  карта: ${MAP}`);

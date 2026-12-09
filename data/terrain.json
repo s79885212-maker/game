@@ -37,8 +37,8 @@
   "slopeProbe": 1,
   "walkSpeed": 5,
 
-  "_walkCheck": "Проверка маршрутов (npm run walk): step — размер клетки сетки, м; onRadius — точки на обрыве или в воде считаются достигнутыми, если дошли ближе этого, м; maxTrapArea — сколько м² ловушек (дошёл, а назад к старту не выйти) терпим, тест проверяет.",
-  "walkCheck": { "step": 1, "onRadius": 10, "maxTrapArea": 0 },
+  "_walkCheck": "Проверка маршрутов (npm run walk): step — размер клетки сетки, м; onRadius — точки на обрыве или в воде считаются достигнутыми, если дошли ближе этого, м; maxTrapArea — сколько м² ловушек (дошёл, а назад к старту не выйти) терпим, тест проверяет. Головоломки с passage проверяются по-настоящему (src/world/puzzles.ts): решение работает, если путь через проход стал не длиннее puzzleDetour × прямая; мир после решения смотрим puzzleWatch секунд; оружием бьём не больше maxHits раз.",
+  "walkCheck": { "step": 1, "onRadius": 10, "maxTrapArea": 0, "puzzleDetour": 1.5, "puzzleWatch": 150, "maxHits": 40 },
 
   "smoothPasses": 1
 }

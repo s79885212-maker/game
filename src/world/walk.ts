@@ -8,7 +8,10 @@
 //   • вверх — только по земле не круче walkableSlope: и подъём по ходу, и крутизна самого склона
 //     (как slopeLimit в Unity и floor_max_angle в Godot). Иначе крутой склон проходится зигзагом:
 //     поперёк склона подъём по ходу маленький. Обе величины меряются на отрезке slopeProbe;
-//   • вниз — можно всегда (спрыгнуть с обрыва можно, забраться обратно — нет).
+//   • вниз — можно всегда (спрыгнуть с обрыва можно, забраться обратно — нет);
+//   • магия меняет правило через WalkOverlay (src/world/effects.ts): лёд и корни держат над водой,
+//     сгоревшие заросли не мешают. Если лёд растаял под ногами — из глубокой воды можно идти
+//     только туда, где мельче (к берегу), чтобы герой не застрял.
 //
 // На этом правиле — поиск путей по сетке клеток: кто куда может дойти, за сколько, и где герой
 // застревает (дошёл, а обратно к старту дороги нет).
@@ -16,8 +19,15 @@
 import type { Area, Vec2 } from './area.ts';
 import type { Terrain, TerrainParams } from './terrain.ts';
 import { heightAt, waterAt } from './terrain.ts';
-import type { Prop, PropsParams } from './props.ts';
+import type { KindOf, Prop, PropsParams } from './props.ts';
 import { indexProps, maxSolidRadius, solidAt } from './props.ts';
+
+/** Как магия меняет ходьбу: что держит над водой и какой сейчас вид у объекта. */
+export interface WalkOverlay {
+  /** Держит ли место героя над водой (лёд, корни). */
+  holdsAt(x: number, z: number): boolean;
+  kindOf: KindOf;
+}
 
 export interface Walker {
   /** Можно ли шагнуть из (fx, fz) в (tx, tz). */
@@ -29,7 +39,14 @@ export interface Walker {
   max: number;
 }
 
-export function makeWalker(area: Area, t: Terrain, p: TerrainParams, props: Prop[] = [], pp?: PropsParams): Walker {
+export function makeWalker(
+  area: Area,
+  t: Terrain,
+  p: TerrainParams,
+  props: Prop[] = [],
+  pp?: PropsParams,
+  overlay?: WalkOverlay,
+): Walker {
   const min = area.border.width;
   const max = area.size - area.border.width;
   const maxRise = Math.tan((p.walkableSlope * Math.PI) / 180);
@@ -37,16 +54,29 @@ export function makeWalker(area: Area, t: Terrain, p: TerrainParams, props: Prop
   const index = indexProps(props);
   const reach = pp ? maxSolidRadius(pp) : 0;
   const hero = pp?.heroRadius ?? 0;
-  const solid = (x: number, z: number) => (props.length ? solidAt(index, kinds, x, z, hero, reach) : null);
-  const deep = (x: number, z: number) => {
+  const kindOf = overlay ? (pr: Prop) => overlay.kindOf(pr) : undefined;
+  const solid = (x: number, z: number) => (props.length ? solidAt(index, kinds, x, z, hero, reach, kindOf) : null);
+  /** Глубина воды над дном (0 — суша или вода держит героя). */
+  const depth = (x: number, z: number) => {
     const w = waterAt(t, x, z);
-    return w !== null && w - heightAt(t, x, z) > p.wadeDepth;
+    if (w === null || overlay?.holdsAt(x, z)) return 0;
+    return w - heightAt(t, x, z);
   };
+  const deep = (x: number, z: number) => depth(x, z) > p.wadeDepth;
+  /** Высота, по которой идёт герой: на льду и корнях — уровень воды, иначе земля. */
+  const ground = overlay
+    ? (x: number, z: number) => {
+        const h = heightAt(t, x, z);
+        if (!overlay.holdsAt(x, z)) return h;
+        const w = waterAt(t, x, z);
+        return w === null ? h : Math.max(h, w);
+      }
+    : (x: number, z: number) => heightAt(t, x, z);
   const inside = (x: number, z: number) => x >= min && x <= max && z >= min && z <= max;
   /** Крутизна склона в точке (тангенс): разности высот на ±slopeProbe/2 по обеим осям. */
   const half = p.slopeProbe / 2;
   const steepness = (x: number, z: number) =>
-    Math.hypot(heightAt(t, x + half, z) - heightAt(t, x - half, z), heightAt(t, x, z + half) - heightAt(t, x, z - half)) / p.slopeProbe;
+    Math.hypot(ground(x + half, z) - ground(x - half, z), ground(x, z + half) - ground(x, z - half)) / p.slopeProbe;
 
   return {
     min,
@@ -56,11 +86,11 @@ export function makeWalker(area: Area, t: Terrain, p: TerrainParams, props: Prop
       if (!inside(tx, tz)) return false;
       const blocker = solid(tx, tz);
       if (blocker && Math.hypot(tx - blocker.x, tz - blocker.z) <= Math.hypot(fx - blocker.x, fz - blocker.z)) return false;
-      if (deep(tx, tz)) return false;
+      if (deep(tx, tz) && (!deep(fx, fz) || depth(tx, tz) > depth(fx, fz))) return false;
       const run = Math.hypot(tx - fx, tz - fz);
       if (run === 0) return true;
       const k = p.slopeProbe / run;
-      const rise = heightAt(t, fx + (tx - fx) * k, fz + (tz - fz) * k) - heightAt(t, fx, fz);
+      const rise = ground(fx + (tx - fx) * k, fz + (tz - fz) * k) - ground(fx, fz);
       if (rise <= 0) return true;
       return rise / p.slopeProbe <= maxRise && steepness(tx, tz) <= maxRise;
     },

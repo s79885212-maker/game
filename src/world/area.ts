@@ -52,8 +52,19 @@ export interface Road {
 
 export interface Solution {
   text: string;
-  /** Пример цепочки рун, если решение магическое. */
+  /** Пример цепочки рун, если решение магическое. npm run walk кастует её в точку головоломки. */
   chain?: string;
+  /** Оружие из data/weapons.json, если решение — бить (прорубить заросли). npm run walk считает удары. */
+  weapon?: string;
+}
+
+/**
+ * Проход, который закрывает головоломка: откуда герой подходит (from) и куда должен открыться путь (to).
+ * npm run walk проверяет решения по-настоящему: кастует цепочку, ждёт, пока мир изменится, и ищет путь from → to.
+ */
+export interface Passage {
+  from: Vec2;
+  to: Vec2;
 }
 
 export type PointKind = 'start' | 'npc' | 'enemy' | 'puzzle' | 'landmark';
@@ -66,6 +77,7 @@ export interface AreaPoint {
   note?: string;
   quest?: string;
   solutions?: Solution[];
+  passage?: Passage;
   /** Точка нарочно стоит на обрыве или в воде — тесты не требуют, чтобы туда можно было дойти пешком. */
   on?: 'cliff' | 'water';
   /** Объект из data/props.json на месте точки (мост, дверь, печать…). */
@@ -241,6 +253,11 @@ export function validateArea(area: Area, knownTags: Iterable<string>): string[] 
     if (p.on !== undefined && p.on !== 'cliff' && p.on !== 'water') problems.push(`${where}: on может быть только "cliff" или "water"`);
     if (p.kind === 'puzzle' && (p.solutions?.length ?? 0) < MIN_PUZZLE_SOLUTIONS) {
       problems.push(`${where}: у головоломки меньше ${MIN_PUZZLE_SOLUTIONS} решений`);
+    }
+    if (p.passage) {
+      if (p.kind !== 'puzzle') problems.push(`${where}: passage бывает только у головоломки`);
+      if (!Array.isArray(p.passage.from) || !Array.isArray(p.passage.to)) problems.push(`${where}: passage — { from: [x, z], to: [x, z] }`);
+      else checkPoints(`${where}, passage`, [p.passage.from, p.passage.to]);
     }
   }
   if (area.points.filter((p) => p.kind === 'start').length !== 1) problems.push('Нужна ровно одна точка kind "start"');

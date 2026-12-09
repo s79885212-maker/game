@@ -1,0 +1,76 @@
+{
+  "_note": "Как магия меняет мир долины: земля (клетки cell×cell м) и объекты получают состояния из реакций — горит, лёд, корни, пепелище. Всё временно: состояние держится duration секунд и переходит в then (null — место снова как было). Решено 10 дек 2026 (вопросы 4 и 6 в docs/world/area.md): огонь — пятно, которое растёт и гаснет; изменения мира временные. Код: src/world/effects.ts.",
+  "cell": 1,
+  "seed": 7331,
+  "_tick": "Шаг расчёта, с: как часто проверяются окончания состояний и распространение.",
+  "tick": 0.25,
+
+  "_shapes": "Где заклинание меняет мир — по форме (visual.geometry из ядра). radius — круг вокруг точки попадания; length + width — полоса вдоль линии от мага к точке (стена ложится мостом через реку). default — для форм без строки.",
+  "shapes": {
+    "default":    { "radius": 2 },
+    "projectile": { "radius": 1.5 },
+    "sphere":     { "radius": 2.5 },
+    "wall":       { "length": 18, "width": 3 },
+    "cone":       { "radius": 3.5 },
+    "ring":       { "radius": 5 },
+    "beam":       { "length": 10, "width": 1.5 },
+    "glyph":      { "radius": 2 },
+    "aura":       { "radius": 6 },
+    "burst":      { "radius": 2.5 }
+  },
+
+  "_broken": "Состояние объекта, у которого кончилась прочность (props.json → hp): заросли прорубили мечом.",
+  "broken": "cut",
+
+  "_states": "from — реакции (data/reactions.json), которые создают состояние: и реакция заклинания с меткой места, и реакция внутри самого заклинания (FROST + WATER = лёд в точке попадания). add/remove — как меняются метки места. endsWith — метки заклинания или удара, которые сразу снимают состояние (вода тушит огонь, жар топит лёд). blockedBy — на месте с этими метками состояние не держится. holds — держит героя над водой. spread — ползёт к соседним клеткам с метками into: раз в every с, с вероятностью chance, не дальше steps клеток от места попадания. glow — над местом летят искры цвета color.",
+  "states": [
+    {
+      "id": "burning", "name": "Горит", "from": ["ignite"],
+      "add": ["burning", "hot"], "remove": [],
+      "duration": 8, "then": "scorched",
+      "endsWith": ["wet", "cold"], "blockedBy": ["wet"],
+      "spread": { "into": ["flammable"], "every": 1, "chance": 0.45, "steps": 6 },
+      "color": "#ff5a1a", "glow": true
+    },
+    {
+      "id": "scorched", "name": "Пепелище",
+      "add": ["dead", "dry"], "remove": ["flammable", "organic"],
+      "duration": 60, "then": null,
+      "color": "#2e2924"
+    },
+    {
+      "id": "frozen", "name": "Лёд", "from": ["freeze_solid"],
+      "add": ["cold", "solid", "slippery", "brittle"], "remove": ["wet", "liquid", "conductive"],
+      "duration": 40, "then": null,
+      "endsWith": ["hot"], "holds": true,
+      "spread": { "into": ["wet"], "every": 0.5, "chance": 0.8, "steps": 1 },
+      "color": "#d6efff"
+    },
+    {
+      "id": "overgrown", "name": "Корни", "from": ["overgrowth"],
+      "add": ["rooted", "organic", "flammable"], "remove": [],
+      "duration": 45, "then": null,
+      "holds": true,
+      "color": "#5c8f3a"
+    },
+    {
+      "id": "charged", "name": "Под током", "from": ["electrified"],
+      "add": ["stunned"], "remove": [],
+      "duration": 4, "then": null,
+      "spread": { "into": ["wet"], "every": 0.25, "chance": 0.9, "steps": 4 },
+      "color": "#c9a7ff", "glow": true
+    },
+    {
+      "id": "shattered", "name": "Расколото", "from": ["shatter"],
+      "add": [], "remove": ["brittle"],
+      "duration": 60, "then": null,
+      "color": "#9fb4c4"
+    },
+    {
+      "id": "cut", "name": "Прорублено",
+      "add": [], "remove": [],
+      "duration": 90, "then": null,
+      "color": "#7a6a4a"
+    }
+  ]
+}

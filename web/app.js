@@ -566,8 +566,10 @@ function setupPlace(place, world) {
   scene.onMove(() => {
     minimap.update(scene.playerPos, scene.yaw);
     const g = scene.groundInfo();
-    const tags = g.surface.tags.map((t) => tagName(t, book)).join(', ');
-    const html = `Под ногами: <b>${esc(g.surface.name)}</b> — ${esc(tags)}` +
+    const tags = g.tags.map((t) => tagName(t, book)).join(', ');
+    // Магия меняет место: «Лес · горит», «Вода · лёд» — и метки уже с учётом состояния.
+    const state = g.state ? ` · <span class="state">${esc(g.state.name.toLowerCase())}</span>` : '';
+    const html = `Под ногами: <b>${esc(g.surface.name)}</b>${state} — ${esc(tags)}` +
       (g.depth > 0.05 ? ` · <span class="wet">вброд ${g.depth.toFixed(1)} м</span>` : '');
     if (html !== lastInfo) info.innerHTML = lastInfo = html;
   });
@@ -589,7 +591,10 @@ async function main() {
   if (place === 'valley') {
     $('loading').hidden = false;
     try {
-      world = await loadValley('./data');
+      world = await loadValley('./data', {
+        react: (a, b) => findReactions(a, b, book),
+        reactionIds: book.reactions.map((r) => r.id),
+      });
     } catch (err) {
       $('error').hidden = false;
       $('error').textContent = `Не удалось построить долину.\n\n${err.message}`;

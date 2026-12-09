@@ -6,7 +6,7 @@ import type { Area, AreaPoint, Vec2 } from './area.ts';
 import type { Terrain, TerrainParams } from './terrain.ts';
 import { polylineDistance } from './terrain.ts';
 import type { Prop, PropsParams } from './props.ts';
-import type { Pocket, Reach, WalkGrid } from './walk.ts';
+import type { Pocket, Reach, WalkGrid, WalkOverlay } from './walk.ts';
 import { cellOf, cellsNear, findTraps, makeWalker, pathTo, reach, walkGrid } from './walk.ts';
 
 export interface Leg {
@@ -94,12 +94,23 @@ function arcPosition(points: Vec2[], [x, z]: Vec2): number {
 
 const pathLength = (pts: Vec2[]) => pts.reduce((sum, p, k) => (k ? sum + Math.hypot(p[0] - pts[k - 1][0], p[1] - pts[k - 1][1]) : 0), 0);
 
-export function checkRoutes(area: Area, t: Terrain, p: TerrainParams, props: Prop[], pp: PropsParams): RouteReport {
-  // Досягаемость и квесты — когда головоломки решены: объекты на точках-головоломках (заросли, печать)
-  // не мешают, иначе лагерь за зарослями «недосягаем». Обход головоломок — наоборот, с объектами.
-  const puzzles = new Set(area.points.filter((q) => q.kind === 'puzzle').map((q) => q.id));
+/**
+ * Головоломки, решённые по-настоящему (src/world/puzzles.ts): мир в момент, когда проход открыт
+ * (лёд на реке, сгоревшие заросли), и какие головоломки он решает.
+ */
+export interface SolvedWorld {
+  overlay: WalkOverlay;
+  puzzles: Set<string>;
+}
+
+export function checkRoutes(area: Area, t: Terrain, p: TerrainParams, props: Prop[], pp: PropsParams, solvedWorld?: SolvedWorld): RouteReport {
+  // Досягаемость и квесты — когда головоломки решены, иначе лагерь за зарослями «недосягаем».
+  // Решённые по-настоящему (solvedWorld) — тем миром, что оставило заклинание; остальные — условно:
+  // объект на точке головоломки просто убираем. Обход головоломок — наоборот, без решений.
+  const real = solvedWorld?.puzzles ?? new Set<string>();
+  const puzzles = new Set(area.points.filter((q) => q.kind === 'puzzle' && !real.has(q.id)).map((q) => q.id));
   const solved = props.filter((pr) => !(pr.point && puzzles.has(pr.point)));
-  const walker = makeWalker(area, t, p, solved, pp);
+  const walker = makeWalker(area, t, p, solved, pp, solvedWorld?.overlay);
   const grid = walkGrid(area, walker, p.walkCheck.step);
   const blockedGrid = walkGrid(area, makeWalker(area, t, p, props, pp), p.walkCheck.step);
   const kinds = new Map(pp.kinds.map((k) => [k.id, k]));

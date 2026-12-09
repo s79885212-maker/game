@@ -318,6 +318,7 @@ h2 { margin: 0 0 8px; font-size: 12px; text-transform: uppercase; letter-spacing
 }
 .ground-info b { color: var(--text); }
 .ground-info .wet { color: #8fc8ff; }
+.ground-info .state { color: #ffb36b; font-weight: 600; }
 .minimap {
   position: absolute; right: 12px; bottom: 12px; width: 180px; height: 180px;
   border: 1px solid var(--line); border-radius: 8px; cursor: crosshair; image-rendering: auto;

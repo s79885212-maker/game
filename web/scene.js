@@ -71,7 +71,7 @@ function isSoftwareRenderer(renderer) {
  * рисует n кадров подряд и возвращает среднее время кадра в мс — так можно мерить даже во вкладке,
  * которой браузер не даёт анимацию.
  */
-function showStats(renderer, scene, camera, container) {
+function showStats(renderer, scene, camera, container, world) {
   const el = document.createElement('div');
   el.className = 'perf-hud';
   container.parentElement.appendChild(el);
@@ -92,6 +92,8 @@ function showStats(renderer, scene, camera, container) {
     renderer,
     scene,
     camera,
+    /** Долина (или null): в консоли можно посмотреть мир магии — sandbox.world.magic.active.size и т. п. */
+    world,
     measure(n = 20) {
       const gl = renderer.getContext();
       const pixel = new Uint8Array(4);
@@ -646,44 +648,26 @@ export function createScene(container, labelsEl, { onSelect, onStrike, onCast, c
     return [...e.tags, ...[...e.states].filter(([, until]) => until > t).map(([tag]) => tag)];
   }
 
-  // ---------- земля долины: метки поверхности и её временные состояния ----------
-  /** Состояния земли из реакций (горит, пар…): где, какая метка, до какого времени. */
-  const groundStates = [];
-  const GROUND_STATE_RADIUS = 3;
-  function groundStateTags(pos) {
-    const t = now();
-    return groundStates.filter((s) => s.until > t && s.pos.distanceTo(pos) < GROUND_STATE_RADIUS).map((s) => s.tag);
-  }
-
+  // ---------- земля и объекты долины: магия меняет мир ----------
   /**
-   * Заклинание ударило в землю или в объект на ней (дерево, валун, дом): метки поверхности или объекта
-   * (+ временные состояния этого места) реагируют с метками заклинания.
+   * Заклинание ударило в землю или в объект на ней (дерево, заросли, дом): мир меняется по меткам
+   * (src/world/effects.ts) — лес загорается, вода замерзает, заросли сгорают. Пятна и искры рисует
+   * долина (web/valley-magic.js); здесь — вспышка реакции и подписи.
    */
-  function playGround(result, center, findReactions, report) {
-    const surf = world.hitAt(center.x, center.z);
-    report.ground = { surface: surf.name, tags: surf.tags, object: surf.object };
-    floatText(above(center, 1.8), surf.name, '#cfd5e2', true);
-    for (const r of findReactions(result.tags, [...surf.tags, ...groundStateTags(center)])) {
+  function playGround(result, center, report, harm) {
+    const dir = center.clone().sub(player.group.position).setY(0);
+    const hit = world.castAt(result, harm, center, dir, now());
+    if (!hit) return;
+    report.ground = { surface: hit.surface, tags: hit.tags, object: hit.object, changes: hit.changes };
+    floatText(above(center, 1.8), hit.surface, '#cfd5e2', true);
+    for (const r of hit.reactions) {
       report.worldReactions.push(r.id);
       particles(above(center, 0.3), FX_COLOR[r.fx] ?? 0xffffff, { n: 60, speed: 3, up: 2, spread: 2, life: 1.5 });
       floatText(above(center, 2.8), `${r.name}!`, '#f0b85a', true);
-      for (const tag of r.adds) groundStates.push({ pos: center.clone(), tag, until: now() + STATE_SECONDS, last: 0 });
     }
-  }
-
-  /** Земля горит: угольки, пока не истечёт состояние. */
-  function updateGroundStates(t) {
-    for (let i = groundStates.length - 1; i >= 0; i--) {
-      const s = groundStates[i];
-      if (s.until <= t) {
-        groundStates.splice(i, 1);
-        continue;
-      }
-      if (s.tag === 'burning' && t - s.last > 0.15) {
-        s.last = t;
-        particles(above(s.pos, 0.2), 0xff7a2a, { n: 10, speed: 1.5, up: 4, spread: 3, life: 0.9, size: 0.2 });
-      }
-    }
+    // Новое состояние места: «Горит», «Лёд»… — одной подписью на самое заметное изменение.
+    const main = [...hit.changes].sort((a, b) => b.count - a.count)[0];
+    if (main) floatText(above(center, 3.6), main.state, '#ffffff', true);
   }
 
   // ---------- анимация каста ----------
@@ -937,7 +921,7 @@ export function createScene(container, labelsEl, { onSelect, onStrike, onCast, c
     const harm = kinds.some((k) => k === 'harm' || k === 'control');
 
     // Попали в землю (точка или «Вперёд» мимо цели): реакции с поверхностью долины — по тем же меткам.
-    if (!primary && world) playGround(result, center, findReactions, report);
+    if (!primary && world) playGround(result, center, report, kinds.includes('harm'));
 
     // Условие проверяется до того, как заклинание изменит мир.
     const outcomes = new Map(
@@ -1036,7 +1020,7 @@ export function createScene(container, labelsEl, { onSelect, onStrike, onCast, c
       setHp(e, e.maxHp);
     }
     scene.children.filter((o) => o.userData.mushroom).forEach((o) => scene.remove(o));
-    groundStates.length = 0;
+    world?.resetMagic();
     if (world && view === 'overview') {
       controls.target.set(0, 0, 0.5);
       placeOverviewCamera();
@@ -1122,6 +1106,17 @@ export function createScene(container, labelsEl, { onSelect, onStrike, onCast, c
         const tilt = to.normalize();
         tween(0.5, (q) => d.group.rotation.set(tilt.z * Math.sin(q * Math.PI) * 0.25 * (1 - q), 0, -tilt.x * Math.sin(q * Math.PI) * 0.25 * (1 - q)));
         report.hits.push({ name: d.name, surface: d.surfaceName, damage: res.damage, parts: res.parts, reactions: res.reactions.map((r) => r.id) });
+      }
+      // Объекты долины перед магом: заросли рубятся (прочность), пламенный клинок поджигает дерево.
+      if (world) {
+        const hit = world.strikeAt(player.group.position, facing, weapon.reach, weapon.arc, computeStrike, now());
+        if (hit.object) {
+          const at = above(player.group.position, 1.2).addScaledVector(facing, weapon.reach * 0.7);
+          particles(at, color, { n: 18, speed: 3 });
+          for (const r of hit.reactions) floatText(above(at, 1.4), `${r.name}!`, '#f0b85a', true);
+          for (const c of hit.changes) floatText(above(at, 2), c.state, '#ffffff', true);
+          report.hits.push({ name: hit.surface, surface: `объект: ${hit.surface}`, damage: computeStrike(hit.tags).damage, parts: [], reactions: hit.reactions.map((r) => r.id) });
+        }
       }
     });
     pose.strike = -1;
@@ -1436,8 +1431,7 @@ export function createScene(container, labelsEl, { onSelect, onStrike, onCast, c
       // Тени считаются в квадрате вокруг мага (render.json → shadow.radius) — солнце ходит за ним.
       sun.position.copy(player.group.position).add(SUN_OFFSET);
       sun.target.position.copy(player.group.position);
-      updateGroundStates(t);
-      world.update(camera, player.group.position);
+      world.update(camera, player.group.position, t);
     }
     renderer.render(scene, camera);
     world?.updateLabels(project, player.group.position);
@@ -1479,18 +1473,21 @@ export function createScene(container, labelsEl, { onSelect, onStrike, onCast, c
       f.el.style.opacity = String(Math.round((1 - k * k) * 20) / 20);
     }
 
-    // Мини-карта и «Под ногами» (app.js) — только когда маг сдвинулся или повернулся.
+    // Мини-карта и «Под ногами» (app.js) — только когда маг сдвинулся, повернулся или магия изменила мир.
     const pos = player.group.position;
-    if (onMove && (pos.x !== lastPos.x || pos.z !== lastPos.z || yaw !== lastYaw)) {
+    const worldVersion = world ? world.magic.version : 0;
+    if (onMove && (pos.x !== lastPos.x || pos.z !== lastPos.z || yaw !== lastYaw || worldVersion !== lastWorld)) {
       lastPos.copy(pos);
       lastYaw = yaw;
+      lastWorld = worldVersion;
       onMove();
     }
   });
   let onMove = null;
+  let lastWorld = -1;
   const lastPos = new THREE.Vector3(NaN, 0, 0);
   let lastYaw = NaN;
-  if (new URLSearchParams(location.search).has('stats')) showStats(renderer, scene, camera, container);
+  if (new URLSearchParams(location.search).has('stats')) showStats(renderer, scene, camera, container, world);
 
   return {
     playCast,
@@ -1525,7 +1522,14 @@ export function createScene(container, labelsEl, { onSelect, onStrike, onCast, c
       if (!world) return null;
       const p = player.group.position;
       const w = world.waterLevelAt(p.x, p.z);
-      return { surface: world.surfaceAt(p.x, p.z), height: p.y, depth: w === null ? 0 : Math.max(0, w - p.y) };
+      return {
+        surface: world.surfaceAt(p.x, p.z),
+        // Магия меняет место: «Лес — горит», лёд на реке. tags — метки места с учётом состояния.
+        state: world.stateAt(p.x, p.z),
+        tags: world.tagsAt(p.x, p.z),
+        height: p.y,
+        depth: w === null ? 0 : Math.max(0, w - p.y),
+      };
     },
   };
 }

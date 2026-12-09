@@ -34,7 +34,17 @@ export interface TerrainParams {
   slopeProbe: number;
   /** Скорость ходьбы героя, м/с: песочница и время маршрутов в отчёте. */
   walkSpeed: number;
-  walkCheck: { step: number; onRadius: number; maxTrapArea: number };
+  walkCheck: {
+    step: number;
+    onRadius: number;
+    maxTrapArea: number;
+    /** Головоломка решена, если путь через проход не длиннее puzzleDetour × прямая. */
+    puzzleDetour: number;
+    /** Сколько секунд мира смотреть после решения (держится ли проход). */
+    puzzleWatch: number;
+    /** Сколько ударов оружием пробовать. */
+    maxHits: number;
+  };
   smoothPasses: number;
 }
 
