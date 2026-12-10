@@ -155,14 +155,13 @@ export function paperCast(chain: string, book: RuneBook): PaperCast {
     (a.rune.castTimeMul ?? 1) ** a.level > 1 ||
     (a.rune.costMul ?? 1) ** a.level > 1 ||
     ((a.rune.targetsAdd ?? 0) * a.level < 0 && plusTargets > 1);
-  const idle = new Set(amps.filter((a) => a.level < 0 && !takesAway(a) && !((a.rune.guard ?? 0) < 0 || (a.rune.guard ?? 0) > 0)));
-  const guardOnly = amps.filter((a) => a.level < 0 && !takesAway(a) && (a.rune.guard ?? 0) !== 0);
+  const idle = new Set(amps.filter((a) => a.level < 0 && !takesAway(a) && !a.rune.guard));
+  const guardOnly = amps.filter((a) => a.level < 0 && !takesAway(a) && !!a.rune.guard);
 
   // --- Шаг 3. Действия.
   const own = new Set([...energy.tags, ...(object?.tags ?? [])]);
-  const onConflictAll = conflictMul(amps, book);
-  // Защиту от побочек «Дестабилизация» отнимает, только если побочки будут; штраф при конфликте — с ней.
-  const onConflict = onConflictAll;
+  // Штраф при конфликте — со всеми усилителями: раз конфликт есть, «Дестабилизация» его и правда ужесточает.
+  const onConflict = conflictMul(amps, book);
   let meaningful = 0;
   let prev = 0;
   for (const a of actions) {
