@@ -28,6 +28,8 @@ export interface FormRune extends RuneBase {
   powerMul: number;
   targets: number;
   geometry: string;
+  /** Перезарядка формы в бою, с: пока идёт, заклинания этой формы не кастуются (caster.ts). */
+  cooldown?: number;
 }
 
 export type ActionKind = 'harm' | 'support' | 'control' | 'special';
@@ -42,6 +44,17 @@ export interface ActionRune extends RuneBase {
   conflicts: string[];
   /** Стороны цели, на которых действие ничего не делает (например, обмен местами с собой). */
   emptyOn?: TargetSide[];
+  /** Что действие делает с целью кроме силы: состояние (путы, замедление) или толчок. */
+  applies?: Applies;
+}
+
+/**
+ * Действие с целью кроме урона: state — временное состояние (смысл и длительность — в данных боя,
+ * data/combat.json → states), push — отбросить на N м от мага (минус — притянуть).
+ */
+export interface Applies {
+  state?: string;
+  push?: number;
 }
 
 export type TargetSide = 'self' | 'ally' | 'enemy' | 'any';
@@ -150,6 +163,16 @@ export interface Rules {
   backfirePowerMul: number;
   scatterCostMul: number;
   echoPowerMul: number;
+  /** Запас энергии мага в бою (caster.ts). Нет в данных — запас не ограничен. */
+  pool?: PoolRules;
+}
+
+export interface PoolRules {
+  max: number;
+  /** Энергии в секунду. */
+  regen: number;
+  /** Через сколько секунд после каста запас начинает расти. */
+  regenDelay: number;
 }
 
 export interface RuneBook {
@@ -326,6 +349,11 @@ export interface CastResult {
   cost: number;
   /** Время каста в секундах: сколько длится замах до срабатывания. */
   castTime: number;
+  /** Форма (id руны) и её перезарядка в бою, с. Без формы — '' и 0. */
+  form: string;
+  cooldown: number;
+  /** Что действия делают с целью кроме силы (путы, замедление, толчок) — по одному на действие. */
+  applies: Applies[];
   /** Сила на цель без учёта условия (условие проверяется по цели в мире: resolveCondition). */
   powerPerTarget: number;
   targets: number;

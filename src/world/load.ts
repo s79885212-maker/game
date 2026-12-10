@@ -7,6 +7,7 @@ import type { Area } from './area.ts';
 import type { TerrainParams } from './terrain.ts';
 import type { PropsParams } from './props.ts';
 import type { EffectsParams } from './effects.ts';
+import type { CombatData } from './combat.ts';
 
 export const DATA_DIR = join(import.meta.dirname, '..', '..', 'data');
 
@@ -34,6 +35,11 @@ export function loadProps(): PropsParams {
 /** Как магия меняет мир (data/effects.json). */
 export function loadEffects(): EffectsParams {
   return readJson('effects.json') as EffectsParams;
+}
+
+/** Бой: герой, состояния, враги, лагеря (data/combat.json). */
+export function loadCombat(): CombatData {
+  return readJson('combat.json') as CombatData;
 }
 
 /** Все метки, известные игре (ключи data/tags.json). */

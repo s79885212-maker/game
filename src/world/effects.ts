@@ -60,8 +60,15 @@ export interface WorldStateDef {
   blockedBy?: string[];
   holds?: boolean;
   spread?: Spread;
+  /** Что место делает с тем, кто на нём стоит: урон в секунду и состояние (бой, combat.ts). */
+  harm?: Harm;
   color: string;
   glow?: boolean;
+}
+
+export interface Harm {
+  dps: number;
+  adds?: string;
 }
 
 export interface ShapeDef {
@@ -136,7 +143,11 @@ export function validateEffects(e: EffectsParams, reactionIds: Iterable<string>,
       if (fromSeen.has(r)) problems.push(`${where}: реакция ${r} уже даёт состояние ${fromSeen.get(r)}`);
       fromSeen.set(r, s.id);
     }
-    const allTags = [...(s.add ?? []), ...(s.remove ?? []), ...(s.endsWith ?? []), ...(s.blockedBy ?? []), ...(s.spread?.into ?? [])];
+    if (s.harm && !(s.harm.dps >= 0)) problems.push(`${where}: harm.dps должен быть ≥ 0`);
+    const allTags = [
+      ...(s.add ?? []), ...(s.remove ?? []), ...(s.endsWith ?? []), ...(s.blockedBy ?? []), ...(s.spread?.into ?? []),
+      ...(s.harm?.adds ? [s.harm.adds] : []),
+    ];
     for (const t of allTags) if (!tags.has(t)) problems.push(`${where}: неизвестная метка ${t} (нет в tags.json)`);
     if (s.spread) {
       const sp = s.spread;

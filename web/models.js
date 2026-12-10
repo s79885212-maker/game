@@ -265,3 +265,34 @@ export function makeGrimoire() {
   setOpen(0);
   return { group, pageMat, setOpen };
 }
+
+// ---------- виды из данных: фигуры размером 1×1×1, низ на нуле ----------
+// Из них собираются объекты долины (props.json → kinds → parts) и враги (combat.json → enemies → parts).
+export const UNIT_GEOMETRY = {
+  cylinder: () => new THREE.CylinderGeometry(0.5, 0.5, 1, 8).translate(0, 0.5, 0),
+  cone: () => new THREE.ConeGeometry(0.5, 1, 8).translate(0, 0.5, 0),
+  // Икосаэдр без деления (20 граней): кроны и кусты — самые частые объекты, у деления 1 граней в 4 раза больше.
+  sphere: () => new THREE.IcosahedronGeometry(0.5, 0).translate(0, 0.5, 0),
+  rock: () => new THREE.DodecahedronGeometry(0.5, 0).translate(0, 0.5, 0),
+  box: () => new THREE.BoxGeometry(1, 1, 1).translate(0, 0.5, 0),
+  // Четырёхгранный конус, повёрнутый так, чтобы основание легло квадратом 1×1 — крыша над box.
+  roof: () => new THREE.ConeGeometry(Math.SQRT1_2, 1, 4).rotateY(Math.PI / 4).translate(0, 0.5, 0),
+};
+
+/**
+ * Части вида ({ shape, size, x, y, z, color, glow }) → одна геометрия с цветом в вершинах.
+ * unit(shape) — фигура 1×1×1 (можно передать кэш, чтобы не строить одну фигуру много раз).
+ */
+export function partsGeometry(parts, unit = (shape) => UNIT_GEOMETRY[shape]()) {
+  const items = parts.map((part) => ({
+    geometry: unit(part.shape),
+    matrix: new THREE.Matrix4().compose(
+      new THREE.Vector3(part.x ?? 0, part.y ?? 0, part.z ?? 0),
+      new THREE.Quaternion(),
+      new THREE.Vector3(...part.size),
+    ),
+    // Свечение (glow) — просто ярче цвет: заглушкам хватает.
+    color: new THREE.Color(part.color).multiplyScalar(1 + (part.glow ?? 0)),
+  }));
+  return mergeColored(items, { flat: true });
+}

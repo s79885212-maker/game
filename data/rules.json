@@ -16,5 +16,8 @@
   "_amplifierLevels": "Шкала усилителя: от amplifierLevelMin до amplifierLevelMax, без нуля. +N — усиление: множители усилителя в степени N, цена руны ×N. −N — ослабление: множители в степени −N (эффект наоборот), руна бесплатна, а энергия всего заклинания ×(1 − weakenDiscountPerLevel)^N.",
   "amplifierLevelMin": -3,
   "amplifierLevelMax": 3,
-  "weakenDiscountPerLevel": 0.12
+  "weakenDiscountPerLevel": 0.12,
+
+  "_pool": "Запас энергии мага в бою (src/magic/caster.ts): заклинание тратит из запаса столько, сколько стоит (cost). Запас растёт на regen в секунду, но только через regenDelay с после последнего каста. Не хватает — каст не начинается, маг видит, сколько ждать. Перезарядка форм — runes.json → forms → cooldown.",
+  "pool": { "max": 100, "regen": 9, "regenDelay": 0.8 }
 }

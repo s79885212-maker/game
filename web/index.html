@@ -98,6 +98,16 @@
       <button class="btn small" id="resetSceneBtn">Сбросить сцену</button>
     </div>
     <div class="toasts" id="toasts"></div>
+    <div class="vitals" id="vitals" aria-label="Здоровье и энергия мага">
+      <div class="bar hp" title="Здоровье (data/combat.json → hero)"><div id="hpBar"></div><span id="hpText"></span></div>
+      <div class="bar en" title="Энергия: заклинание тратит столько, сколько стоит (rules.json → pool)"><div id="enBar"></div><span id="enText"></span></div>
+      <div class="cds" id="cooldowns"></div>
+    </div>
+    <div class="death" id="death" hidden>
+      <b>Маг повержен</b>
+      <span id="deathWhere"></span>
+      <button class="btn" id="respawnBtn">Возродиться</button>
+    </div>
     <div class="error" id="error" hidden></div>
   </main>
 

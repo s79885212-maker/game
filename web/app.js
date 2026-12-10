@@ -4,6 +4,7 @@
 import {
   amplifierEffect,
   cast,
+  createCaster,
   describeAmplifier,
   describeCondition,
   describeWeapon,
@@ -23,6 +24,7 @@ import {
 } from './core/browser.js';
 import { createScene } from './scene.js';
 import { loadValley } from './valley.js';
+import { enemySpellFrom } from './world/combat.js';
 
 const $ = (id) => document.getElementById(id);
 const CAT_NAMES = {
@@ -78,6 +80,10 @@ let book;
 let scene;
 let text = '';
 let casting = false;
+/** Запас энергии и перезарядка форм мага (ядро: caster.ts, числа — rules.json → pool). */
+let caster = null;
+/** Цепочки врагов, которые маг уже видел (подсмотренные заклинания). */
+const peeked = new Set();
 /** Оружие в руке и зачарование на нём (из ядра: enchantFromCast). */
 let weapon = null;
 let enchant = null;
@@ -324,9 +330,24 @@ function renderLog() {
 // ---------- каст ----------
 async function doCast() {
   if (casting || !tokens().length) return;
-  casting = true;
   const parsed = parseChain(text, book);
   const result = cast(parsed, book);
+  const blocked = scene.heroBlocked();
+  if (blocked) {
+    toast(blocked, 'Сейчас колдовать нельзя');
+    return;
+  }
+  if (scene.busy) return; // идёт удар или другой каст
+  const t0 = performance.now() / 1000;
+  const can = caster.check(result, t0);
+  if (!can.ok) {
+    toast('Нельзя колдовать', can.why);
+    return;
+  }
+  // Энергия уходит в начале каста, а не после анимации: иначе за время полёта запас успевал бы восстановиться.
+  caster.spend(result, t0);
+  renderVitals();
+  casting = true;
   const isNew = !log.some((x) => x.chain === result.chain);
   const target = parsed.runes.find((r) => r.category === 'target');
   const kinds = parsed.runes.filter((r) => r.category === 'action').map((r) => r.kind);
@@ -445,6 +466,11 @@ function renderWeapon() {
 
 async function doStrike() {
   if (!weapon || casting) return;
+  const blocked = scene.heroBlocked();
+  if (blocked) {
+    toast(blocked, 'Сейчас бить нельзя');
+    return;
+  }
   const report = await scene.playStrike((tags) => strike(weapon, enchant, tags, book));
   if (!report) return;
   pulse();
@@ -501,6 +527,7 @@ function toast(title, body, kind = '') {
   $('toasts').prepend(el);
   setTimeout(() => el.remove(), 4500);
   while ($('toasts').children.length > 4) $('toasts').lastChild.remove();
+  return el;
 }
 function plural(n, one, few, many) {
   const m10 = n % 10;
@@ -575,10 +602,77 @@ function setupPlace(place, world) {
   });
 }
 
+// ---------- бой: здоровье, энергия, смерть ----------
+/** Полоски здоровья и энергии и перезарядка форм — 10 раз в секунду, стили пишутся только при изменении. */
+const vitalsShown = { hp: -1, en: -1, cds: '' };
+function renderVitals() {
+  if (!scene) return;
+  const now = performance.now() / 1000;
+  const hero = scene.combat?.hero;
+  if (hero) {
+    const hp = Math.round(hero.hp);
+    if (hp !== vitalsShown.hp) {
+      vitalsShown.hp = hp;
+      $('hpBar').style.width = `${(hero.hp / hero.maxHp) * 100}%`;
+      $('hpText').textContent = `${hp} / ${hero.maxHp}`;
+    }
+  }
+  const en = Math.floor(caster.energy(now));
+  if (en !== vitalsShown.en) {
+    vitalsShown.en = en;
+    $('enBar').style.width = `${(caster.energy(now) / caster.max) * 100}%`;
+    $('enText').textContent = `${en} / ${caster.max}`;
+  }
+  const cds = caster
+    .cooldowns(now)
+    .map((c) => `${book.forms.find((f) => f.id === c.form)?.name ?? c.form} ${Math.ceil(c.left)} с`)
+    .join(' · ');
+  if (cds !== vitalsShown.cds) $('cooldowns').textContent = vitalsShown.cds = cds;
+  if (hero && !hero.alive) {
+    const left = hero.deathLeft(now);
+    $('respawnBtn').disabled = left > 0;
+    $('respawnBtn').textContent = left > 0 ? `Возродиться через ${Math.ceil(left)} с` : 'Возродиться';
+  }
+}
+
+/** События боя из сцены: смерть мага, новая точка возрождения, подсмотренная цепочка врага. */
+function onCombat(ev) {
+  if (ev.type === 'die' && !ev.enemy) {
+    $('death').hidden = false;
+    $('deathWhere').textContent = `Возрождение: ${scene.combat.hero.safe.name}`;
+    renderVitals();
+  } else if (ev.type === 'discover') {
+    toast('Точка возрождения', ev.point.name, 'good');
+  } else if (ev.type === 'windup' && ev.enemy.action?.kind === 'spell') {
+    // Враг-маг колдует из тех же рун: цепочку видно — её можно подсмотреть и собрать самому.
+    const chain = ev.enemy.action.spell.chain;
+    if (!peeked.has(chain)) {
+      peeked.add(chain);
+      const el = toast(`${ev.enemy.type.name} колдует`, `${chain} — клик, чтобы собрать самому`, 'react');
+      el.classList.add('clickable');
+      el.onclick = () => setText(chain);
+    }
+  } else if (ev.type === 'heroHit' && ev.amount > 0) {
+    const stage = $('stage');
+    stage.classList.remove('hurt');
+    void stage.offsetWidth; // перезапустить вспышку
+    stage.classList.add('hurt');
+  }
+}
+
+function respawn() {
+  const p = scene.respawnHero();
+  if (!p) return;
+  caster.reset();
+  $('death').hidden = true;
+  toast('Маг снова в строю', p.name, 'good');
+}
+
 // ---------- запуск ----------
 async function main() {
   try {
     book = await fetchRuneBook('./data');
+    caster = createCaster(book.rules.pool);
   } catch (err) {
     $('error').hidden = false;
     $('error').textContent = `Не удалось загрузить данные рун.\n\n${err.message}`;
@@ -594,6 +688,15 @@ async function main() {
       world = await loadValley('./data', {
         react: (a, b) => findReactions(a, b, book),
         reactionIds: book.reactions.map((r) => r.id),
+        // Враг-маг колдует теми же рунами: цепочку считает ядро, запас энергии — как у мага.
+        enemySpell: (chain) => {
+          const parsed = parseChain(chain, book);
+          if (!parsed.ok) return 'цепочка не разбирается';
+          const target = parsed.runes.find((r) => r.category === 'target');
+          const kinds = parsed.runes.filter((r) => r.category === 'action').map((r) => r.kind);
+          return enemySpellFrom(cast(parsed, book), target, kinds);
+        },
+        pool: () => createCaster(book.rules.pool),
       });
     } catch (err) {
       $('error').hidden = false;
@@ -607,6 +710,8 @@ async function main() {
   scene = createScene($('scene'), $('labels'), {
     onStrike: doStrike,
     onCast: doCast,
+    onCombat,
+    tagLabel: (t) => tagName(t, book),
     crosshair: document.querySelector('.crosshair'),
     world,
   });
@@ -647,7 +752,14 @@ async function main() {
     saveLog(log);
     renderLog();
   };
-  $('resetSceneBtn').onclick = () => scene.reset();
+  $('resetSceneBtn').onclick = () => {
+    scene.reset();
+    caster.reset();
+    $('death').hidden = true;
+  };
+  $('respawnBtn').onclick = respawn;
+  $('vitals').classList.toggle('arena', !world);
+  setInterval(renderVitals, 100);
   $('strikeBtn').onclick = (e) => {
     doStrike();
     e.currentTarget.blur();

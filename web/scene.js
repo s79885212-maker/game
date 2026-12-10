@@ -6,6 +6,7 @@ import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { makeHumanoid, makeMannequin } from './models.js';
 import { applyPose, createPose, equip, setSword } from './equipment.js';
 import { placeLabel } from './labels.js';
+import { addState } from './world/status.js';
 
 // Поверхности под манекенами: те же метки, что у рун. Новая поверхность — одна строка.
 const SURFACES = [
@@ -46,7 +47,10 @@ const STATE_SECONDS = 6;
 const STATE_NAMES = {
   burning: '🔥 горит', obscured: 'в пару', molten: 'раскалён', stuck: '❄ вмёрз', slippery: 'скользко',
   stunned: '⚡ оглушён', blinded: 'ослеплён', rooted: 'опутан', knocked_down: 'сбит с ног',
+  slowed: 'замедлен', hasted: 'ускорен', shielded: '🛡 щит',
 };
+/** Дальше этого (м) подписи врагов скрыты. */
+const ENEMY_LABEL_DISTANCE = 45;
 const CAT_COLOR = {
   energy: '#ff7a45', object: '#9fb3c8', form: '#7fb8ff', amplifier: '#4fd1c5',
   action: '#d58cff', condition: '#ff8fb1', target: '#f0b85a',
@@ -109,7 +113,7 @@ function showStats(renderer, scene, camera, container, world) {
   };
 }
 
-export function createScene(container, labelsEl, { onSelect, onStrike, onCast, crosshair, world = null }) {
+export function createScene(container, labelsEl, { onSelect, onStrike, onCast, onCombat, tagLabel = (t) => t, crosshair, world = null }) {
   // Качество — из data/render.json (в долине); серому полигону хватает значений по умолчанию.
   const quality = world?.render ?? {
     maxPixelRatio: 1.5,
@@ -255,6 +259,50 @@ export function createScene(container, labelsEl, { onSelect, onStrike, onCast, c
     return addEntity({ kind: 'dummy', name: `Манекен ${i + 1}`, pos: new THREE.Vector3(x, 0, z), color: 0x9aa0ab, surface: s });
   });
 
+  // ---------- враги долины (data/combat.json) ----------
+  // ИИ, здоровье и состояния — в бою (src/world/combat.ts); сущность врага — та, что рисует
+  // valley-enemies.js. Здесь она становится целью, как манекен: в неё целятся, бьют, на ней реакции.
+  const combat = world?.combat ?? null;
+  const stateDefs = combat?.data.states ?? null;
+  const enemyOf = new Map(); // ядро врага → сущность
+  /** Точка сцены → координаты области [x, z] (в них считает бой). */
+  const areaOf = (p) => world.toArea(p.x, p.z);
+  const enemies = world ? world.enemyView.entities.map(addEnemy) : [];
+  /** Все, по кому бьют заклинания и меч: манекены и враги. */
+  const foes = [...dummies, ...enemies];
+  /** Можно ли попасть: враг жив и не прячется под водой. */
+  const canHit = (e) => !e.core || (e.core.mode !== 'dead' && e.core.surfaced);
+
+  function addEnemy(e) {
+    const c = e.core;
+    Object.assign(e, {
+      kind: 'enemy',
+      name: c.type.name,
+      states: c.states, // общие с боем: состояние из реакции сразу видит ИИ
+      tags: c.tags,
+      lastEmber: 0,
+      baseColor: new THREE.Color(1, 1, 1),
+      surfaceName: c.tags.map(tagLabel).join(', '),
+      surfaceTags: `${c.type.name} · ${c.tags.map(tagLabel).join(', ')}`,
+    });
+    Object.defineProperty(e, 'hp', { get: () => c.hp, set: (v) => (c.hp = v) });
+    Object.defineProperty(e, 'maxHp', { get: () => c.maxHp });
+    e.label = makeLabel(e);
+    e.label.classList.add('enemy');
+    enemyOf.set(c, e);
+    entities.push(e);
+    return e;
+  }
+
+  // В долине здоровье и состояния мага — у героя боя: враги ранят его, огонь жжёт, смерть — экран.
+  if (combat) {
+    const hero = combat.hero;
+    player.states = hero.states;
+    player.tags = hero.tags;
+    Object.defineProperty(player, 'hp', { get: () => hero.hp, set: (v) => (hero.hp = v) });
+    Object.defineProperty(player, 'maxHp', { get: () => hero.maxHp });
+  }
+
   // Снаряжение мага: гримуар в левой руке, меч в правой (setWeapon). Поза — каждый кадр из pose.
   const gear = equip(player.rig);
   const pose = createPose();
@@ -297,8 +345,18 @@ export function createScene(container, labelsEl, { onSelect, onStrike, onCast, c
     ray.setFromCamera(mouse, camera);
     // Проверяем только то, во что можно кликнуть: сущности, видимые объекты и землю. Раньше луч
     // проходил по всей сцене, включая полмиллиона треугольников рельефа, — клик подвисал.
-    const targets = [...entities.flatMap((e) => (e.patch ? [e.group, e.patch] : [e.group])), ...(world ? world.pickableProps() : [ground])];
+    const targets = [
+      ...entities.flatMap((e) => (e.kind === 'enemy' ? [] : e.patch ? [e.group, e.patch] : [e.group])),
+      ...(world ? [...world.pickableProps(), ...world.enemyView.meshes] : [ground]),
+    ];
+    // Враги бегают: общая сфера их меша устаревает — пусть луч пересчитает её (врагов единицы).
+    if (world) for (const m of world.enemyView.meshes) m.boundingSphere = null;
     let hit = ray.intersectObjects(targets, true)[0] ?? null;
+    const foe = hit?.object?.userData.entities ? world.enemyView.entityOf(hit.object, hit.instanceId) : null;
+    if (foe) {
+      if (canHit(foe)) select(foe);
+      return;
+    }
     if (world) {
       const p = world.rayGround(ray.ray.origin, ray.ray.direction, camera.far);
       const d = p ? p.distanceTo(ray.ray.origin) : Infinity;
@@ -403,8 +461,12 @@ export function createScene(container, labelsEl, { onSelect, onStrike, onCast, c
   }
 
   function setHp(e, hp) {
+    if (e.core?.mode === 'dead') return; // повержен — до возрождения лагеря
+    const before = e.hp;
     e.hp = Math.max(0, Math.min(e.maxHp, hp));
     e.label.querySelector('.hp > div').style.width = `${(e.hp / e.maxHp) * 100}%`;
+    // Ранили врага — он и соседи по лагерю бросаются на мага, даже если не видели его.
+    if (e.core && e.hp < before) handleCombat(combat.enemies.provoke(e.core));
     if (e.hp <= 0 && e.kind === 'dummy') {
       floatText(above(e.group.position, 2.6), 'повержен', '#ff6b6b', true);
       tween(0.4, (k) => (e.group.rotation.x = -ease(k) * Math.PI / 2))
@@ -414,6 +476,99 @@ export function createScene(container, labelsEl, { onSelect, onStrike, onCast, c
           setHp(e, e.maxHp);
         });
     }
+  }
+
+  // ---------- бой: что показать из событий боя ----------
+  const heroAlive = () => !combat || combat.hero.alive;
+  /** Почему маг сейчас не может колдовать и бить ('' — может). */
+  function heroBlocked() {
+    if (!combat) return '';
+    if (!combat.hero.alive) return 'Маг повержен';
+    if (!combat.hero.status.act) return 'Маг оглушён или сбит с ног';
+    return '';
+  }
+
+  /** Отбросить мага на meters от точки области (fx, fz) — полуметровыми шагами по правилам шага. */
+  function knockHero(fx, fz, meters) {
+    const [px, pz] = areaOf(player.group.position);
+    const d = Math.hypot(px - fx, pz - fz) || 1;
+    const dir = new THREE.Vector3(((px - fx) / d) * Math.sign(meters), 0, ((pz - fz) / d) * Math.sign(meters));
+    for (let i = 0; i < Math.round(Math.abs(meters) / 0.5); i++) walkOnTerrain(dir.clone().multiplyScalar(0.5));
+  }
+
+  function handleCombat(events) {
+    for (const ev of events) {
+      const foe = ev.enemy ? enemyOf.get(ev.enemy) : null;
+      const at = foe?.group.position;
+      switch (ev.type) {
+        case 'notice':
+          floatText(above(at, 2.6), '!', '#ffd84a');
+          break;
+        case 'windup':
+          // Удар — враг вспыхивает красным на время замаха; каст — цепочку видно над головой (в подписи).
+          if (ev.enemy.action?.kind === 'attack') tint(foe, 0xff5040, ev.enemy.type.attack.windup);
+          break;
+        case 'attack':
+          if (!ev.hit) floatText(above(at, 2.4), 'мимо', '#8b93a7', true);
+          else particles(chest(player.group.position), 0xff5a5a, { n: 18, speed: 3 });
+          break;
+        case 'cast': {
+          const s = ev.spell;
+          if (s.aim === 'self') {
+            particles(above(at, 0.3), new THREE.Color(s.result.visual.color), { n: 40, speed: 2.5, up: 4, spread: 0.4, life: 1.3 });
+            if (s.support) floatText(above(at, 2.4), `+${s.power}`, '#ffd84a');
+            break;
+          }
+          const to = ev.hit ? chest(player.group.position) : onGround(world.toLocal([ev.toX, ev.toZ]), 1.2);
+          playForm(s.result.visual, chest(at), to);
+          if (!ev.hit) floatText(above(player.group.position, 2.8), 'увернулся', '#6fe07a', true);
+          break;
+        }
+        case 'interrupt':
+          floatText(above(at, 2.6), 'сбит!', '#6fe07a', true);
+          break;
+        case 'dot':
+          floatText(above(foe ? at : player.group.position, 2.2), `−${ev.amount}`, '#ff8a5a', true);
+          break;
+        case 'die':
+          if (foe) {
+            floatText(above(at, 2.6), 'повержен', '#ff6b6b', true);
+            if (selected === foe) autoLockOff();
+          }
+          break;
+        case 'heroHit':
+          if (ev.amount > 0) floatText(above(player.group.position, 2.4), `−${Math.round(ev.amount * 10) / 10}`, '#ff5a5a');
+          for (const r of ev.reactions) floatText(above(player.group.position, 3.1), `${r}!`, '#f0b85a', true);
+          if (ev.push) knockHero(ev.fromX, ev.fromZ, ev.push);
+          break;
+      }
+      // Остальное (смерть мага, новая точка возрождения, каст врага, кто ранил) показывает app.js.
+      onCombat?.(ev);
+    }
+  }
+  /** Выбранный враг пал — цель переходит на ближайшего живого (в 40 м), иначе на манекен. */
+  function autoLockOff() {
+    const p = player.group.position;
+    let best = null;
+    let bestDist = 40;
+    for (const d of foes) {
+      if (!canHit(d)) continue;
+      const dist = d.group.position.distanceTo(p);
+      if (dist < bestDist) {
+        bestDist = dist;
+        best = d;
+      }
+    }
+    select(best ?? dummies[0]);
+  }
+
+  /** Возродить мага у последней значимой точки (после экрана смерти). */
+  function respawnHero() {
+    if (!combat || combat.hero.alive) return null;
+    const p = combat.respawn();
+    moveTo(world.standNear(p.pos)); // в обзоре камера едет вместе с магом
+    if (view !== 'overview') updateCamera(1, true);
+    return p;
   }
 
   // ---------- эффекты форм ----------
@@ -559,6 +714,7 @@ export function createScene(container, labelsEl, { onSelect, onStrike, onCast, c
         particles(chest(home), color, { n: 50, speed: 3 });
         player.group.position.copy(home);
         g.position.copy(a);
+        if (e.core) combat.enemies.place(e.core, ...areaOf(a)); // враг правда переносится, а не только картинка
         return wait(0.2);
       }
       case 'expand':
@@ -640,8 +796,10 @@ export function createScene(container, labelsEl, { onSelect, onStrike, onCast, c
   }
 
   // ---------- состояния мира ----------
-  function setState(e, tag, seconds = STATE_SECONDS) {
-    e.states.set(tag, now() + seconds);
+  /** Временное состояние на сущность. В долине длительность — combat.json → states, на полигоне — STATE_SECONDS. */
+  function setState(e, tag, seconds) {
+    if (stateDefs) addState(e.states, tag, now(), stateDefs, seconds);
+    else e.states.set(tag, now() + (seconds ?? STATE_SECONDS));
   }
   function effectiveTags(e) {
     const t = now();
@@ -861,7 +1019,7 @@ export function createScene(container, labelsEl, { onSelect, onStrike, onCast, c
    */
   async function playCast(result, { runes = [], targetSide, aim, kinds, findReactions, resolveCondition }) {
     const report = { hits: [], worldReactions: [], conditions: [], weapon: false };
-    if (castingNow || striking) return null;
+    if (castingNow || striking || heroBlocked()) return null;
 
     // На оружие: каст без цели, энергия уходит в клинок. Само зачарование хранит app (setEnchant).
     if (aim === 'weapon') {
@@ -901,8 +1059,8 @@ export function createScene(container, labelsEl, { onSelect, onStrike, onCast, c
       return report;
     }
 
-    const others = dummies
-      .filter((d) => d !== primary)
+    const others = foes
+      .filter((d) => d !== primary && canHit(d))
       .map((d) => ({ d, dist: d.group.position.distanceTo(center) }))
       .filter((x) => x.dist < radius)
       .sort((a, b) => a.dist - b.dist)
@@ -975,8 +1133,8 @@ export function createScene(container, labelsEl, { onSelect, onStrike, onCast, c
         floatText(above(e.group.position, 3.2), `${r.name}!`, '#f0b85a', true);
         if (r.id === 'chain' || r.id === 'electrified') {
           // Цепь: разряд перескакивает на ближайший проводящий манекен.
-          const next = dummies
-            .filter((d) => d !== e && !hitList.includes(d) && effectiveTags(d).some((t) => t === 'conductive' || t === 'wet'))
+          const next = foes
+            .filter((d) => d !== e && canHit(d) && !hitList.includes(d) && effectiveTags(d).some((t) => t === 'conductive' || t === 'wet'))
             .sort((a, b) => a.group.position.distanceTo(e.group.position) - b.group.position.distanceTo(e.group.position))[0];
           if (next && next.group.position.distanceTo(e.group.position) < 12) {
             lightning(chest(e.group.position), chest(next.group.position), color);
@@ -989,13 +1147,18 @@ export function createScene(container, labelsEl, { onSelect, onStrike, onCast, c
       }
 
       const amount = Math.round((result.powerPerTarget + bonus) * cond.mul * 10) / 10;
-      const healsEnemy = support && e.kind === 'dummy';
+      const healsEnemy = support && (e.kind === 'dummy' || e.kind === 'enemy');
       if (support) {
         floatText(above(e.group.position, 2.4), `+${amount}`, healsEnemy ? '#ffd84a' : '#6fe07a');
         setHp(e, e.hp + amount);
       } else if (harm) {
         floatText(above(e.group.position, 2.4), `−${amount}`, '#ff8a5a');
         setHp(e, e.hp - amount);
+      }
+      // Действия кроме силы: путы и замедление — состояние, толчок — враг правда отлетает (по правилам шага).
+      for (const a of result.applies) {
+        if (a.state) setState(e, a.state);
+        if (a.push && e.core) combat.enemies.push(e.core, ...areaOf(player.group.position), a.push);
       }
 
       let prev = null;
@@ -1010,7 +1173,12 @@ export function createScene(container, labelsEl, { onSelect, onStrike, onCast, c
   }
 
   function reset() {
+    combat?.reset();
     for (const e of entities) {
+      if (e.kind === 'enemy') {
+        e.mat.color.copy(e.baseColor);
+        continue; // место и здоровье врага — у боя
+      }
       e.group.position.copy(e.home);
       e.group.rotation.set(0, 0, 0);
       e.group.scale.setScalar(1);
@@ -1072,7 +1240,7 @@ export function createScene(container, labelsEl, { onSelect, onStrike, onCast, c
    * Задевает манекены в пределах reach и ширины arc перед магом. Возвращает отчёт для журнала.
    */
   async function playStrike(computeStrike) {
-    if (!weapon || striking || castingNow) return null;
+    if (!weapon || striking || castingNow || heroBlocked()) return null;
     striking = true;
     pulseCrosshair();
     const report = { hits: [] };
@@ -1086,7 +1254,8 @@ export function createScene(container, labelsEl, { onSelect, onStrike, onCast, c
       done = true;
       slashTrail(color, weapon.reach, weapon.arc);
       const facing = new THREE.Vector3(-Math.sin(yaw), 0, -Math.cos(yaw));
-      for (const d of dummies) {
+      for (const d of foes) {
+        if (!canHit(d)) continue;
         const to = d.group.position.clone().sub(player.group.position).setY(0);
         const dist = to.length();
         if (dist > weapon.reach + 0.45) continue;
@@ -1134,7 +1303,8 @@ export function createScene(container, labelsEl, { onSelect, onStrike, onCast, c
     const dir = aimDir();
     let hit = null;
     let best = FORWARD_RANGE;
-    for (const d of dummies) {
+    for (const d of foes) {
+      if (!canHit(d)) continue;
       const v = chest(d.group.position).sub(origin);
       const t = v.dot(dir);
       if (t <= 0 || t >= best) continue;
@@ -1167,7 +1337,8 @@ export function createScene(container, labelsEl, { onSelect, onStrike, onCast, c
     const dir = aimDir();
     let best = null;
     let bestAngle = AUTO_LOCK_ANGLE;
-    for (const d of dummies) {
+    for (const d of foes) {
+      if (!canHit(d)) continue;
       const v = chest(d.group.position).sub(origin);
       if (v.length() > 40) continue;
       const a = dir.angleTo(v);
@@ -1236,13 +1407,15 @@ export function createScene(container, labelsEl, { onSelect, onStrike, onCast, c
   function updateMovement(dt) {
     const fwd = (keys.has('KeyW') || keys.has('ArrowUp') ? 1 : 0) - (keys.has('KeyS') || keys.has('ArrowDown') ? 1 : 0);
     const side = (keys.has('KeyD') || keys.has('ArrowRight') ? 1 : 0) - (keys.has('KeyA') || keys.has('ArrowLeft') ? 1 : 0);
-    const moving = !castingNow && (fwd || side);
+    const moving = !castingNow && heroAlive() && (fwd || side);
     pose.walk += ((moving ? 1 : 0) - pose.walk) * Math.min(1, dt * 10);
     if (!moving) return;
     const base = view === 'overview' ? Math.atan2(camera.position.x - controls.target.x, camera.position.z - controls.target.z) : yaw;
     const move = new THREE.Vector3(-Math.sin(base) * fwd + Math.cos(base) * side, 0, -Math.cos(base) * fwd - Math.sin(base) * side).normalize();
     const speed = world?.params.walkSpeed ?? WALK_SPEED; // в долине — из data/terrain.json
-    const step = move.clone().multiplyScalar(speed * dt * (striking ? 0.4 : 1));
+    // Замедлен, опутан, ускорен — combat.json → states.
+    const status = combat ? combat.hero.status.move : 1;
+    const step = move.clone().multiplyScalar(speed * dt * (striking ? 0.4 : 1) * status);
     if (world) walkOnTerrain(step);
     else {
       const p = player.group.position.add(step);
@@ -1431,23 +1604,40 @@ export function createScene(container, labelsEl, { onSelect, onStrike, onCast, c
       // Тени считаются в квадрате вокруг мага (render.json → shadow.radius) — солнце ходит за ним.
       sun.position.copy(player.group.position).add(SUN_OFFSET);
       sun.target.position.copy(player.group.position);
+      // Бой: враги думают и ходят, огонь жжёт, маг получает удары — до отрисовки, чтобы враги стояли где надо.
+      if (combat) handleCombat(combat.update(t, dt, ...areaOf(player.group.position)));
       world.update(camera, player.group.position, t);
     }
     renderer.render(scene, camera);
     world?.updateLabels(project, player.group.position);
 
     for (const e of entities) {
+      // Подписи врагов — только живых, вынырнувших и недалеко.
+      if (e.core && (!canHit(e) || e.group.position.distanceTo(player.group.position) > ENEMY_LABEL_DISTANCE)) {
+        if (e.label._shown !== false) placeLabel(e.label, 0, 0, (e.label._shown = false));
+        continue;
+      }
+      e.label._shown = true;
       const [x, y, vis] = project(tmp.copy(e.group.position).setY(e.group.position.y + 2.5));
       // От 1-го лица своя подпись не нужна — она висела бы над головой камеры.
       placeLabel(e.label, x, y, vis && !(view === 'first' && e === player));
+      // Здоровье меняет не только setHp: враги бьют мага, огонь жжёт, здоровье возвращается само.
+      const hpShare = e.hp / e.maxHp;
+      if (e.label._hp !== hpShare) {
+        e.label._hp = hpShare;
+        e.label._hpBar ??= e.label.querySelector('.hp > div');
+        e.label._hpBar.style.width = `${hpShare * 100}%`;
+      }
       const isSel = e === selected && !point;
       if (e.label.classList.contains('selected') !== isSel) {
         e.label.classList.toggle('selected', isSel);
         e.label.querySelector('.surf').textContent = isSel && e.surfaceTags ? e.surfaceTags : e.surfaceName;
       }
       // Временные состояния: подпись и угольки, пока горит. Без состояний — ничего не считаем.
-      if (!e.states.size && !e.label._stText) continue;
-      let stText = '';
+      // Враг-маг во время каста показывает цепочку: её можно подсмотреть и повторить.
+      const casting = e.core?.action?.kind === 'spell' ? e.core.action.spell.chain : '';
+      if (!e.states.size && !e.label._stText && !casting) continue;
+      let stText = casting ? `✦ ${casting}` : '';
       let burning = false;
       for (const [tag, until] of e.states) {
         if (until <= t) continue;
@@ -1504,6 +1694,14 @@ export function createScene(container, labelsEl, { onSelect, onStrike, onCast, c
     get enchantLeft() { return enchant ? Math.max(0, enchantUntil - now()) : 0; },
     dummies,
     world,
+    /** Бой долины (или null на полигоне): герой, враги. */
+    combat,
+    /** Маг занят: идёт каст или удар. */
+    get busy() { return castingNow || striking; },
+    /** Почему маг сейчас не может колдовать и бить ('' — может). */
+    heroBlocked,
+    /** После экрана смерти: маг у последней значимой точки. Возвращает точку области. */
+    respawnHero,
     /** Перенести мага в точку (мини-карта, «Перейти к…»). Только в долине. */
     teleport(pos) {
       if (!world || castingNow || striking) return;

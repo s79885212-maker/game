@@ -3,6 +3,8 @@
 // мост, дверь, печать), точки интереса и мини-карта. Сколько рисовать — data/render.json.
 // Магия меняет мир по data/effects.json (src/world/effects.ts): лес горит, река замерзает, заросли
 // сгорают — ходьба, попадания и объекты это видят; как это выглядит — web/valley-magic.js.
+// Враги и бой — data/combat.json (src/world/combat.ts): лагеря на точках области, ИИ ходит по тем же
+// правилам шага, что и герой; как враги выглядят — web/valley-enemies.js.
 //
 // Координаты. В схеме области (x, z) отсчитываются от северо-западного угла. В сцене начало
 // координат — точка area.arena (тренировочная площадка), а её высота принята за 0. Поэтому полигон
@@ -20,7 +22,9 @@ import { indexProps, kindHeight, maxSolidRadius, placeProps, solidAt, validatePr
 import { makeWalker } from './world/walk.js';
 import { createWorldMagic, impactFromCast, validateEffects } from './world/effects.js';
 import { createMagicView } from './valley-magic.js';
-import { makeHumanoid, makeMannequin, mergeColored, meshColor, vertexColorMaterial } from './models.js';
+import { createCombat, validateCombat } from './world/combat.js';
+import { createEnemyView } from './valley-enemies.js';
+import { makeHumanoid, makeMannequin, mergeColored, meshColor, partsGeometry, UNIT_GEOMETRY, vertexColorMaterial } from './models.js';
 import { placeLabel } from './labels.js';
 
 /** Как выглядят точки интереса из area.json (цвет маркера и подпись типа). */
@@ -68,15 +72,17 @@ function buildTerrain(area, params) {
 /**
  * Загружает схему, проверяет её и строит долину. Ошибки данных — понятным текстом.
  * react(a, b) — реакции между метками (findReactions ядра), reactionIds — id реакций для проверки effects.json.
+ * enemySpell(chain) — заклинание врага-мага (ядро: cast → enemySpellFrom), pool() — его запас энергии (createCaster).
  */
-export async function loadValley(base, { react, reactionIds }) {
-  const [area, params, propsParams, tags, render, effects] = await Promise.all([
+export async function loadValley(base, { react, reactionIds, enemySpell, pool }) {
+  const [area, params, propsParams, tags, render, effects, combat] = await Promise.all([
     fetchJson(base, 'area.json'),
     fetchJson(base, 'terrain.json'),
     fetchJson(base, 'props.json'),
     fetchJson(base, 'tags.json'),
     fetchJson(base, 'render.json'),
     fetchJson(base, 'effects.json'),
+    fetchJson(base, 'combat.json'),
   ]);
   const known = Object.keys(tags.names);
   const problems = validateArea(area, known);
@@ -85,21 +91,11 @@ export async function loadValley(base, { react, reactionIds }) {
   if (propProblems.length) throw new Error('В data/props.json есть ошибки:\n- ' + propProblems.join('\n- '));
   const effectProblems = validateEffects(effects, reactionIds, known, propsParams);
   if (effectProblems.length) throw new Error('В data/effects.json есть ошибки:\n- ' + effectProblems.join('\n- '));
+  const combatProblems = validateCombat(combat, area, new Set(known));
+  if (combatProblems.length) throw new Error('В data/combat.json есть ошибки:\n- ' + combatProblems.join('\n- '));
   const terrain = await buildTerrain(area, params);
-  return createValley(area, params, terrain, propsParams, render, effects, react);
+  return createValley(area, params, terrain, propsParams, render, effects, react, { data: combat, enemySpell, pool });
 }
-
-// ---------- объекты: фигуры размером 1×1×1, низ на нуле ----------
-const UNIT_GEOMETRY = {
-  cylinder: () => new THREE.CylinderGeometry(0.5, 0.5, 1, 8).translate(0, 0.5, 0),
-  cone: () => new THREE.ConeGeometry(0.5, 1, 8).translate(0, 0.5, 0),
-  // Икосаэдр без деления (20 граней): кроны и кусты — самые частые объекты, у деления 1 граней в 4 раза больше.
-  sphere: () => new THREE.IcosahedronGeometry(0.5, 0).translate(0, 0.5, 0),
-  rock: () => new THREE.DodecahedronGeometry(0.5, 0).translate(0, 0.5, 0),
-  box: () => new THREE.BoxGeometry(1, 1, 1).translate(0, 0.5, 0),
-  // Четырёхгранный конус, повёрнутый так, чтобы основание легло квадратом 1×1 — крыша над box.
-  roof: () => new THREE.ConeGeometry(Math.SQRT1_2, 1, 4).rotateY(Math.PI / 4).translate(0, 0.5, 0),
-};
 
 /** Псевдослучайный разброс 0..1 для оттенка травы — чтобы земля не была плоской заливкой. */
 const speckle = (ix, iz) => {
@@ -122,7 +118,7 @@ function freeze(o) {
   return o;
 }
 
-function createValley(area, params, t, propsParams, render, effects, react) {
+function createValley(area, params, t, propsParams, render, effects, react, combatSetup) {
   const anchor = area.points.find((p) => p.id === area.arena) ?? area.points.find((p) => p.kind === 'start');
   const [ax, az] = anchor.pos;
   const ay = heightAt(t, ax, az);
@@ -373,19 +369,7 @@ function createValley(area, params, t, propsParams, render, effects, react) {
     const unit = (shape) => (units[shape] ??= UNIT_GEOMETRY[shape]());
     const geoByKind = new Map();
     const kindGeometry = (kind) => {
-      if (!geoByKind.has(kind.id)) {
-        const items = kind.parts.map((part) => ({
-          geometry: unit(part.shape),
-          matrix: new THREE.Matrix4().compose(
-            new THREE.Vector3(part.x ?? 0, part.y ?? 0, part.z ?? 0),
-            new THREE.Quaternion(),
-            new THREE.Vector3(...part.size),
-          ),
-          // Свечение (glow) — просто ярче цвет: заглушкам хватает.
-          color: new THREE.Color(part.color).multiplyScalar(1 + (part.glow ?? 0)),
-        }));
-        geoByKind.set(kind.id, mergeColored(items, { flat: true }));
-      }
+      if (!geoByKind.has(kind.id)) geoByKind.set(kind.id, partsGeometry(kind.parts, unit));
       return geoByKind.get(kind.id);
     };
     const material = vertexColorMaterial();
@@ -772,6 +756,19 @@ function createValley(area, params, t, propsParams, render, effects, react) {
     quality: render.magic,
   });
   group.add(magicView.group);
+
+  // ---------- враги и бой ----------
+  const combat = createCombat(area, combatSetup.data, walker, {
+    tagsAt: magic.tagsAt,
+    harmAt: (x, z) => magic.stateAt(x, z)?.harm ?? null,
+    spell: combatSetup.enemySpell,
+    pool: combatSetup.pool,
+    react,
+  });
+  /** Где стоит тот, кто ходит: земля, а на льду и корнях — гладь воды. */
+  const standY = (x, z) => (magic.holdsAt(x + ax, z + az) ? topAt(x, z) : groundAt(x, z));
+  const enemyView = createEnemyView(combat, { ax, az, groundAt: standY, far: render.enemies.far });
+  group.add(enemyView.group);
   let lastUpdate = 0;
 
   return {
@@ -780,7 +777,25 @@ function createValley(area, params, t, propsParams, render, effects, react) {
     render,
     magic,
     /** Где стоит герой: земля, а на льду и корнях над водой — гладь. */
-    groundAt: (x, z) => (magic.holdsAt(x + ax, z + az) ? topAt(x, z) : groundAt(x, z)),
+    groundAt: standY,
+    /** Бой (src/world/combat.ts) и враги на экране (valley-enemies.js). Координаты боя — области. */
+    combat,
+    enemyView,
+    /** Точка сцены → координаты области ([x, z]) и обратно (Vector3 на нулевой высоте). */
+    toArea,
+    toLocal,
+    /** Ближайшее к точке области [x, z] место, где можно стоять (по спирали до 15 м), — в координатах сцены. */
+    standNear([x, z]) {
+      for (let r = 0; r <= 15; r += 0.5) {
+        const n = Math.max(1, Math.ceil((2 * Math.PI * r) / 0.5));
+        for (let i = 0; i < n; i++) {
+          const px = x + Math.cos((i / n) * Math.PI * 2) * r;
+          const pz = z + Math.sin((i / n) * Math.PI * 2) * r;
+          if (walker.canStand(px, pz)) return toLocal([px, pz]);
+        }
+      }
+      return toLocal([x, z]);
+    },
     waterLevelAt,
     topAt,
     surfaceAt: surfaceOf,
@@ -801,6 +816,7 @@ function createValley(area, params, t, propsParams, render, effects, react) {
       lastUpdate = t;
       magic.tick(t);
       magicView.update(t, dt);
+      enemyView.update(t, dt, camera.position);
       ground.update(camera.position);
       water?.update(camera.position);
       cullProps(camera, playerPos);

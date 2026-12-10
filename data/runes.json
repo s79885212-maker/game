@@ -1,5 +1,6 @@
 {
   "_note": "ЧЕРНОВОЙ набор рун под структуру из плана (5 энергий, 10 объектов, 8 форм, 15 действий, 5 целей). Названия и числа — заглушки: замените на свои из дизайн-документа магии. Код менять не нужно.",
+  "_combat": "Бой (data/combat.json). У формы cooldown — перезарядка в секундах: пока она идёт, заклинания этой формы не кастуются. У действия applies — что оно делает с целью кроме урона: state — временное состояние (длительность и смысл — combat.json → states), push — отбросить на N м от мага (минус — притянуть).",
   "energies": [
     { "id": "FIRE",  "name": "Огонь",   "cost": 10, "tags": ["hot"],      "color": "#ff6a2a", "particles": "embers" },
     { "id": "FROST", "name": "Мороз",   "cost": 10, "tags": ["cold"],     "color": "#7fd6ff", "particles": "snowflakes" },
@@ -20,30 +21,30 @@
     { "id": "BONE",    "name": "Кость",    "cost": 4, "power": 1, "tags": ["organic", "dead"] }
   ],
   "forms": [
-    { "id": "BOLT", "name": "Снаряд", "cost": 4,  "powerMul": 1.0, "targets": 1, "geometry": "projectile" },
-    { "id": "ORB",  "name": "Сфера",  "cost": 6,  "powerMul": 1.3, "targets": 1, "geometry": "sphere" },
-    { "id": "WALL", "name": "Стена",  "cost": 8,  "powerMul": 0.6, "targets": 3, "geometry": "wall" },
-    { "id": "CONE", "name": "Конус",  "cost": 6,  "powerMul": 0.8, "targets": 3, "geometry": "cone" },
-    { "id": "RING", "name": "Кольцо", "cost": 7,  "powerMul": 0.7, "targets": 4, "geometry": "ring" },
-    { "id": "BEAM", "name": "Луч",    "cost": 9,  "powerMul": 1.4, "targets": 1, "geometry": "beam" },
-    { "id": "TRAP", "name": "Ловушка","cost": 5,  "powerMul": 1.2, "targets": 1, "geometry": "glyph" },
-    { "id": "AURA", "name": "Аура",   "cost": 10, "powerMul": 0.5, "targets": 5, "geometry": "aura" }
+    { "id": "BOLT", "name": "Снаряд", "cost": 4,  "powerMul": 1.0, "targets": 1, "geometry": "projectile", "cooldown": 0 },
+    { "id": "ORB",  "name": "Сфера",  "cost": 6,  "powerMul": 1.3, "targets": 1, "geometry": "sphere", "cooldown": 1.5 },
+    { "id": "WALL", "name": "Стена",  "cost": 8,  "powerMul": 0.6, "targets": 3, "geometry": "wall", "cooldown": 8 },
+    { "id": "CONE", "name": "Конус",  "cost": 6,  "powerMul": 0.8, "targets": 3, "geometry": "cone", "cooldown": 3 },
+    { "id": "RING", "name": "Кольцо", "cost": 7,  "powerMul": 0.7, "targets": 4, "geometry": "ring", "cooldown": 6 },
+    { "id": "BEAM", "name": "Луч",    "cost": 9,  "powerMul": 1.4, "targets": 1, "geometry": "beam", "cooldown": 4 },
+    { "id": "TRAP", "name": "Ловушка","cost": 5,  "powerMul": 1.2, "targets": 1, "geometry": "glyph", "cooldown": 5 },
+    { "id": "AURA", "name": "Аура",   "cost": 10, "powerMul": 0.5, "targets": 5, "geometry": "aura", "cooldown": 10 }
   ],
   "actions": [
-    { "id": "PUSH",    "name": "Толчок",     "cost": 4,  "power": 3, "kind": "control", "motion": "push-out",   "tags": ["force"],   "affinity": ["heavy"],    "conflicts": [] },
-    { "id": "PULL",    "name": "Притяжение", "cost": 4,  "power": 3, "kind": "control", "motion": "pull-in",    "tags": ["force"],   "affinity": ["unstable"], "conflicts": [] },
+    { "id": "PUSH",    "name": "Толчок",     "cost": 4,  "power": 3, "kind": "control", "motion": "push-out",   "tags": ["force"],   "affinity": ["heavy"],    "conflicts": [], "applies": { "push": 4 } },
+    { "id": "PULL",    "name": "Притяжение", "cost": 4,  "power": 3, "kind": "control", "motion": "pull-in",    "tags": ["force"],   "affinity": ["unstable"], "conflicts": [], "applies": { "push": -3 } },
     { "id": "BURN",    "name": "Поджог",     "cost": 6,  "power": 6, "kind": "harm",    "motion": "flicker",    "tags": [],          "affinity": ["hot"],      "conflicts": ["cold"] },
-    { "id": "FREEZE",  "name": "Заморозка",  "cost": 6,  "power": 5, "kind": "control", "motion": "crystallize","tags": [],          "affinity": ["cold"],     "conflicts": ["hot"] },
+    { "id": "FREEZE",  "name": "Заморозка",  "cost": 6,  "power": 5, "kind": "control", "motion": "crystallize","tags": [],          "affinity": ["cold"],     "conflicts": ["hot"], "applies": { "state": "slowed" } },
     { "id": "SHOCK",   "name": "Разряд",     "cost": 6,  "power": 6, "kind": "harm",    "motion": "zigzag",     "tags": [],          "affinity": ["charged"],  "conflicts": [] },
     { "id": "HEAL",    "name": "Лечение",    "cost": 7,  "power": 5, "kind": "support", "motion": "rise",       "tags": [],          "affinity": ["living"],   "conflicts": ["unstable"] },
-    { "id": "BIND",    "name": "Путы",       "cost": 6,  "power": 4, "kind": "control", "motion": "wrap",       "tags": [],          "affinity": ["living"],   "conflicts": [] },
+    { "id": "BIND",    "name": "Путы",       "cost": 6,  "power": 4, "kind": "control", "motion": "wrap",       "tags": [],          "affinity": ["living"],   "conflicts": [], "applies": { "state": "rooted" } },
     { "id": "SWAP",    "name": "Обмен местами","cost": 12,"power": 2, "kind": "control", "motion": "blink",     "tags": [],          "affinity": ["unstable"], "conflicts": [], "emptyOn": ["self"] },
     { "id": "GROW",    "name": "Рост",       "cost": 5,  "power": 4, "kind": "support", "motion": "expand",     "tags": [],          "affinity": ["living"],   "conflicts": ["cold"] },
     { "id": "SHATTER", "name": "Раскол",     "cost": 8,  "power": 7, "kind": "harm",    "motion": "burst",      "tags": ["force"],   "affinity": ["unstable"], "conflicts": [] },
-    { "id": "LIFT",    "name": "Подъём",     "cost": 5,  "power": 3, "kind": "control", "motion": "float-up",   "tags": ["force"],   "affinity": [],           "conflicts": [] },
-    { "id": "SLOW",    "name": "Замедление", "cost": 4,  "power": 3, "kind": "control", "motion": "drag",       "tags": [],          "affinity": ["cold"],     "conflicts": ["charged"] },
-    { "id": "HASTE",   "name": "Ускорение",  "cost": 5,  "power": 3, "kind": "support", "motion": "streak",     "tags": [],          "affinity": ["charged"],  "conflicts": ["cold"] },
-    { "id": "SHIELD",  "name": "Щит",        "cost": 7,  "power": 4, "kind": "support", "motion": "hold",       "tags": [],          "affinity": ["solid"],    "conflicts": [] },
+    { "id": "LIFT",    "name": "Подъём",     "cost": 5,  "power": 3, "kind": "control", "motion": "float-up",   "tags": ["force"],   "affinity": [],           "conflicts": [], "applies": { "state": "knocked_down" } },
+    { "id": "SLOW",    "name": "Замедление", "cost": 4,  "power": 3, "kind": "control", "motion": "drag",       "tags": [],          "affinity": ["cold"],     "conflicts": ["charged"], "applies": { "state": "slowed" } },
+    { "id": "HASTE",   "name": "Ускорение",  "cost": 5,  "power": 3, "kind": "support", "motion": "streak",     "tags": [],          "affinity": ["charged"],  "conflicts": ["cold"], "applies": { "state": "hasted" } },
+    { "id": "SHIELD",  "name": "Щит",        "cost": 7,  "power": 4, "kind": "support", "motion": "hold",       "tags": [],          "affinity": ["solid"],    "conflicts": [], "applies": { "state": "shielded" } },
     { "id": "ECHO",    "name": "Эхо",        "cost": 8,  "power": 0, "kind": "special", "motion": "repeat",     "tags": [],          "affinity": [],           "conflicts": [] }
   ],
   "targets": [

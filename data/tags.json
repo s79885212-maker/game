@@ -30,6 +30,11 @@
     "stunned": "оглушение",
     "blinded": "ослепление",
     "rooted": "опутывание",
-    "knocked_down": "падение"
+    "knocked_down": "падение",
+    "slowed": "замедление",
+    "hasted": "ускорение",
+    "shielded": "щит",
+    "fast": "быстрота",
+    "armored": "броня"
   }
 }

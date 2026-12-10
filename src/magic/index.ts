@@ -14,3 +14,5 @@ export {
   tagName,
 } from './spell.ts';
 export { enchantFromCast, strike, describeWeapon } from './weapon.ts';
+export { createCaster } from './caster.ts';
+export type { Caster, CastCheck } from './caster.ts';

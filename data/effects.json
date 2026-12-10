@@ -22,7 +22,7 @@
   "_broken": "Состояние объекта, у которого кончилась прочность (props.json → hp): заросли прорубили мечом.",
   "broken": "cut",
 
-  "_states": "from — реакции (data/reactions.json), которые создают состояние: и реакция заклинания с меткой места, и реакция внутри самого заклинания (FROST + WATER = лёд в точке попадания). add/remove — как меняются метки места. endsWith — метки заклинания или удара, которые сразу снимают состояние (вода тушит огонь, жар топит лёд). blockedBy — на месте с этими метками состояние не держится. holds — держит героя над водой. spread — ползёт к соседним клеткам с метками into: раз в every с, с вероятностью chance, не дальше steps клеток от места попадания. glow — над местом летят искры цвета color.",
+  "_states": "from — реакции (data/reactions.json), которые создают состояние: и реакция заклинания с меткой места, и реакция внутри самого заклинания (FROST + WATER = лёд в точке попадания). add/remove — как меняются метки места. endsWith — метки заклинания или удара, которые сразу снимают состояние (вода тушит огонь, жар топит лёд). blockedBy — на месте с этими метками состояние не держится. holds — держит героя над водой. spread — ползёт к соседним клеткам с метками into: раз в every с, с вероятностью chance, не дальше steps клеток от места попадания. glow — над местом летят искры цвета color. harm — что место делает с тем, кто на нём стоит (герой, враги): dps — урон в секунду, adds — состояние (смысл — data/combat.json → states).",
   "states": [
     {
       "id": "burning", "name": "Горит", "from": ["ignite"],
@@ -30,6 +30,7 @@
       "duration": 8, "then": "scorched",
       "endsWith": ["wet", "cold"], "blockedBy": ["wet"],
       "spread": { "into": ["flammable"], "every": 1, "chance": 0.45, "steps": 6 },
+      "harm": { "dps": 6, "adds": "burning" },
       "color": "#ff5a1a", "glow": true
     },
     {
@@ -44,6 +45,7 @@
       "duration": 40, "then": null,
       "endsWith": ["hot"], "holds": true,
       "spread": { "into": ["wet"], "every": 0.5, "chance": 0.8, "steps": 1 },
+      "harm": { "dps": 0, "adds": "slippery" },
       "color": "#d6efff"
     },
     {
@@ -58,6 +60,7 @@
       "add": ["stunned"], "remove": [],
       "duration": 4, "then": null,
       "spread": { "into": ["wet"], "every": 0.25, "chance": 0.9, "steps": 4 },
+      "harm": { "dps": 5, "adds": "stunned" },
       "color": "#c9a7ff", "glow": true
     },
     {

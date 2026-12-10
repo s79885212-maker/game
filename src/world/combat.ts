@@ -1,0 +1,190 @@
+// Бой в долине: герой + враги + магия мира. Без движка — песочница и тесты вызывают update каждый
+// кадр (или шаг) и показывают события.
+//
+// Здесь сходится то, что касается обоих: враг ударил или заколдовал героя — урон с учётом реакций
+// заклинания с метками героя (как у манекенов), состояния и толчки; место горит — жжёт и героя, и
+// врагов; герой погиб — враги успокаиваются, герой возрождается у последней значимой точки.
+// Заклинания героя по врагам считает песочница — тем же кодом, что по манекенам.
+//
+// Числа — data/combat.json, смысл состояний — combat.json → states, урон от места — effects.json → harm.
+
+import type { Area } from './area.ts';
+import type { Walker } from './walk.ts';
+import { createEnemies } from './enemies.ts';
+import type { AiParams, Camp, EnemyEvent, EnemyKind, EnemySpell, EnemyTools } from './enemies.ts';
+import { createHero } from './hero.ts';
+import type { HeroEvent, HeroParams } from './hero.ts';
+import type { StateDefs } from './status.ts';
+
+export interface CombatData {
+  hero: HeroParams;
+  states: StateDefs;
+  ai: AiParams;
+  enemies: EnemyKind[];
+  camps: Camp[];
+}
+
+/** Реакция двух наборов меток (ядро магии: findReactions). */
+export type ReactFn = (a: string[], b: string[]) => { id: string; name: string; powerBonus: number; adds: string[] }[];
+
+export interface CombatTools extends EnemyTools {
+  react: ReactFn;
+}
+
+/** Герой получил удар — для картинки и журнала. */
+export interface HeroHit {
+  type: 'heroHit';
+  amount: number;
+  from: string;
+  reactions: string[];
+  states: string[];
+  /** Толчок: на сколько метров и откуда. */
+  push: number;
+  fromX: number;
+  fromZ: number;
+}
+
+export type CombatEvent = EnemyEvent | HeroEvent | HeroHit;
+
+/**
+ * Заклинание врага из результата каста ядра. target — руна цели (side, aim), kinds — виды действий
+ * (harm/support/control). Только цели «Враг», «Вперёд» и «На себя» — остальные проверяет validateCombat.
+ */
+export function enemySpellFrom(
+  result: { chain: string; cost: number; form: string; cooldown: number; castTime: number; powerPerTarget: number; tags: string[]; applies: { state?: string; push?: number }[]; reactions: { adds: string[] }[] },
+  target: { side: string; aim?: string },
+  kinds: string[],
+): EnemySpell {
+  return {
+    chain: result.chain,
+    result,
+    castTime: result.castTime,
+    power: result.powerPerTarget,
+    tags: result.tags,
+    states: [...result.applies.flatMap((a) => (a.state ? [a.state] : [])), ...result.reactions.flatMap((r) => r.adds)],
+    push: result.applies.reduce((s, a) => s + (a.push ?? 0), 0),
+    aim: target.side === 'self' ? 'self' : target.aim === 'forward' ? 'forward' : 'enemy',
+    support: kinds.length > 0 && kinds.every((k) => k === 'support'),
+  };
+}
+
+export function createCombat(area: Area, data: CombatData, walker: Walker, tools: CombatTools) {
+  const enemies = createEnemies(area, data.enemies, data.camps, data.ai, data.states, walker, tools);
+  const hero = createHero(area, data.hero, data.states);
+  const view = { x: 0, z: 0, alive: true, hidden: 1 };
+
+  function hitHero(events: CombatEvent[], e: EnemyEvent & { type: 'attack' | 'cast' }, now: number) {
+    let amount: number;
+    let reactions: string[] = [];
+    let states: string[] = [];
+    let push = 0;
+    if (e.type === 'attack') amount = e.damage;
+    else {
+      // Заклинание реагирует с метками героя и его состояниями — как заклинание героя с манекеном.
+      const found = tools.react(e.spell.tags, [...hero.tags, ...hero.states.keys()]);
+      amount = e.spell.power + found.reduce((s, r) => s + r.powerBonus, 0);
+      reactions = found.map((r) => r.name);
+      states = [...e.spell.states, ...found.flatMap((r) => r.adds)];
+      push = e.spell.push;
+      if (e.spell.support) amount = 0;
+    }
+    const taken = hero.hurt(amount, now);
+    for (const s of states) hero.addState(s, now);
+    events.push({ type: 'heroHit', amount: taken, from: e.enemy.type.name, reactions, states, push, fromX: e.enemy.x, fromZ: e.enemy.z });
+  }
+
+  return {
+    hero,
+    enemies,
+    data,
+
+    /**
+     * Шаг боя. (x, z) — где сейчас герой (координаты области). Возвращает события по порядку.
+     * dt дробится на шаги не длиннее 0,1 с, чтобы враги не перепрыгивали препятствия.
+     */
+    update(now: number, dt: number, x: number, z: number): CombatEvent[] {
+      const events: CombatEvent[] = [];
+      const steps = Math.max(1, Math.ceil(dt / 0.1));
+      const h = dt / steps;
+      for (let i = 0; i < steps; i++) {
+        const t = now - dt + h * (i + 1);
+        const wasAlive = hero.alive;
+        events.push(...hero.update(t, h, x, z, tools.harmAt));
+        view.x = x;
+        view.z = z;
+        view.alive = hero.alive;
+        view.hidden = hero.status.hidden;
+        for (const e of enemies.update(t, h, view)) {
+          events.push(e);
+          const atHero = e.type === 'attack' || (e.type === 'cast' && e.spell.aim !== 'self');
+          if (atHero && e.hit) hitHero(events, e as EnemyEvent & { type: 'attack' | 'cast' }, t);
+        }
+        // Герой погиб (от огня под ногами или от удара) — враги успокаиваются и идут домой.
+        if (wasAlive && !hero.alive) enemies.calmDown();
+      }
+      return events;
+    },
+
+    /** Возродить героя (после экрана смерти). Возвращает точку области, куда его поставить. */
+    respawn() {
+      return hero.respawn();
+    },
+
+    reset() {
+      hero.reset();
+      enemies.reset();
+    },
+  };
+}
+
+export type Combat = ReturnType<typeof createCombat>;
+
+/** Проверка data/combat.json: ссылки на точки, виды, метки; числа в разумных пределах. */
+export function validateCombat(data: CombatData, area: Area, knownTags: Set<string>): string[] {
+  const problems: string[] = [];
+  const pos = (x: unknown) => typeof x === 'number' && x > 0;
+  if (!pos(data.hero?.hp)) problems.push('hero.hp должен быть > 0');
+  for (const t of data.hero?.tags ?? []) if (!knownTags.has(t)) problems.push(`hero: неизвестная метка ${t}`);
+  for (const k of data.hero?.respawn?.kinds ?? []) {
+    if (!area.points.some((p) => p.kind === k)) problems.push(`hero.respawn.kinds: нет точек вида ${k}`);
+  }
+  for (const [tag, s] of Object.entries(data.states ?? {})) {
+    if (!knownTags.has(tag)) problems.push(`states.${tag}: метки нет в tags.json`);
+    if (!pos(s.seconds)) problems.push(`states.${tag}: seconds должен быть > 0`);
+    if (s.move !== undefined && !(s.move >= 0)) problems.push(`states.${tag}: move ≥ 0`);
+  }
+  const ids = new Set<string>();
+  for (const k of data.enemies ?? []) {
+    const where = `враг ${k.id}`;
+    if (ids.has(k.id)) problems.push(`${where}: id повторяется`);
+    ids.add(k.id);
+    for (const f of ['hp', 'speed', 'sight', 'leash'] as const) if (!pos(k[f])) problems.push(`${where}: ${f} должен быть > 0`);
+    for (const t of [...k.tags, ...(k.habitat ?? [])]) if (!knownTags.has(t)) problems.push(`${where}: неизвестная метка ${t}`);
+    if (!k.attack && !k.spells?.length) problems.push(`${where}: нет ни attack, ни spells — ему нечем драться`);
+    if (k.attack) for (const f of ['damage', 'reach', 'cooldown'] as const) if (!pos(k.attack[f])) problems.push(`${where}: attack.${f} должен быть > 0`);
+    if (!Array.isArray(k.parts) || !k.parts.length) problems.push(`${where}: нет фигур (parts)`);
+  }
+  for (const c of data.camps ?? []) {
+    const p = area.points.find((x) => x.id === c.point);
+    if (!p) problems.push(`лагерь ${c.point}: нет такой точки в area.json`);
+    else if (p.kind !== 'enemy') problems.push(`лагерь ${c.point}: точка не вида enemy`);
+    for (const u of c.units) if (!ids.has(u.kind)) problems.push(`лагерь ${c.point}: нет вида врага ${u.kind}`);
+    if (!pos(c.respawn)) problems.push(`лагерь ${c.point}: respawn должен быть > 0`);
+  }
+  return problems;
+}
+
+/**
+ * Проверка заклинаний врагов: каждое кастуется чисто (без побочек) и с целью, которую понимает ИИ.
+ * check(chain) — ядро магии: null, если всё хорошо, иначе — что не так.
+ */
+export function validateEnemySpells(data: CombatData, check: (chain: string) => string | null): string[] {
+  const problems: string[] = [];
+  for (const k of data.enemies) {
+    for (const s of k.spells ?? []) {
+      const why = check(s.chain);
+      if (why) problems.push(`враг ${k.id}: ${s.chain} — ${why}`);
+    }
+  }
+  return problems;
+}
