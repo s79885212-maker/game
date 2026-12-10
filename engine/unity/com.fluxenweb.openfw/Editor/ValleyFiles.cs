@@ -1,0 +1,222 @@
+// Чтение build/terrain/ — того, что выгружает npm run terrain (tools/terrain.ts).
+// Классы ниже повторяют поля JSON; лишние поля (_note и др.) JsonUtility пропускает,
+// отсутствующие числа становятся 0 (так и задумано: x, y, z и glow у фигур необязательны).
+using System;
+using System.IO;
+using UnityEngine;
+
+namespace OpenFW.Import
+{
+    [Serializable]
+    public class TerrainMeta
+    {
+        public string area;
+        public float size;
+        public int resolution;
+        public float cellSize;
+        public float heightScale;
+        public float[] heightRange;
+        public WalkMeta walk;
+        /// <summary>Шаг сетки глади воды в клетках.</summary>
+        public int waterStep;
+        public SurfaceMeta[] surfaces;
+    }
+
+    [Serializable]
+    public class WalkMeta
+    {
+        public float slope;
+        public float wadeDepth;
+        public float speed;
+        public float heroRadius;
+    }
+
+    [Serializable]
+    public class SurfaceMeta
+    {
+        public int index;
+        public string id;
+        public string name;
+        public string[] tags;
+        public string color;
+    }
+
+    [Serializable]
+    public class PropsFile
+    {
+        public DrawMeta draw;
+        public PropKind[] kinds;
+        public PropInstance[] instances;
+    }
+
+    /// <summary>Дальность прорисовки из data/render.json: дальше far объект не виден, мелочь ниже smallHeight — дальше smallFar.</summary>
+    [Serializable]
+    public class DrawMeta
+    {
+        public float far;
+        public float smallHeight;
+        public float smallFar;
+        public float casterHeight;
+    }
+
+    [Serializable]
+    public class PropKind
+    {
+        public string id;
+        public string name;
+        public string[] tags;
+        public float radius;
+        public PropPart[] parts;
+    }
+
+    /// <summary>Фигура вида: size — [x, высота, z], y — низ над основанием, x/z — сдвиг (z — на юг).</summary>
+    [Serializable]
+    public class PropPart
+    {
+        public string shape;
+        public float[] size;
+        public float x;
+        public float y;
+        public float z;
+        public string color;
+        public float glow;
+    }
+
+    /// <summary>Объект: x — на восток, z — на юг от центра карты, rotY — градусы против часовой сверху.</summary>
+    [Serializable]
+    public class PropInstance
+    {
+        public string kind;
+        public float x;
+        public float y;
+        public float z;
+        public float rotY;
+        public float scale;
+        public string point;
+    }
+
+    [Serializable]
+    public class PointsFile
+    {
+        public PointMeta[] points;
+        public QuestMeta[] quests;
+    }
+
+    [Serializable]
+    public class PointMeta
+    {
+        public string id;
+        public string kind;
+        public string name;
+        public float x;
+        public float y;
+        public float z;
+        public string note;
+        public string quest;
+        public string model;
+        public SolutionMeta[] solutions;
+    }
+
+    [Serializable]
+    public class SolutionMeta
+    {
+        public string text;
+        public string chain;
+    }
+
+    [Serializable]
+    public class QuestMeta
+    {
+        public string id;
+        public string name;
+        public string[] steps;
+        public string note;
+    }
+
+    /// <summary>Всё содержимое build/terrain/ в памяти.</summary>
+    public class ValleyFiles
+    {
+        public TerrainMeta terrain;
+        public PropsFile props;
+        public PointsFile points;
+        /// <summary>Высоты 0..65535, строки — с севера на юг.</summary>
+        public ushort[] heights;
+        /// <summary>Уровень воды 0..65535 (0 — суша) — и те же байты как есть, для ValleyData.</summary>
+        public ushort[] water;
+        public byte[] waterRaw;
+        public byte[] surfaces;
+
+        static readonly string[] Required =
+        {
+            "terrain.json", "heightmap.r16", "water.r16", "surfaces.r8", "props.json", "points.json",
+        };
+
+        /// <summary>Читает папку. Ошибка — понятным текстом: чего нет и что запустить.</summary>
+        public static ValleyFiles Load(string dir)
+        {
+            foreach (string name in Required)
+            {
+                if (!File.Exists(Path.Combine(dir, name)))
+                {
+                    throw new Exception(string.Format(
+                        "В папке {0} нет {1}.\nВыберите build/terrain в репозитории игры или запустите там npm run terrain.",
+                        dir, name));
+                }
+            }
+            ValleyFiles f = new ValleyFiles();
+            f.terrain = JsonUtility.FromJson<TerrainMeta>(File.ReadAllText(Path.Combine(dir, "terrain.json")));
+            f.props = JsonUtility.FromJson<PropsFile>(File.ReadAllText(Path.Combine(dir, "props.json")));
+            f.points = JsonUtility.FromJson<PointsFile>(File.ReadAllText(Path.Combine(dir, "points.json")));
+            int n = f.terrain.resolution * f.terrain.resolution;
+            f.heights = ReadR16(Path.Combine(dir, "heightmap.r16"), n);
+            f.waterRaw = File.ReadAllBytes(Path.Combine(dir, "water.r16"));
+            f.water = ReadR16(Path.Combine(dir, "water.r16"), n);
+            f.surfaces = File.ReadAllBytes(Path.Combine(dir, "surfaces.r8"));
+            if (f.surfaces.Length != n)
+            {
+                throw new Exception(string.Format("surfaces.r8: ожидалось {0} байт, а их {1}. Пересоберите npm run terrain.", n, f.surfaces.Length));
+            }
+            if (f.terrain.walk == null || f.terrain.walk.slope <= 0f || f.terrain.waterStep < 1)
+            {
+                throw new Exception("В terrain.json нет правил ходьбы (walk) или шага воды (waterStep) — файл от старой версии. Запустите npm run terrain.");
+            }
+            if (f.props.draw == null || f.props.draw.far <= 0f)
+            {
+                throw new Exception("В props.json нет дальности прорисовки (draw) — файл от старой версии. Запустите npm run terrain.");
+            }
+            return f;
+        }
+
+        static ushort[] ReadR16(string path, int n)
+        {
+            byte[] bytes = File.ReadAllBytes(path);
+            if (bytes.Length != n * 2)
+            {
+                throw new Exception(string.Format("{0}: ожидалось {1} байт, а их {2}. Пересоберите npm run terrain.", Path.GetFileName(path), n * 2, bytes.Length));
+            }
+            ushort[] v = new ushort[n];
+            for (int i = 0; i < n; i++) v[i] = (ushort)(bytes[i * 2] | (bytes[i * 2 + 1] << 8));
+            return v;
+        }
+
+        /// <summary>Высота узла в метрах.</summary>
+        public float Height(int ix, int iz)
+        {
+            return heights[ix + iz * terrain.resolution] / 65535f * terrain.heightScale;
+        }
+
+        /// <summary>Уровень воды узла в метрах или NaN, если там суша.</summary>
+        public float Water(int ix, int iz)
+        {
+            ushort w = water[ix + iz * terrain.resolution];
+            return w == 0 ? float.NaN : w / 65535f * terrain.heightScale;
+        }
+
+        /// <summary>Цвет из "#rrggbb" (sRGB, как в data/*.json).</summary>
+        public static Color ParseColor(string hex)
+        {
+            Color c;
+            return ColorUtility.TryParseHtmlString(hex, out c) ? c : Color.magenta;
+        }
+    }
+}

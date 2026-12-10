@@ -1,0 +1,235 @@
+// Земля и вода из build/terrain/: Terrain с картой высот и поверхностями-слоями + меш глади воды.
+//
+// Строки в файлах идут с севера на юг (iz = 0 — северный край), а в Terrain строка 0 — южный край,
+// поэтому строки переворачиваются: h[res − 1 − iz, ix].
+using System.Collections.Generic;
+using UnityEngine;
+using UnityEngine.Rendering;
+
+namespace OpenFW.Import
+{
+    public static class TerrainBuilder
+    {
+        // Вид слоёв-заглушек: однотонная текстура с лёгкой рябью, чтобы глаз видел масштаб.
+        const int LayerTextureSize = 64;
+        const float LayerTileMeters = 4f;
+        const float LayerSpeckle = 0.08f;
+        // Вода — как в песочнице (web/valley.js → buildWater).
+        const float WaterOpacity = 0.78f;
+        const string WaterFallbackColor = "#3d7fc0";
+
+        /// <summary>Объект Terrain (с коллайдером) в (−size/2, 0, −size/2): центр долины — в начале координат.</summary>
+        public static GameObject BuildTerrain(ValleyFiles f)
+        {
+            TerrainMeta m = f.terrain;
+            int res = m.resolution;
+            if (!Mathf.IsPowerOfTwo(res - 1))
+            {
+                throw new System.Exception("Разрешение карты высот должно быть 2ⁿ + 1 (513, 1025…), а оно " + res + ". Поправьте data/terrain.json.");
+            }
+            TerrainLayer[] layers = Layers(m.surfaces);
+
+            TerrainData data = new TerrainData();
+            data.heightmapResolution = res; // до size: смена разрешения сбрасывает размер
+            data.size = new Vector3(m.size, m.heightScale, m.size);
+            data.SetHeights(0, 0, Heights(f));
+            data.terrainLayers = layers;
+            data.alphamapResolution = res - 1;
+            data.SetAlphamaps(0, 0, Alphamaps(f, res - 1, layers.Length));
+            data = GeneratedAssets.Save(data, null, "Terrain");
+
+            GameObject go = Terrain.CreateTerrainGameObject(data);
+            go.name = "Terrain";
+            go.transform.position = new Vector3(-m.size / 2f, 0f, -m.size / 2f);
+            Terrain terrain = go.GetComponent<Terrain>();
+            terrain.drawInstanced = true; // земля рисуется на видеокарте, без пересборки мешей на процессоре
+            Material mat = PipelineMaterials.Terrain();
+            if (mat != null) terrain.materialTemplate = GeneratedAssets.Save(mat, "Materials", "Terrain");
+            return go;
+        }
+
+        static float[,] Heights(ValleyFiles f)
+        {
+            int res = f.terrain.resolution;
+            float[,] h = new float[res, res];
+            for (int iz = 0; iz < res; iz++)
+                for (int ix = 0; ix < res; ix++)
+                    h[res - 1 - iz, ix] = f.heights[ix + iz * res] / 65535f;
+            return h;
+        }
+
+        /// <summary>Один слой на поверхность, в порядке index — номера в surfaces.r8.</summary>
+        static TerrainLayer[] Layers(SurfaceMeta[] surfaces)
+        {
+            TerrainLayer[] layers = new TerrainLayer[surfaces.Length];
+            foreach (SurfaceMeta s in surfaces)
+            {
+                if (s.index < 0 || s.index >= surfaces.Length)
+                {
+                    throw new System.Exception("terrain.json: у поверхности " + s.id + " неверный index " + s.index + ".");
+                }
+                Texture2D tex = SpeckledTexture(ValleyFiles.ParseColor(s.color), s.index + 1);
+                tex = GeneratedAssets.Save(tex, "Layers", s.id);
+                TerrainLayer layer = new TerrainLayer();
+                layer.diffuseTexture = tex;
+                layer.tileSize = new Vector2(LayerTileMeters, LayerTileMeters);
+                layers[s.index] = GeneratedAssets.Save(layer, "Layers", s.id);
+            }
+            return layers;
+        }
+
+        static Texture2D SpeckledTexture(Color color, int seed)
+        {
+            System.Random rnd = new System.Random(seed);
+            Color[] px = new Color[LayerTextureSize * LayerTextureSize];
+            for (int i = 0; i < px.Length; i++)
+            {
+                float k = 1f + ((float)rnd.NextDouble() * 2f - 1f) * LayerSpeckle;
+                px[i] = new Color(color.r * k, color.g * k, color.b * k, 1f);
+            }
+            Texture2D tex = new Texture2D(LayerTextureSize, LayerTextureSize, TextureFormat.RGBA32, true);
+            tex.wrapMode = TextureWrapMode.Repeat;
+            tex.SetPixels(px);
+            tex.Apply();
+            return tex;
+        }
+
+        /// <summary>
+        /// Веса слоёв: в каждом текселе — билинейная смесь поверхностей четырёх ближайших узлов,
+        /// поэтому граница между лугом и галькой мягкая, а не лесенкой.
+        /// </summary>
+        static float[,,] Alphamaps(ValleyFiles f, int am, int layerCount)
+        {
+            TerrainMeta m = f.terrain;
+            int res = m.resolution;
+            float[,,] a = new float[am, am, layerCount];
+            for (int ay = 0; ay < am; ay++)
+            {
+                // Строка 0 — юг; в сетке узлов z растёт к югу.
+                float gz = (m.size - (ay + 0.5f) / am * m.size) / m.cellSize;
+                int z0 = Mathf.Clamp(Mathf.FloorToInt(gz), 0, res - 2);
+                float fz = Mathf.Clamp01(gz - z0);
+                for (int ax = 0; ax < am; ax++)
+                {
+                    float gx = (ax + 0.5f) / am * m.size / m.cellSize;
+                    int x0 = Mathf.Clamp(Mathf.FloorToInt(gx), 0, res - 2);
+                    float fx = Mathf.Clamp01(gx - x0);
+                    Add(a, ay, ax, f.surfaces[x0 + z0 * res], (1f - fx) * (1f - fz), layerCount);
+                    Add(a, ay, ax, f.surfaces[x0 + 1 + z0 * res], fx * (1f - fz), layerCount);
+                    Add(a, ay, ax, f.surfaces[x0 + (z0 + 1) * res], (1f - fx) * fz, layerCount);
+                    Add(a, ay, ax, f.surfaces[x0 + 1 + (z0 + 1) * res], fx * fz, layerCount);
+                }
+            }
+            return a;
+        }
+
+        static void Add(float[,,] a, int y, int x, byte layer, float w, int layerCount)
+        {
+            if (layer < layerCount) a[y, x, layer] += w;
+        }
+
+        /// <summary>
+        /// Гладь воды одним мешем. Как в песочнице: уровень у берега продлевается на сушу на шаг сетки
+        /// (иначе редкая сетка не дойдёт до кромки), лишнее прячется под землёй.
+        /// </summary>
+        public static GameObject BuildWater(ValleyFiles f)
+        {
+            TerrainMeta m = f.terrain;
+            int res = m.resolution;
+            int step = m.waterStep;
+            float[] wy = new float[res * res];
+            for (int iz = 0; iz < res; iz++)
+                for (int ix = 0; ix < res; ix++)
+                    wy[ix + iz * res] = f.Water(ix, iz);
+            for (int ring = 0; ring < step; ring++) wy = Dilate(wy, res);
+
+            List<Vector3> verts = new List<Vector3>();
+            List<int> tris = new List<int>();
+            Dictionary<int, int> vertexOf = new Dictionary<int, int>();
+            for (int z0 = 0; z0 + step < res; z0 += step)
+            {
+                for (int x0 = 0; x0 + step < res; x0 += step)
+                {
+                    int x1 = x0 + step;
+                    int z1 = z0 + step;
+                    if (!KeepCell(f, wy, res, x0, z0, x1, z1)) continue;
+                    int nw = Node(x0, z0, wy, m, vertexOf, verts);
+                    int ne = Node(x1, z0, wy, m, vertexOf, verts);
+                    int sw = Node(x0, z1, wy, m, vertexOf, verts);
+                    int se = Node(x1, z1, wy, m, vertexOf, verts);
+                    // Лицом вверх: в Unity лицевая сторона — по часовой, если смотреть на неё.
+                    tris.Add(sw); tris.Add(nw); tris.Add(se);
+                    tris.Add(nw); tris.Add(ne); tris.Add(se);
+                }
+            }
+
+            Mesh mesh = new Mesh();
+            mesh.indexFormat = IndexFormat.UInt32; // вершин больше 65 535
+            mesh.SetVertices(verts);
+            mesh.SetTriangles(tris, 0);
+            mesh.RecalculateNormals();
+            mesh.RecalculateBounds();
+            mesh = GeneratedAssets.Save(mesh, "Meshes", "Water");
+
+            string hex = WaterFallbackColor;
+            foreach (SurfaceMeta s in m.surfaces) if (s.id == "water") hex = s.color;
+            Material mat = GeneratedAssets.Save(PipelineMaterials.Water(ValleyFiles.ParseColor(hex), WaterOpacity), "Materials", "Water");
+
+            GameObject go = new GameObject("Water");
+            go.AddComponent<MeshFilter>().sharedMesh = mesh;
+            MeshRenderer r = go.AddComponent<MeshRenderer>();
+            r.sharedMaterial = mat;
+            r.shadowCastingMode = ShadowCastingMode.Off;
+            return go;
+        }
+
+        /// <summary>Сухой узел получает самый высокий уровень из соседних мокрых (одно кольцо).</summary>
+        static float[] Dilate(float[] wy, int res)
+        {
+            float[] next = (float[])wy.Clone();
+            for (int iz = 0; iz < res; iz++)
+            {
+                for (int ix = 0; ix < res; ix++)
+                {
+                    if (!float.IsNaN(wy[ix + iz * res])) continue;
+                    float best = float.NaN;
+                    for (int dz = -1; dz <= 1; dz++)
+                    {
+                        for (int dx = -1; dx <= 1; dx++)
+                        {
+                            int jx = ix + dx;
+                            int jz = iz + dz;
+                            if (jx < 0 || jz < 0 || jx >= res || jz >= res) continue;
+                            float w = wy[jx + jz * res];
+                            if (!float.IsNaN(w) && (float.IsNaN(best) || w > best)) best = w;
+                        }
+                    }
+                    next[ix + iz * res] = best;
+                }
+            }
+            return next;
+        }
+
+        /// <summary>Клетка рисуется, если у всех углов есть уровень и внутри есть настоящая вода.</summary>
+        static bool KeepCell(ValleyFiles f, float[] wy, int res, int x0, int z0, int x1, int z1)
+        {
+            if (float.IsNaN(wy[x0 + z0 * res]) || float.IsNaN(wy[x1 + z0 * res]) ||
+                float.IsNaN(wy[x0 + z1 * res]) || float.IsNaN(wy[x1 + z1 * res])) return false;
+            for (int z = z0; z <= z1; z++)
+                for (int x = x0; x <= x1; x++)
+                    if (f.water[x + z * res] != 0) return true;
+            return false;
+        }
+
+        static int Node(int ix, int iz, float[] wy, TerrainMeta m, Dictionary<int, int> vertexOf, List<Vector3> verts)
+        {
+            int key = ix + iz * m.resolution;
+            int v;
+            if (vertexOf.TryGetValue(key, out v)) return v;
+            v = verts.Count;
+            verts.Add(new Vector3(ix * m.cellSize - m.size / 2f, wy[key], m.size / 2f - iz * m.cellSize));
+            vertexOf[key] = v;
+            return v;
+        }
+    }
+}

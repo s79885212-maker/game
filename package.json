@@ -13,6 +13,9 @@
     "autocheck": "node tools/autocheck.ts",
     "autocheck:deep": "node tools/autocheck.ts --actions=2",
     "sandbox": "node --disable-warning=ExperimentalWarning tools/serve.ts",
-    "build:web": "node --disable-warning=ExperimentalWarning tools/build-web.ts"
+    "build:web": "node --disable-warning=ExperimentalWarning tools/build-web.ts",
+    "area:map": "node tools/area-map.ts",
+    "terrain": "node tools/terrain.ts",
+    "walk": "node tools/walk.ts"
   }
 }

@@ -14,6 +14,7 @@
     { "id": "purify",       "name": "Очищение",         "a": "living",   "b": "dead",       "powerBonus": 4, "fx": "light-motes",  "adds": [] },
     { "id": "collapse",     "name": "Обвал",            "a": "unstable", "b": "heavy",      "powerBonus": 4, "fx": "rubble",       "adds": ["knocked_down"] },
     { "id": "flare",        "name": "Искажённый свет",  "a": "unstable", "b": "radiant",    "powerBonus": 3, "fx": "prism-flare",  "adds": ["blinded"] },
+    { "id": "shatter",      "name": "Раскалывание",     "a": "force",    "b": "brittle",    "powerBonus": 3, "fx": "frost-crack",  "adds": [] },
     { "id": "focus",        "name": "Фокус",            "a": "radiant",  "b": "focus",      "powerBonus": 2, "fx": "lens-beam",    "adds": [] }
   ]
 }

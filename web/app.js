@@ -4,6 +4,7 @@
 import {
   amplifierEffect,
   cast,
+  createCaster,
   describeAmplifier,
   describeCondition,
   describeWeapon,
@@ -22,6 +23,8 @@ import {
   tokenize,
 } from './core/browser.js';
 import { createScene } from './scene.js';
+import { loadValley } from './valley.js';
+import { enemySpellFrom } from './world/combat.js';
 
 const $ = (id) => document.getElementById(id);
 const CAT_NAMES = {
@@ -77,6 +80,10 @@ let book;
 let scene;
 let text = '';
 let casting = false;
+/** Запас энергии и перезарядка форм мага (ядро: caster.ts, числа — rules.json → pool). */
+let caster = null;
+/** Цепочки врагов, которые маг уже видел (подсмотренные заклинания). */
+const peeked = new Set();
 /** Оружие в руке и зачарование на нём (из ядра: enchantFromCast). */
 let weapon = null;
 let enchant = null;
@@ -323,9 +330,24 @@ function renderLog() {
 // ---------- каст ----------
 async function doCast() {
   if (casting || !tokens().length) return;
-  casting = true;
   const parsed = parseChain(text, book);
   const result = cast(parsed, book);
+  const blocked = scene.heroBlocked();
+  if (blocked) {
+    toast(blocked, 'Сейчас колдовать нельзя');
+    return;
+  }
+  if (scene.busy) return; // идёт удар или другой каст
+  const t0 = performance.now() / 1000;
+  const can = caster.check(result, t0);
+  if (!can.ok) {
+    toast('Нельзя колдовать', can.why);
+    return;
+  }
+  // Энергия уходит в начале каста, а не после анимации: иначе за время полёта запас успевал бы восстановиться.
+  caster.spend(result, t0);
+  renderVitals();
+  casting = true;
   const isNew = !log.some((x) => x.chain === result.chain);
   const target = parsed.runes.find((r) => r.category === 'target');
   const kinds = parsed.runes.filter((r) => r.category === 'action').map((r) => r.kind);
@@ -365,7 +387,8 @@ async function doCast() {
     const world = [...new Set(report.worldReactions)];
     if (world.length) {
       const names = world.map((id) => book.reactions.find((r) => r.id === id)?.name ?? id);
-      toast('Реакция с миром', names.join(', '), 'react');
+      const where = report.ground?.object ? 'Реакция с объектом' : 'Реакция с землёй';
+      toast(report.ground ? `${where}: ${report.ground.surface}` : 'Реакция с миром', names.join(', '), 'react');
     }
     if (isNew && result.clean) toast('Новое заклинание', `${result.chain} — в мастерство пойдёт бонус за новизну`, 'good');
     log.push({
@@ -380,7 +403,9 @@ async function doCast() {
       reactions: result.reactions.map((r) => r.id),
       world,
       condition: report.conditions.length ? `${report.conditions[0].id}:${report.conditions.some((c) => c.met) ? 'met' : 'miss'}` : '',
-      target: scene.point ? 'point' : scene.selected?.surfaceName ?? '',
+      target: report.ground
+        ? `${report.ground.object ? 'объект' : 'земля'}: ${report.ground.surface}`
+        : scene.point ? 'point' : scene.selected?.surfaceName ?? '',
       isNew,
     });
     saveLog(log);
@@ -441,6 +466,11 @@ function renderWeapon() {
 
 async function doStrike() {
   if (!weapon || casting) return;
+  const blocked = scene.heroBlocked();
+  if (blocked) {
+    toast(blocked, 'Сейчас бить нельзя');
+    return;
+  }
   const report = await scene.playStrike((tags) => strike(weapon, enchant, tags, book));
   if (!report) return;
   pulse();
@@ -497,6 +527,7 @@ function toast(title, body, kind = '') {
   $('toasts').prepend(el);
   setTimeout(() => el.remove(), 4500);
   while ($('toasts').children.length > 4) $('toasts').lastChild.remove();
+  return el;
 }
 function plural(n, one, few, many) {
   const m10 = n % 10;
@@ -518,21 +549,173 @@ function exportCsv() {
   URL.revokeObjectURL(a.href);
 }
 
+// ---------- долина ----------
+/**
+ * Переключатель «Полигон / Долина» (перезагружает страницу с ?place=, заклинание в #ссылке сохраняется),
+ * а в долине — мини-карта, «Перейти к…» и строка «что под ногами».
+ */
+function setupPlace(place, world) {
+  document.querySelectorAll('.place-switch button').forEach((b) => {
+    b.classList.toggle('on', b.dataset.place === place);
+    b.onclick = () => {
+      if (b.dataset.place === place) return;
+      const url = new URL(location.href);
+      if (b.dataset.place === 'valley') url.searchParams.set('place', 'valley');
+      else url.searchParams.delete('place');
+      location.href = url.toString();
+    };
+  });
+  if (!world) return;
+  $('stage').classList.add('valley'); // в долине тосты уходят под строку «Под ногами»
+
+  const travel = $('travel');
+  travel.hidden = false;
+  travel.innerHTML = '<option value="">Перейти к…</option>';
+  for (const p of world.area.points) {
+    const o = document.createElement('option');
+    o.value = p.id;
+    o.textContent = p.name;
+    travel.appendChild(o);
+  }
+  travel.onchange = () => {
+    const pos = world.pointPos(travel.value);
+    if (pos) scene.teleport(pos);
+    travel.value = '';
+    travel.blur(); // иначе стрелки и пробел достанутся списку
+  };
+
+  $('minimap').hidden = false;
+  const minimap = world.attachMinimap($('minimap'), (pos) => scene.teleport(pos));
+  const info = $('groundInfo');
+  info.hidden = false;
+  let lastInfo = '';
+  // Без своего цикла: сцена зовёт это только в кадрах, где маг сдвинулся или повернулся.
+  scene.onMove(() => {
+    minimap.update(scene.playerPos, scene.yaw);
+    const g = scene.groundInfo();
+    const tags = g.tags.map((t) => tagName(t, book)).join(', ');
+    // Магия меняет место: «Лес · горит», «Вода · лёд» — и метки уже с учётом состояния.
+    const state = g.state ? ` · <span class="state">${esc(g.state.name.toLowerCase())}</span>` : '';
+    const html = `Под ногами: <b>${esc(g.surface.name)}</b>${state} — ${esc(tags)}` +
+      (g.depth > 0.05 ? ` · <span class="wet">вброд ${g.depth.toFixed(1)} м</span>` : '');
+    if (html !== lastInfo) info.innerHTML = lastInfo = html;
+  });
+}
+
+// ---------- бой: здоровье, энергия, смерть ----------
+/** Полоски здоровья и энергии и перезарядка форм — 10 раз в секунду, стили пишутся только при изменении. */
+const vitalsShown = { hp: -1, en: -1, cds: '' };
+function renderVitals() {
+  if (!scene) return;
+  const now = performance.now() / 1000;
+  const hero = scene.combat?.hero;
+  if (hero) {
+    const hp = Math.round(hero.hp);
+    if (hp !== vitalsShown.hp) {
+      vitalsShown.hp = hp;
+      $('hpBar').style.width = `${(hero.hp / hero.maxHp) * 100}%`;
+      $('hpText').textContent = `${hp} / ${hero.maxHp}`;
+    }
+  }
+  const en = Math.floor(caster.energy(now));
+  if (en !== vitalsShown.en) {
+    vitalsShown.en = en;
+    $('enBar').style.width = `${(caster.energy(now) / caster.max) * 100}%`;
+    $('enText').textContent = `${en} / ${caster.max}`;
+  }
+  const cds = caster
+    .cooldowns(now)
+    .map((c) => `${book.forms.find((f) => f.id === c.form)?.name ?? c.form} ${Math.ceil(c.left)} с`)
+    .join(' · ');
+  if (cds !== vitalsShown.cds) $('cooldowns').textContent = vitalsShown.cds = cds;
+  if (hero && !hero.alive) {
+    const left = hero.deathLeft(now);
+    $('respawnBtn').disabled = left > 0;
+    $('respawnBtn').textContent = left > 0 ? `Возродиться через ${Math.ceil(left)} с` : 'Возродиться';
+  }
+}
+
+/** События боя из сцены: смерть мага, новая точка возрождения, подсмотренная цепочка врага. */
+function onCombat(ev) {
+  if (ev.type === 'die' && !ev.enemy) {
+    $('death').hidden = false;
+    $('deathWhere').textContent = `Возрождение: ${scene.combat.hero.safe.name}`;
+    renderVitals();
+  } else if (ev.type === 'discover') {
+    toast('Точка возрождения', ev.point.name, 'good');
+  } else if (ev.type === 'windup' && ev.enemy.action?.kind === 'spell') {
+    // Враг-маг колдует из тех же рун: цепочку видно — её можно подсмотреть и собрать самому.
+    const chain = ev.enemy.action.spell.chain;
+    if (!peeked.has(chain)) {
+      peeked.add(chain);
+      const el = toast(`${ev.enemy.type.name} колдует`, `${chain} — клик, чтобы собрать самому`, 'react');
+      el.classList.add('clickable');
+      el.onclick = () => setText(chain);
+    }
+  } else if (ev.type === 'heroHit' && ev.amount > 0) {
+    const stage = $('stage');
+    stage.classList.remove('hurt');
+    void stage.offsetWidth; // перезапустить вспышку
+    stage.classList.add('hurt');
+  }
+}
+
+function respawn() {
+  const p = scene.respawnHero();
+  if (!p) return;
+  caster.reset();
+  $('death').hidden = true;
+  toast('Маг снова в строю', p.name, 'good');
+}
+
 // ---------- запуск ----------
 async function main() {
   try {
     book = await fetchRuneBook('./data');
+    caster = createCaster(book.rules.pool);
   } catch (err) {
     $('error').hidden = false;
     $('error').textContent = `Не удалось загрузить данные рун.\n\n${err.message}`;
     return;
   }
 
+  // Локация: ?place=valley — долина из data/area.json, иначе серый полигон.
+  const place = new URLSearchParams(location.search).get('place') === 'valley' ? 'valley' : 'arena';
+  let world = null;
+  if (place === 'valley') {
+    $('loading').hidden = false;
+    try {
+      world = await loadValley('./data', {
+        react: (a, b) => findReactions(a, b, book),
+        reactionIds: book.reactions.map((r) => r.id),
+        // Враг-маг колдует теми же рунами: цепочку считает ядро, запас энергии — как у мага.
+        enemySpell: (chain) => {
+          const parsed = parseChain(chain, book);
+          if (!parsed.ok) return 'цепочка не разбирается';
+          const target = parsed.runes.find((r) => r.category === 'target');
+          const kinds = parsed.runes.filter((r) => r.category === 'action').map((r) => r.kind);
+          return enemySpellFrom(cast(parsed, book), target, kinds);
+        },
+        pool: () => createCaster(book.rules.pool),
+      });
+    } catch (err) {
+      $('error').hidden = false;
+      $('error').textContent = `Не удалось построить долину.\n\n${err.message}`;
+      return;
+    } finally {
+      $('loading').hidden = true;
+    }
+  }
+
   scene = createScene($('scene'), $('labels'), {
     onStrike: doStrike,
     onCast: doCast,
+    onCombat,
+    tagLabel: (t) => tagName(t, book),
     crosshair: document.querySelector('.crosshair'),
+    world,
   });
+  setupPlace(place, world);
   renderRunes();
 
   const recipes = $('recipes');
@@ -569,7 +752,14 @@ async function main() {
     saveLog(log);
     renderLog();
   };
-  $('resetSceneBtn').onclick = () => scene.reset();
+  $('resetSceneBtn').onclick = () => {
+    scene.reset();
+    caster.reset();
+    $('death').hidden = true;
+  };
+  $('respawnBtn').onclick = respawn;
+  $('vitals').classList.toggle('arena', !world);
+  setInterval(renderVitals, 100);
   $('strikeBtn').onclick = (e) => {
     doStrike();
     e.currentTarget.blur();

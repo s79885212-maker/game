@@ -1,0 +1,197 @@
+{
+  "_note": "Область вертикального среза «Долина Речной Руны» — ЧЕРНОВИК схемы для согласования. Координаты в метрах: x — на восток (0..size), z — на юг (0..size), север сверху карты. В движке: worldX = x - size/2, worldZ = z - size/2. Высоты — метры над нулём карты. Зоны рисуются по порядку: следующая перекрывает предыдущую. Генератор рельефа (этап 2) читает этот файл; карта-превью: npm run area:map.",
+
+  "id": "river_valley",
+  "name": "Долина Речной Руны",
+  "size": 400,
+  "waterLevel": 10,
+  "_arena": "Точка, где в веб-песочнице стоит полигон с манекенами. Площадка под ней должна быть ровной (зона training_ground).",
+  "arena": "training",
+
+  "_surfaces": "Поверхности земли и их метки — те же, что у рун (data/tags.json). Новая поверхность = одна строка. color — только для превью и серой болванки.",
+  "surfaces": [
+    { "id": "meadow",  "name": "Луг",              "tags": ["flammable", "organic"],          "color": "#86b35f" },
+    { "id": "forest",  "name": "Лес",              "tags": ["flammable", "organic"],          "color": "#3f7a3c" },
+    { "id": "earth",   "name": "Утоптанная земля", "tags": ["solid", "dry"],                  "color": "#b39a6e" },
+    { "id": "rock",    "name": "Скала",            "tags": ["solid", "heavy"],                "color": "#8d8b86" },
+    { "id": "ruins",   "name": "Камни руин",       "tags": ["solid", "heavy"],                "color": "#c2b59b" },
+    { "id": "water",   "name": "Вода",             "tags": ["wet", "liquid", "conductive"],   "color": "#3d7fc0" },
+    { "id": "marsh",   "name": "Болото",           "tags": ["wet", "organic", "conductive"],  "color": "#6b8a5a" },
+    { "id": "sand",    "name": "Песок",            "tags": ["granular", "dry"],               "color": "#dcc88f" },
+    { "id": "ore",     "name": "Рудная жила",      "tags": ["conductive", "heavy"],           "color": "#6f7f99" },
+    { "id": "tar",     "name": "Дёготь",           "tags": ["flammable", "liquid"],           "color": "#3a2f22" },
+    { "id": "crystal", "name": "Кристаллы",        "tags": ["focus", "brittle"],              "color": "#7fd0e6" }
+  ],
+
+  "_labelAt": "labelAt у зоны — где поставить подпись на карте-превью, если центр занят точками. На игру не влияет.",
+
+  "_base": "Всё, что не покрыто зонами. relief: flat — ровно на height; gentle — мягкие волны; hills — холмы; plateau — ровный верх с обрывом по краю; water — дно под водой; keep — высоту не трогать, только покрасить поверхность.",
+  "base": { "surface": "meadow", "relief": "gentle", "height": [12, 18] },
+
+  "_border": "Полоса по краю карты: горы, через которые нельзя пройти. Так не видно конца мира. Играбельная часть — внутри. Зоны у края лучше заводить под горы до самого края карты — иначе вдоль гор останется канава от плавного перехода.",
+  "border": { "width": 30, "surface": "rock", "height": [48, 65] },
+
+  "zones": [
+    { "id": "west_hills",   "name": "Западные холмы",       "surface": "meadow",  "relief": "hills",   "height": [14, 28],
+      "polygon": [[0, 0], [110, 0], [110, 125], [100, 240], [0, 260]] },
+    { "id": "west_grove",   "name": "Западная роща",        "surface": "forest",  "relief": "hills",   "height": [16, 26],
+      "polygon": [[40, 150], [85, 138], [98, 185], [70, 215], [40, 205]] },
+    { "id": "west_terrace", "name": "Терраса серпантина",   "surface": "meadow",  "relief": "plateau", "height": [28, 30],
+      "_note": "Ступень между долиной и плато: с востока — обрыв, подняться можно только с юга, у Волчьего луга. Так без магии на плато ведёт лишь серпантин. Северный край заходит под плато на 5 м и стоит до него в списке: плато ложится сверху, и между ними нет канавы.",
+      "polygon": [[78, 108], [110, 100], [150, 111], [150, 116], [137, 140], [120, 158], [111, 178], [110, 198], [96, 196], [85, 150]] },
+    { "id": "plateau",      "name": "Плато руин",           "surface": "meadow",  "relief": "plateau", "height": [38, 42], "labelAt": [310, 60],
+      "polygon": [[110, 0], [400, 0], [400, 85], [330, 100], [290, 110], [240, 112], [200, 108], [150, 116], [110, 105]] },
+    { "id": "east_forest",  "name": "Восточный лес",        "surface": "forest",  "relief": "hills",   "height": [15, 26], "labelAt": [326, 160],
+      "polygon": [[250, 140], [300, 122], [400, 125], [400, 320], [330, 318], [290, 300], [262, 255], [248, 195]] },
+    { "id": "ruins",        "name": "Руины",                "surface": "ruins",   "relief": "flat",    "height": [41, 41], "labelAt": [192, 80],
+      "polygon": [[170, 42], [255, 42], [255, 88], [170, 88]] },
+    { "id": "crystal_hall", "name": "Кристальный зал",      "surface": "crystal", "relief": "flat",    "height": [41, 41],
+      "circle": { "center": [222, 72], "radius": 7 } },
+    { "id": "ore_vein",     "name": "Рудная жила в обрыве", "surface": "ore",     "relief": "keep",
+      "polygon": [[255, 106], [292, 101], [294, 113], [258, 118]] },
+    { "id": "village",      "name": "Деревня",              "surface": "earth",   "relief": "flat",    "height": [16, 16],
+      "circle": { "center": [115, 282], "radius": 42 } },
+    { "id": "training_ground", "name": "Тренировочная площадка", "surface": "earth", "relief": "flat", "height": [16, 16], "labelAt": [146, 330],
+      "circle": { "center": [146, 314], "radius": 24 } },
+    { "id": "wolf_meadow",  "name": "Волчий луг",           "surface": "meadow",  "relief": "flat",    "height": [14, 14], "labelAt": [146, 196],
+      "circle": { "center": [148, 180], "radius": 30 } },
+    { "id": "falls_pool",   "name": "Чаша водопада",        "surface": "water",   "relief": "water",   "height": [7, 7],
+      "circle": { "center": [214, 124], "radius": 10 } },
+    { "id": "pond",         "name": "Заводь",               "surface": "water",   "relief": "water",   "height": [7, 7],
+      "circle": { "center": [186, 212], "radius": 26 } },
+    { "id": "sand_bank",    "name": "Отмель",               "surface": "sand",    "relief": "flat",    "height": [10.5, 10.5],
+      "polygon": [[208, 222], [228, 214], [236, 236], [216, 246]] },
+    { "id": "bandit_camp",  "name": "Лагерь разбойников",   "surface": "earth",   "relief": "flat",    "height": [20, 20], "labelAt": [318, 254],
+      "circle": { "center": [318, 222], "radius": 22 } },
+    { "id": "tar_kiln",     "name": "Дегтярня",             "surface": "tar",     "relief": "flat",    "height": [15, 15], "labelAt": [283, 328],
+      "polygon": [[268, 296], [294, 292], [298, 312], [272, 318]] },
+    { "id": "marsh",        "name": "Болото",               "surface": "marsh",   "relief": "flat",    "height": [10, 10], "labelAt": [280, 346],
+      "polygon": [[252, 328], [300, 322], [338, 334], [342, 362], [300, 366], [258, 360]] }
+  ],
+
+  "_rivers": "Русла: линия по точкам, ширина и глубина в метрах. shallows — места брода. waterLevel — свой уровень воды (ручей на плато), иначе общий.",
+  "rivers": [
+    { "id": "upper_river", "name": "Ручей на плато", "width": 5, "depth": 1, "waterLevel": 37.5,
+      "points": [[248, 30], [240, 60], [226, 88], [216, 106]] },
+    { "id": "river_to_pond", "name": "Река", "width": 12, "depth": 2.5,
+      "points": [[214, 124], [204, 158], [190, 188]] },
+    { "id": "river_south", "name": "Река", "width": 12, "depth": 2.5,
+      "points": [[194, 236], [206, 264], [218, 292], [238, 320], [258, 340], [266, 372], [264, 400]],
+      "shallows": [[202, 252]] }
+  ],
+
+  "_cliffs": "Обрывы: линия по верхней кромке, height — перепад в метрах. Без руны или обходной тропы не пройти.",
+  "cliffs": [
+    { "id": "north_cliff", "name": "Обрыв плато", "height": 24,
+      "points": [[110, 105], [150, 116], [200, 108], [240, 112], [290, 110], [330, 100], [400, 85]] },
+    { "id": "terrace_cliff", "name": "Обрыв террасы", "height": 14,
+      "points": [[150, 116], [137, 140], [120, 158], [111, 178], [110, 198]] }
+  ],
+
+  "_roads": "Тропы и тракт: поверхность earth, ширина в метрах. Ведут игрока по маршруту среза.",
+  "roads": [
+    { "id": "trakt",        "name": "Тракт",            "width": 4, "points": [[62, 352], [90, 320], [100, 300]] },
+    { "id": "to_bridge",    "name": "Дорога к мосту",   "width": 3, "points": [[150, 292], [190, 294], [218, 292], [240, 298], [270, 304]] },
+    { "id": "forest_path",  "name": "Лесная тропа",     "width": 2, "points": [[278, 294], [272, 260], [266, 214], [298, 220]] },
+    { "id": "pond_path",    "name": "Тропа к заводи",   "width": 2, "points": [[118, 242], [140, 206], [162, 196]] },
+    { "id": "serpentine",   "name": "Серпантин",        "width": 2, "points": [[100, 244], [82, 196], [96, 150], [118, 130], [100, 118], [128, 102], [150, 88], [172, 66]] }
+  ],
+
+  "_points": "Точки на карте. kind: start, npc, enemy, puzzle, landmark. У головоломок — 3+ решения (chain — пример цепочки, проверяется тестами). quest — к какому квесту относится. on: cliff/water — точка нарочно на обрыве или в воде (иначе тест требует, чтобы до неё можно было дойти пешком). model — объект из data/props.json на месте точки (иначе маркер по kind), rot — его поворот в градусах против часовой стрелки (0 — лицом на юг), y — своя высота основания в метрах (иначе по земле или воде). passage — проход, который закрывает головоломка: from — откуда герой подходит, to — куда должен открыться путь; npm run walk проверяет решения по-настоящему (кастует chain или бьёт оружием weapon, ведёт время мира из data/effects.json). Без passage решения не проверяются.",
+  "points": [
+    { "id": "start",      "kind": "start",    "name": "Старт",                    "pos": [64, 350],
+      "note": "Герой входит в долину по тракту. Видна деревня и водопад вдали." },
+
+    { "id": "mentor",     "kind": "npc",      "name": "Наставница",               "pos": [102, 266], "quest": "q1",
+      "note": "Учит первым рунам на тренировочной площадке." },
+    { "id": "elder",      "kind": "npc",      "name": "Староста",                 "pos": [128, 290], "quest": "q2",
+      "note": "Просит разобраться с огнями на руинах." },
+    { "id": "smith",      "kind": "npc",      "name": "Кузнец",                   "pos": [94, 298],
+      "note": "Оружие и зачарование клинков." },
+    { "id": "tarmaker",   "kind": "npc",      "name": "Дегтярь",                  "pos": [302, 300], "quest": "q1",
+      "note": "За рекой. Мост к нему сгорел." },
+    { "id": "training",   "kind": "landmark", "name": "Тренировочная площадка",   "pos": [146, 314],
+      "note": "Манекены на поверхностях — песочница рун внутри мира." },
+
+    { "id": "wolves",     "kind": "enemy",    "name": "Волки",                    "pos": [150, 176],
+      "note": "Тип 1: быстрые, живые (organic) — горят и опутываются." },
+    { "id": "bandits",    "kind": "enemy",    "name": "Разбойники",               "pos": [318, 222],
+      "note": "Тип 2: в железной броне (conductive) — молния, цепная молния." },
+    { "id": "rune_mage",  "kind": "enemy",    "name": "Чужой маг",                "pos": [232, 58], "quest": "q2",
+      "note": "Тип 3: колдует из тех же рун, игрок видит его цепочку." },
+    { "id": "bog_things", "kind": "enemy",    "name": "Болотники",                "pos": [306, 346],
+      "note": "Необязательные. Стоят в воде (wet) — уязвимы к разряду." },
+
+    { "id": "waterfall",  "kind": "landmark", "name": "Водопад",                  "pos": [216, 110], "on": "cliff", "model": "waterfall", "y": 13,
+      "note": "Ориентир: виден почти из любой точки долины." },
+    { "id": "ruins_gate", "kind": "landmark", "name": "Ворота руин",              "pos": [172, 66], "model": "gate", "rot": -45 },
+    { "id": "rune_shrine","kind": "landmark", "name": "Святилище руны",           "pos": [246, 80], "quest": "q2", "model": "shrine",
+      "note": "Награда: новая руна (кандидат — STORM)." },
+
+    { "id": "p1_bridge",  "kind": "puzzle",   "name": "Сгоревший мост",           "pos": [218, 292], "quest": "q1", "on": "water", "model": "bridge_burnt", "rot": 35,
+      "passage": { "from": [203, 293], "to": [234, 297] },
+      "solutions": [
+        { "text": "Ледяной мост по воде", "chain": "FROST-WATER-WALL-FREEZE-POINT" },
+        { "text": "Вырастить мост из корней", "chain": "LIFE-WOOD-WALL-GROW-POINT" },
+        { "text": "Перейти вброд у отмели — длинный обход" }
+      ] },
+    { "id": "p2_ledge",   "kind": "puzzle",   "name": "Обрыв под руинами",        "pos": [170, 114], "quest": "q2", "on": "cliff",
+      "solutions": [
+        { "text": "Поднять каменные ступени", "chain": "VOID-STONE-WALL-LIFT-POINT" },
+        { "text": "Подняться самому", "chain": "STORM-AIR-LIFT-SELF" },
+        { "text": "Серпантин: в обход обрыва террасы через западные холмы — долго (~250 м)" }
+      ] },
+    { "id": "p3_thicket", "kind": "puzzle",   "name": "Колючие заросли",          "pos": [291, 219], "model": "thicket",
+      "note": "Заросли закрыли единственный проход в колючей изгороди вокруг лагеря (placed → hedge).",
+      "passage": { "from": [280, 218], "to": [302, 222] },
+      "solutions": [
+        { "text": "Сжечь (огонь может перекинуться на лес!)", "chain": "FIRE-BOLT-BURN-POINT" },
+        { "text": "Заморозить и расколоть", "chain": "FROST-WATER-CONE-FREEZE-SHATTER-POINT" },
+        { "text": "Прорубить мечом — медленно", "weapon": "SWORD" }
+      ] },
+    { "id": "p4_ore_door","kind": "puzzle",   "name": "Дверь на рудной жиле",     "pos": [274, 113], "quest": "q2", "on": "cliff", "model": "ore_door",
+      "solutions": [
+        { "text": "Разряд в жилу", "chain": "STORM-BOLT-SHOCK-POINT" },
+        { "text": "Зачаровать клинок и ударить по жиле", "chain": "STORM-METAL-SHOCK-WEAPON" },
+        { "text": "Грозовой клинок от кузнеца" }
+      ] },
+    { "id": "p5_crystal", "kind": "puzzle",   "name": "Печать в кристальном зале","pos": [222, 72], "quest": "q2", "model": "seal",
+      "solutions": [
+        { "text": "Луч света через кристалл-линзу", "chain": "FIRE-LIGHT-BEAM-BURN-POINT" },
+        { "text": "Расколоть кристалл (печать откроется, награда хуже)", "chain": "VOID-CRYSTAL-ORB-SHATTER-POINT" },
+        { "text": "Найти обходной ход по каналу ручья" }
+      ] },
+    { "id": "p6_marsh",   "kind": "puzzle",   "name": "Тайник на болоте",         "pos": [322, 352], "model": "chest",
+      "solutions": [
+        { "text": "Заморозить болото в тропу", "chain": "FROST-RING-FREEZE-AREA" },
+        { "text": "Пробежать по кочкам, пока не засосало", "chain": "STORM-HASTE-SELF" },
+        { "text": "Разряд по воде — убрать болотников и пройти", "chain": "STORM-WATER-RING-SHOCK-IF_WET-AREA" }
+      ] }
+  ],
+
+  "_quests": "Черновики квестов. Порядок шагов = маршрут по карте.",
+  "quests": [
+    { "id": "q1", "name": "Первые руны",
+      "steps": ["start", "mentor", "training", "p1_bridge", "tarmaker"],
+      "note": "Обучение: огонь и мороз на манекенах, затем первая задача с несколькими решениями — мост." },
+    { "id": "q2", "name": "Огни на руинах",
+      "steps": ["elder", "wolves", "p2_ledge", "p4_ore_door", "p5_crystal", "rune_mage", "rune_shrine"],
+      "note": "Подъём на плато, механизм руин и бой с магом. Награда — новая руна (метроидвания)." }
+  ],
+
+  "_placed": "Объекты, расставленные руками (дома, шатры, костры). kind — вид из data/props.json, rot — поворот в градусах против часовой стрелки (0 — лицом на юг). Вместо pos можно задать along — ломаную, и spacing — шаг в метрах: получится ряд объектов вдоль линии (изгородь, частокол). Деревья и камни вокруг рассыпаются сами и обходят эти объекты.",
+  "placed": [
+    { "kind": "house",    "pos": [88, 276],  "rot": 77 },
+    { "kind": "house",    "pos": [116, 262], "rot": 0 },
+    { "kind": "house",    "pos": [140, 276], "rot": -77 },
+    { "kind": "house",    "pos": [112, 304], "rot": 172 },
+    { "kind": "forge",    "pos": [88, 306],  "rot": 132 },
+    { "kind": "house",    "pos": [312, 290], "rot": -39 },
+    { "kind": "tent",     "pos": [306, 212], "rot": 50 },
+    { "kind": "tent",     "pos": [330, 212], "rot": -50 },
+    { "kind": "tent",     "pos": [318, 236], "rot": 180 },
+    { "kind": "campfire", "pos": [323, 228] },
+    { "kind": "hedge", "spacing": 2,
+      "along": [[292, 216], [297, 205], [307, 197], [320, 195], [331, 199], [341, 207], [345, 219], [343, 231], [337, 241], [326, 248], [314, 249], [302, 244], [294, 235], [291, 223]] }
+  ]
+}

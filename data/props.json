@@ -1,0 +1,152 @@
+{
+  "_note": "Заглушки объектов мира: деревья, камни, дома, объекты на точках. Вид — из простых фигур (parts), метки — для реакций с заклинаниями, как у поверхностей. Где стоят — scatter (россыпь по поверхностям) + area.json: placed (руками) и model у точек.",
+  "seed": 11,
+
+  "_budget": "Сколько объектов всего можно рассыпать (тест проверяет): больше — песочница начнёт тормозить на слабых машинах.",
+  "budget": 3000,
+
+  "_collision": "heroRadius — «толщина» героя для столкновений. Объекты с radius > 0 не пускают сквозь себя (ствол, валун, стена), с radius 0 — проходимы (кусты, тростник). В объект с radius > 0 можно попасть заклинанием: тогда реагируют его метки, а не метки земли.",
+  "heroRadius": 0.4,
+
+  "_becomes": "becomes — во что объект превращается в состоянии из data/effects.json (дерево сгорело → пень; \"\" — объекта нет, путь свободен). Когда состояние кончается, объект возвращается. hp — прочность: удары и вредящие заклинания её снимают, на нуле — состояние effects.json → broken (заросли прорублены).",
+  "_parts": "Фигуры: cylinder, cone, sphere, rock (угловатый камень), box, roof (четырёхскатная крыша под box). size — [ширина по x, высота, глубина по z] в метрах; y — высота низа фигуры над землёй; x, z — сдвиг; glow — свечение 0..1. Объект смотрит лицом на юг (+z), rot в area.json — поворот в градусах против часовой стрелки.",
+  "kinds": [
+    { "id": "pine", "name": "Сосна", "tags": ["flammable", "organic"], "radius": 0.3, "scale": [0.8, 1.4], "becomes": { "scorched": "stump" },
+      "parts": [
+        { "shape": "cylinder", "size": [0.35, 2.2, 0.35], "color": "#5e4029" },
+        { "shape": "cone", "size": [2.8, 4.4, 2.8], "y": 1.3, "color": "#2e5b35" },
+        { "shape": "cone", "size": [1.9, 3.2, 1.9], "y": 3.6, "color": "#376b3c" } ] },
+    { "id": "oak", "name": "Лиственное дерево", "tags": ["flammable", "organic"], "radius": 0.35, "scale": [0.8, 1.3], "becomes": { "scorched": "stump" },
+      "parts": [
+        { "shape": "cylinder", "size": [0.45, 2.6, 0.45], "color": "#6b4a2b" },
+        { "shape": "sphere", "size": [3.4, 2.8, 3.4], "y": 2.0, "color": "#4f8a3c" },
+        { "shape": "sphere", "size": [2.2, 2.0, 2.2], "x": 0.7, "y": 3.4, "z": 0.3, "color": "#5a9744" } ] },
+    { "id": "dead_tree", "name": "Сухое дерево", "tags": ["flammable", "dead", "dry"], "radius": 0.3, "scale": [0.8, 1.2], "becomes": { "scorched": "stump" },
+      "parts": [
+        { "shape": "cylinder", "size": [0.4, 3.4, 0.4], "color": "#4a3b2e" },
+        { "shape": "cylinder", "size": [0.18, 1.4, 0.18], "x": 0.35, "y": 2.4, "color": "#4a3b2e" } ] },
+    { "id": "bush", "name": "Куст", "tags": ["flammable", "organic"], "radius": 0, "scale": [0.6, 1.3], "becomes": { "scorched": "" },
+      "parts": [
+        { "shape": "sphere", "size": [1.6, 1.1, 1.6], "y": -0.15, "color": "#4c7f3a" } ] },
+    { "id": "stump", "name": "Обгоревший пень", "tags": ["dead", "dry"], "radius": 0.25, "scale": [0.8, 1.4],
+      "parts": [
+        { "shape": "cylinder", "size": [0.42, 0.55, 0.42], "color": "#2b2420" } ] },
+    { "id": "boulder", "name": "Валун", "tags": ["solid", "heavy"], "radius": 0.9, "scale": [0.6, 1.8],
+      "parts": [
+        { "shape": "rock", "size": [2.2, 1.6, 1.8], "y": -0.35, "color": "#8a8780" } ] },
+    { "id": "stone", "name": "Камень", "tags": ["solid", "heavy"], "radius": 0, "scale": [0.6, 1.4],
+      "parts": [
+        { "shape": "rock", "size": [0.8, 0.5, 0.7], "y": -0.1, "color": "#96928a" } ] },
+    { "id": "reed", "name": "Тростник", "tags": ["flammable", "organic"], "radius": 0, "scale": [0.7, 1.3],
+      "parts": [
+        { "shape": "cone", "size": [0.14, 1.7, 0.14], "color": "#9a9a52" },
+        { "shape": "cone", "size": [0.12, 1.4, 0.12], "x": 0.25, "z": 0.1, "color": "#8c8c48" },
+        { "shape": "cone", "size": [0.12, 1.5, 0.12], "x": -0.15, "z": 0.25, "color": "#a3a35a" } ] },
+    { "id": "rubble", "name": "Обломки кладки", "tags": ["solid", "heavy"], "radius": 0.6, "scale": [0.7, 1.3],
+      "parts": [
+        { "shape": "box", "size": [1.2, 0.6, 0.9], "color": "#b5a98f" },
+        { "shape": "box", "size": [0.7, 0.5, 0.7], "x": 0.6, "y": 0.4, "z": 0.2, "color": "#a89c83" } ] },
+    { "id": "column", "name": "Колонна", "tags": ["solid", "heavy"], "radius": 0.5, "scale": [0.6, 1.1],
+      "parts": [
+        { "shape": "cylinder", "size": [0.8, 3.6, 0.8], "color": "#c9bda2" },
+        { "shape": "box", "size": [1.1, 0.3, 1.1], "y": 3.6, "color": "#b8ac92" } ] },
+    { "id": "crystal", "name": "Кристалл", "tags": ["focus", "brittle"], "radius": 0.4, "scale": [0.6, 1.4],
+      "parts": [
+        { "shape": "cone", "size": [0.6, 2.2, 0.6], "color": "#9fe6f5", "glow": 0.5 },
+        { "shape": "cone", "size": [0.4, 1.4, 0.4], "x": 0.4, "z": 0.2, "color": "#b8f0fa", "glow": 0.5 } ] },
+    { "id": "barrel", "name": "Бочка дёгтя", "tags": ["flammable", "liquid"], "radius": 0.4, "scale": [0.9, 1.1],
+      "parts": [
+        { "shape": "cylinder", "size": [0.8, 1.0, 0.8], "color": "#3a2a1a" } ] },
+
+    { "id": "house", "name": "Дом", "tags": ["flammable", "solid"], "radius": 2.6, "scale": [1, 1],
+      "parts": [
+        { "shape": "box", "size": [5, 2.6, 4], "color": "#a8865a" },
+        { "shape": "roof", "size": [5.8, 2.0, 4.8], "y": 2.6, "color": "#7a3b2a" },
+        { "shape": "box", "size": [1, 1.8, 0.1], "y": 0, "z": 2.0, "color": "#5b3d22" } ] },
+    { "id": "forge", "name": "Кузня", "tags": ["solid", "heavy", "hot"], "radius": 1.6, "scale": [1, 1],
+      "parts": [
+        { "shape": "box", "size": [3, 1.1, 2], "color": "#7b766d" },
+        { "shape": "box", "size": [1.2, 0.2, 1.0], "y": 1.1, "color": "#f08a2a", "glow": 0.9 },
+        { "shape": "cylinder", "size": [0.6, 3.4, 0.6], "x": 1.1, "z": -0.6, "color": "#6a655c" } ] },
+    { "id": "tent", "name": "Шатёр", "tags": ["flammable", "organic"], "radius": 1.5, "scale": [1, 1],
+      "parts": [
+        { "shape": "roof", "size": [3.2, 2.4, 3.2], "color": "#8a6b4a" } ] },
+    { "id": "campfire", "name": "Костёр", "tags": ["hot", "burning"], "radius": 0.5, "scale": [1, 1],
+      "parts": [
+        { "shape": "cylinder", "size": [1.2, 0.2, 1.2], "color": "#4a4a4a" },
+        { "shape": "cone", "size": [0.6, 0.8, 0.6], "y": 0.2, "color": "#f08a2a", "glow": 1 } ] },
+
+    { "id": "gate", "name": "Ворота руин", "tags": ["solid", "heavy"], "radius": 0, "scale": [1, 1],
+      "parts": [
+        { "shape": "cylinder", "size": [1, 5, 1], "x": -2.4, "color": "#c9bda2" },
+        { "shape": "cylinder", "size": [1, 5, 1], "x": 2.4, "color": "#c9bda2" },
+        { "shape": "box", "size": [6.2, 0.8, 1.3], "y": 5, "color": "#b8ac92" } ] },
+    { "id": "shrine", "name": "Святилище", "tags": ["solid", "focus"], "radius": 1.3, "scale": [1, 1],
+      "parts": [
+        { "shape": "box", "size": [2.6, 0.4, 2.6], "color": "#b8ac92" },
+        { "shape": "box", "size": [1, 1, 1], "y": 0.4, "color": "#c9bda2" },
+        { "shape": "cone", "size": [0.5, 1.2, 0.5], "y": 1.4, "color": "#ffd76a", "glow": 0.9 } ] },
+    { "id": "bridge_burnt", "name": "Остатки моста", "tags": ["flammable", "dead"], "radius": 0, "scale": [1, 1],
+      "parts": [
+        { "shape": "cylinder", "size": [0.4, 3.2, 0.4], "x": -6, "y": -2.6, "z": -1.4, "color": "#2b2520" },
+        { "shape": "cylinder", "size": [0.4, 3.2, 0.4], "x": -6, "y": -2.6, "z": 1.4, "color": "#2b2520" },
+        { "shape": "cylinder", "size": [0.4, 2.4, 0.4], "x": 6, "y": -2.6, "z": -1.4, "color": "#2b2520" },
+        { "shape": "cylinder", "size": [0.4, 3.0, 0.4], "x": 6, "y": -2.6, "z": 1.4, "color": "#2b2520" },
+        { "shape": "box", "size": [3, 0.2, 3.2], "x": -7.5, "y": 0.5, "color": "#3a2e24" },
+        { "shape": "box", "size": [2.2, 0.2, 3.2], "x": 7.9, "y": 0.4, "color": "#3a2e24" } ] },
+    { "id": "ore_door", "name": "Дверь в жилу", "tags": ["conductive", "heavy"], "radius": 0, "scale": [1, 1],
+      "parts": [
+        { "shape": "box", "size": [3.4, 0.6, 1], "y": 3.6, "color": "#6f7f99" },
+        { "shape": "box", "size": [0.6, 3.6, 1], "x": -1.4, "color": "#6f7f99" },
+        { "shape": "box", "size": [0.6, 3.6, 1], "x": 1.4, "color": "#6f7f99" },
+        { "shape": "box", "size": [2.2, 3.6, 0.3], "z": 0.2, "color": "#4b5568", "glow": 0.15 } ] },
+    { "id": "seal", "name": "Печать", "tags": ["focus", "brittle"], "radius": 1.2, "scale": [1, 1],
+      "parts": [
+        { "shape": "cylinder", "size": [3, 0.2, 3], "color": "#c9bda2" },
+        { "shape": "cylinder", "size": [2, 0.1, 2], "y": 0.2, "color": "#7fd0e6", "glow": 0.8 },
+        { "shape": "cone", "size": [0.6, 2, 0.6], "x": -1.9, "color": "#9fe6f5", "glow": 0.5 },
+        { "shape": "cone", "size": [0.6, 2, 0.6], "x": 1.9, "color": "#9fe6f5", "glow": 0.5 } ] },
+    { "id": "thicket", "name": "Колючие заросли", "tags": ["flammable", "organic"], "radius": 2.4, "scale": [1, 1], "hp": 60,
+      "becomes": { "scorched": "", "shattered": "", "cut": "" },
+      "parts": [
+        { "shape": "sphere", "size": [2.6, 1.9, 2.6], "x": -1.4, "y": -0.2, "color": "#3d5a2a" },
+        { "shape": "sphere", "size": [2.8, 2.2, 2.8], "x": 1.2, "y": -0.2, "z": 0.4, "color": "#36522a" },
+        { "shape": "sphere", "size": [2.2, 1.7, 2.2], "z": -1.3, "y": -0.2, "color": "#425f2c" } ] },
+    { "id": "hedge", "name": "Колючая изгородь", "tags": ["flammable", "organic"], "radius": 1.3, "scale": [1, 1],
+      "parts": [
+        { "shape": "sphere", "size": [2.6, 1.8, 2], "x": -0.5, "y": -0.2, "color": "#36522a" },
+        { "shape": "sphere", "size": [2, 1.5, 1.7], "x": 0.8, "y": -0.2, "z": 0.2, "color": "#3d5a2a" } ] },
+    { "id": "chest", "name": "Тайник", "tags": ["flammable", "solid"], "radius": 0.5, "scale": [1, 1],
+      "parts": [
+        { "shape": "box", "size": [1, 0.6, 0.7], "color": "#6b4a2b" },
+        { "shape": "box", "size": [1.05, 0.15, 0.75], "y": 0.6, "color": "#8a6a3a" } ] },
+    { "id": "waterfall", "name": "Водопад", "tags": ["wet", "liquid"], "radius": 0, "scale": [1, 1],
+      "parts": [
+        { "shape": "box", "size": [4, 24.5, 0.6], "color": "#cfe6f5", "glow": 0.25 },
+        { "shape": "sphere", "size": [6, 1.4, 4], "y": -0.5, "color": "#e8f3fa", "glow": 0.2 } ] }
+  ],
+
+  "_scatter": "Россыпь по поверхностям (id из area.json surfaces). Карта бьётся на клетки cell×cell м, в каждой — не больше одного объекта, в случайном месте клетки. items — вероятность каждого вида на клетку (сумма ≤ 1, остаток — пусто).",
+  "scatter": {
+    "forest":  { "cell": 5,  "items": { "pine": 0.5, "oak": 0.25, "bush": 0.12 } },
+    "meadow":  { "cell": 10, "items": { "oak": 0.05, "bush": 0.07, "stone": 0.05, "boulder": 0.02 } },
+    "rock":    { "cell": 9,  "items": { "boulder": 0.18, "stone": 0.1, "pine": 0.06 } },
+    "marsh":   { "cell": 3,  "items": { "reed": 0.45, "dead_tree": 0.03 } },
+    "sand":    { "cell": 4,  "items": { "reed": 0.12, "stone": 0.05 } },
+    "ruins":   { "cell": 7,  "items": { "rubble": 0.2, "column": 0.08 } },
+    "crystal": { "cell": 2.5, "items": { "crystal": 0.45 } },
+    "tar":     { "cell": 5,  "items": { "barrel": 0.15 } }
+  },
+
+  "_clumps": "Рощи и поляны: вероятность умножается на шум от 1 − strength до 1 + strength с размером пятен scale м.",
+  "clumps": { "scale": 28, "strength": 0.7 },
+
+  "_clear": "Где россыпи нет: ближе roadMargin м к краю тропы (плюс radius объекта), ближе pointRadius м к точкам, в зонах zones, на склонах круче maxSlope и ближе waterMargin м к воде.",
+  "clear": {
+    "roadMargin": 1.5,
+    "pointRadius": 6,
+    "zones": ["village", "training_ground", "bandit_camp", "wolf_meadow", "sand_bank"],
+    "maxSlope": 40,
+    "waterMargin": 1
+  }
+}

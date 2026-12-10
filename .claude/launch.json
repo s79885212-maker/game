@@ -3,8 +3,8 @@
   "configurations": [
     {
       "name": "sandbox",
-      "runtimeExecutable": "npm",
-      "runtimeArgs": ["run", "sandbox"],
+      "runtimeExecutable": "node",
+      "runtimeArgs": ["--experimental-strip-types", "--disable-warning=ExperimentalWarning", "tools/serve.ts"],
       "port": 5173
     }
   ]

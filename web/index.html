@@ -79,6 +79,14 @@
       <button data-view="third">3-е лицо</button>
       <button data-view="first">1-е лицо</button>
     </div>
+    <div class="place-switch" role="group" aria-label="Локация">
+      <button data-place="arena" title="Серый полигон с манекенами">Полигон</button>
+      <button data-place="valley" title="Область среза 400×400 м из data/area.json">Долина</button>
+      <select id="travel" hidden title="Перенести мага к точке долины"></select>
+    </div>
+    <div class="ground-info" id="groundInfo" hidden></div>
+    <canvas class="minimap" id="minimap" hidden title="Мини-карта: клик — перенести мага туда"></canvas>
+    <div class="loading" id="loading" hidden>Строю рельеф долины…</div>
     <div class="hud" id="hud">
       <div class="hud-chain" id="hudChain"></div>
       <div class="hud-weapon" id="hudWeapon"></div>
@@ -90,6 +98,16 @@
       <button class="btn small" id="resetSceneBtn">Сбросить сцену</button>
     </div>
     <div class="toasts" id="toasts"></div>
+    <div class="vitals" id="vitals" aria-label="Здоровье и энергия мага">
+      <div class="bar hp" title="Здоровье (data/combat.json → hero)"><div id="hpBar"></div><span id="hpText"></span></div>
+      <div class="bar en" title="Энергия: заклинание тратит столько, сколько стоит (rules.json → pool)"><div id="enBar"></div><span id="enText"></span></div>
+      <div class="cds" id="cooldowns"></div>
+    </div>
+    <div class="death" id="death" hidden>
+      <b>Маг повержен</b>
+      <span id="deathWhere"></span>
+      <button class="btn" id="respawnBtn">Возродиться</button>
+    </div>
     <div class="error" id="error" hidden></div>
   </main>
 

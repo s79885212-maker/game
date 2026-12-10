@@ -1,4 +1,4 @@
-// Общие функции для веб-песочницы: превращают src/magic/*.ts в браузерный JS
+// Общие функции для веб-песочницы: превращают src/magic/*.ts и src/world/*.ts в браузерный JS
 // встроенным в Node стриппером типов — без сборщиков и npm-зависимостей.
 
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
@@ -7,21 +7,29 @@ import { stripTypeScriptTypes } from 'node:module';
 
 export const ROOT = join(import.meta.dirname, '..');
 export const CORE_DIR = join(ROOT, 'src', 'magic');
+export const WORLD_DIR = join(ROOT, 'src', 'world');
 export const WEB_DIR = join(ROOT, 'web');
 export const DATA_DIR = join(ROOT, 'data');
 
-/** Модули ядра, которые нельзя отдавать в браузер (используют Node API). */
-const NODE_ONLY = new Set(['data.ts', 'index.ts']);
+/** Папки с TypeScript, которые отдаются в браузер: URL-префикс → папка и модули только для Node. */
+export const BROWSER_SOURCES: Record<string, { dir: string; nodeOnly: Set<string> }> = {
+  core: { dir: CORE_DIR, nodeOnly: new Set(['data.ts', 'index.ts']) },
+  world: { dir: WORLD_DIR, nodeOnly: new Set(['load.ts']) },
+};
 
-export function coreModules(): string[] {
-  return readdirSync(CORE_DIR).filter((f) => f.endsWith('.ts') && !NODE_ONLY.has(f));
+/** Модули папки, которые можно отдать в браузер. */
+export function browserModules(prefix: string): string[] {
+  const src = BROWSER_SOURCES[prefix];
+  return readdirSync(src.dir).filter((f) => f.endsWith('.ts') && !src.nodeOnly.has(f));
 }
 
-/** Возвращает JS для /core/<name>.js или null, если такого модуля нет. */
-export function compileCore(jsName: string): string | null {
+/** Возвращает JS для /<prefix>/<name>.js или null, если такого модуля нет. */
+export function compileModule(prefix: string, jsName: string): string | null {
+  const src = BROWSER_SOURCES[prefix];
+  if (!src) return null;
   const tsName = jsName.replace(/\.js$/, '.ts');
-  if (NODE_ONLY.has(tsName) || !/^[\w-]+\.ts$/.test(tsName)) return null;
-  const path = join(CORE_DIR, tsName);
+  if (src.nodeOnly.has(tsName) || !/^[\w-]+\.ts$/.test(tsName)) return null;
+  const path = join(src.dir, tsName);
   if (!existsSync(path)) return null;
   const js = stripTypeScriptTypes(readFileSync(path, 'utf8'));
   return js.replace(/(from\s+['"]\.{1,2}\/[^'"]+)\.ts(['"])/g, '$1.js$2');

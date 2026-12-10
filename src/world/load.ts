@@ -1,0 +1,48 @@
+// Загрузка схемы области с диска (только Node: инструменты и тесты).
+// В браузере читайте /data/area.json через fetch и проверяйте той же validateArea.
+
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import type { Area } from './area.ts';
+import type { TerrainParams } from './terrain.ts';
+import type { PropsParams } from './props.ts';
+import type { EffectsParams } from './effects.ts';
+import type { CombatData } from './combat.ts';
+
+export const DATA_DIR = join(import.meta.dirname, '..', '..', 'data');
+
+function readJson(file: string): any {
+  const path = join(DATA_DIR, file);
+  try {
+    return JSON.parse(readFileSync(path, 'utf8'));
+  } catch (err) {
+    throw new Error(`Не удалось прочитать ${path}: ${(err as Error).message}`);
+  }
+}
+
+export function loadArea(): Area {
+  return readJson('area.json') as Area;
+}
+
+export function loadTerrainParams(): TerrainParams {
+  return readJson('terrain.json') as TerrainParams;
+}
+
+export function loadProps(): PropsParams {
+  return readJson('props.json') as PropsParams;
+}
+
+/** Как магия меняет мир (data/effects.json). */
+export function loadEffects(): EffectsParams {
+  return readJson('effects.json') as EffectsParams;
+}
+
+/** Бой: герой, состояния, враги, лагеря (data/combat.json). */
+export function loadCombat(): CombatData {
+  return readJson('combat.json') as CombatData;
+}
+
+/** Все метки, известные игре (ключи data/tags.json). */
+export function loadKnownTags(): string[] {
+  return Object.keys(readJson('tags.json').names);
+}
