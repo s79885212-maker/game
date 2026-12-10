@@ -42,6 +42,11 @@ namespace OpenFW
         [Tooltip("Глубже вброд нельзя, м")] public float wadeDepth;
         [Tooltip("Скорость шага, м/с")] public float walkSpeed;
         [Tooltip("«Толщина» героя для столкновений, м (CharacterController.radius)")] public float heroRadius;
+        [Tooltip("На какой уступ герой запрыгивает, м")] public float jumpHeight;
+        [Tooltip("Ускорение падения героя, м/с²")] public float gravity;
+        [Tooltip("Метка, у которой можно лезть вверх по любой крутизне")] public string climbTag;
+        [Tooltip("Как близко к объекту с этой меткой можно лезть, м (от края ствола)")] public float climbReach;
+        [Tooltip("Скорость лазания, м/с")] public float climbSpeed;
 
         public SurfaceInfo[] surfaces;
         public QuestInfo[] quests;
@@ -91,6 +96,12 @@ namespace OpenFW
             int raw = waterMap[i * 2] | (waterMap[i * 2 + 1] << 8);
             level = raw / 65535f * heightScale;
             return raw > 0;
+        }
+
+        /// <summary>Можно ли лезть вверх из-за поверхности под точкой (метка climbTag).</summary>
+        public bool ClimbableSurface(Vector3 world)
+        {
+            return !string.IsNullOrEmpty(climbTag) && System.Array.IndexOf(TagsAt(world), climbTag) >= 0;
         }
 
         /// <summary>Глубина воды под точкой (0 — суша). Глубже wadeDepth герой не заходит.</summary>

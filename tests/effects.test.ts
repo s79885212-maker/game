@@ -8,7 +8,7 @@ import { cellsNear, makeWalker, reach, walkGrid } from '../src/world/walk.ts';
 import { createWorldMagic, impactFromCast, validateEffects } from '../src/world/effects.ts';
 import { checkPuzzles } from '../src/world/puzzles.ts';
 import { loadArea, loadEffects, loadKnownTags, loadProps, loadTerrainParams } from '../src/world/load.ts';
-import { cast, findReactions, loadRuneBook, parseChain, strike } from '../src/magic/index.ts';
+import { cast, enchantFromCast, findReactions, loadRuneBook, parseChain, strike } from '../src/magic/index.ts';
 
 const book = loadRuneBook();
 const area = loadArea();
@@ -153,15 +153,18 @@ test('мир: тот же каст — тот же пожар (распрост�
   assert.equal(run(), run());
 });
 
-test('головоломки: у p1 и p3 работают все решения из цепочек и оружия', () => {
+// Вопрос 9 решён 10 дек 2026: проходы у всех шести головоломок, решения проверяются по-настоящему.
+test('головоломки: у всех шести работают все решения из цепочек и оружия, а без решения проход закрыт', () => {
   const res = checkPuzzles(area, t, params, props, pp, ep, react, {
     spell,
-    weapon(id) {
+    weapon(id, chain) {
       const w = book.weapons.find((x) => x.id === id);
-      return w ? { name: w.name, swingTime: w.swingTime, reach: w.reach, arc: w.arc, hit: (tags: string[]) => strike(w, null, tags, book) } : null;
+      if (!w) return null;
+      const enchant = chain ? enchantFromCast(cast(parseChain(chain, book), book), w, book) : null;
+      return { name: w.name, swingTime: w.swingTime, reach: w.reach, arc: w.arc, hit: (tags: string[]) => strike(w, enchant, tags, book) };
     },
   });
-  assert.deepEqual(res.map((r) => r.puzzle.id).sort(), ['p1_bridge', 'p3_thicket']);
+  assert.deepEqual(res.map((r) => r.puzzle.id).sort(), ['p1_bridge', 'p2_ledge', 'p3_thicket', 'p4_ore_door', 'p5_crystal', 'p6_marsh']);
   for (const pz of res) {
     for (const s of pz.solutions) {
       if (s.how === 'walk') continue;

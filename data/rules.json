@@ -11,7 +11,8 @@
   "backfirePowerMul": 0.3,
   "minBackfirePowerMul": 0.05,
   "scatterCostMul": 0.5,
-  "echoPowerMul": 0.5,
+  "_echo": "«Эхо» повторяет предыдущее действие с силой ×echoPowerMul. Решено 10 дек 2026 (автопроверка): Эхо дешевле повтора действия (цена руны 4) и слабее его — та же сила за энергию, но влезает туда, где повтор упирается в предел энергии.",
+  "echoPowerMul": 0.7,
 
   "_amplifierLevels": "Шкала усилителя: от amplifierLevelMin до amplifierLevelMax, без нуля. +N — усиление: множители усилителя в степени N, цена руны ×N. −N — ослабление: множители в степени −N (эффект наоборот), руна бесплатна, а энергия всего заклинания ×(1 − weakenDiscountPerLevel)^N.",
   "amplifierLevelMin": -3,

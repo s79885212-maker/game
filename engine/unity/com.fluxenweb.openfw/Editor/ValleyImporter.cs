@@ -134,6 +134,11 @@ namespace OpenFW.Import
             d.wadeDepth = m.walk.wadeDepth;
             d.walkSpeed = m.walk.speed;
             d.heroRadius = m.walk.heroRadius;
+            d.jumpHeight = m.walk.jumpHeight;
+            d.gravity = m.walk.gravity;
+            d.climbTag = m.walk.climbTag;
+            d.climbReach = m.walk.climbReach;
+            d.climbSpeed = m.walk.climbSpeed;
 
             d.surfaces = new SurfaceInfo[m.surfaces.Length];
             foreach (SurfaceMeta s in m.surfaces)

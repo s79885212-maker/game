@@ -494,7 +494,7 @@ async function doStrike() {
 
 // ---------- полный экран ----------
 // Shift: сцена на весь экран, мышь захвачена — курсор становится прицелом в центре,
-// движение мыши поворачивает камеру. ЛКМ — удар, ПКМ или пробел — заклинание.
+// движение мыши поворачивает камеру. ЛКМ — удар, ПКМ или пробел — заклинание (в долине пробел — прыжок).
 // Если браузер запрещает настоящий полный экран (встроенное окно), сцена всё равно растягивается
 // на всё окно, а взгляд работает по движению мыши.
 let fullMode = false;
@@ -567,6 +567,10 @@ function setupPlace(place, world) {
   });
   if (!world) return;
   $('stage').classList.add('valley'); // в долине тосты уходят под строку «Под ногами»
+  // В долине пробел — прыжок (решено 10 дек 2026), заклинание — Enter или ПКМ.
+  $('castBtn').title = 'Enter (пробел в долине — прыжок)';
+  document.querySelector('.hud-keys').textContent =
+    'ЛКМ — удар · ПКМ / Enter — заклинание · Пробел — прыжок · WASD — идти · 1–5 — оружие · Shift — выйти';
 
   const travel = $('travel');
   travel.hidden = false;
@@ -814,7 +818,11 @@ async function main() {
 
   document.addEventListener('keydown', (e) => {
     if (e.target instanceof HTMLInputElement) return;
-    if (e.key === ' ' || e.key === 'Enter') {
+    if (e.key === ' ' && scene.world) {
+      // В долине пробел — прыжок, заклинание — Enter или ПКМ.
+      e.preventDefault();
+      if (!e.repeat) scene.jump();
+    } else if (e.key === ' ' || e.key === 'Enter') {
       e.preventDefault();
       doCast();
     } else if (e.key === 'Backspace') {

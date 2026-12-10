@@ -34,6 +34,10 @@ export interface TerrainParams {
   slopeProbe: number;
   /** Скорость ходьбы героя, м/с: песочница и время маршрутов в отчёте. */
   walkSpeed: number;
+  /** Прыжок: на какой уступ герой запрыгивает (м), ускорение падения (м/с²). */
+  jump: { height: number; gravity: number };
+  /** Лазание: метка, близость к объекту с ней (м), скорость лазания в Unity (м/с). */
+  climb: { tag: string; reach: number; speed: number };
   walkCheck: {
     step: number;
     onRadius: number;
@@ -124,7 +128,7 @@ interface ZoneShape {
  * Остальные рёбра — пологий склон шириной blend[relief].
  */
 function prepareZone(zone: Zone, area: Area, p: TerrainParams): ZoneShape {
-  const blend = p.blend[zone.relief] ?? p.blend.default;
+  const blend = zone.blend ?? p.blend[zone.relief] ?? p.blend.default;
   const slopeEdges: Segment[] = [];
   const cliffEdges: Segment[] = [];
   const poly = zone.polygon ?? [];

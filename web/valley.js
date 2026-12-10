@@ -339,7 +339,8 @@ function createValley(area, params, t, propsParams, render, effects, react, comb
   const propIndex = indexProps(props);
   const propReach = maxSolidRadius(propsParams);
   /** Магия в мире: состояния земли и объектов (горит, лёд, сгорело), их время и распространение. */
-  const magic = createWorldMagic(area, t, props, propsParams, effects, react);
+  // climb.tag — магия, дающая эту метку (лоза, груда камней), меняет ходьбу.
+  const magic = createWorldMagic(area, t, props, propsParams, effects, react, [params.climb.tag]);
   const kindOf = (p) => magic.kindOf(p);
   /** InstancedMesh объектов — по одному на вид. */
   const propMeshes = [];
@@ -633,7 +634,8 @@ function createValley(area, params, t, propsParams, render, effects, react, comb
    * (npm run walk) — src/world/walk.ts: край области, стволы и стены, глубина брода, уклон вверх.
    */
   const walker = makeWalker(area, t, params, props, propsParams, magic);
-  const canStep = (from, to) => walker.canStep(from.x + ax, from.z + az, to.x + ax, to.z + az);
+  // Шагает герой: лазает, а в прыжке (airborne) берёт уступ до jump.height. Враги ходят по walker сами.
+  const canStep = (from, to, airborne = false) => walker.canStep(from.x + ax, from.z + az, to.x + ax, to.z + az, true, airborne);
 
   // ---------- подписи ----------
   const tmp = new THREE.Vector3();

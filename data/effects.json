@@ -22,7 +22,7 @@
   "_broken": "Состояние объекта, у которого кончилась прочность (props.json → hp): заросли прорубили мечом.",
   "broken": "cut",
 
-  "_states": "from — реакции (data/reactions.json), которые создают состояние: и реакция заклинания с меткой места, и реакция внутри самого заклинания (FROST + WATER = лёд в точке попадания). add/remove — как меняются метки места. endsWith — метки заклинания или удара, которые сразу снимают состояние (вода тушит огонь, жар топит лёд). blockedBy — на месте с этими метками состояние не держится. holds — держит героя над водой. spread — ползёт к соседним клеткам с метками into: раз в every с, с вероятностью chance, не дальше steps клеток от места попадания. glow — над местом летят искры цвета color. harm — что место делает с тем, кто на нём стоит (герой, враги): dps — урон в секунду, adds — состояние (смысл — data/combat.json → states).",
+  "_states": "from — реакции (data/reactions.json), которые создают состояние: и реакция заклинания с меткой места, и реакция внутри самого заклинания (FROST + WATER = лёд в точке попадания). add/remove — как меняются метки места. endsWith — метки заклинания или удара, которые сразу снимают состояние (вода тушит огонь, жар топит лёд). blockedBy — на месте с этими метками состояние не держится. holds — держит героя над водой; метка climbable (terrain.json → climb.tag) — по месту можно лезть вверх (лоза, груда камней). spread — ползёт к соседним клеткам с метками into: раз в every с, с вероятностью chance, не дальше steps клеток от места попадания. glow — над местом летят искры цвета color. harm — что место делает с тем, кто на нём стоит (герой, враги): dps — урон в секунду, adds — состояние (смысл — data/combat.json → states).",
   "states": [
     {
       "id": "burning", "name": "Горит", "from": ["ignite"],
@@ -50,7 +50,7 @@
     },
     {
       "id": "overgrown", "name": "Корни", "from": ["overgrowth"],
-      "add": ["rooted", "organic", "flammable"], "remove": [],
+      "add": ["rooted", "organic", "flammable", "climbable"], "remove": [],
       "duration": 45, "then": null,
       "holds": true,
       "color": "#5c8f3a"
@@ -68,6 +68,25 @@
       "add": [], "remove": ["brittle"],
       "duration": 60, "then": null,
       "color": "#9fb4c4"
+    },
+    {
+      "id": "rockpile", "name": "Груда камней", "from": ["collapse"],
+      "add": ["heavy", "solid", "climbable"], "remove": ["wet", "liquid"],
+      "duration": 60, "then": null,
+      "holds": true,
+      "color": "#8a8174"
+    },
+    {
+      "id": "energized", "name": "Под напряжением", "from": ["chain"],
+      "add": [], "remove": [],
+      "duration": 40, "then": null,
+      "color": "#b48cff", "glow": true
+    },
+    {
+      "id": "lit", "name": "Свет в кристалле", "from": ["focus"],
+      "add": ["radiant"], "remove": [],
+      "duration": 30, "then": null,
+      "color": "#fff4c2", "glow": true
     },
     {
       "id": "cut", "name": "Прорублено",

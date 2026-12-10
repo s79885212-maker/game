@@ -29,6 +29,11 @@ namespace OpenFW.Import
         public float wadeDepth;
         public float speed;
         public float heroRadius;
+        public float jumpHeight;
+        public float gravity;
+        public string climbTag;
+        public float climbReach;
+        public float climbSpeed;
     }
 
     [Serializable]
@@ -66,6 +71,8 @@ namespace OpenFW.Import
         public string name;
         public string[] tags;
         public float radius;
+        /// <summary>Как близко можно лезть к объекту с меткой лазания, м; 0 — общее climbReach.</summary>
+        public float climb;
         public PropPart[] parts;
     }
 

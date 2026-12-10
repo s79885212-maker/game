@@ -26,6 +26,22 @@ test('область: цепочки в решениях головоломок 
   }
 });
 
+// Вопрос 2 решён 10 дек 2026: награда в святилище — ECHO. До награды руна закрыта, поэтому ни одно решение
+// головоломки на неё не опирается (иначе головоломку не решить, пока не получишь руну).
+test('область: руны-награды есть в книге, и решения головоломок на них не опираются', () => {
+  const rewards = area.points.filter((p) => p.reward).map((p) => p.reward!);
+  assert.ok(rewards.includes('ECHO'), 'святилище даёт ECHO');
+  for (const id of rewards) assert.ok(book.byId.has(id), `награда ${id}: нет такой руны в runes.json`);
+  for (const p of area.points) {
+    for (const s of p.solutions ?? []) {
+      if (!s.chain) continue;
+      const used = s.chain.split('-').map((x) => x.split(':')[0]);
+      const locked = used.filter((x) => rewards.includes(x));
+      assert.deepEqual(locked, [], `${p.id}: «${s.text}» опирается на руну-награду`);
+    }
+  }
+});
+
 test('область: верхняя зона перекрывает нижние', () => {
   assert.equal(zoneAt(area, [115, 282])?.id, 'village');
   assert.equal(zoneAt(area, [186, 212])?.id, 'pond');

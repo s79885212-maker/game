@@ -23,6 +23,8 @@ export interface Zone {
   circle?: { center: Vec2; radius: number };
   /** Где подписать зону на карте-превью, если центр занят точками. */
   labelAt?: Vec2;
+  /** Своя ширина перехода от края внутрь, м (иначе terrain.json → blend по relief): маленькой зоне — короткий. */
+  blend?: number;
 }
 
 export interface River {
@@ -86,6 +88,8 @@ export interface AreaPoint {
   rot?: number;
   /** Своя высота основания объекта (м), если не по земле/воде — например, низ водопада. */
   y?: number;
+  /** Руна-награда (id из data/runes.json): до этой точки руна закрыта, решения головоломок на неё не опираются. */
+  reward?: string;
 }
 
 /**
@@ -215,6 +219,7 @@ export function validateArea(area: Area, knownTags: Iterable<string>): string[] 
     if (!RELIEFS.has(z.relief)) problems.push(`${where}: неизвестный relief «${z.relief}»`);
     if (z.relief !== 'keep' && (!z.height || z.height[0] > z.height[1])) problems.push(`${where}: нужна height [мин, макс]`);
     if (!!z.polygon === !!z.circle) problems.push(`${where}: нужен ровно один из polygon или circle`);
+    if (z.blend !== undefined && !(z.blend > 0)) problems.push(`${where}: blend — ширина перехода в метрах, больше 0`);
     if (z.polygon) {
       if (z.polygon.length < 3) problems.push(`${where}: в polygon меньше 3 точек`);
       checkPoints(where, z.polygon);

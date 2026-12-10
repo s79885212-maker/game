@@ -1,4 +1,4 @@
-// Управление героем: WASD/стрелки — идти, правая кнопка мыши — осмотреться, колесо — дистанция камеры
+// Управление героем: WASD/стрелки — идти, пробел — прыжок, правая кнопка мыши — осмотреться, колесо — дистанция камеры
 // (как в песочнице). Работает с обоими вводами Unity: новый Input System (по умолчанию в проектах Unity 6)
 // и старый Input Manager — какой включён в Project Settings → Player → Active Input Handling.
 using UnityEngine;
@@ -15,6 +15,16 @@ namespace OpenFW
         {
             Vector2 v = new Vector2(Axis(Key('d') || Key('→'), Key('a') || Key('←')), Axis(Key('w') || Key('↑'), Key('s') || Key('↓')));
             return v.sqrMagnitude > 1f ? v.normalized : v;
+        }
+
+        /// <summary>Пробел нажат в этом кадре — прыжок.</summary>
+        public static bool Jump()
+        {
+#if OPENFW_INPUT_SYSTEM && ENABLE_INPUT_SYSTEM
+            return Keyboard.current != null && Keyboard.current.spaceKey.wasPressedThisFrame;
+#else
+            return Input.GetKeyDown(KeyCode.Space);
+#endif
         }
 
         static float Axis(bool plus, bool minus)

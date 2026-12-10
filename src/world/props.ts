@@ -46,6 +46,11 @@ export interface PropKind {
   becomes?: Record<string, string>;
   /** Прочность: удары и вредящие заклинания снимают её, на нуле — состояние effects.broken. Нет — не ломается. */
   hp?: number;
+  /**
+   * Если у вида метка лазания (terrain.json → climb.tag): как близко к объекту можно лезть, м (от края ствола).
+   * Нет — climb.reach. Лестнице в скале за дверью нужно больше, чем плющу.
+   */
+  climb?: number;
 }
 
 export interface ScatterRule {
