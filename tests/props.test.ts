@@ -30,6 +30,20 @@ test('объекты: проверка ловит ошибки в данных',
   }
 });
 
+test('объекты: model — только .fbx/.obj внутри art/models', () => {
+  const withModel = (model: string, modelYaw?: number) => {
+    const p = structuredClone(props);
+    p.kinds[0].model = model;
+    if (modelYaw !== undefined) p.kinds[0].modelYaw = modelYaw;
+    return validateProps(p, area, loadKnownTags());
+  };
+  assert.deepEqual(withModel('nature/pine.fbx', 90), []);
+  assert.deepEqual(withModel('rock.OBJ'), []);
+  assert.ok(withModel('pine.glb').some((p) => p.includes('model')));
+  assert.ok(withModel('../secret/pine.fbx').some((p) => p.includes('без ..')));
+  assert.ok(withModel('pine.fbx', NaN).some((p) => p.includes('modelYaw')));
+});
+
 test('объекты: одинаковый seed — те же объекты, другой — другие', () => {
   assert.deepEqual(placeProps(area, t, props), all);
   const other = placeProps(area, t, { ...props, seed: props.seed + 1 }).filter((p) => p.from === 'scatter');
