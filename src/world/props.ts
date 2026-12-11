@@ -8,6 +8,8 @@
 //      не больше одного объекта в случайном месте. Россыпь обходит тропы, точки, воду, «чистые» зоны
 //      и объекты из пунктов 1–2. Один и тот же seed → те же объекты на любой машине.
 // Вид объекта — набор простых фигур (parts), метки — для реакций с заклинаниями, как у поверхностей.
+// Фигуры остаются всегда: по ним считаются высота, тень и дальность, их рисует песочница. Если у вида
+// есть model — движок ставит вместо фигур готовую 3D-модель, подогнанную под ту же высоту.
 
 import type { Area, Vec2 } from './area.ts';
 import { inZone } from './area.ts';
@@ -17,6 +19,8 @@ import { hash, valueNoise } from './noise.ts';
 
 export type Shape = 'cylinder' | 'cone' | 'sphere' | 'rock' | 'box' | 'roof';
 export const SHAPES: ReadonlySet<string> = new Set(['cylinder', 'cone', 'sphere', 'rock', 'box', 'roof']);
+/** Форматы моделей, которые Unity открывает без дополнительных пакетов. */
+export const MODEL_FORMATS: readonly string[] = ['.fbx', '.obj'];
 
 /** Фигура объекта. size — [ширина по x, высота, глубина по z]; y — низ над землёй; x, z — сдвиг. */
 export interface PropPart {
@@ -46,6 +50,14 @@ export interface PropKind {
   becomes?: Record<string, string>;
   /** Прочность: удары и вредящие заклинания снимают её, на нуле — состояние effects.broken. Нет — не ломается. */
   hp?: number;
+  /**
+   * 3D-модель вместо фигур в движке: путь внутри папки моделей (art/models в репозитории), например
+   * "nature/pine.fbx". Модель масштабируется так, чтобы её высота совпала с высотой фигур (kindHeight),
+   * и ставится основанием на землю. Нет поля — остаются фигуры.
+   */
+  model?: string;
+  /** Поворот модели вокруг вертикали, градусы против часовой сверху, — если модель «смотрит» не туда. */
+  modelYaw?: number;
 }
 
 export interface ScatterRule {
@@ -111,6 +123,14 @@ export function validateProps(p: PropsParams, area: Area, knownTags: Iterable<st
       if (!/^#[0-9a-f]{6}$/i.test(part.color ?? '')) problems.push(`${where}, фигура ${i + 1}: цвет в виде #rrggbb`);
     }
     if (k.hp !== undefined && !(num(k.hp) && k.hp > 0)) problems.push(`${where}: hp должен быть > 0`);
+    if (k.model !== undefined) {
+      const m = String(k.model);
+      if (!MODEL_FORMATS.some((ext) => m.toLowerCase().endsWith(ext))) {
+        problems.push(`${where}: model — файл ${MODEL_FORMATS.join(' или ')} (сейчас «${m}»)`);
+      }
+      if (m.startsWith('/') || m.includes('..') || m.includes('\\')) problems.push(`${where}: model — путь внутри art/models через /, без .. и без / в начале`);
+    }
+    if (k.modelYaw !== undefined && !num(k.modelYaw)) problems.push(`${where}: modelYaw — число градусов`);
   }
   // becomes ссылается на виды — проверяем, когда все виды уже известны.
   for (const k of p.kinds ?? []) {

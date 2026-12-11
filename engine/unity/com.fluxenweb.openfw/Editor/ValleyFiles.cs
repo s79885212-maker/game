@@ -45,6 +45,8 @@ namespace OpenFW.Import
     public class PropsFile
     {
         public DrawMeta draw;
+        /// <summary>Папка моделей (art/models) относительно папки выгрузки.</summary>
+        public string modelsDir;
         public PropKind[] kinds;
         public PropInstance[] instances;
     }
@@ -67,6 +69,10 @@ namespace OpenFW.Import
         public string[] tags;
         public float radius;
         public PropPart[] parts;
+        /// <summary>3D-модель вместо фигур: путь внутри art/models ("nature/pine.fbx"). Пусто — фигуры.</summary>
+        public string model;
+        /// <summary>Поворот модели, градусы против часовой сверху.</summary>
+        public float modelYaw;
     }
 
     /// <summary>Фигура вида: size — [x, высота, z], y — низ над основанием, x/z — сдвиг (z — на юг).</summary>
@@ -145,6 +151,8 @@ namespace OpenFW.Import
         public ushort[] water;
         public byte[] waterRaw;
         public byte[] surfaces;
+        /// <summary>Полный путь к art/models на диске (папки может не быть).</summary>
+        public string modelsDir;
 
         static readonly string[] Required =
         {
@@ -184,6 +192,7 @@ namespace OpenFW.Import
             {
                 throw new Exception("В props.json нет дальности прорисовки (draw) — файл от старой версии. Запустите npm run terrain.");
             }
+            f.modelsDir = string.IsNullOrEmpty(f.props.modelsDir) ? null : Path.GetFullPath(Path.Combine(dir, f.props.modelsDir));
             return f;
         }
 

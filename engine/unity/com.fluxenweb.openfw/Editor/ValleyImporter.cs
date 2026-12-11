@@ -83,7 +83,9 @@ namespace OpenFW.Import
                 TerrainBuilder.BuildWater(files).transform.SetParent(root.transform, false);
 
                 Progress("Объекты: префабы видов", 0.55f);
-                PropBuilder props = new PropBuilder(files.props.draw);
+                ModelLibrary models = new ModelLibrary(files.modelsDir);
+                int copiedModels = models.Sync();
+                PropBuilder props = new PropBuilder(files.props.draw, models);
                 props.BuildPrefabs(files.props.kinds);
 
                 Progress("Объекты: расстановка", 0.7f);
@@ -102,6 +104,8 @@ namespace OpenFW.Import
                     "OpenFW: долина {0} импортирована за {1:0.0} с — {2}×{2} м, объектов {3}, точек {4}, квестов {5}.",
                     files.terrain.area, (float)EditorApplication.timeSinceStartup - started, files.terrain.size,
                     files.props.instances.Length - skipped, files.points.points.Length, files.points.quests.Length);
+                if (copiedModels > 0) summary += " Скопировано файлов моделей: " + copiedModels + ".";
+                if (props.ModelsUsed > 0) summary += " Видов с 3D-моделью: " + props.ModelsUsed + ".";
                 if (skipped > 0) summary += " Пропущено объектов неизвестных видов: " + skipped + ".";
                 Debug.Log(summary);
             }
