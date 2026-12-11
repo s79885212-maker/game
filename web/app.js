@@ -22,6 +22,8 @@ import {
   tagName,
   tokenize,
 } from './core/browser.js';
+import { fetchMagic, sceneCondition, sceneKinds, toSceneCast } from './spell/browser.js';
+import { createGrimoire } from './grimoire.js';
 import { createScene } from './scene.js';
 import { loadValley } from './valley.js';
 import { enemySpellFrom } from './world/combat.js';
@@ -89,6 +91,12 @@ let weapon = null;
 let enchant = null;
 let charges = 0;
 let setViewMode = () => {};
+/** Какая магия в песочнице: new — гримуар и новое ядро (src/spell, этап М7), old — руны (src/magic, до М9). */
+const MAGIC_KEY = 'openfw.magic';
+let magicMode = localStorage.getItem(MAGIC_KEY) === 'old' ? 'old' : 'new';
+/** Новая магия: данные (fetchMagic) и гримуар. */
+let magic = null;
+let grimoire = null;
 
 // ---------- журнал метрик (localStorage) ----------
 function loadLog() {
@@ -329,6 +337,7 @@ function renderLog() {
 
 // ---------- каст ----------
 async function doCast() {
+  if (magicMode === 'new') return doCastNew(grimoire.chain);
   if (casting || !tokens().length) return;
   const parsed = parseChain(text, book);
   const result = cast(parsed, book);
@@ -413,6 +422,89 @@ async function doCast() {
   } finally {
     casting = false;
   }
+}
+
+// ---------- новая магия: каст из гримуара или слота ----------
+/**
+ * Ядро считает заклинание с мастерством и контролем мага и бросает на сбой (seed случайный — сам бросок
+ * детерминирован), toSceneCast переводит его в то, что показывает сцена, мир получает готовый след.
+ * После каста — прокачка практикой: место и цель берутся из того, во что попали (vision §11).
+ */
+async function doCastNew(chainText) {
+  if (casting || !chainText) return;
+  const blocked = scene.heroBlocked();
+  if (blocked) {
+    toast(blocked, 'Сейчас колдовать нельзя');
+    return;
+  }
+  if (scene.busy) return;
+  const t0 = performance.now() / 1000;
+  const spell = grimoire.cast(chainText, Math.floor(Math.random() * 2 ** 31));
+  const sc = toSceneCast(spell, magic.book, magic.world, magic.visual, (id) => book.reactions.find((r) => r.id === id));
+  const can = caster.check(sc, t0);
+  if (!can.ok) {
+    toast('Нельзя колдовать', can.why);
+    return;
+  }
+  caster.spend(sc, t0);
+  renderVitals();
+  casting = true;
+  if (spell.failure) toast(`⚠ Сбой: ${spell.failure.kind.name}`, `${spell.failure.text} (стабильность ${Math.round(spell.stability * 100)}%)`);
+  try {
+    const runes = spell.run.spell.placed.map((p) => ({ name: p.block.name, category: { phenomenon: 'action', direction: 'target' }[p.block.stage] ?? p.block.stage }));
+    const report = await scene.playCast(sc, {
+      targetSide: sc.aim.targetSide,
+      aim: sc.aim.aim,
+      kinds: sceneKinds(sc),
+      runes,
+      findReactions: (a, b) => findReactions(a, b, book),
+      resolveCondition: (_c, state) => sceneCondition(sc, magic.world, state),
+    });
+    if (!report) return;
+    pulse();
+    const world = [...new Set(report.worldReactions)];
+    if (world.length) {
+      const names = world.map((id) => book.reactions.find((r) => r.id === id)?.name ?? id);
+      toast(report.ground ? `Реакция: ${report.ground.surface}` : 'Реакция с миром', names.join(', '), 'react');
+    }
+    // Прокачка: настоящая ситуация — попали в цель или в мир; в пустоту — опыта нет.
+    const hit = report.hits[0];
+    const target = hit?.name ?? report.ground?.surface ?? '';
+    const place = scene.world ? (scene.groundInfo().surface.name) : (hit?.surface ?? 'полигон');
+    const before = grimoire.mastery(chainText);
+    const pr = grimoire.practice(chainText, { place, target: target || 'воздух', empty: !target || sc.empty });
+    if (pr.level > before.level) toast(`Мастерство: ${grimoire.mastery(chainText).name}`, grimoire.mastery(chainText).look, 'good');
+    if (pr.spam) toast('Ржавеет', 'Одно и то же в одном месте — заклинание теряет мастерство. Смените место или цель.');
+    log.push({
+      t: new Date().toISOString(),
+      chain: sc.chain,
+      ok: spell.run.oddities.length === 0,
+      clean: sc.clean,
+      empty: sc.empty,
+      cost: sc.cost,
+      power: sc.totalPower,
+      backfires: sc.backfires.map((b) => b.id),
+      reactions: sc.reactions.map((r) => r.id),
+      world,
+      condition: report.conditions.length ? `${report.conditions[0].id}:${report.conditions.some((c) => c.met) ? 'met' : 'miss'}` : '',
+      target: report.ground ? `${report.ground.object ? 'объект' : 'земля'}: ${report.ground.surface}` : target,
+      isNew: pr.xp === pr.gained,
+    });
+    saveLog(log);
+    renderLog();
+  } finally {
+    casting = false;
+  }
+}
+
+/** Переключить магию в песочнице: гримуар новой магии или старые руны. */
+function setMagicMode(mode) {
+  magicMode = mode;
+  localStorage.setItem(MAGIC_KEY, mode);
+  const isNew = mode === 'new';
+  $('grimoire').hidden = !isNew;
+  for (const el of document.querySelectorAll('.old-magic')) el.hidden = isNew;
+  document.querySelectorAll('.magic-switch button').forEach((b) => b.classList.toggle('on', b.dataset.magic === mode));
 }
 
 // ---------- оружие ----------
@@ -570,7 +662,7 @@ function setupPlace(place, world) {
   // В долине пробел — прыжок (решено 10 дек 2026), заклинание — Enter или ПКМ.
   $('castBtn').title = 'Enter (пробел в долине — прыжок)';
   document.querySelector('.hud-keys').textContent =
-    'ЛКМ — удар · ПКМ / Enter — заклинание · Пробел — прыжок · WASD — идти · 1–5 — оружие · Shift — выйти';
+    'ЛКМ — удар · ПКМ / Enter — заклинание · Q E R T G — слоты · Tab — круг · Пробел — прыжок · WASD — идти · 1–5 — оружие · Shift — выйти';
 
   const travel = $('travel');
   travel.hidden = false;
@@ -677,9 +769,10 @@ async function main() {
   try {
     book = await fetchRuneBook('./data');
     caster = createCaster(book.rules.pool);
+    magic = await fetchMagic('./data');
   } catch (err) {
     $('error').hidden = false;
-    $('error').textContent = `Не удалось загрузить данные рун.\n\n${err.message}`;
+    $('error').textContent = `Не удалось загрузить данные магии.\n\n${err.message}`;
     return;
   }
 
@@ -721,6 +814,9 @@ async function main() {
   });
   setupPlace(place, world);
   renderRunes();
+  grimoire = createGrimoire($('grimoire'), magic, { onCast: doCastNew, toast });
+  document.querySelectorAll('.magic-switch button').forEach((b) => (b.onclick = () => setMagicMode(b.dataset.magic)));
+  setMagicMode(magicMode);
 
   const recipes = $('recipes');
   for (const [name, chain] of RECIPES) {

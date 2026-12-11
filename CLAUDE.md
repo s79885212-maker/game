@@ -17,6 +17,10 @@
 `world.ts` — заклинание в мире долины: метки вещей (реагируют с местом по `reactions.json`), что вещество само ставит
 на место, форма следа, урон цели от свойств вещества, состояния цели, время жизни созданного (`world.json`); решения
 головоломок на новой магии — `spell` в `area.json`, `npm run walk` проверяет обе магии (`withMagic`), тесты — `tests/spell-world.test.ts`.
+`scene.ts` — перевод заклинания для сцены песочницы (цвет, фигура, движение, сбой, признаки нестабильности —
+`visual.json`); `browser.ts` — вход для браузера (`fetchMagic`), отдаётся как `/spell/*.js`. Гримуар — `web/grimoire.js`:
+сборка из блоков, шкала стабильности, сохранённые заклинания и части, слоты Q E R T G и круг на Tab, мастерство мага
+(localStorage). В песочнице переключатель «Новая магия / Старые руны».
 Проверка — `npm run spell -- "MOIST:15-WATER-ORB-COOL-THROW-FORWARD"` (`--blocks` — список; `--mastery --control
 --available --seed --near --absent`), баланс — `npm run spell:autocheck` → `reports/spell-autocheck.md`, тесты — `tests/spell.test.ts`.
 После изменения `data/magic/` — `npm test && npm run spell:autocheck && npm run paper`. Бумажный тест новой магии — `tools/magic-paper/`

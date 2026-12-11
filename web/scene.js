@@ -927,6 +927,9 @@ export function createScene(container, labelsEl, { onSelect, onStrike, onCast, o
     await tween(dur, (k) => {
       const t = now();
       circle.rotation.z = t * 1.5;
+      // Нестабильное заклинание видно в анимации (vision §9): круг дрожит, тем сильнее, чем ниже стабильность.
+      const shake = result.visual?.unstable ?? 0;
+      if (shake > 0) circle.position.x = player.group.position.x + Math.sin(t * 47) * 0.12 * shake;
       circle.scale.setScalar(0.6 + ease(Math.min(1, k * 2)) * 0.4);
       for (const m of circle.userData.mats) {
         const flicker = fail ? 0.5 + Math.abs(Math.sin(t * 25)) * 0.5 : 1;

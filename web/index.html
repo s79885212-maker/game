@@ -19,9 +19,15 @@
     <header class="panel-head">
       <h1>Песочница рун</h1>
       <p class="sub">Прототип · серые кубы · раздел 2 плана</p>
+      <div class="magic-switch" role="group" aria-label="Магия">
+        <button data-magic="new" title="Гримуар: блоки-рецепт, стабильность, мастерство (src/spell)">Новая магия</button>
+        <button data-magic="old" title="Руны в 7 слотах (src/magic) — до этапа М9">Старые руны</button>
+      </div>
     </header>
 
-    <section class="chain-box">
+    <section class="grimoire" id="grimoire" hidden></section>
+
+    <section class="chain-box old-magic">
       <div class="chain-label">
         <span>Цепочка</span>
         <span class="slot-hint" id="slotHint"></span>
@@ -38,7 +44,7 @@
       </div>
     </section>
 
-    <section class="preview" id="preview"></section>
+    <section class="preview old-magic" id="preview"></section>
 
     <section class="weapon-box">
       <div class="weapon-head">
@@ -50,9 +56,9 @@
       <div class="enchant" id="enchantInfo"></div>
     </section>
 
-    <section class="runes" id="runes"></section>
+    <section class="runes old-magic" id="runes"></section>
 
-    <section class="recipes">
+    <section class="recipes old-magic">
       <h2>Рецепты наставников</h2>
       <div class="recipe-list" id="recipes"></div>
     </section>
@@ -90,7 +96,7 @@
     <div class="hud" id="hud">
       <div class="hud-chain" id="hudChain"></div>
       <div class="hud-weapon" id="hudWeapon"></div>
-      <div class="hud-keys">ЛКМ — удар · ПКМ / пробел — заклинание · WASD — идти · 1–5 — оружие · Shift — выйти</div>
+      <div class="hud-keys">ЛКМ — удар · ПКМ / пробел — заклинание · Q E R T G — слоты · Tab — круг слотов · WASD — идти · 1–5 — оружие · Shift — выйти</div>
     </div>
     <div class="stage-help">
       <button class="btn small" id="fullscreenBtn" title="Shift">⛶ Полный экран</button>

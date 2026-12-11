@@ -13,3 +13,5 @@ export type { CastOptions, ConditionTarget, Failure, Part, PhenomenonPower, Spel
 export type { Token } from './parse.ts';
 export { createMagicWorldRules, hitTarget, impactFromSpell, lifetime, thingTags } from './world.ts';
 export type { MagicWorldRules, Reaction, TargetHit, WorldImpact } from './world.ts';
+export { checkVisual, sceneCondition, sceneKinds, toSceneCast } from './scene.ts';
+export type { MagicVisualRules, SceneCast } from './scene.ts';

@@ -15,6 +15,8 @@ export const DATA_DIR = join(ROOT, 'data');
 export const BROWSER_SOURCES: Record<string, { dir: string; nodeOnly: Set<string> }> = {
   core: { dir: CORE_DIR, nodeOnly: new Set(['data.ts', 'index.ts']) },
   world: { dir: WORLD_DIR, nodeOnly: new Set(['load.ts']) },
+  // Новая магия (этап М7): блоки, рецепт, цена, мастерство, след в мире. Старое ядро — /core, до М9.
+  spell: { dir: join(ROOT, 'src', 'spell'), nodeOnly: new Set(['load.ts', 'index.ts']) },
 };
 
 /** Модули папки, которые можно отдать в браузер. */

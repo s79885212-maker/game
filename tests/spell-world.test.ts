@@ -124,3 +124,63 @@ test('М6: цепочки новой магии в area.json и у врагов-
     assert.ok(impactFromSpell(c, book, w, reaction), `${ch}: ничего не делает в мире`);
   }
 });
+
+// --- М7: перевод для сцены песочницы и браузерные модули ---
+import { checkVisual, sceneCondition, sceneKinds, toSceneCast } from '../src/spell/index.ts';
+import { browserModules, compileModule } from '../tools/web.ts';
+
+const visual = JSON.parse(readFileSync(join(DATA_DIR, 'magic', 'visual.json'), 'utf8'));
+const scene = (chain: string, opts = {}) => toSceneCast(castSpell(chain, book, opts), book, w, visual, reaction);
+
+test('М7: visual.json согласован с блоками и сбоями', () => {
+  assert.deepEqual(checkVisual(visual, book), []);
+  assert.ok(checkVisual({ ...visual, failure: {} }, book).length >= book.stability.failures.length);
+});
+
+test('М7: сцена получает цвет вещества, фигуру следа, наводку, урон и состояния', () => {
+  const ice = scene('MOIST-WATER-ORB-COOL-THROW-CHOSEN');
+  assert.equal(ice.visual!.color, visual.materialColor.ice);
+  assert.equal(ice.visual!.geometry, 'projectile');
+  assert.deepEqual(ice.aim, { targetSide: 'enemy', aim: 'enemy' });
+  assert.ok(ice.visual!.motion.includes('crystallize'));
+  assert.equal(scene('GUST-STONE-WALL-FORWARD').visual!.geometry, 'wall');
+  assert.equal(scene('GUST-STONE-WALL-FORWARD').aim.aim, 'forward');
+  assert.equal(scene('GUST-THING-MEND-SELF').aim.targetSide, 'self');
+  assert.deepEqual(sceneKinds(scene('GUST-THING-MEND-SELF')), ['support']);
+  assert.ok(sceneKinds(scene('GUST-STONE-ORB-THROW-CHOSEN')).includes('harm'));
+  assert.ok(scene('GUST-STONE-WALL-HOLD-WIDE:2-FORWARD').visual!.scale > scene('GUST-STONE-WALL-HOLD-FORWARD').visual!.scale, 'Ширина — к явлению');
+  assert.ok(scene('FLAME-ORB-THROW-CHOSEN').applies.some((a) => a.state === 'burning'));
+  // Не хватило маны — сцена показывает рассыпавшиеся руны.
+  assert.equal(scene('FLAME:40-ORB-THROW-CHOSEN', { available: 1 }).visual, null);
+});
+
+test('М7: нестабильность видна, сбой — своей анимацией', () => {
+  const calm = scene('GUST-STONE-ORB-THROW-CHOSEN', { mastery: 1, control: 1 });
+  const wild = scene('FLAME:60-STONE-WATER-WALL-HEAT-POWER:3-COMPRESS-POWER:3-THROW-CHOSEN-DELAY');
+  assert.equal(calm.visual!.unstable, 0);
+  assert.ok(wild.visual!.unstable > 0, `стабильность ${wild.spell.stability}`);
+  let failed = null;
+  for (let seed = 0; seed < 200 && !failed; seed++) {
+    const s = scene('FLAME:60-STONE-ORB-HEAT-POWER:3-THROW-CHOSEN', { seed });
+    if (s.backfires.length) failed = s;
+  }
+  assert.ok(failed && Object.values(visual.failure).includes(failed.backfires[0].id));
+});
+
+test('М7: условие-ставка по меткам цели в сцене', () => {
+  const s = scene('MOIST-WATER-ORB-THROW-CHOSEN-IF_WET');
+  const wet = sceneCondition(s, w, { tags: ['wet'] });
+  const dry = sceneCondition(s, w, { tags: ['dry'] });
+  assert.ok(wet.met && !dry.met && wet.mul > 1 && dry.mul > 0 && dry.mul < 1);
+  assert.ok(sceneCondition(scene('FLAME-ORB-THROW-CHOSEN-DELAY'), w, { tags: [] }).delay > 0);
+});
+
+test('М7: новое ядро отдаётся в браузер без Node API', () => {
+  const mods = browserModules('spell');
+  assert.ok(mods.includes('browser.ts') && mods.includes('scene.ts') && !mods.includes('load.ts'));
+  for (const m of mods) {
+    const js = compileModule('spell', m.replace('.ts', '.js'))!;
+    assert.ok(!/from ['"]node:/.test(js), `${m}: Node API в браузере`);
+    assert.ok(!/from ['"][^'"]+\.ts['"]/.test(js), `${m}: импорт .ts`);
+  }
+});

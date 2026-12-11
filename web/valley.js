@@ -506,7 +506,8 @@ function createValley(area, params, t, propsParams, render, effects, react, comb
    * Возвращает отчёт: во что попали, реакции, что изменилось. null — заклинание пустое.
    */
   function castAt(result, harm, pos, dir, now) {
-    const impact = impactFromCast(result, harm);
+    // Новая магия приносит готовый след (src/spell/scene.ts → impact), старая — CastResult.
+    const impact = result.impact !== undefined ? result.impact : impactFromCast(result, harm);
     if (!impact) return null;
     return magic.cast(impact, [pos.x + ax, pos.z + az], [dir.x, dir.z], now);
   }

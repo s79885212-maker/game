@@ -440,3 +440,52 @@ h2 { margin: 0 0 8px; font-size: 12px; text-transform: uppercase; letter-spacing
 body.full .stage { position: fixed; inset: 0; z-index: 50; }
 body.full .panel { visibility: hidden; }
 .stage.full #scene, .stage.full #scene canvas { cursor: none; }
+
+/* ---------- гримуар новой магии (этап М7) ---------- */
+.magic-switch { display: flex; gap: 4px; margin-top: 8px; }
+.magic-switch button { flex: 1; background: var(--panel-2); color: var(--muted); border: 1px solid var(--line); border-radius: 6px; padding: 4px 8px; cursor: pointer; font: inherit; font-size: 12px; }
+.magic-switch button.on { color: var(--text); border-color: var(--accent); }
+.grimoire { background: var(--panel-2); border: 1px solid var(--line); border-radius: 10px; padding: 12px; display: flex; flex-direction: column; gap: 8px; }
+.grimoire[hidden] { display: none; }
+.g-head { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
+.g-head h2 { margin: 0; }
+.g-mage { color: var(--muted); font-size: 11px; }
+.g-chips { display: flex; flex-wrap: wrap; gap: 4px; min-height: 30px; }
+.g-chip { display: inline-flex; align-items: center; gap: 2px; border: 1px solid var(--c); border-left-width: 4px; border-radius: 6px; padding: 2px 4px; font-size: 12px; background: #11141c; }
+.g-chip button { background: none; border: 0; color: var(--muted); cursor: pointer; padding: 0 3px; font: inherit; }
+.g-chip button:hover { color: var(--text); }
+.g-chip b { min-width: 18px; text-align: center; color: var(--amplifier); }
+.g-name { padding: 0 2px; }
+.g-mana { width: 44px; background: #0c0e14; color: var(--text); border: 1px solid var(--line); border-radius: 4px; font: inherit; font-size: 11px; padding: 1px 3px; }
+.g-bar { display: grid; grid-template-columns: auto 1fr auto auto; align-items: center; gap: 6px; font-size: 10px; color: var(--muted); letter-spacing: .05em; }
+.g-bar code { font-size: 12px; letter-spacing: -1px; overflow: hidden; white-space: nowrap; }
+.g-bar b { font-size: 13px; color: var(--text); }
+.g-bar.ok code { color: var(--ok); }
+.g-bar.mid code { color: var(--accent); }
+.g-bar.bad code { color: var(--danger); }
+.g-stab details { font-size: 11px; color: var(--muted); }
+.g-stab ul { margin: 4px 0 0; padding-left: 16px; }
+.g-nums { display: flex; flex-wrap: wrap; gap: 4px 12px; font-size: 12px; color: var(--muted); }
+.g-nums b { color: var(--text); }
+.g-steps ol { margin: 4px 0 0; padding-left: 18px; font-size: 12px; }
+.g-steps li.fly::after { content: ' ✈'; color: var(--muted); }
+.g-oddity { font-size: 12px; color: var(--accent); }
+.g-slots { display: grid; grid-template-columns: repeat(5, 1fr); gap: 4px; }
+.g-slot { background: #11141c; border: 1px solid var(--line); border-radius: 6px; color: var(--text); font: inherit; font-size: 11px; padding: 4px; cursor: pointer; text-align: left; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.g-slot.pick { border-color: var(--accent); }
+.g-slot kbd { color: var(--accent); margin-right: 4px; font-family: inherit; font-weight: 700; }
+.g-palette { display: flex; flex-direction: column; gap: 4px; }
+.g-row { display: flex; flex-wrap: wrap; gap: 3px; align-items: center; }
+.g-stage { width: 100%; font-size: 10px; text-transform: uppercase; letter-spacing: .08em; color: var(--c); }
+.g-block { background: #11141c; border: 1px solid var(--line); border-left: 3px solid var(--c); border-radius: 5px; color: var(--text); font: inherit; font-size: 12px; padding: 3px 6px; cursor: pointer; }
+.g-block:hover { border-color: var(--c); }
+.g-block small { color: var(--muted); margin-left: 4px; }
+.g-sub { margin: 4px 0 0; font-size: 11px; text-transform: uppercase; letter-spacing: .08em; color: var(--muted); }
+.g-saved { display: flex; flex-direction: column; gap: 4px; font-size: 12px; }
+.g-saved-row { display: flex; justify-content: space-between; gap: 6px; align-items: center; border-top: 1px solid var(--line); padding-top: 4px; }
+.g-saved-row code { color: var(--muted); font-size: 11px; word-break: break-all; }
+.g-radial { position: fixed; inset: 0; pointer-events: none; z-index: 50; }
+.g-rad-item { position: absolute; transform: translate(-50%, -50%); background: rgba(15,17,23,.9); border: 1px solid var(--line); border-radius: 18px; padding: 6px 12px; font-size: 13px; color: var(--text); }
+.g-rad-item.on { border-color: var(--accent); color: var(--accent); transform: translate(-50%, -50%) scale(1.12); }
+.muted { color: var(--muted); }
+.small { font-size: 11px; }

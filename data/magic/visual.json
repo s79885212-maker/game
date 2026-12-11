@@ -1,0 +1,33 @@
+{
+  "_": "Как новая магия выглядит в песочнице (этап М7, vision §11, §14; правило проекта: визуал собирается из параметров, никаких эффектов «под конкретное заклинание»). Цвет — от аспекта энергии и вещества, геометрия — от следа в мире (world.json → geometry), движение — от явлений, сбой — своей анимацией. Признаки нестабильности: чем ниже стабильность, тем сильнее дрожит круг и рвутся искры.",
+
+  "aspectColor": { "heat": "#ff7a3d", "water": "#4fa3ff", "air": "#cfe7f2" },
+  "materialColor": {
+    "_": "Если создано вещество — цвет его, а не энергии.",
+    "fire": "#ff7a3d", "water": "#4fa3ff", "ice": "#bfe8ff", "steam": "#e6eef2", "air": "#cfe7f2", "dense_air": "#a9c8d6",
+    "stone": "#8d8b86", "lava": "#ff5a1f", "earth": "#a7835a", "mud": "#6f5a3c", "wood": "#7a9a4a"
+  },
+
+  "geometry": {
+    "_": "След в мире → фигура полёта в сцене (web/scene.js → playForm: projectile, sphere, beam, cone, wall).",
+    "projectile": "projectile", "wall": "wall", "aura": "sphere", "default": "sphere"
+  },
+
+  "motion": {
+    "_": "Явление → движение цели после попадания (web/scene.js → playMotion). Нет записи — без движения.",
+    "PULL": "pull-in", "HOLD": "float-up", "COOL": "crystallize", "HEAT": "flicker", "CHARGE": "zigzag", "MEND": "rise", "COMPRESS": "wrap"
+  },
+
+  "failure": {
+    "_": "Вид сбоя (stability.json → failures) → анимация сбоя в сцене (web/scene.js → playBackfire).",
+    "backlash": "self_harm", "weak": "empty_echo", "misplaced": "dissonance", "burst": "steam_burst", "drain": "exhaustion"
+  },
+
+  "unstableFrom": 0.75,
+
+  "slots": {
+    "_": "Слоты быстрого каста в бою (гримуар открывается без паузы): клавиши по порядку; Tab — радиальное меню из тех же слотов.",
+    "keys": ["KeyQ", "KeyE", "KeyR", "KeyT", "KeyG"],
+    "radialKey": "Tab"
+  }
+}
