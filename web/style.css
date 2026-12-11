@@ -489,3 +489,5 @@ body.full .panel { visibility: hidden; }
 .g-rad-item.on { border-color: var(--accent); color: var(--accent); transform: translate(-50%, -50%) scale(1.12); }
 .muted { color: var(--muted); }
 .small { font-size: 11px; }
+.g-block.locked { opacity: .45; border-left-color: var(--line); }
+.g-slot.ready { border-style: dashed; }

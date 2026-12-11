@@ -8,6 +8,8 @@ import { createMasteryRules } from './mastery.ts';
 import type { MasteryRules } from './mastery.ts';
 import { createMagicWorldRules } from './world.ts';
 import type { MagicWorldRules } from './world.ts';
+import { createLearningRules } from './learning.ts';
+import type { LearningRules } from './learning.ts';
 
 export const DEFAULT_MAGIC_DIR = join(import.meta.dirname, '..', '..', 'data', 'magic');
 
@@ -42,5 +44,14 @@ export function loadMagicWorldRules(book: BlockBook, dir: string = DEFAULT_MAGIC
     tags: Object.keys(readJson(data, 'tags.json').names),
     reactions: (reactions.reactions ?? reactions).map((r: { id: string }) => r.id),
     combatStates: Object.keys(readJson(data, 'combat.json').states),
+  });
+}
+
+/** Получение блоков и готовые заклинания (data/magic/learning.json): точки — area.json, враги — combat.json. */
+export function loadLearningRules(book: BlockBook, dir: string = DEFAULT_MAGIC_DIR): LearningRules {
+  const data = join(dir, '..');
+  return createLearningRules(readJson(dir, 'learning.json'), book, {
+    points: readJson(data, 'area.json').points.map((p: { id: string }) => p.id),
+    enemies: readJson(data, 'combat.json').enemies.map((e: { id: string }) => e.id),
   });
 }

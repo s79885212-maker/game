@@ -430,8 +430,14 @@ async function doCast() {
  * детерминирован), toSceneCast переводит его в то, что показывает сцена, мир получает готовый след.
  * После каста — прокачка практикой: место и цель берутся из того, во что попали (vision §11).
  */
-async function doCastNew(chainText) {
+async function doCastNew(chainText, { ready = false } = {}) {
   if (casting || !chainText) return;
+  // Своё заклинание — только из изученных блоков (этап М8); готовое из свитка — можно, но со штрафом.
+  const unknown = ready ? [] : grimoire.unknown(chainText);
+  if (unknown.length) {
+    toast(`Не изучено: ${unknown.join(', ')}`, grimoire.hint(unknown[0]));
+    return;
+  }
   const blocked = scene.heroBlocked();
   if (blocked) {
     toast(blocked, 'Сейчас колдовать нельзя');
@@ -439,7 +445,7 @@ async function doCastNew(chainText) {
   }
   if (scene.busy) return;
   const t0 = performance.now() / 1000;
-  const spell = grimoire.cast(chainText, Math.floor(Math.random() * 2 ** 31));
+  const spell = grimoire.cast(chainText, Math.floor(Math.random() * 2 ** 31), { ready });
   const sc = toSceneCast(spell, magic.book, magic.world, magic.visual, (id) => book.reactions.find((r) => r.id === id));
   const can = caster.check(sc, t0);
   if (!can.ok) {
@@ -474,6 +480,12 @@ async function doCastNew(chainText) {
     const before = grimoire.mastery(chainText);
     const pr = grimoire.practice(chainText, { place, target: target || 'воздух', empty: !target || sc.empty });
     if (pr.level > before.level) toast(`Мастерство: ${grimoire.mastery(chainText).name}`, grimoire.mastery(chainText).look, 'good');
+    // Опыты (vision §13): что получилось, чем колдовал, какие реакции с миром — открывают блоки сами.
+    grimoire.experiment({
+      made: spell.run.things.map((t) => t.material).filter(Boolean),
+      used: spell.phenomena.map((p) => p.id),
+      reactions: world,
+    });
     if (pr.spam) toast('Ржавеет', 'Одно и то же в одном месте — заклинание теряет мастерство. Смените место или цель.');
     log.push({
       t: new Date().toISOString(),
@@ -686,8 +698,17 @@ function setupPlace(place, world) {
   info.hidden = false;
   let lastInfo = '';
   // Без своего цикла: сцена зовёт это только в кадрах, где маг сдвинулся или повернулся.
+  // Учёба у NPC и находки (этап М8): подошёл к точке ближе visitRadius — узнал.
+  const near = magic.learning.visitRadius + 3;
+  // Места считаются один раз: в цикле кадра — никаких новых объектов (docs/world/performance.md).
+  const giftPoints = [...magic.learning.teach.list, ...magic.learning.find.list].map((g) => [g.point, world.pointPos(g.point)]).filter(([, p]) => p);
   scene.onMove(() => {
     minimap.update(scene.playerPos, scene.yaw);
+    if (magicMode === 'new' && grimoire) {
+      for (const [id, p] of giftPoints) {
+        if (Math.hypot(p.x - scene.playerPos.x, p.z - scene.playerPos.z) < near) grimoire.visit(id);
+      }
+    }
     const g = scene.groundInfo();
     const tags = g.tags.map((t) => tagName(t, book)).join(', ');
     // Магия меняет место: «Лес · горит», «Вода · лёд» — и метки уже с учётом состояния.
@@ -742,7 +763,14 @@ function onCombat(ev) {
   } else if (ev.type === 'windup' && ev.enemy.action?.kind === 'spell') {
     // Враг-маг колдует из тех же рун: цепочку видно — её можно подсмотреть и собрать самому.
     const chain = ev.enemy.action.spell.chain;
-    if (!peeked.has(chain)) {
+    if (magicMode === 'new') {
+      // Новая магия: та же цепочка у врага записана блоками (combat.json → spell) — её и подсматриваем.
+      const def = ev.enemy.type.spells?.find((x) => x.chain === chain);
+      if (def?.spell) {
+        grimoire.peek(ev.enemy.type.id, def.spell);
+        toast(`${ev.enemy.type.name} колдует`, def.spell, 'react');
+      }
+    } else if (!peeked.has(chain)) {
       peeked.add(chain);
       const el = toast(`${ev.enemy.type.name} колдует`, `${chain} — клик, чтобы собрать самому`, 'react');
       el.classList.add('clickable');
@@ -814,7 +842,13 @@ async function main() {
   });
   setupPlace(place, world);
   renderRunes();
-  grimoire = createGrimoire($('grimoire'), magic, { onCast: doCastNew, toast });
+  grimoire = createGrimoire($('grimoire'), magic, {
+    onCast: doCastNew,
+    toast,
+    // В долине блоки открываются по ходу игры, на полигоне — все сразу (место для опытов).
+    progress: !!world,
+    names: magic.names,
+  });
   document.querySelectorAll('.magic-switch button').forEach((b) => (b.onclick = () => setMagicMode(b.dataset.magic)));
   setMagicMode(magicMode);
 

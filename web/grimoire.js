@@ -1,10 +1,20 @@
 // Гримуар новой магии (этап М7, vision §9, §11, §14): сборка заклинания из блоков-заготовок,
 // шкала стабильности прямо при сборке, разбор «что получится» по шагам, сохранённые заклинания и части,
 // слоты быстрого каста (клавиши и радиальное меню) и мастерство мага. Открыт и в бою — игра не на паузе.
-// Все числа считает ядро (/spell/*.js), здесь только интерфейс. Сохранения — localStorage.
+// Блоки, которых маг не знает (этап М8), закрыты с подсказкой, где их взять; готовые заклинания кастуются
+// и с незнакомыми блоками, но со штрафом. Все числа считает ядро (/spell/*.js), здесь только интерфейс.
+// Сохранения — localStorage.
 
 import {
+  allKnowledge,
   castAsMage,
+  experiment,
+  howToGet,
+  newKnowledge,
+  peek,
+  readySpell,
+  unknownBlocks,
+  visit,
   describeSteps,
   fingerprint,
   mageStats,
@@ -27,7 +37,7 @@ const STAGE_COLOR = {
   energy: '#ff7a45', object: '#c9a27a', phenomenon: '#7fb8ff', direction: '#6fe0a8',
   amplifier: '#f0c75a', modifier: '#c3a6ff', condition: '#ff8fb1',
 };
-const KEY = { saved: 'openfw.grimoire.saved', slots: 'openfw.grimoire.slots', mage: 'openfw.mage', chain: 'openfw.grimoire.chain' };
+const KEY = { saved: 'openfw.grimoire.saved', slots: 'openfw.grimoire.slots', mage: 'openfw.mage', chain: 'openfw.grimoire.chain', know: 'openfw.knowledge' };
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
 const num = (n) => String(Math.round(n * 10) / 10).replace('.', ',');
 const load = (k, d) => {
@@ -41,17 +51,22 @@ const save = (k, v) => localStorage.setItem(k, JSON.stringify(v));
 
 /**
  * root — элемент панели; magic — fetchMagic(); onCast(chain) — колдовать (app.js);
- * toast(title, body, kind) — сообщения.
+ * toast(title, body, kind) — сообщения. progress — блоки открываются по ходу игры (долина); иначе знает всё
+ * (полигон для опытов). names — имена точек и врагов для подсказок.
  */
-export function createGrimoire(root, magic, { onCast, toast }) {
-  const { book, mastery: mrules, visual } = magic;
+export function createGrimoire(root, magic, { onCast, toast, progress = false, names = { point: (id) => id, enemy: (id) => id } }) {
+  const { book, mastery: mrules, visual, learning } = magic;
+  let know = progress ? (load(KEY.know, null) ?? newKnowledge(learning)) : allKnowledge(learning, book);
+  const knows = (id) => know.blocks.includes(id);
+  const saveKnow = () => progress && save(KEY.know, know);
+  const hint = (id) => howToGet(id, learning, names.point, names.enemy).join('; ') || 'пока нигде';
   const slotKeys = visual.slots.keys;
   /** Цепочка — токены { id, amount }. */
   let tokens = tokenize(load(KEY.chain, 'MOIST:10-WATER-ORB-COOL-THROW-FORWARD'));
   let saved = load(KEY.saved, []);
   let slots = load(KEY.slots, slotKeys.map(() => null));
   let mage = load(KEY.mage, null) ?? newMage(mrules);
-  let slotPick = -1; // какое сохранённое кладём в слот
+  let slotPick = null; // что кладём в слот: { name, chain, ready? }
 
   root.innerHTML = `
     <div class="g-head"><h2>Гримуар</h2><span class="g-mage" data-r="mage"></span></div>
@@ -69,6 +84,8 @@ export function createGrimoire(root, magic, { onCast, toast }) {
     </div>
     <div class="g-slots" data-r="slots"></div>
     <div class="g-palette" data-r="palette"></div>
+    <h3 class="g-sub">Готовые заклинания <span class="muted">— слабее своих</span></h3>
+    <div class="g-saved" data-r="ready"></div>
     <h3 class="g-sub">Сохранённые</h3>
     <div class="g-saved" data-r="saved"></div>`;
   const $ = (r) => root.querySelector(`[data-r="${r}"]`);
@@ -93,9 +110,12 @@ export function createGrimoire(root, magic, { onCast, toast }) {
       const btn = document.createElement('button');
       btn.className = 'g-block';
       btn.style.setProperty('--c', STAGE_COLOR[stage]);
-      btn.innerHTML = `${esc(b.name)}<small>${b.cost}</small>`;
-      btn.title = `${b.id} — ${b.text}`;
+      btn.dataset.id = b.id;
       btn.onclick = () => {
+        if (!knows(b.id)) {
+          toast(`«${b.name}» ещё не изучен`, hint(b.id));
+          return;
+        }
         const t = { id: b.id, amount: b.stage === 'energy' ? book.rules.mana.default : undefined };
         // Энергия всегда первая: новая энергия без цепочки — в начало.
         setTokens(b.stage === 'energy' && !tokens.length ? [t] : [...tokens, t]);
@@ -103,6 +123,53 @@ export function createGrimoire(root, magic, { onCast, toast }) {
       row.appendChild(btn);
     }
     pal.appendChild(row);
+  }
+
+  /** Закрытые блоки — с замком и подсказкой, где взять (vision §13). */
+  function renderPalette() {
+    for (const btn of pal.querySelectorAll('.g-block')) {
+      const b = blockOf(btn.dataset.id);
+      const open = knows(b.id);
+      btn.classList.toggle('locked', !open);
+      btn.innerHTML = `${open ? '' : '🔒 '}${esc(b.name)}<small>${b.cost}</small>`;
+      btn.title = open ? `${b.id} — ${b.text}` : `Не изучен. Где взять: ${hint(b.id)}`;
+    }
+  }
+
+  // ---------- готовые заклинания (vision §15) ----------
+  function renderReady() {
+    const box = $('ready');
+    const list = know.ready.map((id) => readySpell(know, id, learning)).filter(Boolean);
+    box.innerHTML = list.length ? '' : '<span class="muted small">Нет. Свитки находят в мире и получают наградой.</span>';
+    for (const r of list) {
+      const unknown = unknownBlocks(know, r.chain, book);
+      const row = document.createElement('div');
+      row.className = 'g-saved-row';
+      row.innerHTML = `<span><b>${esc(r.name)}</b>${unknown.length ? ` <i title="Блоки на вырост: их пока не собрать самому">на вырост: ${esc(unknown.join(', '))}</i>` : ''}<br><code>${esc(r.chain)}</code></span>
+        <span><button class="btn small" data-a="cast">Колдовать</button> <button class="btn small" data-a="slot">В слот</button>
+        <button class="btn small" data-a="take" title="В сборку: своё — без штрафа, но только из изученных блоков">Разобрать</button></span>`;
+      row.onclick = (e) => {
+        const a = e.target.dataset?.a;
+        if (a === 'cast') onCast(r.chain, { ready: true });
+        if (a === 'take') setTokens(tokenize(r.chain));
+        if (a === 'slot') {
+          slotPick = { name: r.name, chain: r.chain, ready: true };
+          toast('Выберите слот', `Нажмите на слот для «${r.name}»`);
+          renderSlots();
+        }
+      };
+      box.appendChild(row);
+    }
+  }
+
+  /** Сообщить, что маг узнал, и перерисовать. */
+  function announce(l) {
+    if (!l.blocks.length && !l.ready.length) return l;
+    saveKnow();
+    const what = [...l.blocks.map((id) => blockOf(id)?.name ?? id), ...l.ready.map((id) => `свиток «${learning.ready.list.find((r) => r.id === id)?.name ?? id}»`)];
+    toast(`Новое: ${what.join(', ')}`, l.text.join(' ') || 'Теперь это есть в гримуаре', 'good');
+    render();
+    return l;
   }
 
   // ---------- цепочка ----------
@@ -158,7 +225,9 @@ export function createGrimoire(root, magic, { onCast, toast }) {
     if (document.activeElement !== input) input.value = chain();
     const c = preview();
     const stats = mageStats(mage, mrules);
-    $('mage').innerHTML = `маг ${stats.level} ур. · запас ${stats.pool} · контроль ${Math.round(stats.control * 100)}%`;
+    $('mage').innerHTML = `маг ${stats.level} ур. · запас ${stats.pool} · контроль ${Math.round(stats.control * 100)}% · блоков ${know.blocks.length}/${book.blocks.length}`;
+    renderPalette();
+    renderReady();
     if (!c) {
       for (const r of ['stab', 'nums', 'steps', 'odd']) $(r).innerHTML = '';
       renderSlots();
@@ -178,7 +247,8 @@ export function createGrimoire(root, magic, { onCast, toast }) {
       <span title="${esc(m.look)}">Мастерство <b>${esc(m.name)}</b> ${Math.round(m.mastery * 100)}%</span>`;
     const events = c.run.events.map((e) => `<li${e.inFlight ? ' class="fly"' : ''}>${esc(e.text)}</li>`).join('');
     $('steps').innerHTML = `<div class="muted small">${esc(describeSteps(c.run.spell))}</div><ol>${events}</ol>`;
-    $('odd').innerHTML = c.run.oddities.map((o) => `<div class="g-oddity">⚠ ${esc(o.text)}${o.fix ? ` <span class="muted">— ${esc(o.fix)}</span>` : ''}</div>`).join('');
+    const unknown = unknownBlocks(know, chain(), book);
+    $('odd').innerHTML = unknown.map((id) => `<div class="g-oddity">🔒 «${esc(blockOf(id).name)}» ещё не изучен — своё не собрать. <span class="muted">${esc(hint(id))}</span></div>`).join('') + c.run.oddities.map((o) => `<div class="g-oddity">⚠ ${esc(o.text)}${o.fix ? ` <span class="muted">— ${esc(o.fix)}</span>` : ''}</div>`).join('');
     renderSlots();
     renderSaved();
   }
@@ -197,7 +267,7 @@ export function createGrimoire(root, magic, { onCast, toast }) {
         const a = e.target.dataset?.a;
         if (a === 'use') setTokens(s.part ? [...tokens, ...tokenize(s.chain)] : tokenize(s.chain));
         if (a === 'slot') {
-          slotPick = i;
+          slotPick = { name: s.name, chain: s.chain };
           toast('Выберите слот', `Нажмите на слот для «${s.name}»`);
           renderSlots();
         }
@@ -230,16 +300,16 @@ export function createGrimoire(root, magic, { onCast, toast }) {
     slotKeys.forEach((code, i) => {
       const s = slots[i];
       const b = document.createElement('button');
-      b.className = 'g-slot' + (slotPick >= 0 ? ' pick' : '');
+      b.className = 'g-slot' + (slotPick ? ' pick' : '') + (s?.ready ? ' ready' : '');
       b.innerHTML = `<kbd>${keyName(code)}</kbd>${s ? esc(s.name) : '<span class="muted">пусто</span>'}`;
       b.title = s ? s.chain : 'Пустой слот: «В слот» у сохранённого заклинания';
       b.onclick = () => {
-        if (slotPick >= 0) {
-          slots[i] = { name: saved[slotPick].name, chain: saved[slotPick].chain };
-          slotPick = -1;
+        if (slotPick) {
+          slots[i] = slotPick;
+          slotPick = null;
           save(KEY.slots, slots);
           renderSlots();
-        } else if (s) onCast(s.chain);
+        } else if (s) onCast(s.chain, { ready: !!s.ready });
       };
       box.appendChild(b);
     });
@@ -293,7 +363,7 @@ export function createGrimoire(root, magic, { onCast, toast }) {
     const i = slotKeys.indexOf(e.code);
     if (i >= 0 && slots[i]) {
       e.preventDefault();
-      onCast(slots[i].chain);
+      onCast(slots[i].chain, { ready: !!slots[i].ready });
     } else if (e.code === visual.slots.radialKey) {
       e.preventDefault();
       openRadial(...mouse);
@@ -302,7 +372,7 @@ export function createGrimoire(root, magic, { onCast, toast }) {
   addEventListener('keyup', (e) => {
     if (e.code !== visual.slots.radialKey || radial.hidden) return;
     radial.hidden = true;
-    if (radialPick >= 0 && slots[radialPick]) onCast(slots[radialPick].chain);
+    if (radialPick >= 0 && slots[radialPick]) onCast(slots[radialPick].chain, { ready: !!slots[radialPick].ready });
   });
 
   // ---------- кнопки ----------
@@ -330,9 +400,31 @@ export function createGrimoire(root, magic, { onCast, toast }) {
     setChain(text) {
       setTokens(tokenize(text));
     },
-    /** Каст с мастерством и контролем этого мага; seed — бросок на сбой. */
-    cast(text, seed, available) {
-      return castAsMage(text, mage, book, mrules, { seed, available });
+    /** Каст с мастерством и контролем этого мага; seed — бросок на сбой; ready — готовое (со штрафом). */
+    cast(text, seed, { ready = false, available } = {}) {
+      return castAsMage(text, mage, book, mrules, { seed, available, penalty: ready ? learning.ready.penalty : undefined });
+    },
+    /** Незнакомые блоки цепочки — своё с ними не собрать. */
+    unknown: (text) => unknownBlocks(know, text, book),
+    hint,
+    /** Маг у точки: учёба и находки. */
+    visit: (point) => announce(visit(know, point, learning)),
+    /** Враг-маг колдует на глазах: подсмотреть. */
+    peek: (enemy, text) => {
+      const l = peek(know, enemy, text, learning);
+      saveKnow();
+      return announce(l);
+    },
+    /** После каста: опыты. */
+    experiment: (facts) => {
+      const l = experiment(know, facts, learning);
+      saveKnow();
+      return announce(l);
+    },
+    resetKnowledge() {
+      know = progress ? newKnowledge(learning) : allKnowledge(learning, book);
+      saveKnow();
+      render();
     },
     /** Применение для прокачки (vision §11): где и на что. Возвращает отчёт мастерства. */
     practice(text, c) {

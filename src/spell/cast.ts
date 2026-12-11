@@ -24,6 +24,11 @@ export interface CastOptions {
   available?: number;
   /** Seed броска на сбой. Нет — броска нет, только шанс (для гримуара и бумажного теста). */
   seed?: number;
+  /**
+   * Штраф «не своего» заклинания (этап М8, vision §15): готовое из свитка или награды слабее собранного самим.
+   * Числа — data/magic/learning.json → ready.penalty; text — для разбивки.
+   */
+  penalty?: { powerMul: number; costMul: number; stability: number; text: string };
 }
 
 /** Слагаемое расчёта — для разбивки «откуда это число». */
@@ -133,6 +138,11 @@ export function castSpell(input: string | ParsedSpell | SpellRun, book: BlockBoo
   const weaken = Math.min(rules.cost.maxDiscount, weakenSteps * rules.cost.weakenDiscountPerLevel);
   const masteryCost = rules.mastery.costDiscount * mastery;
   let cost = (structure + spell.mana) * envCost * (1 - weaken) * (1 - masteryCost);
+  const penalty = options.penalty;
+  if (penalty && penalty.costMul !== 1) {
+    cost *= penalty.costMul;
+    costParts.push({ text: `${penalty.text} ×${r2(penalty.costMul)}`, value: 0 });
+  }
   if (envCost !== 1) costParts.push({ text: `окружение ×${r2(envCost)}`, value: 0 });
   if (weaken) costParts.push({ text: `ослабление: −${Math.round(weaken * 100)}%`, value: 0 });
   if (masteryCost) costParts.push({ text: `мастерство: −${Math.round(masteryCost * 100)}%`, value: 0 });
@@ -149,6 +159,10 @@ export function castSpell(input: string | ParsedSpell | SpellRun, book: BlockBoo
     if (envPower !== 1) {
       power *= envPower;
       powerParts.push({ text: `окружение ×${r2(envPower)}`, value: r1(power) });
+    }
+    if (penalty && penalty.powerMul !== 1) {
+      power *= penalty.powerMul;
+      powerParts.push({ text: `${penalty.text} ×${r2(penalty.powerMul)}`, value: r1(power) });
     }
     if (mastery) {
       power *= 1 + rules.mastery.powerBonus * mastery;
@@ -197,6 +211,7 @@ export function castSpell(input: string | ParsedSpell | SpellRun, book: BlockBoo
   addPen(`ослабление: −${minus} ступ. стабилизирует`, minus * pen.perNegativeLevel);
   addPen('новое заклинание (мало мастерства)', pen.unmastered * (1 - mastery));
   addPen('контроль мага', pen.weakMage * (1 - control));
+  if (penalty) addPen(penalty.text, penalty.stability);
   for (const e of run.energy) {
     if (e.block.source === 'pure' && options.env?.absent?.includes(e.block.aspect)) {
       addPen(`${e.block.name}: аспекта вокруг нет`, pen.pureAbsent);

@@ -21,6 +21,9 @@
 `visual.json`); `browser.ts` — вход для браузера (`fetchMagic`), отдаётся как `/spell/*.js`. Гримуар — `web/grimoire.js`:
 сборка из блоков, шкала стабильности, сохранённые заклинания и части, слоты Q E R T G и круг на Tab, мастерство мага
 (localStorage). В песочнице переключатель «Новая магия / Старые руны».
+`learning.ts` — получение блоков (`learning.json`): старт, учёба у NPC и находки у точек `area.json`, подсмотреть у врага-мага,
+открыть опытами; готовые заклинания (свитки, награды) со штрафом и «блоками на вырост». Своё — только из изученных блоков.
+В долине знание растёт по ходу (localStorage `openfw.knowledge`), на полигоне известно всё. Тест метроидвании — `tests/spell-learning.test.ts`.
 Проверка — `npm run spell -- "MOIST:15-WATER-ORB-COOL-THROW-FORWARD"` (`--blocks` — список; `--mastery --control
 --available --seed --near --absent`), баланс — `npm run spell:autocheck` → `reports/spell-autocheck.md`, тесты — `tests/spell.test.ts`.
 После изменения `data/magic/` — `npm test && npm run spell:autocheck && npm run paper`. Бумажный тест новой магии — `tools/magic-paper/`
