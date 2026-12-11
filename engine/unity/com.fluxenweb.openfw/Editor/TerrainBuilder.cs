@@ -141,7 +141,8 @@ namespace OpenFW.Import
             for (int iz = 0; iz < res; iz++)
                 for (int ix = 0; ix < res; ix++)
                     wy[ix + iz * res] = f.Water(ix, iz);
-            for (int ring = 0; ring < step; ring++) wy = Dilate(wy, res);
+            // С запасом в два шага: лишнее над сушей отрезает шейдер воды (или прячет земля), а кромка не идёт ступеньками.
+            for (int ring = 0; ring < step * 2; ring++) wy = Dilate(wy, res);
 
             List<Vector3> verts = new List<Vector3>();
             List<int> tris = new List<int>();

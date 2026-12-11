@@ -1,0 +1,53 @@
+// Вид долины: числа cel-shading и ветра из data/look.json, общие для всех шейдеров OpenFW.
+// Импорт кладёт их сюда; компонент сам раздаёт их шейдерам (глобальные свойства) при включении —
+// и в игре, и в редакторе. Поменяли поле в инспекторе — картинка меняется сразу (для пробы;
+// насовсем — правьте data/look.json и переимпортируйте).
+using UnityEngine;
+
+namespace OpenFW
+{
+    [ExecuteAlways]
+    [DisallowMultipleComponent]
+    public class ValleyLook : MonoBehaviour
+    {
+        [Header("Свет ступенькой")]
+        public Color lightColor = new Color(1f, 0.96f, 0.88f);
+        [Tooltip("Цвет, на который умножается тень: холодный, не серый")] public Color shadowColor = new Color(0.56f, 0.56f, 0.81f);
+        [Tooltip("Порог света по N·L (−1..1)")] public float threshold = 0.05f;
+        [Tooltip("Мягкость границы света и тени")] public float softness = 0.12f;
+        [Tooltip("Доля рассеянного света неба")] public float ambient = 0.35f;
+
+        [Header("Кайма по краю силуэта")]
+        public Color rimColor = Color.white;
+        public float rimStrength = 0.25f;
+        public float rimPower = 4f;
+
+        [Header("Ветер (трава)")]
+        [Tooltip("Наклон кончика, м")] public float windStrength = 0.22f;
+        public float windSpeed = 1.3f;
+        [Tooltip("Размер порыва, м")] public float windGust = 14f;
+
+        void OnEnable()
+        {
+            Apply();
+        }
+
+        void OnValidate()
+        {
+            Apply();
+        }
+
+        /// <summary>Раздаёт числа шейдерам OpenFW (глобальные свойства).</summary>
+        public void Apply()
+        {
+            Shader.SetGlobalColor("_OpenFWToonLight", lightColor);
+            Shader.SetGlobalColor("_OpenFWToonShadow", shadowColor);
+            Shader.SetGlobalVector("_OpenFWToonRamp", new Vector4(threshold, softness, ambient, 0f));
+            Color rim = rimColor;
+            rim.a = rimStrength;
+            Shader.SetGlobalColor("_OpenFWToonRim", rim);
+            Shader.SetGlobalVector("_OpenFWToonRimPower", new Vector4(rimPower, 0f, 0f, 0f));
+            Shader.SetGlobalVector("_OpenFWWind", new Vector4(windStrength, windSpeed, windGust, 0f));
+        }
+    }
+}

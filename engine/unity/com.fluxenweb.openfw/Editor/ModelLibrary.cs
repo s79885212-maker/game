@@ -34,7 +34,7 @@ namespace OpenFW.Import
             foreach (string file in Directory.GetFiles(source, "*", SearchOption.AllDirectories))
             {
                 string name = Path.GetFileName(file);
-                if (name.StartsWith(".") || name.EndsWith(".meta")) continue; // .DS_Store, свои .meta Unity сделает сама
+                if (name.StartsWith(".") || name.EndsWith(".meta") || name.EndsWith(".md")) continue; // .DS_Store, описания; свои .meta Unity сделает сама
                 string rel = file.Substring(source.Length).TrimStart('/', '\\');
                 string dst = Path.Combine(target, rel);
                 if (Same(file, dst)) continue;

@@ -77,6 +77,12 @@ namespace OpenFW
             return ix + iz * resolution;
         }
 
+        /// <summary>Номер поверхности под точкой (индекс в surfaces).</summary>
+        public int SurfaceIndexAt(Vector3 world)
+        {
+            return surfaceMap[IndexAt(world)];
+        }
+
         /// <summary>Поверхность под точкой.</summary>
         public SurfaceInfo SurfaceAt(Vector3 world)
         {
