@@ -20,6 +20,13 @@ export interface MagicVisualRules {
 }
 
 /** Проверка visual.json против книги блоков и сбоев. */
+/** Проверенные правила вида (visual.json): ошибка — исключение со списком проблем. */
+export function loadVisualRules(raw: any, book: BlockBook): MagicVisualRules {
+  const problems = checkVisual(raw, book);
+  if (problems.length) throw new Error(`Ошибки в data/magic/visual.json:\n- ${problems.join('\n- ')}`);
+  return raw as MagicVisualRules;
+}
+
 export function checkVisual(v: MagicVisualRules, book: BlockBook): string[] {
   const problems: string[] = [];
   for (const a of Object.keys(book.world.aspects)) if (!v.aspectColor?.[a]) problems.push(`visual.json → aspectColor: нет цвета аспекта «${a}»`);

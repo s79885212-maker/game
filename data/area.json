@@ -101,7 +101,7 @@
     { "id": "serpentine",   "name": "Серпантин",        "width": 2, "points": [[100, 244], [82, 196], [96, 150], [118, 130], [100, 118], [128, 102], [150, 88], [172, 66]] }
   ],
 
-  "_points": "Точки на карте. kind: start, npc, enemy, puzzle, landmark. У головоломок — 3+ решения (chain — пример цепочки, проверяется тестами). quest — к какому квесту относится. on: cliff/water — точка нарочно на обрыве или в воде (иначе тест требует, чтобы до неё можно было дойти пешком). model — объект из data/props.json на месте точки (иначе маркер по kind), rot — его поворот в градусах против часовой стрелки (0 — лицом на юг), y — своя высота основания в метрах (иначе по земле или воде). passage — проход, который закрывает головоломка: from — откуда герой подходит, to — куда должен открыться путь; npm run walk проверяет решения по-настоящему (кастует chain или бьёт оружием weapon; chain + weapon — оружие, зачарованное этой цепочкой; ведёт время мира из data/effects.json). Без passage решения не проверяются. reward — руна-награда (id из runes.json): до этой точки руна закрыта, и решения головоломок на неё не опираются (тест).",
+  "_points": "Точки на карте. kind: start, npc, enemy, puzzle, landmark. У головоломок — 3+ решения (chain — заклинание новой магии из блоков, проверяется тестами). quest — к какому квесту относится. on: cliff/water — точка нарочно на обрыве или в воде (иначе тест требует, чтобы до неё можно было дойти пешком). model — объект из data/props.json на месте точки (иначе маркер по kind), rot — его поворот в градусах против часовой стрелки (0 — лицом на юг), y — своя высота основания в метрах (иначе по земле или воде). passage — проход, который закрывает головоломка: from — откуда герой подходит, to — куда должен открыться путь; npm run walk проверяет решения по-настоящему (кастует chain или бьёт оружием weapon; ведёт время мира из data/effects.json). Без passage решения не проверяются. Что маг узнаёт у точек (блоки, свитки) — data/magic/learning.json; что к шагу квеста головоломку есть чем решить — tests/spell-learning.test.ts.",
   "points": [
     { "id": "start",      "kind": "start",    "name": "Старт",                    "pos": [64, 350],
       "note": "Герой входит в долину по тракту. Видна деревня и водопад вдали." },
@@ -129,58 +129,55 @@
     { "id": "waterfall",  "kind": "landmark", "name": "Водопад",                  "pos": [216, 110], "on": "cliff", "model": "waterfall", "y": 13,
       "note": "Ориентир: виден почти из любой точки долины." },
     { "id": "ruins_gate", "kind": "landmark", "name": "Ворота руин",              "pos": [172, 66], "model": "gate", "rot": -45 },
-    { "id": "rune_shrine","kind": "landmark", "name": "Святилище руны",           "pos": [222, 71], "quest": "q2", "model": "shrine", "reward": "ECHO",
+    { "id": "rune_shrine","kind": "landmark", "name": "Святилище руны",           "pos": [222, 71], "quest": "q2", "model": "shrine",
       "note": "Посреди кристального зала, за печатью p5. Награда — руна ECHO (решено 10 дек 2026): до святилища она закрыта, решения головоломок на неё не опираются (тест)." },
 
     { "id": "p1_bridge",  "kind": "puzzle",   "name": "Сгоревший мост",           "pos": [218, 292], "quest": "q1", "on": "water", "model": "bridge_burnt", "rot": 35,
       "passage": { "from": [203, 293], "to": [234, 297] },
       "solutions": [
-        { "text": "Ледяной мост по воде", "chain": "FROST-WATER-WALL-FREEZE-POINT", "spell": "MOIST-WATER-WALL-COOL-FORWARD" },
-        { "text": "Вырастить мост из корней", "chain": "LIFE-WOOD-WALL-GROW-POINT", "spell": "GUST-WOOD-WALL-FORWARD" },
+        { "text": "Ледяной мост по воде", "chain": "MOIST-WATER-WALL-COOL-FORWARD" },
+        { "text": "Вырастить мост из корней", "chain": "GUST-WOOD-WALL-FORWARD" },
         { "text": "Перейти вброд у отмели — длинный обход" }
       ] },
     { "id": "p2_ledge",   "kind": "puzzle",   "name": "Обрыв под руинами",        "pos": [170, 114], "quest": "q2", "on": "cliff",
       "note": "Обрыв 24 м: ни пешком, ни прыжком. Обвал (пустота + камень) оставляет груду камней, корни — лозу; по обоим можно лезть (climb в terrain.json).",
       "passage": { "from": [170, 123], "to": [170, 105] },
       "solutions": [
-        { "text": "Обрушить скалу в каменные ступени", "chain": "VOID-STONE-WALL-LIFT-POINT", "spell": "GUST-STONE-WALL-FORWARD" },
-        { "text": "Вырастить лозу по стене и залезть", "chain": "LIFE-WOOD-WALL-GROW-POINT", "spell": "GUST-WOOD-WALL-HOLD-FORWARD" },
+        { "text": "Обрушить скалу в каменные ступени", "chain": "GUST-STONE-WALL-FORWARD" },
+        { "text": "Вырастить лозу по стене и залезть", "chain": "GUST-WOOD-WALL-HOLD-FORWARD" },
         { "text": "Серпантин: в обход обрыва террасы через западные холмы — долго (~250 м)" }
       ] },
     { "id": "p3_thicket", "kind": "puzzle",   "name": "Колючие заросли",          "pos": [291, 219], "model": "thicket",
       "note": "Заросли закрыли единственный проход в колючей изгороди вокруг лагеря (placed → hedge).",
       "passage": { "from": [280, 218], "to": [302, 222] },
       "solutions": [
-        { "text": "Сжечь (огонь может перекинуться на лес!)", "chain": "FIRE-BOLT-BURN-POINT", "spell": "FLAME-ORB-THROW-CHOSEN" },
-        { "text": "Заморозить и расколоть", "chain": "FROST-WATER-CONE-FREEZE-SHATTER-POINT" },
-        { "text": "Пробить острым камнем с силой (новая магия)", "spell": "GUST:20-STONE-SHARP-THROW-POWER:2-CHOSEN" },
+        { "text": "Сжечь (огонь может перекинуться на лес!)", "chain": "FLAME-ORB-THROW-CHOSEN" },
+        { "text": "Пробить острым камнем с силой", "chain": "GUST:20-STONE-SHARP-THROW-POWER:2-CHOSEN" },
         { "text": "Прорубить мечом — медленно", "weapon": "SWORD" }
       ] },
     { "id": "p4_ore_door","kind": "puzzle",   "name": "Дверь на рудной жиле",     "pos": [274, 112], "quest": "q2", "on": "cliff", "model": "ore_door",
       "note": "Ток по жиле (реакция «Цепная молния») — дверь под напряжением открывается, за ней лестница в скале наверх (ore_door_open, можно лезть).",
       "passage": { "from": [274, 121], "to": [274, 104] },
       "solutions": [
-        { "text": "Разряд в жилу", "chain": "STORM-BOLT-SHOCK-POINT", "spell": "GUST-THING-CHARGE-CHARGE-CHOSEN" },
-        { "text": "Заряженный водяной шар в жилу (новая магия)", "spell": "MOIST-WATER-ORB-CHARGE-THROW-CHOSEN" },
-        { "text": "Зачаровать меч грозой и ударить по жиле", "chain": "STORM-METAL-SHOCK-WEAPON", "weapon": "SWORD" },
+        { "text": "Разряд в жилу", "chain": "GUST-THING-CHARGE-CHARGE-CHOSEN" },
+        { "text": "Заряженный водяной шар в жилу", "chain": "MOIST-WATER-ORB-CHARGE-THROW-CHOSEN" },
         { "text": "Грозовой клинок от кузнеца", "weapon": "STORM_BLADE" }
       ] },
     { "id": "p5_crystal", "kind": "puzzle",   "name": "Печать в кристальном зале","pos": [222, 79], "quest": "q2", "model": "seal",
       "note": "Печать — ворота в колоннаде кристального зала (placed → column), внутри святилище. Свет в кристалле (реакция «Фокус») или раскол снимают печать.",
       "passage": { "from": [222, 84], "to": [222, 74.5] },
       "solutions": [
-        { "text": "Луч света через кристалл-линзу", "chain": "FIRE-LIGHT-BEAM-BURN-POINT" },
-        { "text": "Расколоть кристалл (печать откроется, награда хуже)", "chain": "VOID-CRYSTAL-ORB-SHATTER-POINT", "spell": "GUST-STONE-ORB-THROW-CHOSEN" },
-        { "text": "Ледяной шар в кристалл (новая магия)", "spell": "MOIST-WATER-ORB-COOL-THROW-CHOSEN" },
+        { "text": "Расколоть кристалл (печать откроется, награда хуже)", "chain": "GUST-STONE-ORB-THROW-CHOSEN" },
+        { "text": "Ледяной шар в кристалл", "chain": "MOIST-WATER-ORB-COOL-THROW-CHOSEN" },
         { "text": "Найти щель в колоннаде со стороны ручья — обход" }
       ] },
     { "id": "p6_marsh",   "kind": "puzzle",   "name": "Тайник на болоте",         "pos": [322, 352], "on": "water", "model": "chest",
       "note": "Тайник на кочке посреди топи (bog_pool, глубже брода). Нужна тропа по воде: лёд, корни или груда камней.",
       "passage": { "from": [322, 362], "to": [322, 353.6] },
       "solutions": [
-        { "text": "Заморозить топь в тропу", "chain": "FROST-RING-FREEZE-AREA", "spell": "MOIST-WATER-WALL-COOL-FORWARD" },
-        { "text": "Мостик из корней", "chain": "LIFE-WOOD-WALL-GROW-POINT", "spell": "GUST-WOOD-WALL-FORWARD" },
-        { "text": "Обрушить камень в топь — гать", "chain": "VOID-STONE-WALL-LIFT-POINT", "spell": "GUST-STONE-WALL-FORWARD" }
+        { "text": "Заморозить топь в тропу", "chain": "MOIST-WATER-WALL-COOL-FORWARD" },
+        { "text": "Мостик из корней", "chain": "GUST-WOOD-WALL-FORWARD" },
+        { "text": "Обрушить камень в топь — гать", "chain": "GUST-STONE-WALL-FORWARD" }
       ] }
   ],
 

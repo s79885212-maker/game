@@ -1,8 +1,8 @@
-// Точка входа новой магии для Node (тесты, инструменты). Старое ядро — src/magic/, живёт до этапа М9.
+// Точка входа магии для Node (тесты, инструменты). В браузере — browser.ts.
 export * from './types.ts';
 export { createBlockBook, MAGIC_FILES } from './book.ts';
 export type { RawMagic } from './book.ts';
-export { loadBlockBook, loadLearningRules, loadMagicWorldRules, loadMasteryRules, DEFAULT_MAGIC_DIR } from './load.ts';
+export { loadBlockBook, loadLearningRules, loadMagicKit, loadMagicWorldRules, loadMasteryRules, DEFAULT_MAGIC_DIR } from './load.ts';
 export { castAsMage, createMasteryRules, fingerprint, mageStats, newMage, practice, spellMastery } from './mastery.ts';
 export type { MageState, MasteryRules, PracticeCase, PracticeReport, SpellPractice } from './mastery.ts';
 export { parseSpell, tokenize, formatPlaced, describeSteps } from './parse.ts';
@@ -17,3 +17,10 @@ export { checkVisual, sceneCondition, sceneKinds, toSceneCast } from './scene.ts
 export type { MagicVisualRules, SceneCast } from './scene.ts';
 export { allKnowledge, createLearningRules, experiment, howToGet, newKnowledge, peek, readySpell, unknownBlocks, visit } from './learning.ts';
 export type { CastFacts, KnowledgeState, Learned, LearningRules } from './learning.ts';
+export { createReactions, createWeapons, describeWeapon, findReactions, strike } from './weapon.ts';
+export type { StrikeResult, TagReaction, Weapon } from './weapon.ts';
+export { createCaster } from './caster.ts';
+export type { CastCheck, CastCost, Caster, PoolRules } from './caster.ts';
+export { createMagicKit } from './kit.ts';
+export type { KitRaw, MagicKit } from './kit.ts';
+export { loadVisualRules } from './scene.ts';

@@ -10,6 +10,9 @@ import { createMagicWorldRules } from './world.ts';
 import type { MagicWorldRules } from './world.ts';
 import { createLearningRules } from './learning.ts';
 import type { LearningRules } from './learning.ts';
+import { createMagicKit } from './kit.ts';
+import type { MagicKit } from './kit.ts';
+import { loadVisualRules } from './scene.ts';
 
 export const DEFAULT_MAGIC_DIR = join(import.meta.dirname, '..', '..', 'data', 'magic');
 
@@ -54,4 +57,14 @@ export function loadLearningRules(book: BlockBook, dir: string = DEFAULT_MAGIC_D
     points: readJson(data, 'area.json').points.map((p: { id: string }) => p.id),
     enemies: readJson(data, 'combat.json').enemies.map((e: { id: string }) => e.id),
   });
+}
+
+/** Вся новая магия для мира (головоломки, бой, проверки): ядро + перевод + реакции + оружие. */
+export function loadMagicKit(dir: string = DEFAULT_MAGIC_DIR): MagicKit {
+  const data = join(dir, '..');
+  const book = loadBlockBook(dir);
+  return createMagicKit(
+    { book, world: loadMagicWorldRules(book, dir), visual: loadVisualRules(readJson(dir, 'visual.json'), book), mastery: loadMasteryRules(dir) },
+    { reactions: readJson(data, 'reactions.json'), weapons: readJson(data, 'weapons.json'), tags: readJson(data, 'tags.json') },
+  );
 }

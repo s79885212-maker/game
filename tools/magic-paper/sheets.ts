@@ -1,7 +1,7 @@
 // Страницы бумажного теста новой магии: правила, лист расчёта, вещества, сбои, примеры, ситуации, ключ, протокол.
 // Все числа — из data/magic; тексты правил — здесь, рядом с расчётом (calc.ts), чтобы они менялись вместе.
 
-import { esc, num, page, table } from '../paper/html.ts';
+import { esc, num, page, table } from './html.ts';
 import { describeSteps } from '../../src/spell/index.ts';
 import type { BlockBook } from '../../src/spell/index.ts';
 import type { Area } from '../../src/world/area.ts';

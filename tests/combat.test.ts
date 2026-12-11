@@ -1,18 +1,18 @@
-// Бой: запас энергии и перезарядка (src/magic/caster.ts), враги и их ИИ (src/world/enemies.ts),
+// Бой: запас маны и перезарядка (src/spell/caster.ts), враги и их ИИ (src/world/enemies.ts),
 // герой (src/world/hero.ts) и то, что их связывает (src/world/combat.ts).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { generateTerrain } from '../src/world/terrain.ts';
 import { placeProps } from '../src/world/props.ts';
 import { makeWalker } from '../src/world/walk.ts';
-import { createWorldMagic, impactFromCast } from '../src/world/effects.ts';
+import { createWorldMagic } from '../src/world/effects.ts';
 import { createCombat, enemySpellFrom, validateCombat, validateEnemySpells } from '../src/world/combat.ts';
 import type { CombatEvent } from '../src/world/combat.ts';
 import type { Enemy } from '../src/world/enemies.ts';
 import { loadArea, loadCombat, loadEffects, loadKnownTags, loadProps, loadTerrainParams } from '../src/world/load.ts';
-import { cast, createCaster, findReactions, loadRuneBook, parseChain } from '../src/magic/index.ts';
+import { createCaster, loadMagicKit } from '../src/spell/index.ts';
 
-const book = loadRuneBook();
+const kit = loadMagicKit();
 const area = loadArea();
 const params = loadTerrainParams();
 const pp = loadProps();
@@ -20,14 +20,12 @@ const ep = loadEffects();
 const data = loadCombat();
 const t = generateTerrain(area, params);
 const props = placeProps(area, t, pp);
-const react = (a: Iterable<string>, b: Iterable<string>) => findReactions(a, b, book);
+const react = kit.react;
 
-/** Цепочка → заклинание врага (так же делает песочница). */
+/** Заклинание → заклинание врага (так же делает песочница). */
 const enemySpell = (chain: string) => {
-  const parsed = parseChain(chain, book);
-  const target = parsed.runes.find((r) => r.category === 'target') as { side: string; aim?: string };
-  const kinds = parsed.runes.flatMap((r) => (r.category === 'action' ? [r.kind] : []));
-  return enemySpellFrom(cast(parsed, book), target, kinds);
+  const e = kit.forEnemy(chain);
+  return typeof e === 'string' ? e : enemySpellFrom(e.result, e.target, e.kinds);
 };
 
 /** Свежий мир: магия, ходьба по ней, бой. */
@@ -38,7 +36,7 @@ function world() {
     tagsAt: magic.tagsAt,
     harmAt: (x, z) => magic.stateAt(x, z)?.harm ?? null,
     spell: enemySpell,
-    pool: () => createCaster(book.rules.pool),
+    pool: () => createCaster(kit.pool()),
     react,
   });
   return { magic, walker, combat };
@@ -66,12 +64,12 @@ function standAt(walker: ReturnType<typeof world>['walker'], x: number, z: numbe
   throw new Error(`нет места в ${r} м от (${x}, ${z})`);
 }
 
-// ---------- запас энергии и перезарядка ----------
+// ---------- запас маны и перезарядка ----------
 
-test('маг: заклинание тратит энергию из запаса, запас растёт после паузы', () => {
-  const caster = createCaster(book.rules.pool);
-  const pool = book.rules.pool!;
-  const r = cast('FIRE-BOLT-BURN-ENEMY', book);
+test('маг: заклинание тратит ману из запаса, запас растёт после паузы', () => {
+  const pool = kit.pool();
+  const caster = createCaster(pool);
+  const r = kit.cast('FLAME-ORB-THROW-CHOSEN');
   assert.equal(caster.energy(0), pool.max);
   let now = 0;
   let casts = 0;
@@ -81,34 +79,31 @@ test('маг: заклинание тратит энергию из запаса
   }
   assert.ok(casts >= 2 && casts <= Math.ceil(pool.max / r.cost), `подряд ${casts} кастов по ${r.cost}`);
   const why = caster.check(r, now);
-  assert.match(why.why, /Не хватает энергии/);
+  assert.match(why.why, /Не хватает маны/);
   assert.ok(why.wait > pool.regenDelay, 'ждать дольше задержки');
   assert.equal(caster.energy(now + pool.regenDelay * 0.9), caster.energy(now), 'в задержку запас не растёт');
   assert.ok(caster.check(r, now + why.wait + 0.01).ok, 'через названное время — можно');
+  // Маг вырос — запас больше, и уровень мага его задаёт.
+  assert.ok(kit.pool(3).max > pool.max);
+  caster.setMax(kit.pool(3).max, now);
+  assert.equal(caster.max, kit.pool(3).max);
 });
 
-test('маг: мощная форма перезаряжается, другие формы — нет', () => {
-  const caster = createCaster(book.rules.pool);
-  const ring = cast('FIRE-RING-BURN-AREA', book);
-  const bolt = cast('FIRE-BOLT-BURN-ENEMY', book);
-  assert.equal(ring.form, 'RING');
-  assert.ok(ring.cooldown > 0);
+test('маг: форма с перезарядкой ждёт, другие — нет', () => {
+  const caster = createCaster({ max: 1000, regen: 10, regenDelay: 0 });
+  const ring = { cost: 5, form: 'RING', cooldown: 4 };
+  const bolt = { cost: 5 };
   caster.spend(ring, 0);
-  const again = caster.check(ring, 10); // энергии уже хватает
-  assert.equal(caster.check(ring, ring.cooldown + 0.01).ok, true);
-  assert.equal(again.ok, ring.cooldown <= 10);
   assert.equal(caster.check(ring, 1).ok, false);
   assert.match(caster.check(ring, 1).why, /перезаряжается/);
+  assert.equal(caster.check(ring, 4.01).ok, true);
   assert.equal(caster.check(bolt, 1).ok, true, 'снаряд не ждёт кольцо');
 });
 
-test('ядро: действия накладывают состояния и толкают, пустое заклинание — ничего', () => {
-  assert.deepEqual(cast('LIFE-WOOD-BOLT-BIND-ENEMY', book).applies, [{ state: 'rooted' }]);
-  assert.deepEqual(cast('VOID-STONE-BOLT-PUSH-ENEMY', book).applies, [{ push: 4 }]);
-  assert.deepEqual(cast('FIRE-BOLT-BURN-ENEMY', book).applies, []);
-  for (const a of book.actions) {
-    if (a.applies?.state) assert.ok(a.applies.state in data.states, `${a.id}: состояние ${a.applies.state} есть в combat.json → states`);
-  }
+test('магия: явления накладывают состояния боя, пустое заклинание — ничего', () => {
+  assert.deepEqual(kit.cast('FLAME-ORB-THROW-CHOSEN').applies, [{ state: 'burning' }]);
+  assert.ok(kit.cast('MOIST-WATER-ORB-CHARGE-THROW-CHOSEN').applies.some((a) => a.state === 'stunned'));
+  for (const a of kit.world.applies.list) assert.ok(a.state in data.states, `world.json → applies: состояние ${a.state} есть в combat.json → states`);
 });
 
 // ---------- данные ----------
@@ -116,13 +111,8 @@ test('ядро: действия накладывают состояния и т
 test('бой: data/combat.json без ошибок, заклинания врагов кастуются чисто', () => {
   assert.deepEqual(validateCombat(data, area, new Set(loadKnownTags())), []);
   const problems = validateEnemySpells(data, (chain) => {
-    const parsed = parseChain(chain, book);
-    if (!parsed.ok) return 'не разбирается';
-    const r = cast(parsed, book);
-    if (!r.clean) return `побочки: ${r.backfires.map((b) => b.id).join(', ')}`;
-    const target = parsed.runes.find((x) => x.category === 'target') as { id: string };
-    if (!['ENEMY', 'FORWARD', 'SELF'].includes(target.id)) return `цель ${target.id}: враг умеет только ENEMY, FORWARD, SELF`;
-    return null;
+    const e = kit.forEnemy(chain);
+    return typeof e === 'string' ? e : null;
   });
   assert.deepEqual(problems, []);
   for (const s of ep.states) if (s.harm?.adds) assert.ok(s.harm.adds in data.states, `effects ${s.id}: harm.adds есть в combat.json → states`);
@@ -208,7 +198,7 @@ test('бой: опутанный волк стоит, оглушённый — �
   assert.ok(ev.some((e) => e.type === 'interrupt' && e.enemy === wolf));
 });
 
-test('бой: чужой маг колдует из рун — от «Вперёд» можно уйти, цепочку видно', () => {
+test('бой: чужой маг колдует новой магией — от «Вперёд» можно уйти, заклинание видно', () => {
   const { walker, combat } = world();
   const [mage] = camp(combat, 'rune_mage');
   const hero = standAt(walker, mage.x, mage.z, 15);
@@ -246,7 +236,8 @@ test('бой: огонь под ногами жжёт героя, смерть �
   const ev = run(combat, 0, 0.2, () => [mentor.pos[0] + 2, mentor.pos[1]]);
   assert.ok(ev.some((e) => e.type === 'discover' && e.point.id === 'mentor'));
   // Стоит в огне. Огонь не гаснет — поджигаем каждую секунду.
-  const fire = impactFromCast(cast('FIRE-RING-BURN-POINT', book), true)!;
+  const fire = kit.impact('FLAME-ORB-THROW-CHOSEN');
+  assert.ok(typeof fire !== 'string');
   const spot: [number, number] = [mentor.pos[0] + 2, mentor.pos[1]];
   const hpBefore = combat.hero.hp;
   let died = -1;
@@ -294,7 +285,8 @@ test('бой: болотник не выходит из мокрого, а лё�
   run(combat, 0, 10, () => hero);
   assert.ok(magic.tagsAt(bog.x, bog.z).includes('wet'), 'остался в мокром');
   // Замораживаем воду вокруг — wet снимается, шагнуть некуда.
-  const ice = impactFromCast(cast('FROST-WATER-RING-FREEZE-POINT', book), false)!;
+  const ice = kit.impact('MOIST:20-WATER-WALL-COOL-WIDE:2-FORWARD');
+  assert.ok(typeof ice !== 'string');
   magic.cast(ice, [bog.x, bog.z], [1, 0], 10);
   const x = bog.x;
   const z = bog.z;

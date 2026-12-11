@@ -9,7 +9,7 @@
 //   flee    — мало здоровья: бежит домой;
 //   dead    — повержен; лагерь оживает через camp.respawn с, если героя нет рядом.
 // Числа — data/combat.json. Движение — по правилу шага героя (walk.ts): склоны, брод, стволы.
-// Маг колдует теми же рунами: цепочку считает ядро магии (подставляет вызывающий — tools.spell).
+// Маг колдует той же магией, что герой: заклинание считает ядро (подставляет вызывающий — tools.spell).
 
 import type { Area } from './area.ts';
 import type { Walker } from './walk.ts';
@@ -25,9 +25,8 @@ export interface Attack {
 }
 
 export interface EnemySpellDef {
+  /** Заклинание новой магии (блоки src/spell/). */
   chain: string;
-  /** То же заклинание на новой магии (src/spell/, этап М6). Бой переходит на него вместе с песочницей (М7). */
-  spell?: string;
   /** hurt — только когда здоровья меньше половины (лечение). */
   when?: 'hurt';
 }
@@ -72,7 +71,7 @@ export interface AiParams {
  */
 export interface EnemySpell {
   chain: string;
-  result: { cost: number; form: string; cooldown: number };
+  result: { cost: number; form?: string | null; cooldown?: number };
   castTime: number;
   power: number;
   tags: string[];
@@ -84,7 +83,7 @@ export interface EnemySpell {
   support: boolean;
 }
 
-/** Запас энергии врага-мага — тот же, что у героя (src/magic/caster.ts). */
+/** Запас маны врага-мага — тот же, что у героя (src/spell/caster.ts). */
 export interface SpellPool {
   check(result: EnemySpell['result'], now: number): { ok: boolean };
   spend(result: EnemySpell['result'], now: number): void;
@@ -96,7 +95,7 @@ export interface EnemyTools {
   tagsAt(x: number, z: number): string[];
   /** Что место делает со стоящим на нём: огонь жжёт, ток оглушает. */
   harmAt(x: number, z: number): { dps: number; adds?: string } | null;
-  /** Цепочка → заклинание (или строка-ошибка). */
+  /** Заклинание → то, что нужно ИИ (или строка-ошибка). */
   spell(chain: string): EnemySpell | string;
   pool(): SpellPool;
 }

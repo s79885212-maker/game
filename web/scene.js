@@ -1025,6 +1025,7 @@ export function createScene(container, labelsEl, { onSelect, onStrike, onCast, o
     if (castingNow || striking || heroBlocked()) return null;
 
     // На оружие: каст без цели, энергия уходит в клинок. Само зачарование хранит app (setEnchant).
+    // Сейчас заклинаний на оружие нет — зачарование вернётся на этапе О1 (оружие на новой магии).
     if (aim === 'weapon') {
       await playCasting(result, runes, null);
       if (!result.visual) {

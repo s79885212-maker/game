@@ -1,6 +1,6 @@
 // Карточки блоков новой магии 63×88 мм, по 9 на лист A4. Всё на карточке — из data/magic.
 
-import { esc, num, page } from '../paper/html.ts';
+import { esc, num, page } from './html.ts';
 import { propWord } from '../../src/spell/index.ts';
 import type { Block, BlockBook, Stage } from '../../src/spell/index.ts';
 import type { MagicPaperParams } from './calc.ts';

@@ -1,7 +1,7 @@
 // Сборка бумажного теста новой магии: проверка paper.json и порядок страниц.
 // Без Node API — данные приходят готовыми (tools/magic-paper.ts читает их с диска, тесты — тоже).
 
-import { documentHtml } from '../paper/html.ts';
+import { documentHtml } from './html.ts';
 import { parseSpell } from '../../src/spell/index.ts';
 import { blockCards } from './cards.ts';
 import {

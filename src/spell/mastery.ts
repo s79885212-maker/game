@@ -30,7 +30,7 @@ export interface MasteryRules {
   mage: {
     share: number;
     levelXp: number[];
-    pool: { base: number; perLevel: number };
+    pool: { base: number; perLevel: number; regen: number; regenDelay: number };
     control: { base: number; perLevel: number; max: number };
   };
   talent: { min: number; max: number; default: number };
@@ -116,6 +116,8 @@ export function createMasteryRules(raw: any): MasteryRules {
   rising('mage.levelXp', raw?.mage?.levelXp);
   num('mage.pool.base', (v) => v > 0, '> 0');
   num('mage.pool.perLevel', (v) => v >= 0, '≥ 0');
+  num('mage.pool.regen', (v) => v > 0, '> 0');
+  num('mage.pool.regenDelay', (v) => v >= 0, '≥ 0');
   num('mage.control.base', (v) => v >= 0 && v <= 1, 'от 0 до 1');
   num('mage.control.perLevel', (v) => v >= 0, '≥ 0');
   num('mage.control.max', (v) => v > 0 && v <= 1, 'от 0 до 1');

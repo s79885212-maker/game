@@ -2,7 +2,6 @@
 //   npm run paper
 // Правила сборки, лист расчёта, вещества, сбои, примеры, ситуации долины, ключ ведущего, протокол, анкета,
 // карточки блоков. Всё — из data/magic/*.json: поменяли блоки или числа — пересоберите и распечатайте заново.
-// Старый набор (руны в 7 слотах) — npm run paper:old, живёт до этапа М9.
 
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';

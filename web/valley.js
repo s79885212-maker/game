@@ -20,7 +20,7 @@ import { validateArea } from './world/area.js';
 import { generateTerrain, heightAt, surfaceAt, waterAt } from './world/terrain.js';
 import { indexProps, kindHeight, maxSolidRadius, placeProps, solidAt, validateProps } from './world/props.js';
 import { makeWalker } from './world/walk.js';
-import { createWorldMagic, impactFromCast, validateEffects } from './world/effects.js';
+import { createWorldMagic, validateEffects } from './world/effects.js';
 import { createMagicView } from './valley-magic.js';
 import { createCombat, validateCombat } from './world/combat.js';
 import { createEnemyView } from './valley-enemies.js';
@@ -506,8 +506,8 @@ function createValley(area, params, t, propsParams, render, effects, react, comb
    * Возвращает отчёт: во что попали, реакции, что изменилось. null — заклинание пустое.
    */
   function castAt(result, harm, pos, dir, now) {
-    // Новая магия приносит готовый след (src/spell/scene.ts → impact), старая — CastResult.
-    const impact = result.impact !== undefined ? result.impact : impactFromCast(result, harm);
+    // Заклинание приносит готовый след (src/spell/scene.ts → impact).
+    const impact = result.impact;
     if (!impact) return null;
     return magic.cast(impact, [pos.x + ax, pos.z + az], [dir.x, dir.z], now);
   }

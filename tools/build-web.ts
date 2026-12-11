@@ -8,7 +8,7 @@ import { BROWSER_SOURCES, browserModules, compileModule, DATA_DIR, ROOT, WEB_DIR
 const DIST = join(ROOT, 'dist');
 rmSync(DIST, { recursive: true, force: true });
 cpSync(WEB_DIR, DIST, { recursive: true });
-// Ядро магии → dist/core, мир → dist/world.
+// Магия → dist/spell, мир → dist/world.
 for (const prefix of Object.keys(BROWSER_SOURCES)) {
   mkdirSync(join(DIST, prefix), { recursive: true });
   for (const ts of browserModules(prefix)) {

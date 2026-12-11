@@ -7,15 +7,13 @@ import { castSpell, createMagicWorldRules, hitTarget, impactFromSpell, lifetime,
 import { generateTerrain } from '../src/world/terrain.ts';
 import { placeProps } from '../src/world/props.ts';
 import { createWorldMagic } from '../src/world/effects.ts';
-import { checkPuzzles, withMagic } from '../src/world/puzzles.ts';
-import { MIN_PUZZLE_SOLUTIONS } from '../src/world/area.ts';
 import { DATA_DIR, loadArea, loadCombat, loadEffects, loadProps, loadTerrainParams } from '../src/world/load.ts';
-import { findReactions, loadRuneBook, strike } from '../src/magic/index.ts';
+import { findReactions, loadMagicKit } from '../src/spell/index.ts';
 
 const book = loadBlockBook();
 const w = loadMagicWorldRules(book);
-const runes = loadRuneBook();
-const reaction = (id: string) => runes.reactions.find((r) => r.id === id);
+const kit = loadMagicKit();
+const reaction = kit.reactionById;
 const impact = (chain: string) => impactFromSpell(castSpell(chain, book), book, w, reaction);
 const hit = (chain: string) => hitTarget(castSpell(chain, book), book, w);
 
@@ -44,7 +42,7 @@ test('М6: метки и след — реагируют с местом по re
   assert.ok(impact('FLAME-ORB-THROW-CHOSEN')!.tags.includes('hot'));
   assert.equal(impact('GUST-THING-HOLD-SELF')!.geometry, 'aura');
   // Горячее + горючее — поджог: та же реакция, что у старой магии.
-  assert.ok(findReactions(impact('FLAME-ORB-THROW-CHOSEN')!.tags, ['flammable'], runes).some((r) => r.id === 'ignite'));
+  assert.ok(findReactions(impact('FLAME-ORB-THROW-CHOSEN')!.tags, ['flammable'], kit.reactions).some((r) => r.id === 'ignite'));
   // Вещь мира берёт метки из сдвигов: охладить реку — холодное → лёд.
   assert.ok(impact('MOIST-THING-COOL-COOL-FORWARD')!.tags.includes('cold'));
 });
@@ -77,7 +75,7 @@ const pp = loadProps();
 const ep = loadEffects();
 const terrain = generateTerrain(area, params);
 const props = placeProps(area, terrain, pp);
-const react = (a: Iterable<string>, b: Iterable<string>) => findReactions(a, b, runes);
+const react = kit.react;
 
 test('М6: ледяная стена на сухом лугу — лёд, и тает, когда кончается энергия', () => {
   const m = createWorldMagic(area, terrain, props, pp, ep, react);
@@ -92,32 +90,12 @@ test('М6: ледяная стена на сухом лугу — лёд, и т�
   assert.equal(m.stateAt(at[0], at[1]), null, 'энергия кончилась — растаяло');
 });
 
-test('М6: головоломки решаются новой магией — у каждой 3+ решения, все сработали', () => {
-  const res = checkPuzzles(withMagic(area, 'new'), terrain, params, props, pp, ep, react, {
-    spell: (chain) => impact(chain) ?? `${chain}: пусто`,
-    weapon(id) {
-      const wp = runes.weapons.find((x) => x.id === id);
-      return wp ? { name: wp.name, swingTime: wp.swingTime, reach: wp.reach, arc: wp.arc, hit: (tags: string[]) => strike(wp, null, tags, runes) } : null;
-    },
-  });
-  assert.equal(res.length, 6);
-  for (const pz of res) {
-    assert.ok(pz.solutions.length >= MIN_PUZZLE_SOLUTIONS, `${pz.puzzle.id}: решений ${pz.solutions.length}`);
-    for (const s of pz.solutions) {
-      if (s.how === 'walk') continue;
-      assert.ok(s.opened, `${pz.puzzle.id}: «${s.solution.text}» — ${s.why}`);
-      assert.ok(s.openFor >= 10, `${pz.puzzle.id}: «${s.solution.text}» держится ${s.openFor} с`);
-    }
-  }
-});
+// Головоломки на новой магии проверяет tests/effects.test.ts (после М9 там только она).
 
 test('М6: цепочки новой магии в area.json и у врагов-магов собираются без странностей и что-то делают', () => {
   const chains: string[] = [];
-  for (const p of area.points) for (const s of p.solutions ?? []) if (s.spell) chains.push(s.spell);
-  for (const k of loadCombat().enemies) for (const s of k.spells ?? []) {
-    assert.ok(s.spell, `${k.id}: у «${s.chain}» нет цепочки новой магии`);
-    chains.push(s.spell!);
-  }
+  for (const p of area.points) for (const s of p.solutions ?? []) if (s.chain) chains.push(s.chain);
+  for (const k of loadCombat().enemies) for (const s of k.spells ?? []) chains.push(s.chain);
   for (const ch of chains) {
     const c = castSpell(ch, book);
     assert.deepEqual(c.run.oddities.map((o) => o.code), [], ch);

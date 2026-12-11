@@ -3,44 +3,31 @@ import assert from 'node:assert/strict';
 import { inBorder, pathLength, validateArea, zoneAt } from '../src/world/area.ts';
 import type { Area } from '../src/world/area.ts';
 import { loadArea, loadKnownTags } from '../src/world/load.ts';
-import { cast, loadRuneBook } from '../src/magic/index.ts';
+import { castSpell, loadBlockBook, loadMagicKit } from '../src/spell/index.ts';
 
 const area = loadArea();
 const tags = loadKnownTags();
-const book = loadRuneBook();
+const book = loadBlockBook();
+const kit = loadMagicKit();
 const copy = (): Area => structuredClone(area);
 
 test('область: data/area.json без ошибок', () => {
   assert.deepEqual(validateArea(area, tags), []);
 });
 
-test('область: цепочки в решениях головоломок собираются без ошибок и побочек', () => {
+test('область: заклинания в решениях головоломок собираются без странностей и что-то делают в мире', () => {
   for (const p of area.points) {
     for (const s of p.solutions ?? []) {
       if (!s.chain) continue;
-      const r = cast(s.chain, book);
-      assert.deepEqual(r.diagnostics, [], `${p.id}: ${s.chain}`);
-      assert.deepEqual(r.backfires, [], `${p.id}: ${s.chain}`);
-      assert.ok(!r.empty, `${p.id}: ${s.chain} ничего не делает`);
+      const c = castSpell(s.chain, book);
+      assert.deepEqual(c.run.oddities.map((o) => o.code), [], `${p.id}: ${s.chain}`);
+      assert.ok(typeof kit.impact(s.chain) !== 'string', `${p.id}: ${s.chain} ничего не делает в мире`);
     }
   }
 });
 
-// Вопрос 2 решён 10 дек 2026: награда в святилище — ECHO. До награды руна закрыта, поэтому ни одно решение
-// головоломки на неё не опирается (иначе головоломку не решить, пока не получишь руну).
-test('область: руны-награды есть в книге, и решения головоломок на них не опираются', () => {
-  const rewards = area.points.filter((p) => p.reward).map((p) => p.reward!);
-  assert.ok(rewards.includes('ECHO'), 'святилище даёт ECHO');
-  for (const id of rewards) assert.ok(book.byId.has(id), `награда ${id}: нет такой руны в runes.json`);
-  for (const p of area.points) {
-    for (const s of p.solutions ?? []) {
-      if (!s.chain) continue;
-      const used = s.chain.split('-').map((x) => x.split(':')[0]);
-      const locked = used.filter((x) => rewards.includes(x));
-      assert.deepEqual(locked, [], `${p.id}: «${s.text}» опирается на руну-награду`);
-    }
-  }
-});
+// Вопрос 2 (награда в святилище) после М9: святилище даёт блоки и свиток (data/magic/learning.json → find),
+// а что к шагу квеста головоломку есть чем решить — tests/spell-learning.test.ts.
 
 test('область: верхняя зона перекрывает нижние', () => {
   assert.equal(zoneAt(area, [115, 282])?.id, 'village');

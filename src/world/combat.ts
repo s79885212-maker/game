@@ -51,7 +51,7 @@ export type CombatEvent = EnemyEvent | HeroEvent | HeroHit;
  * (harm/support/control). Только цели «Враг», «Вперёд» и «На себя» — остальные проверяет validateCombat.
  */
 export function enemySpellFrom(
-  result: { chain: string; cost: number; form: string; cooldown: number; castTime: number; powerPerTarget: number; tags: string[]; applies: { state?: string; push?: number }[]; reactions: { adds: string[] }[] },
+  result: { chain: string; cost: number; form?: string | null; cooldown?: number; castTime: number; powerPerTarget: number; tags: string[]; applies: { state?: string; push?: number }[]; reactions: { adds: string[] }[] },
   target: { side: string; aim?: string },
   kinds: string[],
 ): EnemySpell {
