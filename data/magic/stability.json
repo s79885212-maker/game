@@ -1,0 +1,44 @@
+{
+  "_": "Стабильность (vision §9): 1 − сумма штрафов, от 0 до 1. Шанс сбоя = 1 − стабильность (решение М0 №6). На бумаге — бросок d10: выпало больше стабильности×10 — сбой.",
+
+  "penalties": {
+    "_blocks": "Много блоков: за каждый блок сверх freeBlocks.",
+    "freeBlocks": 5,
+    "perBlock": 0.03,
+    "_amplifiers": "Каждая ступень усилителя с плюсом снижает стабильность, с минусом — повышает (отрицательный усилитель стабилизирует, vision §7).",
+    "perPositiveLevel": 0.04,
+    "perNegativeLevel": -0.05,
+    "_mastery": "Новое заклинание нестабильно: штраф × (1 − мастерство). Слабый маг: штраф × (1 − контроль мага).",
+    "unmastered": 0.15,
+    "weakMage": 0.1,
+    "_environment": "Чистая энергия там, где её аспекта нет совсем (огонь под дождём), — неподходящее окружение.",
+    "pureAbsent": 0.1,
+    "_world": "Сильное влияние на мир: мана сверх default (за каждые default сверху) и каждое явление на то, что в мире.",
+    "perExtraManaStep": 0.05,
+    "perWorldPhenomenon": 0.04,
+    "_oddities": "Нелогичный состав или порядок — штраф за каждую странность разбора и выполнения.",
+    "oddities": {
+      "unknown_block": 0.15,
+      "no_energy": 1,
+      "energy_not_first": 0.2,
+      "amount_not_allowed": 0,
+      "bad_amount": 0,
+      "amplifier_without_phenomenon": 0.1,
+      "modifier_without_object": 0.08,
+      "nothing_to_act_on": 0.15,
+      "no_direction": 0.05,
+      "empty": 0,
+      "unmixable": 0.1,
+      "no_effect": 0.05
+    }
+  },
+
+  "_failures": "Сбои: вид выбирается по весу среди подходящих этому заклинанию. needs — что должно быть в заклинании: thing (что-то создано или есть сила), direction (есть направление), created (вещество создано магией). text — шаблон: {thing} — то, что сделало заклинание, {spell} — блоки.",
+  "failures": [
+    { "id": "backlash", "name": "Бьёт по магу", "weight": 3, "needs": ["thing"], "powerMul": 0.5, "text": "{thing} срывается и бьёт по самому магу" },
+    { "id": "weak", "name": "Слабее", "weight": 4, "needs": [], "powerMul": 0.4, "text": "Заклинание выходит вполсилы" },
+    { "id": "misplaced", "name": "Не туда", "weight": 3, "needs": ["direction"], "powerMul": 1, "text": "{thing} уходит не туда — в случайную точку рядом" },
+    { "id": "burst", "name": "Взрыв", "weight": 2, "needs": ["created"], "powerMul": 0.7, "text": "{thing} рассыпается прямо в руках, задевая всё рядом" },
+    { "id": "drain", "name": "Перерасход", "weight": 2, "needs": [], "powerMul": 1, "costMul": 1.5, "text": "Заклинание срабатывает, но тянет вдвое больше маны" }
+  ]
+}

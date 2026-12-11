@@ -96,6 +96,11 @@ export interface SpellImpact {
   geometry: string;
   /** Урон объектам с прочностью; 0 — заклинание не вредит. */
   power: number;
+  /**
+   * Новая магия: сколько секунд живёт то, что заклинание само ставит на место (reactions), — «пока держится
+   * энергия». Нет — по effects.json. Реакции с местом (пожар леса) всегда живут по effects.json.
+   */
+  lasts?: number;
 }
 
 /** Минимум из CastResult ядра, нужный миру (тип ядра сюда не тянем). */
@@ -487,9 +492,12 @@ export function createWorldMagic(
         const tags = cellTags(i);
         const cross = react1(tags);
         for (const x of cross) seen.set(x.id, x);
+        const before = cellState[i];
         const s = stateFrom([...cross, ...spell.reactions], tags, cellState[i]);
         if (!s) continue;
         setCell(i, s, now, states[s - 1].spread?.steps ?? 0);
+        // Своё вещество заклинания (а не реакция с местом) живёт, пока держится энергия.
+        if (spell.lasts !== undefined && s !== stateFrom(cross, tags, before)) cellUntil[i] = now + spell.lasts;
         const key = `${area.surfaces[cellSurface[i]].name}\u0000${states[s - 1].name}`;
         changes.set(key, (changes.get(key) ?? 0) + 1);
       }

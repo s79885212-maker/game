@@ -1,0 +1,67 @@
+{
+  "_": "Свойства мира и вещества (vision §10). Свойство — ступень от -2 до +2 (решение М0 №4). Явление сдвигает свойства, а ответ материала — порог: «если temp ≥ 2 — стать паром». Новое вещество = одна запись. Новое свойство — сюда в props и в README ниже.",
+
+  "_carry": "Какие свойства вещество сохраняет, когда превращается в другое (вода −1° → лёд остаётся −1°). Остальные берутся из нового вещества.",
+  "carry": ["temp"],
+
+  "props": {
+    "temp":     { "name": "Температура", "low": ["ледяное", "холодное"], "high": ["горячее", "раскалённое"] },
+    "moisture": { "name": "Влажность",   "low": ["иссохшее", "сухое"],   "high": ["влажное", "мокрое"] },
+    "charge":   { "name": "Электричество", "low": ["изолятор", "плохо проводит"], "high": ["проводит", "заряжено"] },
+    "weight":   { "name": "Вес",         "low": ["невесомое", "лёгкое"], "high": ["тяжёлое", "очень тяжёлое"] },
+    "hardness": { "name": "Прочность",   "low": ["текучее", "мягкое"],   "high": ["твёрдое", "очень твёрдое"] },
+    "flammability": { "name": "Горючесть", "low": ["негорючее", "плохо горит"], "high": ["горит", "вспыхивает"] }
+  },
+
+  "_states": "Состояния вещей словами: их добавляют ответы веществ (adds), модификаторы и явления.",
+  "states": { "burning": "горит", "sharp": "острое", "mending": "лечит" },
+
+  "materials": [
+    { "id": "fire", "name": "Огонь", "props": { "temp": 2, "weight": -2, "flammability": -2 },
+      "responses": [ { "when": { "temp": { "max": 0 } }, "becomes": "nothing", "text": "огонь погас" } ] },
+    { "id": "air", "name": "Воздух", "props": { "weight": -2, "hardness": -2, "charge": -1 },
+      "responses": [ { "when": { "hardness": { "min": -1 } }, "becomes": "dense_air", "text": "воздух сжался и стал упругим" } ] },
+    { "id": "dense_air", "name": "Упругий воздух", "props": { "weight": -1, "hardness": -1, "charge": -1 },
+      "responses": [] },
+    { "id": "water", "name": "Вода", "props": { "moisture": 2, "charge": 1, "hardness": -2, "flammability": -2 },
+      "responses": [
+        { "when": { "temp": { "max": -1 } }, "becomes": "ice", "text": "вода замёрзла" },
+        { "when": { "temp": { "min": 2 } }, "becomes": "steam", "text": "вода вскипела и стала паром" }
+      ] },
+    { "id": "ice", "name": "Лёд", "props": { "temp": -1, "moisture": 1, "hardness": 1, "flammability": -2 },
+      "responses": [ { "when": { "temp": { "min": 0 } }, "becomes": "water", "text": "лёд растаял" } ] },
+    { "id": "steam", "name": "Пар", "props": { "temp": 2, "moisture": 2, "weight": -2, "flammability": -2 },
+      "responses": [ { "when": { "temp": { "max": 0 } }, "becomes": "water", "text": "пар осел водой" } ] },
+    { "id": "stone", "name": "Камень", "props": { "weight": 2, "hardness": 2, "flammability": -2, "charge": -1 },
+      "responses": [ { "when": { "temp": { "min": 2 } }, "becomes": "lava", "text": "камень расплавился" } ] },
+    { "id": "lava", "name": "Лава", "props": { "temp": 2, "weight": 2, "hardness": -1, "flammability": -2 },
+      "responses": [ { "when": { "temp": { "max": 0 } }, "becomes": "stone", "text": "лава застыла камнем" } ] },
+    { "id": "earth", "name": "Земля", "props": { "weight": 1, "hardness": 0, "flammability": -2 },
+      "responses": [ { "when": { "moisture": { "min": 1 } }, "becomes": "mud", "text": "земля размокла в грязь" } ] },
+    { "id": "mud", "name": "Грязь", "props": { "moisture": 1, "weight": 1, "hardness": -1, "flammability": -2 },
+      "responses": [
+        { "when": { "hardness": { "min": 0 } }, "becomes": "stone", "text": "грязь спрессовалась в камень" },
+        { "when": { "temp": { "min": 2 } }, "becomes": "earth", "text": "грязь высохла в землю" }
+      ] },
+    { "id": "wood", "name": "Дерево", "props": { "weight": -1, "hardness": 1, "flammability": 1 },
+      "responses": [
+        { "when": { "temp": { "min": 2 } }, "adds": "burning", "text": "дерево загорелось" },
+        { "when": { "temp": { "max": 0 } }, "removes": "burning", "text": "огонь на дереве погас" }
+      ] },
+    { "id": "nothing", "name": "Ничто", "props": {}, "responses": [] }
+  ],
+
+  "_aspects": "Во что превращается сама энергия, если перед явлением нет объекта (FLAME-THROW — сгусток огня), и какие свойства энергия добавляет созданному веществу (FLAME-WATER — горячая вода → пар).",
+  "aspects": {
+    "heat":  { "name": "жар",    "material": "fire",  "adds": { "temp": 2 } },
+    "water": { "name": "вода",   "material": "water", "adds": {} },
+    "air":   { "name": "воздух", "material": "air",   "adds": {} }
+  },
+
+  "_mixes": "Смеси (vision §4): два вещества в одном объекте дают третье. Порядок в of не важен. Нет правила — вещества остаются рядом, а заклинание помечает это странностью (М3: нестабильность).",
+  "mixes": [
+    { "of": ["water", "earth"], "makes": "mud" },
+    { "of": ["water", "stone"], "makes": "mud" },
+    { "of": ["water", "wood"], "makes": "wood", "adds": { "moisture": 2 } }
+  ]
+}

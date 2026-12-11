@@ -137,3 +137,21 @@ export function checkPuzzles(
   }
   return out;
 }
+
+/**
+ * Область с решениями одной магии (пока живут обе, до этапа М9):
+ *   old — цепочки рун (chain), оружие, пешком; решения только на новой магии убраны;
+ *   new — цепочки новой магии (spell → chain), оружие без зачарования, пешком; решения только на старой убраны.
+ */
+export function withMagic(area: Area, magic: 'old' | 'new'): Area {
+  const pick = (s: Solution): Solution | null => {
+    if (magic === 'old') return s.spell && !s.chain && !s.weapon ? null : s;
+    if (s.spell) return { text: s.text, chain: s.spell };
+    if (s.chain) return null;
+    return s;
+  };
+  return {
+    ...area,
+    points: area.points.map((p) => (p.solutions ? { ...p, solutions: p.solutions.map(pick).filter((s): s is Solution => s !== null) } : p)),
+  };
+}

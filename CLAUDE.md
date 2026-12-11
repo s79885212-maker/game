@@ -4,6 +4,24 @@
 магии: игрок собирает заклинания из рун. Сейчас идёт путь до **вертикального среза и питча
 (сентябрь 2027)**. Полный план: `docs/plan/plan-2026-12.pdf`. Идеи и доработки: `docs/ideas.md`.
 
+**С 12 дек 2026 магия переделывается** по замыслу автора — `docs/magic/vision.md` (ступени-рецепт, свойства
+мира, стабильность, мастерство; затем оружие и классы). План по этапам — `docs/plan/magic-rework.md`.
+Раздел «Цепочка заклинания» ниже описывает **старое** ядро `src/magic/`, оно живёт до этапа М9.
+Новое ядро — `src/spell/` (`types.ts`, `book.ts` — проверка данных, `parse.ts` — разбор в шаги-рецепт, `run.ts` —
+выполнение по шагам: свойства ступенями −2…+2, ответы веществ по порогам, смеси, окружение; `load.ts` —
+только Node), данные — `data/magic/` (`blocks.json`: новые блоки только в конец; `materials.json`: свойства,
+вещества и их ответы, аспекты энергий, смеси — новое вещество = одна запись; `rules.json`);
+`cast.ts` — цена, сила, стабильность, сбой по seed, условие-ставка (`stability.json` — штрафы и виды сбоев).
+`mastery.ts` — мастерство по отпечатку (блоки без маны), опыт за правильную тренировку, ржавчина от спама до порога,
+уровень мага (запас, контроль), талант; `castAsMage` — каст с ними (`mastery.json`; проверка — `npm run spell:practice`).
+`world.ts` — заклинание в мире долины: метки вещей (реагируют с местом по `reactions.json`), что вещество само ставит
+на место, форма следа, урон цели от свойств вещества, состояния цели, время жизни созданного (`world.json`); решения
+головоломок на новой магии — `spell` в `area.json`, `npm run walk` проверяет обе магии (`withMagic`), тесты — `tests/spell-world.test.ts`.
+Проверка — `npm run spell -- "MOIST:15-WATER-ORB-COOL-THROW-FORWARD"` (`--blocks` — список; `--mastery --control
+--available --seed --near --absent`), баланс — `npm run spell:autocheck` → `reports/spell-autocheck.md`, тесты — `tests/spell.test.ts`.
+После изменения `data/magic/` — `npm test && npm run spell:autocheck && npm run paper`. Бумажный тест новой магии — `tools/magic-paper/`
+(`calc.ts` — лист расчёта, сверяется с ядром в `tests/magic-paper.test.ts`), что есть лишь на бумаге — `data/magic/paper.json`.
+
 ## Главные правила проекта
 
 - **Открытый мир — после финансирования.** До питча делаем одну область. Не предлагай фичи
@@ -112,7 +130,8 @@ npm run build:web                             # статическая сбор�
 npm run area:map                              # карта области из data/area.json → docs/world/area-map.svg
 npm run terrain                               # рельеф области → build/terrain/ (+ превью в docs/world/)
 npm run walk                                  # проверка области пешком → reports/area-walk.md + docs/world/walk-map.png
-npm run paper                                 # бумажный тест → docs/paper/paper-test.html (печать A4, 100%)
+npm run paper                                 # бумажный тест новой магии → docs/paper/magic-paper.html (печать A4, 100%)
+npm run paper:old                             # старый набор (руны) → docs/paper/paper-test.html, до М9
 ```
 
 После любого изменения `data/` или `src/magic/`: `npm test && npm run autocheck`, и посмотреть

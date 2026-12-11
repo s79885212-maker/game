@@ -26,6 +26,8 @@ export interface Attack {
 
 export interface EnemySpellDef {
   chain: string;
+  /** То же заклинание на новой магии (src/spell/, этап М6). Бой переходит на него вместе с песочницей (М7). */
+  spell?: string;
   /** hurt — только когда здоровья меньше половины (лечение). */
   when?: 'hurt';
 }

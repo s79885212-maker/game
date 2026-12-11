@@ -19,7 +19,12 @@ namespace OpenFW.Import
         // Поле зрения, под которое считается дальность пропадания (LODGroup меряет не метры, а долю
         // высоты экрана). 60° — камера Unity по умолчанию; с другим углом дальность сдвинется.
         const float AssumedFov = 60f;
+        // В 6000.7 OccludeeStatic устарел: заслонённое отсекает GPU Occlusion Culling без флагов.
+#if UNITY_6000_7_OR_NEWER
+        const StaticEditorFlags PropFlags = StaticEditorFlags.BatchingStatic;
+#else
         const StaticEditorFlags PropFlags = StaticEditorFlags.BatchingStatic | StaticEditorFlags.OccludeeStatic;
+#endif
 
         readonly DrawMeta draw;
         readonly ModelLibrary models;

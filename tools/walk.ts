@@ -18,9 +18,10 @@ import { checkRoutes } from '../src/world/routes.ts';
 import { cellOf } from '../src/world/walk.ts';
 import type { FrozenOverlay } from '../src/world/effects.ts';
 import { impactFromCast, mergeOverlays, validateEffects } from '../src/world/effects.ts';
-import { checkPuzzles } from '../src/world/puzzles.ts';
+import { checkPuzzles, withMagic } from '../src/world/puzzles.ts';
 import { loadArea, loadEffects, loadKnownTags, loadProps, loadTerrainParams } from '../src/world/load.ts';
 import { cast, enchantFromCast, findReactions, loadRuneBook, parseChain, strike } from '../src/magic/index.ts';
+import { castSpell, impactFromSpell, loadBlockBook, loadMagicWorldRules } from '../src/spell/index.ts';
 import { encodePng } from './png.ts';
 import { hexToRgb, renderPreview } from './preview.ts';
 
@@ -46,7 +47,7 @@ if (problems.length) {
 const started = performance.now();
 const t = generateTerrain(area, params);
 const props = placeProps(area, t, propsParams);
-const puzzles = checkPuzzles(area, t, params, props, propsParams, effects, (a, b) => findReactions(a, b, book), {
+const puzzles = checkPuzzles(withMagic(area, 'old'), t, params, props, propsParams, effects, (a, b) => findReactions(a, b, book), {
   spell(chain) {
     const parsed = parseChain(chain, book);
     const res = cast(parsed, book);
@@ -60,6 +61,21 @@ const puzzles = checkPuzzles(area, t, params, props, propsParams, effects, (a, b
     const enchant = chain ? enchantFromCast(cast(parseChain(chain, book), book), w, book) : null;
     const name = enchant ? `${w.name} + ${chain}` : w.name;
     return { name, swingTime: w.swingTime, reach: w.reach, arc: w.arc, hit: (tags: string[]) => strike(w, enchant, tags, book) };
+  },
+});
+// Те же головоломки на новой магии (этап М6): решения spell из area.json, оружие без зачарования, пешком.
+const spellBook = loadBlockBook();
+const spellWorld = loadMagicWorldRules(spellBook);
+const newPuzzles = checkPuzzles(withMagic(area, 'new'), t, params, props, propsParams, effects, (a, b) => findReactions(a, b, book), {
+  spell(chain) {
+    const c = castSpell(chain, spellBook);
+    const reaction = (id: string) => book.reactions.find((x) => x.id === id);
+    return impactFromSpell(c, spellBook, spellWorld, reaction) ?? `заклинание ничего не принесло в мир: ${c.run.oddities[0]?.text ?? 'пусто'}`;
+  },
+  weapon(id) {
+    const w = book.weapons.find((x) => x.id === id);
+    if (!w) return null;
+    return { name: w.name, swingTime: w.swingTime, reach: w.reach, arc: w.arc, hit: (tags: string[]) => strike(w, null, tags, book) };
   },
 });
 // Квесты — в мире, где каждая головоломка решена первым сработавшим решением.
@@ -172,6 +188,18 @@ for (const pz of puzzles) {
   lines.push('');
 }
 
+lines.push('## Головоломки на новой магии (этап М6)', '');
+lines.push('Решения `spell` из area.json кастуются новым ядром (`src/spell/`), след в мире — `data/magic/world.json`. Оружие — без зачарования (оружие на новой магии — после М9).', '');
+lines.push('| Головоломка | Решение | Как | Работает | Держится |', '|---|---|---|---|---|');
+for (const pz of newPuzzles) {
+  for (const s of pz.solutions) {
+    const how = s.solution.weapon ? `${s.solution.weapon}, ударов: ${s.hits || '—'}` : s.solution.chain ? '`' + s.solution.chain + '`' : 'пешком';
+    const ok = s.opened ? 'да' : s.how === 'walk' ? '—' : `**нет**: ${s.why}`;
+    lines.push(`| ${pz.puzzle.name} | ${s.solution.text} | ${how} | ${ok} | ${s.opened ? secs(s.openFor) : '—'} |`);
+  }
+}
+lines.push('');
+
 lines.push('## Все точки от старта', '');
 lines.push('| Точка | Вид | Пешком | Время |', '|---|---|---|---|');
 for (const p of [...r.points].sort((a, b) => a.length - b.length)) {
@@ -245,6 +273,11 @@ for (const pz of puzzles) {
   const tried = pz.solutions.filter((s) => s.how !== 'walk');
   const failed = tried.filter((s) => !s.opened).map((s) => ` — нет: ${s.solution.text} (${s.why})`);
   console.log(`  ${pz.puzzle.id}: работает решений ${tried.length - failed.length} из ${tried.length}${failed.join('')}`);
+}
+for (const pz of newPuzzles) {
+  const tried = pz.solutions.filter((s) => s.how !== 'walk');
+  const failed = tried.filter((s) => !s.opened).map((s) => ` — нет: ${s.solution.text} (${s.why})`);
+  console.log(`  ${pz.puzzle.id} (новая магия): работает ${tried.length - failed.length} из ${tried.length}, всего решений ${pz.solutions.length}${failed.join('')}`);
 }
 console.log(`  отчёт: ${REPORT}`);
 console.log(`  карта: ${MAP}`);

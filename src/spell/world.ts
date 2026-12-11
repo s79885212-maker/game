@@ -1,0 +1,195 @@
+// Новая магия в мире долины (этап М6, vision §4, §10): заклинание после выполнения — вещи со свойствами;
+// здесь они становятся тем, что понимает мир (src/world/effects.ts, combat.ts):
+//   • метки вещи (горячее, мокрое, тяжёлое…) — реагируют с метками места по data/reactions.json;
+//   • что вещество само ставит на место (ледяная стена — лёд и на сухом, каменная — груда камней);
+//   • форма следа, урон цели от свойств вещества (камень бьёт сильнее воды), состояния цели (ожог, путы);
+//   • сколько живёт созданное — пока держится энергия, потом тает.
+// Все числа — data/magic/world.json. Модуль без Node API; мир сюда не тянется — только его простые типы.
+
+import type { SpellCast } from './cast.ts';
+import type { BlockBook, Props, Thing } from './types.ts';
+
+export interface PropRule {
+  prop: string;
+  min?: number;
+  max?: number;
+}
+
+export interface MagicWorldRules {
+  tags: {
+    props: (PropRule & { tag: string })[];
+    states: Record<string, string[]>;
+    motion: Record<string, string[]>;
+    materials: Record<string, string[]>;
+  };
+  places: { list: { material: string; shape?: string; reaction: string }[] };
+  geometry: { shapes: Record<string, string>; self: string; thrown: string; none: string };
+  harm: { per: Record<string, number>; states: Record<string, number> };
+  applies: { list: (Partial<PropRule> & { material?: string; motion?: string; thingState?: string; state: string })[] };
+  lifetime: { base: number; manaExp: number };
+}
+
+/** Реакция мира — как в src/world/effects.ts (WorldReaction): тип повторён, чтобы ядро не зависело от мира. */
+export interface Reaction {
+  id: string;
+  name: string;
+  fx?: string;
+}
+
+/** След заклинания в мире — совместим с SpellImpact из src/world/effects.ts. */
+export interface WorldImpact {
+  tags: string[];
+  reactions: Reaction[];
+  geometry: string;
+  /** Урон объектам с прочностью; 0 — ничего не бьёт. */
+  power: number;
+  /** Сколько секунд живёт то, что вещество само поставило на место. */
+  lasts: number;
+}
+
+/** Что заклинание делает с целью, в которую попало (бой). */
+export interface TargetHit {
+  damage: number;
+  /** Состояния из combat.json → states. */
+  applies: string[];
+  /** Почему столько урона — для журнала. */
+  why: string[];
+}
+
+const fits = (r: Partial<PropRule>, props: Props) =>
+  r.prop === undefined || ((r.min === undefined || (props[r.prop] ?? 0) >= r.min) && (r.max === undefined || (props[r.prop] ?? 0) <= r.max));
+
+/** Проверяет world.json против книги блоков, известных меток, реакций и состояний боя. */
+export function createMagicWorldRules(raw: any, book: BlockBook, known: { tags: Iterable<string>; reactions: Iterable<string>; combatStates: Iterable<string> }): MagicWorldRules {
+  const problems: string[] = [];
+  const tags = new Set(known.tags);
+  const reactions = new Set(known.reactions);
+  const cstates = new Set(known.combatStates);
+  const props = book.world.props;
+  const mats = book.world.materials;
+  const tag = (t: string, where: string) => tags.has(t) || problems.push(`${where}: метки «${t}» нет в tags.json`);
+  const prop = (p: string | undefined, where: string) => p === undefined || p in props || problems.push(`${where}: нет свойства «${p}»`);
+  const mat = (m: string | undefined, where: string) => m === undefined || mats.has(m) || problems.push(`${where}: нет вещества «${m}»`);
+  for (const r of raw?.tags?.props ?? []) {
+    prop(r.prop, 'tags.props');
+    tag(r.tag, 'tags.props');
+  }
+  for (const [s, ts] of Object.entries<string[]>(raw?.tags?.states ?? {})) {
+    if (!(s in book.world.states)) problems.push(`tags.states: нет состояния вещи «${s}»`);
+    ts.forEach((t) => tag(t, `tags.states.${s}`));
+  }
+  for (const [m, ts] of Object.entries<string[]>(raw?.tags?.motion ?? {})) ts.forEach((t) => tag(t, `tags.motion.${m}`));
+  for (const [m, ts] of Object.entries<string[]>(raw?.tags?.materials ?? {})) {
+    mat(m, 'tags.materials');
+    ts.forEach((t) => tag(t, `tags.materials.${m}`));
+  }
+  for (const p of raw?.places?.list ?? []) {
+    mat(p.material, 'places');
+    if (!reactions.has(p.reaction)) problems.push(`places: реакции «${p.reaction}» нет в reactions.json`);
+  }
+  for (const a of raw?.applies?.list ?? []) {
+    prop(a.prop, 'applies');
+    mat(a.material, 'applies');
+    if (!cstates.has(a.state)) problems.push(`applies: состояния «${a.state}» нет в combat.json → states`);
+  }
+  for (const k of ['self', 'thrown', 'none']) if (typeof raw?.geometry?.[k] !== 'string') problems.push(`geometry.${k}: нужна форма следа`);
+  if (!(raw?.lifetime?.base > 0)) problems.push('lifetime.base: > 0');
+  if (!(raw?.lifetime?.manaExp > 0 && raw?.lifetime?.manaExp <= 1)) problems.push('lifetime.manaExp: от 0 до 1');
+  if (problems.length) throw new Error(`Ошибки в data/magic/world.json:\n- ${problems.join('\n- ')}`);
+  return raw as MagicWorldRules;
+}
+
+/** Метки одной вещи: свойства (у вещи мира — только сдвиги), состояния, движение, вещество. */
+export function thingTags(t: Thing, w: MagicWorldRules): string[] {
+  const props = t.origin === 'world' ? t.pending : t.props;
+  const out = new Set<string>();
+  for (const r of w.tags.props) if (fits(r, props)) out.add(r.tag);
+  for (const s of t.states) for (const x of w.tags.states[s] ?? []) out.add(x);
+  if (t.motion) for (const x of w.tags.motion[t.motion] ?? []) out.add(x);
+  if (t.material) for (const x of w.tags.materials[t.material] ?? []) out.add(x);
+  return [...out];
+}
+
+/** Вещи, которые дошли до места: созданное (кроме «ничего») и то, что взято из мира. */
+const landed = (c: SpellCast) => c.run.things.filter((t) => t.material !== 'nothing');
+
+/** Сила явления движения (бросить, притянуть) — ею бьёт вещь; нет движения — 0. */
+function motionPower(c: SpellCast, book: BlockBook): number {
+  const ps = c.phenomena.filter((p) => {
+    const b = book.byId.get(p.id);
+    return b?.stage === 'phenomenon' && b.effect.motion && b.effect.motion !== 'held';
+  });
+  return ps.length ? Math.max(...ps.map((p) => p.power)) : 0;
+}
+
+/** Длительность (усилитель «Долго») — самый длинный из явлений. */
+const durationMul = (c: SpellCast) => (c.phenomena.length ? Math.max(...c.phenomena.map((p) => p.duration)) : 1);
+
+/** Сколько секунд живёт созданное. */
+export function lifetime(c: SpellCast, book: BlockBook, w: MagicWorldRules): number {
+  const mana = c.run.spell.mana || book.rules.mana.default;
+  return Math.round(w.lifetime.base * Math.pow(mana / book.rules.mana.default, w.lifetime.manaExp) * durationMul(c) * 10) / 10;
+}
+
+/** Урон и состояния цели от вещи, которая в неё попала. */
+export function hitTarget(c: SpellCast, book: BlockBook, w: MagicWorldRules): TargetHit {
+  const why: string[] = [];
+  const things = landed(c);
+  const base = motionPower(c, book);
+  let damage = 0;
+  if (base > 0) {
+    // Бьёт самая тяжёлая из летящих вещей.
+    let best = 0;
+    for (const t of things.filter((x) => x.motion && x.motion !== 'held')) {
+      let mul = 1;
+      for (const [p, k] of Object.entries(w.harm.per)) mul += Math.max(0, t.props[p] ?? 0) * k;
+      let bonus = 0;
+      for (const s of t.states) bonus += w.harm.states[s] ?? 0;
+      const d = base * mul * (1 + bonus);
+      if (d > best) {
+        best = d;
+        why.length = 0;
+        why.push(`сила броска ${base}`, `свойства ×${Math.round(mul * 100) / 100}`);
+        if (bonus) why.push(`${t.states.join(', ')} ×${1 + bonus}`);
+      }
+    }
+    damage = Math.round(best * 10) / 10;
+  }
+  const applies = new Set<string>();
+  for (const t of things) {
+    const props = t.origin === 'world' ? t.pending : t.props;
+    for (const a of w.applies.list) {
+      if (a.prop !== undefined && !fits(a, props)) continue;
+      if (a.material !== undefined && a.material !== t.material) continue;
+      if (a.motion !== undefined && a.motion !== t.motion) continue;
+      if (a.thingState !== undefined && !t.states.includes(a.thingState)) continue;
+      applies.add(a.state);
+    }
+  }
+  return { damage, applies: [...applies], why };
+}
+
+/**
+ * След заклинания в мире. null — заклинание ничего не принесло в мир (не хватило маны, пусто).
+ * reactionById — реакции мира по id (data/reactions.json): их даёт вызывающий.
+ */
+export function impactFromSpell(c: SpellCast, book: BlockBook, w: MagicWorldRules, reactionById: (id: string) => Reaction | undefined): WorldImpact | null {
+  const things = landed(c);
+  if (c.fizzled || !things.length || c.power <= 0) return null;
+  const tags = new Set<string>();
+  for (const t of things) thingTags(t, w).forEach((x) => tags.add(x));
+  const reactions = new Map<string, Reaction>();
+  for (const t of things) {
+    for (const p of w.places.list) {
+      if (p.material !== t.material || (p.shape && p.shape !== t.shape)) continue;
+      const r = reactionById(p.reaction);
+      if (r) reactions.set(r.id, r);
+    }
+  }
+  const main = things[things.length - 1];
+  const geometry =
+    main.aim === 'self'
+      ? w.geometry.self
+      : (main.shape && w.geometry.shapes[main.shape]) || (main.motion === 'thrown' ? w.geometry.thrown : w.geometry.none);
+  return { tags: [...tags], reactions: [...reactions.values()], geometry, power: hitTarget(c, book, w).damage, lasts: lifetime(c, book, w) };
+}

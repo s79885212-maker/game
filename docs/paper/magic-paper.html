@@ -1,0 +1,383 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<title>OPENFW — бумажный тест новой магии</title>
+<style>
+@page { size: A4 portrait; margin: 0; }
+* { box-sizing: border-box; }
+html, body { margin: 0; padding: 0; }
+body { font: 9.5pt/1.35 "Segoe UI", "PT Sans", Arial, sans-serif; color: #1d1d1f; background: #e8e6e1;
+  -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+.screen-only { max-width: 210mm; margin: 8mm auto 0; padding: 3mm 5mm; background: #fff8dc; border: 1px solid #e0c870; }
+section { width: 210mm; height: 297mm; margin: 8mm auto; background: #fff; overflow: hidden; position: relative;
+  page-break-after: always; break-after: page; }
+section.page { padding: 12mm 13mm; }
+section.cards { padding: 16.5mm 10.5mm; display: grid; grid-template-columns: repeat(3, 63mm);
+  grid-auto-rows: 88mm; gap: 0; align-content: start; }
+@media print {
+  body { background: #fff; }
+  .screen-only { display: none; }
+  section { margin: 0; box-shadow: none; }
+}
+h1 { font-size: 17pt; margin: 0 0 3mm; letter-spacing: -0.01em; }
+h2 { font-size: 12pt; margin: 4mm 0 1.5mm; }
+h3 { font-size: 10.5pt; margin: 3mm 0 1mm; }
+p { margin: 0 0 2mm; }
+ul, ol { margin: 0 0 2mm; padding-left: 5mm; }
+li { margin: 0 0 0.6mm; }
+.muted { color: #6b6b70; }
+.small { font-size: 8pt; }
+.chain { font-family: Consolas, "Courier New", monospace; font-size: 8.6pt; letter-spacing: 0.02em; }
+table { border-collapse: collapse; width: 100%; margin: 1mm 0 3mm; font-size: 8.6pt; }
+th, td { border: 0.25mm solid #c9c7c2; padding: 0.9mm 1.4mm; text-align: left; vertical-align: top; }
+th { background: #f1efea; font-weight: 600; }
+td.n, th.n { text-align: right; white-space: nowrap; }
+.cols { display: grid; grid-template-columns: 1fr 1fr; gap: 6mm; }
+.box { border: 0.3mm solid #c9c7c2; border-radius: 1.5mm; padding: 2.5mm 3mm; margin: 0 0 3mm; }
+.box.key { background: #fbf7ec; }
+.write { display: inline-block; min-width: 14mm; border-bottom: 0.25mm solid #888; height: 5mm; }
+.track { display: flex; flex-wrap: wrap; gap: 0.6mm; margin: 1mm 0; }
+.track i { width: 3.6mm; height: 3.6mm; border: 0.2mm solid #999; font-size: 5pt; font-style: normal; color: #aaa;
+  display: flex; align-items: center; justify-content: center; }
+.slots { display: flex; gap: 1mm; flex-wrap: wrap; margin: 1mm 0 2mm; }
+.slots span { border: 0.3mm solid #888; border-radius: 1mm; padding: 0.6mm 1.6mm; font-size: 8.4pt; }
+.slots span.opt { border-style: dashed; color: #555; }
+.calc td { height: 7mm; }
+.proto td { height: 15mm; }
+.calc td.lbl { width: 62mm; font-size: 8pt; color: #444; height: auto; }
+.situation { height: 82mm; border: 0.3mm solid #c9c7c2; border-radius: 2mm; padding: 4mm 5mm; margin: 0 0 4mm; overflow: hidden; }
+.situation h2 { margin-top: 0; }
+.tag { display: inline-block; border: 0.2mm solid #b8b5ae; border-radius: 0.8mm; padding: 0 1mm; margin: 0 0.6mm 0.6mm 0;
+  font-size: 7.8pt; background: #f6f4ef; white-space: nowrap; }
+
+/* --- Карточка руны 63×88 мм --- */
+.card { width: 63mm; height: 88mm; border: 0.2mm dashed #b5b2ab; padding: 2.2mm; position: relative; overflow: hidden; }
+.card .in { height: 100%; border-radius: 2.4mm; border: 0.5mm solid var(--c); display: flex; flex-direction: column; overflow: hidden; }
+.card .top { background: var(--c); color: var(--ink, #fff); padding: 1.6mm 2.2mm 1.4mm; position: relative; }
+.card .cat { font-size: 6.6pt; text-transform: uppercase; letter-spacing: 0.08em; opacity: 0.92; }
+.card .name { font-size: 13pt; font-weight: 700; line-height: 1.1; padding-right: 10mm; }
+.card .id { font-family: Consolas, "Courier New", monospace; font-size: 7.4pt; opacity: 0.92; }
+.card .cost { position: absolute; right: 1.6mm; top: 1.6mm; width: 9.5mm; height: 9.5mm; border-radius: 50%;
+  background: #fff; color: #1d1d1f; font-weight: 700; font-size: 11pt; display: flex; align-items: center; justify-content: center;
+  border: 0.4mm solid rgba(0,0,0,0.25); }
+.card .cost small { font-size: 5pt; display: block; }
+.card .body { padding: 1.6mm 2.2mm; font-size: 8.4pt; line-height: 1.3; flex: 1; display: flex; flex-direction: column; gap: 1mm; }
+.card .big { font-size: 10.5pt; font-weight: 700; }
+.card .row b { font-weight: 600; }
+.card .foot { margin-top: auto; font-size: 6.6pt; color: #77757a; }
+.card.amp .half { flex: 1; display: flex; flex-direction: column; }
+.card.amp .half + .half { transform: rotate(180deg); border-top: 0.3mm dashed var(--c); }
+.card.amp .half .top { padding: 1.2mm 2.2mm; }
+.card.amp .half .name { font-size: 11pt; }
+.card.amp .half .body { padding: 1.2mm 2.2mm; }
+.card.enemy .hp { margin-top: auto; }
+</style>
+</head>
+<body>
+<p class="screen-only">Печать: A4, книжная, масштаб 100% (не «по размеру страницы»), поля — «нет» или «минимальные»,
+фон и цвета — включить. Карточки рун — на плотной бумаге, резать по серым линиям.</p>
+<section class="page"><h1>Бумажный тест новой магии</h1><p class="muted">OPENFW · ворота 17 января 2027 · собрано 12 декабря 2026 г. · страниц 19, карточек 54</p>
+<div class="box"><b>Что проверяем.</b> Интересно ли собирать заклинание как рецепт из блоков: энергия → объект → явление → направление.
+Понятно ли, что получится. Хочется ли рисковать стабильностью ради силы. Карточки, таблицы и лист расчёта собраны из тех же
+данных, что и игра (<span class="chain">data/magic</span>), и сверены с ядром тестом.</div>
+<h2>Что нужно</h2>
+<ul><li>2–4 игрока и ведущий.</li><li>Карточки блоков (разрезать), по листу расчёта на каждое заклинание, карандаши.</li>
+<li>Кубик d10 (или 2d10 как d100 для вида сбоя). Таймер: на сборку — 4 мин.</li></ul>
+<h2>Как собирается заклинание</h2>
+<div class="slots"><span class="">Энергия</span><span class="opt">Объект</span><span class="">Явление</span><span class="">Направление</span><span class="opt">Усилитель</span><span class="opt">Модификатор</span><span class="opt">Условие</span></div>
+<p class="small muted">Сплошная рамка — без неё никак: энергия, явление или объект, направление. Пунктир — по желанию.</p>
+<ol>
+<li><b>Энергия всегда первая.</b> Число после двоеточия — сколько маны вложить: <span class="chain">FLAME:20</span>. На бумаге — только 5, 10, 20, 30, 40.</li>
+<li><b>Дальше порядок свободный</b>, ступени можно повторять: объект → явление → объект → явление.</li>
+<li><b>Шаги выполняются по очереди, как рецепт.</b> Явление действует на то, что стоит перед ним.
+Нет объекта — на саму энергию: <span class="chain">FLAME-THROW</span> — сгусток огня.</li>
+<li><b>Объекты подряд — один объект:</b> вода + шар = водяной шар; вода + земля = грязь (таблица смесей).</li>
+<li><b>Усилитель</b> кладётся к явлению слева от него; <b>модификатор</b> — к объекту; <b>условие</b> — ко всему заклинанию.</li>
+<li><b>Порядок важен:</b> «охладить → бросить» — лёд летит; «бросить → охладить» — вода летит и замерзает в полёте.</li>
+<li><b>Нелогичный порядок не запрещён</b> — он снижает стабильность (лист расчёта, шаг 5).</li>
+</ol>
+<h2>Ход партии</h2>
+<ol><li>Ведущий зачитывает ситуацию: где маг, что рядом (аспекты), что на месте и цель.</li>
+<li>Игроки за 4 мин собирают заклинание из карточек и считают его на листе.</li>
+<li>Каждый рассказывает, что делает заклинание по шагам, и бросает d10 на сбой.</li>
+<li>Ведущий решает, получилось ли — по таблице веществ и здравому смыслу. Записывает в протокол.</li></ol>
+<p class="small muted">Блоков в наборе: 27. Мастерства на бумаге нет — все заклинания новые; контроль мага — 0,5 у всех.</p></section>
+<section class="page"><h1>Лист расчёта: правила</h1><div class="cols"><div>
+<h3>1. Цена блоков</h3>
+<p>Сложите цены на карточках. Вещество после <b>чистой</b> энергии — ×1,5.
+Усилитель +L — цена × L; с минусом — бесплатно. Прибавьте вложенную ману.</p>
+<h3>2. Множители цены</h3>
+<p>Природная энергия: аспект рядом — ×0,7, аспекта нет вокруг — ×1,5.
+Ослабление: −5% за каждую ступень с минусом (не больше −30%). Округлите до десятых.</p>
+<h3>3. Сила</h3>
+<table class=""><thead><tr><th>мана</th><th>сила</th></tr></thead><tbody><tr><td>5</td><td>6,6</td></tr><tr><td>10</td><td>10</td></tr><tr><td>20</td><td>15,2</td></tr><tr><td>30</td><td>19,3</td></tr><tr><td>40</td><td>23</td></tr></tbody></table>
+<p>Чистая энергия, аспект рядом — ×1,2.</p>
+<h3>4. Сила явления</h3>
+<p>Сила × (1 + 0,5 × L) от «Силы» на этом явлении (не меньше ×0,25).
+«Ширина» и «Длительность» так же меняют размер и время.</p>
+</div><div>
+<h3>5. Стабильность</h3>
+<p>Начните со 100% и вычтите:</p>
+<ul class="small">
+<li>каждый блок сверх 5 — −3%;</li>
+<li>каждая ступень усилителя с плюсом — −4%; с минусом — +5%;</li>
+<li>новое заклинание — −15%; контроль мага — −5%;</li>
+<li>чистая энергия, а её аспекта вокруг нет — −10%;</li>
+<li>мана сверх 10 — −5% за каждые 10;</li>
+<li>каждая ступень явления на «то, что в мире» — −4%;</li>
+<li>странности: неизвестный блок −15%; энергия не первая −20%; усилитель без явления −10%; модификатор без объекта −8%; явление до энергии −15%; нет направления −5%; вещества не смешиваются −10%; явление ничего не меняет −5%.</li></ul>
+<h3>6. Бросок на сбой</h3>
+<p>Округлите стабильность до десятков: 74% → 7. Бросьте d10: <b>выпало больше — сбой</b> (таблица сбоев).</p>
+<h3>7. Условие — ставка</h3>
+<p>Сработало — сила × «сработало», нет — × «нет». Никогда не ноль.</p>
+<h3>Не хватает маны?</h3>
+<p>Заклинание не срабатывает совсем.</p>
+</div></div></section>
+<section class="page"><h1>Свойства и вещества</h1><p>Свойство — ступень от −2 до +2. Явление сдвигает её («Нагреть» +1 к температуре). Дошло до порога — вещество отвечает.
+Превращаясь, вещество сохраняет температуру, остальное берёт от нового.</p>
+<table class=""><thead><tr><th>свойство</th><th>−2 · −1</th><th>0</th><th>+1 · +2</th></tr></thead><tbody><tr><td>Температура</td><td>ледяное · холодное</td><td>обычное</td><td>горячее · раскалённое</td></tr><tr><td>Влажность</td><td>иссохшее · сухое</td><td>обычное</td><td>влажное · мокрое</td></tr><tr><td>Электричество</td><td>изолятор · плохо проводит</td><td>обычное</td><td>проводит · заряжено</td></tr><tr><td>Вес</td><td>невесомое · лёгкое</td><td>обычное</td><td>тяжёлое · очень тяжёлое</td></tr><tr><td>Прочность</td><td>текучее · мягкое</td><td>обычное</td><td>твёрдое · очень твёрдое</td></tr><tr><td>Горючесть</td><td>негорючее · плохо горит</td><td>обычное</td><td>горит · вспыхивает</td></tr></tbody></table>
+<table class=""><thead><tr><th>вещество</th><th>свойства</th><th>ответы на пороги</th></tr></thead><tbody><tr><td><b>Огонь</b></td><td>раскалённое, невесомое, негорючее</td><td>температура ≤ 0 → Ничто</td></tr><tr><td><b>Воздух</b></td><td>плохо проводит, невесомое, текучее</td><td>прочность ≥ -1 → Упругий воздух</td></tr><tr><td><b>Упругий воздух</b></td><td>плохо проводит, лёгкое, мягкое</td><td>—</td></tr><tr><td><b>Вода</b></td><td>мокрое, проводит, текучее, негорючее</td><td>температура ≤ -1 → Лёд<br>температура ≥ 2 → Пар</td></tr><tr><td><b>Лёд</b></td><td>холодное, влажное, твёрдое, негорючее</td><td>температура ≥ 0 → Вода</td></tr><tr><td><b>Пар</b></td><td>раскалённое, мокрое, невесомое, негорючее</td><td>температура ≤ 0 → Вода</td></tr><tr><td><b>Камень</b></td><td>плохо проводит, очень тяжёлое, очень твёрдое, негорючее</td><td>температура ≥ 2 → Лава</td></tr><tr><td><b>Лава</b></td><td>раскалённое, очень тяжёлое, мягкое, негорючее</td><td>температура ≤ 0 → Камень</td></tr><tr><td><b>Земля</b></td><td>тяжёлое, негорючее</td><td>влажность ≥ 1 → Грязь</td></tr><tr><td><b>Грязь</b></td><td>влажное, тяжёлое, мягкое, негорючее</td><td>прочность ≥ 0 → Камень<br>температура ≥ 2 → Земля</td></tr><tr><td><b>Дерево</b></td><td>лёгкое, твёрдое, горит</td><td>температура ≥ 2 + горит<br>температура ≤ 0 − горит</td></tr></tbody></table>
+<div class="cols"><div><h3>Смеси</h3><table class=""><thead><tr><th>что</th><th>получается</th></tr></thead><tbody><tr><td>Вода + Земля</td><td>Грязь</td></tr><tr><td>Вода + Камень</td><td>Грязь</td></tr><tr><td>Вода + Дерево</td><td>Дерево (мокрое)</td></tr></tbody></table><p class="small muted">Не смешиваются — получаются рядом, по отдельности (−стабильность).</p></div>
+<div><h3>Энергия как вещество</h3><table class=""><thead><tr><th>аспект</th><th>без объекта — это</th><th>добавляет созданному</th></tr></thead><tbody><tr><td>жар</td><td>Огонь</td><td>раскалённое</td></tr><tr><td>вода</td><td>Вода</td><td>—</td></tr><tr><td>воздух</td><td>Воздух</td><td>—</td></tr></tbody></table></div></div></section>
+<section class="page"><h1>Сбои</h1><p>Сбой — не ошибка, а то, что заклинание сделало само: оно собирается из ваших же блоков.
+Бросьте 2d10 как d100. Если вид сбоя не подходит заклинанию (колонка «нужно») — перебросьте.</p>
+<table class=""><thead><tr><th>d100</th><th>сбой</th><th>что происходит</th><th>нужно</th><th>сила</th><th>цена</th></tr></thead><tbody><tr><td>01–21</td><td><b>Бьёт по магу</b></td><td>Заклинание срывается и бьёт по самому магу</td><td>что-то создано или есть сила</td><td>×0,5</td><td></td></tr><tr><td>22–50</td><td><b>Слабее</b></td><td>Заклинание выходит вполсилы</td><td>любое</td><td>×0,4</td><td></td></tr><tr><td>51–71</td><td><b>Не туда</b></td><td>Заклинание уходит не туда — в случайную точку рядом</td><td>есть направление</td><td></td><td></td></tr><tr><td>72–85</td><td><b>Взрыв</b></td><td>Заклинание рассыпается прямо в руках, задевая всё рядом</td><td>создано вещество</td><td>×0,7</td><td></td></tr><tr><td>86–100</td><td><b>Перерасход</b></td><td>Заклинание срабатывает, но тянет вдвое больше маны</td><td>любое</td><td></td><td>×1,5</td></tr></tbody></table>
+<div class="box key"><b>Ведущему.</b> Опишите сбой через вещи заклинания: «ледяной шар срывается и бьёт по магу»,
+«каменная стена встаёт не там». Сила сбоя — это сила заклинания × множитель из таблицы.</div></section>
+<section class="page"><h1>Разобранные примеры</h1><p class="small muted">Каждое число посчитано правилом листа и сверено с игрой.</p><div class="box"><div class="chain"><b>MOIST:10-WATER-ORB-COOL-THROW-FORWARD</b></div>
+<p class="small muted">Влага (10 маны) → Вода + Шар → Охладить → Бросить → Вперёд</p>
+<ol class="small"><li>Влага: 10 маны, берётся из мира</li><li>создано: Вода, шар (мокрое, проводит, текучее, негорючее)</li><li>Охладить: температура 0 → -1</li><li>вода замёрзла</li><li>Бросить: Лёд, шар (холодное, влажное, твёрдое, негорючее) летит</li><li>направлено вперёд, в точку взгляда</li></ol>
+<p class="small"><b>1.</b> Влага <b>2</b> · Вода <b>2</b> · Шар <b>1</b> · Охладить <b>2</b> · Бросить <b>2</b> · Вперёд <b>0</b> + мана <b>10</b> = 19
+ → <b>цена 19</b>
+<br><b>3.</b> мана 10 → 10 → <b>сила 10</b>
+<br><b>4.</b> Охладить <b>10</b> · Бросить <b>10</b>
+<br><b>5.</b> 100 − 3 <span class="muted">(блоков 6, свободно 5: по 3% за лишний)</span> − 15 <span class="muted">(новое заклинание)</span> − 5 <span class="muted">(контроль мага)</span> = <b>77%</b>
+<br><b>6.</b> сбой, если на d10 больше <b>8</b>
+</p></div><div class="box"><div class="chain"><b>FLAME:20-ORB-THROW-POWER-CHOSEN</b> <span class="muted">(рядом: жар)</span></div>
+<p class="small muted">Пламя (20 маны) → Шар → Бросить [Сила +1] → На выбранное</p>
+<ol class="small"><li>Пламя: 20 маны, создаётся из ничего — рядом жар: сильнее ×1,2</li><li>создано: Огонь, шар (раскалённое, невесомое, негорючее)</li><li>Бросить: Огонь, шар (раскалённое, невесомое, негорючее) летит</li><li>направлено на выбранную цель</li></ol>
+<p class="small"><b>1.</b> Пламя <b>4</b> · Шар <b>1</b> · Бросить <b>2</b> · Сила +1: 2 × 1 = <b>2</b> · На выбранное <b>2</b> + мана <b>20</b> = 31
+ → <b>цена 31</b>
+<br><b>3.</b> мана 20 → 15,2 · чистая, аспект рядом <b>1,2</b> → <b>сила 18,2</b>
+<br><b>4.</b> Бросить: сила × 1,5 = <b>27,4</b>
+<br><b>5.</b> 100 − 4 <span class="muted">(усилители +1 ступ.)</span> − 15 <span class="muted">(новое заклинание)</span> − 5 <span class="muted">(контроль мага)</span> − 5 <span class="muted">(мана 20 &gt; 10)</span> = <b>71%</b>
+<br><b>6.</b> сбой, если на d10 больше <b>7</b>
+</p></div><div class="box"><div class="chain"><b>GUST:10-EARTH-WATER-WALL-COMPRESS-POWER:-1-FORWARD-DELAY</b></div>
+<p class="small muted">Дуновение (10 маны) → Земля + Вода + Стена → Уплотнить [Слабость -1] → Вперёд  | условие: Отсрочка</p>
+<ol class="small"><li>Дуновение: 10 маны, берётся из мира</li><li>Земля + Вода = Грязь</li><li>создано: Грязь, стена (влажное, тяжёлое, мягкое, негорючее)</li><li>Уплотнить: прочность -1 → 0, вес +1 → +2</li><li>грязь спрессовалась в камень</li><li>направлено вперёд, в точку взгляда</li></ol>
+<p class="small"><b>1.</b> Дуновение <b>1</b> · Земля <b>2</b> · Вода <b>2</b> · Стена <b>3</b> · Уплотнить <b>3</b> · Слабость -1: бесплатно = <b>0</b> · Вперёд <b>0</b> · Отсрочка <b>1</b> + мана <b>10</b> = 22
+<br><b>2.</b> ослабление −1 ступ.: −5% = <b>0,95</b> → <b>цена 20,9</b>
+<br><b>3.</b> мана 10 → 10 → <b>сила 10</b>
+<br><b>4.</b> Уплотнить: сила × 0,5 = <b>5</b>
+<br><b>5.</b> 100 − 9 <span class="muted">(блоков 8, свободно 5: по 3% за лишний)</span> − -5 <span class="muted">(ослабление −1 ступ.)</span> − 15 <span class="muted">(новое заклинание)</span> − 5 <span class="muted">(контроль мага)</span> = <b>76%</b>
+<br><b>6.</b> сбой, если на d10 больше <b>8</b>
+<br><b>7.</b> сработало ×1,3, нет ×0,6</p></div></section>
+<section class="page"><h1>Лист расчёта</h1><div class="box"><p>Цепочка: <span class="write" style="min-width:150mm"></span></p>
+<p class="small">Рядом: <span class="write"></span> Нет вокруг: <span class="write"></span> Мана: <span class="write"></span></p>
+<table class="calc"><thead><tr><th>шаг</th><th>считаем</th><th>итог</th></tr></thead><tbody><tr><td>1</td><td>цены блоков (+ ×1,5 за вещество из чистой) + мана</td><td></td></tr><tr><td>2</td><td>окружение × ослабление</td><td><b>цена</b></td></tr><tr><td>3</td><td>сила из таблицы маны × окружение</td><td><b>сила</b></td></tr><tr><td>4</td><td>сила каждого явления (× «Сила»)</td><td></td></tr><tr><td>5</td><td>100 − штрафы</td><td><b>стабильность %</b></td></tr><tr><td>6</td><td>d10 больше десятков стабильности — сбой</td><td></td></tr><tr><td>7</td><td>условие: сработало / нет</td><td></td></tr></tbody></table>
+<p class="small">Что получилось по шагам: <span class="write" style="min-width:140mm"></span></p></div><div class="box"><p>Цепочка: <span class="write" style="min-width:150mm"></span></p>
+<p class="small">Рядом: <span class="write"></span> Нет вокруг: <span class="write"></span> Мана: <span class="write"></span></p>
+<table class="calc"><thead><tr><th>шаг</th><th>считаем</th><th>итог</th></tr></thead><tbody><tr><td>1</td><td>цены блоков (+ ×1,5 за вещество из чистой) + мана</td><td></td></tr><tr><td>2</td><td>окружение × ослабление</td><td><b>цена</b></td></tr><tr><td>3</td><td>сила из таблицы маны × окружение</td><td><b>сила</b></td></tr><tr><td>4</td><td>сила каждого явления (× «Сила»)</td><td></td></tr><tr><td>5</td><td>100 − штрафы</td><td><b>стабильность %</b></td></tr><tr><td>6</td><td>d10 больше десятков стабильности — сбой</td><td></td></tr><tr><td>7</td><td>условие: сработало / нет</td><td></td></tr></tbody></table>
+<p class="small">Что получилось по шагам: <span class="write" style="min-width:140mm"></span></p></div></section>
+<section class="page"><h1>Лист расчёта</h1><div class="box"><p>Цепочка: <span class="write" style="min-width:150mm"></span></p>
+<p class="small">Рядом: <span class="write"></span> Нет вокруг: <span class="write"></span> Мана: <span class="write"></span></p>
+<table class="calc"><thead><tr><th>шаг</th><th>считаем</th><th>итог</th></tr></thead><tbody><tr><td>1</td><td>цены блоков (+ ×1,5 за вещество из чистой) + мана</td><td></td></tr><tr><td>2</td><td>окружение × ослабление</td><td><b>цена</b></td></tr><tr><td>3</td><td>сила из таблицы маны × окружение</td><td><b>сила</b></td></tr><tr><td>4</td><td>сила каждого явления (× «Сила»)</td><td></td></tr><tr><td>5</td><td>100 − штрафы</td><td><b>стабильность %</b></td></tr><tr><td>6</td><td>d10 больше десятков стабильности — сбой</td><td></td></tr><tr><td>7</td><td>условие: сработало / нет</td><td></td></tr></tbody></table>
+<p class="small">Что получилось по шагам: <span class="write" style="min-width:140mm"></span></p></div><div class="box"><p>Цепочка: <span class="write" style="min-width:150mm"></span></p>
+<p class="small">Рядом: <span class="write"></span> Нет вокруг: <span class="write"></span> Мана: <span class="write"></span></p>
+<table class="calc"><thead><tr><th>шаг</th><th>считаем</th><th>итог</th></tr></thead><tbody><tr><td>1</td><td>цены блоков (+ ×1,5 за вещество из чистой) + мана</td><td></td></tr><tr><td>2</td><td>окружение × ослабление</td><td><b>цена</b></td></tr><tr><td>3</td><td>сила из таблицы маны × окружение</td><td><b>сила</b></td></tr><tr><td>4</td><td>сила каждого явления (× «Сила»)</td><td></td></tr><tr><td>5</td><td>100 − штрафы</td><td><b>стабильность %</b></td></tr><tr><td>6</td><td>d10 больше десятков стабильности — сбой</td><td></td></tr><tr><td>7</td><td>условие: сработало / нет</td><td></td></tr></tbody></table>
+<p class="small">Что получилось по шагам: <span class="write" style="min-width:140mm"></span></p></div></section>
+<section class="page"><h1>Ситуации</h1><div class="situation"><h2>1. Разминка <span class="muted small">· Тренировочная площадка</span></h2>
+<p>Соберите по очереди: ледяной шар, который летит вперёд; огненный шар на выбранную цель; каменную стену перед собой. Посчитайте цену, силу и стабильность каждого. Бросьте d10 на сбой.</p><p class="small">На месте: <span class="tag">Земля: тяжёлое, негорючее</span></p>
+<p class="small muted">Время на сборку — 4 мин.</p></div><div class="situation"><h2>2. Сгоревший мост <span class="muted small">· Сгоревший мост</span></h2>
+<p>Мост через реку сгорел. Глубоко, течение сильное. Переберитесь на другой берег.</p><p class="small">рядом: <b>вода</b></p><p class="small">На месте: <span class="tag">Вода: мокрое, проводит, текучее, негорючее</span></p>
+<p class="small muted">Время на сборку — 4 мин.</p></div><div class="situation"><h2>3. Горит дегтярня <span class="muted small">· Дегтярня</span></h2>
+<p>У дегтяря загорелся навес. Огонь вот-вот перекинется на бочки. Потушите — или хотя бы не дайте перекинуться.</p><p class="small">рядом: <b>жар</b></p><p class="small">На месте: <span class="tag">Дерево: лёгкое, твёрдое, горит</span> <span class="tag">Огонь: раскалённое, невесомое, негорючее</span></p>
+<p class="small muted">Время на сборку — 4 мин.</p></div></section>
+<section class="page"><div class="situation"><h2>4. Волки на лугу <span class="muted small">· Волки</span></h2>
+<p>Стая волков заметила вас на открытом лугу. Луг сухой — трава горит. Прогоните стаю или отгородитесь.</p><p class="small">На месте: <span class="tag">Земля: тяжёлое, негорючее</span></p>
+<p class="small muted">Время на сборку — 4 мин.</p></div><div class="situation"><h2>5. Колючие заросли <span class="muted small">· Колючие заросли</span></h2>
+<p>Заросли закрыли проход в изгороди лагеря. Откройте проход — и не спалите лес вокруг.</p><p class="small">На месте: <span class="tag">Дерево: лёгкое, твёрдое, горит</span></p>
+<p class="small muted">Время на сборку — 4 мин.</p></div><div class="situation"><h2>6. Обрыв под руинами <span class="muted small">· Обрыв под руинами</span></h2>
+<p>Отвесный обрыв 14 метров, тропы нет. Поднимитесь наверх.</p><p class="small">На месте: <span class="tag">Камень: плохо проводит, очень тяжёлое, очень твёрдое, негорючее</span></p>
+<p class="small muted">Время на сборку — 4 мин.</p></div></section>
+<section class="page"><div class="situation"><h2>7. Болото <span class="muted small">· Тайник на болоте</span></h2>
+<p>Тайник на кочке посреди топи. Вода по пояс, дно вязкое. Доберитесь до тайника и вернитесь.</p><p class="small">рядом: <b>вода</b></p><p class="small">На месте: <span class="tag">Вода: мокрое, проводит, текучее, негорючее</span> <span class="tag">Грязь: влажное, тяжёлое, мягкое, негорючее</span></p>
+<p class="small muted">Время на сборку — 4 мин.</p></div><div class="situation"><h2>8. Своё заклинание <span class="muted small">· Чужой маг</span></h2>
+<p>Рунный маг просит показать самое красивое заклинание, какое вы можете собрать. Чем сложнее — тем больше риск. Соберите, посчитайте стабильность, бросьте d10 и расскажите, что произошло.</p>
+<p class="small muted">Время на сборку — 4 мин.</p></div></section>
+<section class="page"><h1>Ключ ведущего</h1><p class="small muted">Это подсказки, а не единственные ответы. Засчитывайте любое решение, которое по таблице веществ и здравому смыслу работает.
+Записывайте необычные решения — они важнее всего.</p><table class=""><thead><tr><th>ситуация</th><th>чем можно решить</th></tr></thead><tbody><tr><td>1. Разминка</td><td><span class="chain">MOIST-WATER-ORB-COOL-THROW-FORWARD</span><br><span class="chain">FLAME-ORB-THROW-CHOSEN</span><br><span class="chain">GUST-STONE-WALL-FORWARD</span></td></tr><tr><td>2. Сгоревший мост</td><td><span class="chain">Заморозить реку: MOIST-THING-COOL-COOL-FORWARD (вода у берега — природная дешевле)</span><br><span class="chain">Каменная стена поперёк: GUST-STONE-WALL-FORWARD</span><br><span class="chain">Грязь → камень: MOIST-WATER-EARTH-WALL-COMPRESS-FORWARD</span></td></tr><tr><td>3. Горит дегтярня</td><td><span class="chain">Охладить огонь: GUST-THING-COOL-POWER-CHOSEN</span><br><span class="chain">Залить водой: MOIST-WATER-ORB-THROW-CHOSEN (у огня чистая энергия сильнее — но здесь нужна вода)</span><br><span class="chain">Стена между огнём и бочками: GUST-EARTH-WALL-FORWARD</span></td></tr><tr><td>4. Волки на лугу</td><td><span class="chain">Стена: GUST-STONE-WALL-FORWARD</span><br><span class="chain">Камни вперёд: GUST-STONE-SHARP-THROW-FORWARD</span><br><span class="chain">Огонь — но загорится и луг: FLAME-ORB-THROW-FORWARD</span></td></tr><tr><td>5. Колючие заросли</td><td><span class="chain">Вырвать: GUST-THING-PULL-POWER-CHOSEN</span><br><span class="chain">Намочить, потом поджечь: MOIST-THING-… (вода + дерево = мокрое дерево)</span><br><span class="chain">Отсрочка, чтобы успеть отойти: …-DELAY</span></td></tr><tr><td>6. Обрыв под руинами</td><td><span class="chain">Ступени-стены: GUST-STONE-WALL-HOLD-FORWARD</span><br><span class="chain">Поднять себя: GUST-THING-HOLD-SELF (то, что в мире — своё тело)</span><br><span class="chain">Притянуться: GUST-THING-PULL-CHOSEN (к выступу)</span></td></tr><tr><td>7. Болото</td><td><span class="chain">Заморозить тропу: MOIST-THING-COOL-COOL-FORWARD</span><br><span class="chain">Спрессовать грязь в камень: MOIST-THING-COMPRESS-FORWARD</span><br><span class="chain">Высушить жаром: FLAME-THING-HEAT-HEAT-FORWARD (грязь → земля)</span></td></tr><tr><td>8. Своё заклинание</td><td><span class="chain">Любое. Смотрите, рискуют ли игроки ради красоты и понятен ли им сбой.</span></td></tr></tbody></table></section>
+<section class="page"><h1>Протокол ведущего</h1><table class="proto"><thead><tr><th>ситуация</th><th>игрок</th><th>цепочка</th><th>стаб. / d10</th><th>решило?</th><th>заметки</th></tr></thead><tbody><tr><td>1. Разминка</td><td></td><td></td><td></td><td></td><td></td></tr><tr><td>2. Сгоревший мост</td><td></td><td></td><td></td><td></td><td></td></tr><tr><td>3. Горит дегтярня</td><td></td><td></td><td></td><td></td><td></td></tr><tr><td>4. Волки на лугу</td><td></td><td></td><td></td><td></td><td></td></tr><tr><td>5. Колючие заросли</td><td></td><td></td><td></td><td></td><td></td></tr><tr><td>6. Обрыв под руинами</td><td></td><td></td><td></td><td></td><td></td></tr><tr><td>7. Болото</td><td></td><td></td><td></td><td></td><td></td></tr><tr><td>8. Своё заклинание</td><td></td><td></td><td></td><td></td><td></td></tr></tbody></table>
+<p class="small muted">Отметьте: где спорили о порядке блоков, где пересчитывали, кто рисковал стабильностью, что вызвало смех или досаду.</p></section>
+<section class="page"><h1>Анкета игрока</h1><p class="small muted">Имя: <span class="write" style="min-width:60mm"></span></p><ol><li>Насколько интересно собирать заклинание как рецепт по шагам?<br><span class="small">1 · 2 · 3 · 4 · 5</span></li><li>Понятно ли, что получится, ещё до расчёта?<br><span class="small">1 · 2 · 3 · 4 · 5</span></li><li>Насколько тяжело считать цену, силу и стабильность по листу?<br><span class="small">1 · 2 · 3 · 4 · 5</span></li><li>Чувствуется ли, что порядок блоков важен (охладить → бросить ≠ бросить → охладить)?<br><span class="small">1 · 2 · 3 · 4 · 5</span></li><li>Сбой при нестабильности — весело (5) или обидно (1)?<br><span class="small">1 · 2 · 3 · 4 · 5</span></li><li>Хотелось ли рисковать стабильностью ради более сильного заклинания?<br><span class="small">1 · 2 · 3 · 4 · 5</span></li><li>Хотелось бы сыграть ещё одну партию?<br><span class="small">1 · 2 · 3 · 4 · 5</span></li><li>Какое заклинание вы придумали сами и гордитесь им?<br><span class="write" style="min-width:170mm"></span><br><span class="write" style="min-width:170mm"></span></li><li>Какой блок показался бесполезным? Какого не хватило?<br><span class="write" style="min-width:170mm"></span><br><span class="write" style="min-width:170mm"></span></li><li>Где вы запутались?<br><span class="write" style="min-width:170mm"></span><br><span class="write" style="min-width:170mm"></span></li></ol></section>
+<section class="cards"><div class="card" style="--c:#c8553d"><div class="in">
+<div class="top"><div class="cat">Энергия</div><div class="name">Пламя</div><div class="id">FLAME</div>
+<div class="cost">4<small>маны</small></div></div>
+<div class="body"><div class="row">Чистая энергия жара: создаётся из ничего. Рядом с огнём — сильнее.</div><div class="big">Чистая: из ничего</div><div class="row">рядом жар → сила ×1,2</div><div class="row">Вещество после неё — цена ×1,5</div><div class="row">Без объекта сама становится: <b>Огонь</b></div><div class="row">Созданному добавляет: <b>раскалённое</b></div><div class="row muted">Всегда первая. FLAME:20 — вложить 20 маны.</div><div class="foot">№ 0 · OPENFW · бумажный тест</div></div></div></div><div class="card" style="--c:#c8553d"><div class="in">
+<div class="top"><div class="cat">Энергия</div><div class="name">Пламя</div><div class="id">FLAME</div>
+<div class="cost">4<small>маны</small></div></div>
+<div class="body"><div class="row">Чистая энергия жара: создаётся из ничего. Рядом с огнём — сильнее.</div><div class="big">Чистая: из ничего</div><div class="row">рядом жар → сила ×1,2</div><div class="row">Вещество после неё — цена ×1,5</div><div class="row">Без объекта сама становится: <b>Огонь</b></div><div class="row">Созданному добавляет: <b>раскалённое</b></div><div class="row muted">Всегда первая. FLAME:20 — вложить 20 маны.</div><div class="foot">№ 0 · OPENFW · бумажный тест</div></div></div></div><div class="card" style="--c:#c8553d"><div class="in">
+<div class="top"><div class="cat">Энергия</div><div class="name">Пламя</div><div class="id">FLAME</div>
+<div class="cost">4<small>маны</small></div></div>
+<div class="body"><div class="row">Чистая энергия жара: создаётся из ничего. Рядом с огнём — сильнее.</div><div class="big">Чистая: из ничего</div><div class="row">рядом жар → сила ×1,2</div><div class="row">Вещество после неё — цена ×1,5</div><div class="row">Без объекта сама становится: <b>Огонь</b></div><div class="row">Созданному добавляет: <b>раскалённое</b></div><div class="row muted">Всегда первая. FLAME:20 — вложить 20 маны.</div><div class="foot">№ 0 · OPENFW · бумажный тест</div></div></div></div><div class="card" style="--c:#c8553d"><div class="in">
+<div class="top"><div class="cat">Энергия</div><div class="name">Влага</div><div class="id">MOIST</div>
+<div class="cost">2<small>маны</small></div></div>
+<div class="body"><div class="row">Природная энергия воды: берётся из влаги вокруг. У воды — дешевле, в сухом месте — дороже.</div><div class="big">Природная: из мира</div><div class="row">рядом вода → цена ×0,7; нет вокруг → ×1,5</div><div class="row">Без объекта сама становится: <b>Вода</b></div><div class="row muted">Всегда первая. FLAME:20 — вложить 20 маны.</div><div class="foot">№ 1 · OPENFW · бумажный тест</div></div></div></div><div class="card" style="--c:#c8553d"><div class="in">
+<div class="top"><div class="cat">Энергия</div><div class="name">Влага</div><div class="id">MOIST</div>
+<div class="cost">2<small>маны</small></div></div>
+<div class="body"><div class="row">Природная энергия воды: берётся из влаги вокруг. У воды — дешевле, в сухом месте — дороже.</div><div class="big">Природная: из мира</div><div class="row">рядом вода → цена ×0,7; нет вокруг → ×1,5</div><div class="row">Без объекта сама становится: <b>Вода</b></div><div class="row muted">Всегда первая. FLAME:20 — вложить 20 маны.</div><div class="foot">№ 1 · OPENFW · бумажный тест</div></div></div></div><div class="card" style="--c:#c8553d"><div class="in">
+<div class="top"><div class="cat">Энергия</div><div class="name">Влага</div><div class="id">MOIST</div>
+<div class="cost">2<small>маны</small></div></div>
+<div class="body"><div class="row">Природная энергия воды: берётся из влаги вокруг. У воды — дешевле, в сухом месте — дороже.</div><div class="big">Природная: из мира</div><div class="row">рядом вода → цена ×0,7; нет вокруг → ×1,5</div><div class="row">Без объекта сама становится: <b>Вода</b></div><div class="row muted">Всегда первая. FLAME:20 — вложить 20 маны.</div><div class="foot">№ 1 · OPENFW · бумажный тест</div></div></div></div><div class="card" style="--c:#c8553d"><div class="in">
+<div class="top"><div class="cat">Энергия</div><div class="name">Дуновение</div><div class="id">GUST</div>
+<div class="cost">1<small>маны</small></div></div>
+<div class="body"><div class="row">Природная энергия воздуха: воздух есть почти везде, поэтому она самая дешёвая.</div><div class="big">Природная: из мира</div><div class="row">рядом воздух → цена ×0,7; нет вокруг → ×1,5</div><div class="row">Без объекта сама становится: <b>Воздух</b></div><div class="row muted">Всегда первая. FLAME:20 — вложить 20 маны.</div><div class="foot">№ 2 · OPENFW · бумажный тест</div></div></div></div><div class="card" style="--c:#c8553d"><div class="in">
+<div class="top"><div class="cat">Энергия</div><div class="name">Дуновение</div><div class="id">GUST</div>
+<div class="cost">1<small>маны</small></div></div>
+<div class="body"><div class="row">Природная энергия воздуха: воздух есть почти везде, поэтому она самая дешёвая.</div><div class="big">Природная: из мира</div><div class="row">рядом воздух → цена ×0,7; нет вокруг → ×1,5</div><div class="row">Без объекта сама становится: <b>Воздух</b></div><div class="row muted">Всегда первая. FLAME:20 — вложить 20 маны.</div><div class="foot">№ 2 · OPENFW · бумажный тест</div></div></div></div><div class="card" style="--c:#c8553d"><div class="in">
+<div class="top"><div class="cat">Энергия</div><div class="name">Дуновение</div><div class="id">GUST</div>
+<div class="cost">1<small>маны</small></div></div>
+<div class="body"><div class="row">Природная энергия воздуха: воздух есть почти везде, поэтому она самая дешёвая.</div><div class="big">Природная: из мира</div><div class="row">рядом воздух → цена ×0,7; нет вокруг → ×1,5</div><div class="row">Без объекта сама становится: <b>Воздух</b></div><div class="row muted">Всегда первая. FLAME:20 — вложить 20 маны.</div><div class="foot">№ 2 · OPENFW · бумажный тест</div></div></div></div></section>
+<section class="cards"><div class="card" style="--c:#8a6d4b"><div class="in">
+<div class="top"><div class="cat">Объект · вещество</div><div class="name">Вода</div><div class="id">WATER</div>
+<div class="cost">2<small>маны</small></div></div>
+<div class="body"><div class="row">Создать воду.</div><div class="row">мокрое, проводит, текучее, негорючее</div><div class="row muted">Блоки объекта подряд — один объект: вещество + форма, вещество + вещество = смесь.</div><div class="foot">№ 3 · OPENFW · бумажный тест</div></div></div></div><div class="card" style="--c:#8a6d4b"><div class="in">
+<div class="top"><div class="cat">Объект · вещество</div><div class="name">Вода</div><div class="id">WATER</div>
+<div class="cost">2<small>маны</small></div></div>
+<div class="body"><div class="row">Создать воду.</div><div class="row">мокрое, проводит, текучее, негорючее</div><div class="row muted">Блоки объекта подряд — один объект: вещество + форма, вещество + вещество = смесь.</div><div class="foot">№ 3 · OPENFW · бумажный тест</div></div></div></div><div class="card" style="--c:#8a6d4b"><div class="in">
+<div class="top"><div class="cat">Объект · вещество</div><div class="name">Камень</div><div class="id">STONE</div>
+<div class="cost">3<small>маны</small></div></div>
+<div class="body"><div class="row">Создать камень: тяжёлый и твёрдый.</div><div class="row">плохо проводит, очень тяжёлое, очень твёрдое, негорючее</div><div class="row muted">Блоки объекта подряд — один объект: вещество + форма, вещество + вещество = смесь.</div><div class="foot">№ 4 · OPENFW · бумажный тест</div></div></div></div><div class="card" style="--c:#8a6d4b"><div class="in">
+<div class="top"><div class="cat">Объект · вещество</div><div class="name">Камень</div><div class="id">STONE</div>
+<div class="cost">3<small>маны</small></div></div>
+<div class="body"><div class="row">Создать камень: тяжёлый и твёрдый.</div><div class="row">плохо проводит, очень тяжёлое, очень твёрдое, негорючее</div><div class="row muted">Блоки объекта подряд — один объект: вещество + форма, вещество + вещество = смесь.</div><div class="foot">№ 4 · OPENFW · бумажный тест</div></div></div></div><div class="card" style="--c:#8a6d4b"><div class="in">
+<div class="top"><div class="cat">Объект · вещество</div><div class="name">Земля</div><div class="id">EARTH</div>
+<div class="cost">2<small>маны</small></div></div>
+<div class="body"><div class="row">Создать землю. С водой — грязь.</div><div class="row">тяжёлое, негорючее</div><div class="row muted">Блоки объекта подряд — один объект: вещество + форма, вещество + вещество = смесь.</div><div class="foot">№ 5 · OPENFW · бумажный тест</div></div></div></div><div class="card" style="--c:#8a6d4b"><div class="in">
+<div class="top"><div class="cat">Объект · вещество</div><div class="name">Земля</div><div class="id">EARTH</div>
+<div class="cost">2<small>маны</small></div></div>
+<div class="body"><div class="row">Создать землю. С водой — грязь.</div><div class="row">тяжёлое, негорючее</div><div class="row muted">Блоки объекта подряд — один объект: вещество + форма, вещество + вещество = смесь.</div><div class="foot">№ 5 · OPENFW · бумажный тест</div></div></div></div><div class="card" style="--c:#8a6d4b"><div class="in">
+<div class="top"><div class="cat">Объект · вещество</div><div class="name">Дерево</div><div class="id">WOOD</div>
+<div class="cost">2<small>маны</small></div></div>
+<div class="body"><div class="row">Создать дерево: лёгкое, горит.</div><div class="row">лёгкое, твёрдое, горит</div><div class="row muted">Блоки объекта подряд — один объект: вещество + форма, вещество + вещество = смесь.</div><div class="foot">№ 6 · OPENFW · бумажный тест</div></div></div></div><div class="card" style="--c:#8a6d4b"><div class="in">
+<div class="top"><div class="cat">Объект · вещество</div><div class="name">Дерево</div><div class="id">WOOD</div>
+<div class="cost">2<small>маны</small></div></div>
+<div class="body"><div class="row">Создать дерево: лёгкое, горит.</div><div class="row">лёгкое, твёрдое, горит</div><div class="row muted">Блоки объекта подряд — один объект: вещество + форма, вещество + вещество = смесь.</div><div class="foot">№ 6 · OPENFW · бумажный тест</div></div></div></div><div class="card" style="--c:#8a6d4b"><div class="in">
+<div class="top"><div class="cat">Объект · форма</div><div class="name">Шар</div><div class="id">ORB</div>
+<div class="cost">1<small>маны</small></div></div>
+<div class="body"><div class="row">Придать форму шара.</div><div class="row muted">Блоки объекта подряд — один объект.</div><div class="foot">№ 7 · OPENFW · бумажный тест</div></div></div></div></section>
+<section class="cards"><div class="card" style="--c:#8a6d4b"><div class="in">
+<div class="top"><div class="cat">Объект · форма</div><div class="name">Шар</div><div class="id">ORB</div>
+<div class="cost">1<small>маны</small></div></div>
+<div class="body"><div class="row">Придать форму шара.</div><div class="row muted">Блоки объекта подряд — один объект.</div><div class="foot">№ 7 · OPENFW · бумажный тест</div></div></div></div><div class="card" style="--c:#8a6d4b"><div class="in">
+<div class="top"><div class="cat">Объект · форма</div><div class="name">Стена</div><div class="id">WALL</div>
+<div class="cost">3<small>маны</small></div></div>
+<div class="body"><div class="row">Придать форму стены: широкая, держит удары.</div><div class="row muted">Блоки объекта подряд — один объект.</div><div class="foot">№ 8 · OPENFW · бумажный тест</div></div></div></div><div class="card" style="--c:#8a6d4b"><div class="in">
+<div class="top"><div class="cat">Объект · форма</div><div class="name">Стена</div><div class="id">WALL</div>
+<div class="cost">3<small>маны</small></div></div>
+<div class="body"><div class="row">Придать форму стены: широкая, держит удары.</div><div class="row muted">Блоки объекта подряд — один объект.</div><div class="foot">№ 8 · OPENFW · бумажный тест</div></div></div></div><div class="card" style="--c:#8a6d4b"><div class="in">
+<div class="top"><div class="cat">Объект · то, что в мире</div><div class="name">То, что в мире</div><div class="id">THING</div>
+<div class="cost">1<small>маны</small></div></div>
+<div class="body"><div class="row">Взять то, что уже есть: на что смотрю при касте (дерево, камень, враг, своё тело).</div><div class="row muted">Блоки объекта подряд — один объект.</div><div class="foot">№ 9 · OPENFW · бумажный тест</div></div></div></div><div class="card" style="--c:#8a6d4b"><div class="in">
+<div class="top"><div class="cat">Объект · то, что в мире</div><div class="name">То, что в мире</div><div class="id">THING</div>
+<div class="cost">1<small>маны</small></div></div>
+<div class="body"><div class="row">Взять то, что уже есть: на что смотрю при касте (дерево, камень, враг, своё тело).</div><div class="row muted">Блоки объекта подряд — один объект.</div><div class="foot">№ 9 · OPENFW · бумажный тест</div></div></div></div><div class="card" style="--c:#3f6fb0"><div class="in">
+<div class="top"><div class="cat">Явление</div><div class="name">Бросить</div><div class="id">THROW</div>
+<div class="cost">2<small>маны</small></div></div>
+<div class="body"><div class="row">Толкнуть то, что перед этим блоком, — оно летит.</div><div class="big">летит</div><div class="row muted">Действует на то, что стоит перед ним. Нет объекта — на саму энергию.</div><div class="foot">№ 10 · OPENFW · бумажный тест</div></div></div></div><div class="card" style="--c:#3f6fb0"><div class="in">
+<div class="top"><div class="cat">Явление</div><div class="name">Бросить</div><div class="id">THROW</div>
+<div class="cost">2<small>маны</small></div></div>
+<div class="body"><div class="row">Толкнуть то, что перед этим блоком, — оно летит.</div><div class="big">летит</div><div class="row muted">Действует на то, что стоит перед ним. Нет объекта — на саму энергию.</div><div class="foot">№ 10 · OPENFW · бумажный тест</div></div></div></div><div class="card" style="--c:#3f6fb0"><div class="in">
+<div class="top"><div class="cat">Явление</div><div class="name">Притянуть</div><div class="id">PULL</div>
+<div class="cost">2<small>маны</small></div></div>
+<div class="body"><div class="row">Притянуть то, что перед этим блоком, к себе.</div><div class="big">притягивается к магу</div><div class="row muted">Действует на то, что стоит перед ним. Нет объекта — на саму энергию.</div><div class="foot">№ 11 · OPENFW · бумажный тест</div></div></div></div><div class="card" style="--c:#3f6fb0"><div class="in">
+<div class="top"><div class="cat">Явление</div><div class="name">Притянуть</div><div class="id">PULL</div>
+<div class="cost">2<small>маны</small></div></div>
+<div class="body"><div class="row">Притянуть то, что перед этим блоком, к себе.</div><div class="big">притягивается к магу</div><div class="row muted">Действует на то, что стоит перед ним. Нет объекта — на саму энергию.</div><div class="foot">№ 11 · OPENFW · бумажный тест</div></div></div></div></section>
+<section class="cards"><div class="card" style="--c:#3f6fb0"><div class="in">
+<div class="top"><div class="cat">Явление</div><div class="name">Удержать</div><div class="id">HOLD</div>
+<div class="cost">2<small>маны</small></div></div>
+<div class="body"><div class="row">Удержать на месте: не падает, не двигается.</div><div class="big">держится на месте</div><div class="row muted">Действует на то, что стоит перед ним. Нет объекта — на саму энергию.</div><div class="foot">№ 12 · OPENFW · бумажный тест</div></div></div></div><div class="card" style="--c:#3f6fb0"><div class="in">
+<div class="top"><div class="cat">Явление</div><div class="name">Удержать</div><div class="id">HOLD</div>
+<div class="cost">2<small>маны</small></div></div>
+<div class="body"><div class="row">Удержать на месте: не падает, не двигается.</div><div class="big">держится на месте</div><div class="row muted">Действует на то, что стоит перед ним. Нет объекта — на саму энергию.</div><div class="foot">№ 12 · OPENFW · бумажный тест</div></div></div></div><div class="card" style="--c:#3f6fb0"><div class="in">
+<div class="top"><div class="cat">Явление</div><div class="name">Нагреть</div><div class="id">HEAT</div>
+<div class="cost">2<small>маны</small></div></div>
+<div class="body"><div class="row">Сделать горячее: дерево загорится, камень расплавится, лёд растает.</div><div class="big">Температура: +1 ступ.</div><div class="row muted">Действует на то, что стоит перед ним. Нет объекта — на саму энергию.</div><div class="foot">№ 13 · OPENFW · бумажный тест</div></div></div></div><div class="card" style="--c:#3f6fb0"><div class="in">
+<div class="top"><div class="cat">Явление</div><div class="name">Нагреть</div><div class="id">HEAT</div>
+<div class="cost">2<small>маны</small></div></div>
+<div class="body"><div class="row">Сделать горячее: дерево загорится, камень расплавится, лёд растает.</div><div class="big">Температура: +1 ступ.</div><div class="row muted">Действует на то, что стоит перед ним. Нет объекта — на саму энергию.</div><div class="foot">№ 13 · OPENFW · бумажный тест</div></div></div></div><div class="card" style="--c:#3f6fb0"><div class="in">
+<div class="top"><div class="cat">Явление</div><div class="name">Охладить</div><div class="id">COOL</div>
+<div class="cost">2<small>маны</small></div></div>
+<div class="body"><div class="row">Сделать холоднее: вода замёрзнет, огонь погаснет.</div><div class="big">Температура: -1 ступ.</div><div class="row muted">Действует на то, что стоит перед ним. Нет объекта — на саму энергию.</div><div class="foot">№ 14 · OPENFW · бумажный тест</div></div></div></div><div class="card" style="--c:#3f6fb0"><div class="in">
+<div class="top"><div class="cat">Явление</div><div class="name">Охладить</div><div class="id">COOL</div>
+<div class="cost">2<small>маны</small></div></div>
+<div class="body"><div class="row">Сделать холоднее: вода замёрзнет, огонь погаснет.</div><div class="big">Температура: -1 ступ.</div><div class="row muted">Действует на то, что стоит перед ним. Нет объекта — на саму энергию.</div><div class="foot">№ 14 · OPENFW · бумажный тест</div></div></div></div><div class="card" style="--c:#3f6fb0"><div class="in">
+<div class="top"><div class="cat">Явление</div><div class="name">Уплотнить</div><div class="id">COMPRESS</div>
+<div class="cost">3<small>маны</small></div></div>
+<div class="body"><div class="row">Сделать плотнее и прочнее: грязь станет камнем, воздух — упругим.</div><div class="big">Прочность: +1 ступ.; Вес: +1 ступ.</div><div class="row muted">Действует на то, что стоит перед ним. Нет объекта — на саму энергию.</div><div class="foot">№ 15 · OPENFW · бумажный тест</div></div></div></div><div class="card" style="--c:#3f6fb0"><div class="in">
+<div class="top"><div class="cat">Явление</div><div class="name">Уплотнить</div><div class="id">COMPRESS</div>
+<div class="cost">3<small>маны</small></div></div>
+<div class="body"><div class="row">Сделать плотнее и прочнее: грязь станет камнем, воздух — упругим.</div><div class="big">Прочность: +1 ступ.; Вес: +1 ступ.</div><div class="row muted">Действует на то, что стоит перед ним. Нет объекта — на саму энергию.</div><div class="foot">№ 15 · OPENFW · бумажный тест</div></div></div></div><div class="card" style="--c:#3f6fb0"><div class="in">
+<div class="top"><div class="cat">Явление</div><div class="name">Восстановить</div><div class="id">MEND</div>
+<div class="cost">4<small>маны</small></div></div>
+<div class="body"><div class="row">Вернуть как было: залечить рану, починить сломанное.</div><div class="big">лечит</div><div class="row muted">Действует на то, что стоит перед ним. Нет объекта — на саму энергию.</div><div class="foot">№ 16 · OPENFW · бумажный тест</div></div></div></div></section>
+<section class="cards"><div class="card" style="--c:#3f6fb0"><div class="in">
+<div class="top"><div class="cat">Явление</div><div class="name">Восстановить</div><div class="id">MEND</div>
+<div class="cost">4<small>маны</small></div></div>
+<div class="body"><div class="row">Вернуть как было: залечить рану, починить сломанное.</div><div class="big">лечит</div><div class="row muted">Действует на то, что стоит перед ним. Нет объекта — на саму энергию.</div><div class="foot">№ 16 · OPENFW · бумажный тест</div></div></div></div><div class="card" style="--c:#3e8e6e"><div class="in">
+<div class="top"><div class="cat">Направление</div><div class="name">На себя</div><div class="id">SELF</div>
+<div class="cost">0<small>маны</small></div></div>
+<div class="body"><div class="row">На себя или вокруг себя.</div><div class="foot">№ 17 · OPENFW · бумажный тест</div></div></div></div><div class="card" style="--c:#3e8e6e"><div class="in">
+<div class="top"><div class="cat">Направление</div><div class="name">На себя</div><div class="id">SELF</div>
+<div class="cost">0<small>маны</small></div></div>
+<div class="body"><div class="row">На себя или вокруг себя.</div><div class="foot">№ 17 · OPENFW · бумажный тест</div></div></div></div><div class="card" style="--c:#3e8e6e"><div class="in">
+<div class="top"><div class="cat">Направление</div><div class="name">Вперёд</div><div class="id">FORWARD</div>
+<div class="cost">0<small>маны</small></div></div>
+<div class="body"><div class="row">Вперёд, в точку взгляда. Целиться самому.</div><div class="foot">№ 18 · OPENFW · бумажный тест</div></div></div></div><div class="card" style="--c:#3e8e6e"><div class="in">
+<div class="top"><div class="cat">Направление</div><div class="name">Вперёд</div><div class="id">FORWARD</div>
+<div class="cost">0<small>маны</small></div></div>
+<div class="body"><div class="row">Вперёд, в точку взгляда. Целиться самому.</div><div class="foot">№ 18 · OPENFW · бумажный тест</div></div></div></div><div class="card" style="--c:#3e8e6e"><div class="in">
+<div class="top"><div class="cat">Направление</div><div class="name">На выбранное</div><div class="id">CHOSEN</div>
+<div class="cost">2<small>маны</small></div></div>
+<div class="body"><div class="row">На выбранное существо или предмет: автонаводка, но недалеко и дороже.</div><div class="foot">№ 19 · OPENFW · бумажный тест</div></div></div></div><div class="card" style="--c:#3e8e6e"><div class="in">
+<div class="top"><div class="cat">Направление</div><div class="name">На выбранное</div><div class="id">CHOSEN</div>
+<div class="cost">2<small>маны</small></div></div>
+<div class="body"><div class="row">На выбранное существо или предмет: автонаводка, но недалеко и дороже.</div><div class="foot">№ 19 · OPENFW · бумажный тест</div></div></div></div><div class="card" style="--c:#c9a23a"><div class="in">
+<div class="top"><div class="cat">Усилитель</div><div class="name">Сила</div><div class="id">POWER</div>
+<div class="cost">2<small>маны</small></div></div>
+<div class="body"><div class="row">Сильнее действует явление. С минусом — слабее, но стабильнее и дешевле.</div><div class="row">Кладётся к явлению слева. Уровень +1…+3 или −1…−3.</div><div class="row"><b>+L</b>: цена 2 × L, стабильность −4% за ступень</div><div class="row"><b>−L</b> (Слабость): бесплатно, заклинание −5% цены и +5% стабильности за ступень</div><div class="row">×(1 + 0,5 × L) к силе</div><div class="foot">№ 20 · OPENFW · бумажный тест</div></div></div></div><div class="card" style="--c:#c9a23a"><div class="in">
+<div class="top"><div class="cat">Усилитель</div><div class="name">Сила</div><div class="id">POWER</div>
+<div class="cost">2<small>маны</small></div></div>
+<div class="body"><div class="row">Сильнее действует явление. С минусом — слабее, но стабильнее и дешевле.</div><div class="row">Кладётся к явлению слева. Уровень +1…+3 или −1…−3.</div><div class="row"><b>+L</b>: цена 2 × L, стабильность −4% за ступень</div><div class="row"><b>−L</b> (Слабость): бесплатно, заклинание −5% цены и +5% стабильности за ступень</div><div class="row">×(1 + 0,5 × L) к силе</div><div class="foot">№ 20 · OPENFW · бумажный тест</div></div></div></div></section>
+<section class="cards"><div class="card" style="--c:#c9a23a"><div class="in">
+<div class="top"><div class="cat">Усилитель</div><div class="name">Ширина</div><div class="id">WIDE</div>
+<div class="cost">2<small>маны</small></div></div>
+<div class="body"><div class="row">Больше размер и радиус. С минусом — меньше.</div><div class="row">Кладётся к явлению слева. Уровень +1…+3 или −1…−3.</div><div class="row"><b>+L</b>: цена 2 × L, стабильность −4% за ступень</div><div class="row"><b>−L</b> (Узость): бесплатно, заклинание −5% цены и +5% стабильности за ступень</div><div class="row">×(1 + 0,5 × L) к размеру</div><div class="foot">№ 21 · OPENFW · бумажный тест</div></div></div></div><div class="card" style="--c:#c9a23a"><div class="in">
+<div class="top"><div class="cat">Усилитель</div><div class="name">Ширина</div><div class="id">WIDE</div>
+<div class="cost">2<small>маны</small></div></div>
+<div class="body"><div class="row">Больше размер и радиус. С минусом — меньше.</div><div class="row">Кладётся к явлению слева. Уровень +1…+3 или −1…−3.</div><div class="row"><b>+L</b>: цена 2 × L, стабильность −4% за ступень</div><div class="row"><b>−L</b> (Узость): бесплатно, заклинание −5% цены и +5% стабильности за ступень</div><div class="row">×(1 + 0,5 × L) к размеру</div><div class="foot">№ 21 · OPENFW · бумажный тест</div></div></div></div><div class="card" style="--c:#c9a23a"><div class="in">
+<div class="top"><div class="cat">Усилитель</div><div class="name">Длительность</div><div class="id">LONG</div>
+<div class="cost">2<small>маны</small></div></div>
+<div class="body"><div class="row">Эффект держится дольше. С минусом — короче.</div><div class="row">Кладётся к явлению слева. Уровень +1…+3 или −1…−3.</div><div class="row"><b>+L</b>: цена 2 × L, стабильность −4% за ступень</div><div class="row"><b>−L</b> (Краткость): бесплатно, заклинание −5% цены и +5% стабильности за ступень</div><div class="row">×(1 + 0,5 × L) к времени</div><div class="foot">№ 22 · OPENFW · бумажный тест</div></div></div></div><div class="card" style="--c:#c9a23a"><div class="in">
+<div class="top"><div class="cat">Усилитель</div><div class="name">Длительность</div><div class="id">LONG</div>
+<div class="cost">2<small>маны</small></div></div>
+<div class="body"><div class="row">Эффект держится дольше. С минусом — короче.</div><div class="row">Кладётся к явлению слева. Уровень +1…+3 или −1…−3.</div><div class="row"><b>+L</b>: цена 2 × L, стабильность −4% за ступень</div><div class="row"><b>−L</b> (Краткость): бесплатно, заклинание −5% цены и +5% стабильности за ступень</div><div class="row">×(1 + 0,5 × L) к времени</div><div class="foot">№ 22 · OPENFW · бумажный тест</div></div></div></div><div class="card" style="--c:#7d6aa8"><div class="in">
+<div class="top"><div class="cat">Модификатор</div><div class="name">Остриё</div><div class="id">SHARP</div>
+<div class="cost">1<small>маны</small></div></div>
+<div class="body"><div class="row">Заострить объект: колет, а не бьёт.</div><div class="big">острое</div><div class="row muted">Кладётся к объекту.</div><div class="foot">№ 23 · OPENFW · бумажный тест</div></div></div></div><div class="card" style="--c:#6b6b70"><div class="in">
+<div class="top"><div class="cat">Условие</div><div class="name">Отсрочка</div><div class="id">DELAY</div>
+<div class="cost">1<small>маны</small></div></div>
+<div class="body"><div class="row">Сработать через время. Если цель ещё там — сильнее, если ушла — слабее.</div><div class="big">сработало ×1,3 · нет ×0,6</div><div class="row muted">Ставка на всё заклинание. Стоит где угодно.</div><div class="foot">№ 24 · OPENFW · бумажный тест</div></div></div></div><div class="card" style="--c:#6b6b70"><div class="in">
+<div class="top"><div class="cat">Условие</div><div class="name">Если мокро</div><div class="id">IF_WET</div>
+<div class="cost">1<small>маны</small></div></div>
+<div class="body"><div class="row">Ставка: если цель мокрая — сильнее, если нет — слабее, но не ноль.</div><div class="big">сработало ×1,6 · нет ×0,5</div><div class="row muted">Ставка на всё заклинание. Стоит где угодно.</div><div class="foot">№ 25 · OPENFW · бумажный тест</div></div></div></div><div class="card" style="--c:#3f6fb0"><div class="in">
+<div class="top"><div class="cat">Явление</div><div class="name">Зарядить</div><div class="id">CHARGE</div>
+<div class="cost">2<small>маны</small></div></div>
+<div class="body"><div class="row">Электричество +1: проводящее становится заряженным и бьёт током. Рудная жила, мокрое, броня.</div><div class="big">Электричество: +1 ступ.</div><div class="row muted">Действует на то, что стоит перед ним. Нет объекта — на саму энергию.</div><div class="foot">№ 26 · OPENFW · бумажный тест</div></div></div></div><div class="card" style="--c:#3f6fb0"><div class="in">
+<div class="top"><div class="cat">Явление</div><div class="name">Зарядить</div><div class="id">CHARGE</div>
+<div class="cost">2<small>маны</small></div></div>
+<div class="body"><div class="row">Электричество +1: проводящее становится заряженным и бьёт током. Рудная жила, мокрое, броня.</div><div class="big">Электричество: +1 ступ.</div><div class="row muted">Действует на то, что стоит перед ним. Нет объекта — на саму энергию.</div><div class="foot">№ 26 · OPENFW · бумажный тест</div></div></div></div></section>
+</body>
+</html>

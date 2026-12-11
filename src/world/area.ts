@@ -56,6 +56,8 @@ export interface Solution {
   text: string;
   /** Пример цепочки рун, если решение магическое. npm run walk кастует её в точку головоломки. */
   chain?: string;
+  /** То же решение на новой магии (src/spell/, этап М6): npm run walk проверяет и его. Старое chain живёт до М9. */
+  spell?: string;
   /** Оружие из data/weapons.json, если решение — бить (прорубить заросли). npm run walk считает удары. */
   weapon?: string;
 }

@@ -10,6 +10,9 @@
   "scripts": {
     "test": "node --test \"tests/*.test.ts\"",
     "cast": "node tools/cast.ts",
+    "spell": "node tools/spell.ts",
+    "spell:autocheck": "node tools/spell-autocheck.ts",
+    "spell:practice": "node tools/spell-practice.ts",
     "autocheck": "node tools/autocheck.ts",
     "autocheck:deep": "node tools/autocheck.ts --actions=2",
     "sandbox": "node --disable-warning=ExperimentalWarning tools/serve.ts",
@@ -17,6 +20,7 @@
     "area:map": "node tools/area-map.ts",
     "terrain": "node tools/terrain.ts",
     "walk": "node tools/walk.ts",
-    "paper": "node tools/paper.ts"
+    "paper": "node tools/magic-paper.ts",
+    "paper:old": "node tools/paper.ts"
   }
 }

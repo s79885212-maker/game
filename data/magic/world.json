@@ -1,0 +1,68 @@
+{
+  "_": "Как новая магия действует в мире долины (этап М6, vision §4, §10). Заклинание после выполнения — это вещи со свойствами; здесь — как они превращаются в метки (их понимает мир: data/reactions.json, effects.json), что вещество само делает с местом, какой формы след, какой урон и какие состояния у цели, и сколько живёт созданное. Проверка — npm run walk (головоломки), tests/spell-world.test.ts.",
+
+  "tags": {
+    "_": "Метки вещи из её свойств, состояний, движения и вещества. Реакции с местом считаются по меткам, как у всего в мире: горячее + горючее = поджог, холодное + мокрое = лёд.",
+    "props": [
+      { "prop": "temp", "min": 1, "tag": "hot" },
+      { "prop": "temp", "max": -1, "tag": "cold" },
+      { "prop": "moisture", "min": 1, "tag": "wet" },
+      { "prop": "charge", "min": 1, "tag": "conductive" },
+      { "prop": "charge", "min": 2, "tag": "charged" },
+      { "prop": "weight", "min": 1, "tag": "heavy" },
+      { "prop": "hardness", "min": 1, "tag": "solid" },
+      { "prop": "flammability", "min": 1, "tag": "flammable" }
+    ],
+    "states": { "burning": ["hot", "burning"], "mending": ["living"] },
+    "motion": { "thrown": ["force"], "pulled": ["force"], "held": [] },
+    "materials": {
+      "water": ["liquid"], "steam": ["gas"], "air": ["gas"], "dense_air": ["gas", "force"],
+      "ice": ["brittle"], "lava": ["molten"], "mud": ["wet"], "wood": ["organic"], "earth": ["granular"]
+    }
+  },
+
+  "places": {
+    "_": "Что созданное вещество само ставит на место попадания — даже там, где реакции с местом нет: ледяная стена — лёд и на сухом, каменная — груда камней, деревянная — корни. reaction — id из reactions.json (по нему effects.json выбирает состояние). shape — только для этой формы; нет — для любой.",
+    "list": [
+      { "material": "ice", "reaction": "freeze_solid" },
+      { "material": "stone", "shape": "wall", "reaction": "collapse" },
+      { "material": "earth", "shape": "wall", "reaction": "collapse" },
+      { "material": "wood", "shape": "wall", "reaction": "overgrowth" }
+    ]
+  },
+
+  "geometry": {
+    "_": "Форма следа в мире (effects.json → shapes): по форме вещи; вещь на себя — аура; летящее без формы — снаряд; иначе default. Ширина (усилитель) меняет размер следа.",
+    "shapes": { "orb": "projectile", "wall": "wall" },
+    "self": "aura",
+    "thrown": "projectile",
+    "none": "default"
+  },
+
+  "harm": {
+    "_": "Урон тому, во что попали: только вещь, которая летит или притягивается (движение), бьёт. Урон = сила явления движения × (1 + Σ ступень свойства × per) × (1 + бонус состояний). Камень бьёт сильнее воды, раскалённое — сильнее холодного; острое — ещё сильнее.",
+    "per": { "weight": 0.2, "hardness": 0.2, "temp": 0.1 },
+    "states": { "sharp": 0.5 }
+  },
+
+  "applies": {
+    "_": "Какие состояния (combat.json → states) вещь накладывает на цель. Проверяются по порядку, все подходящие.",
+    "list": [
+      { "prop": "temp", "min": 2, "state": "burning" },
+      { "material": "lava", "state": "molten" },
+      { "prop": "temp", "max": -2, "state": "slowed" },
+      { "material": "ice", "state": "slippery" },
+      { "prop": "charge", "min": 2, "state": "stunned" },
+      { "material": "mud", "state": "stuck" },
+      { "motion": "held", "state": "rooted" },
+      { "material": "dense_air", "state": "knocked_down" },
+      { "thingState": "mending", "state": "shielded" }
+    ]
+  },
+
+  "lifetime": {
+    "_": "Созданное живёт, пока держится энергия, потом тает (vision §4): секунд = base × (мана / mana.default) ^ manaExp × длительность (усилитель «Долго»). Реакции с местом (пожар леса) живут по effects.json — огонь горит сам.",
+    "base": 25,
+    "manaExp": 0.6
+  }
+}

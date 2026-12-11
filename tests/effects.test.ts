@@ -6,7 +6,7 @@ import { generateTerrain } from '../src/world/terrain.ts';
 import { placeProps } from '../src/world/props.ts';
 import { cellsNear, makeWalker, reach, walkGrid } from '../src/world/walk.ts';
 import { createWorldMagic, impactFromCast, validateEffects } from '../src/world/effects.ts';
-import { checkPuzzles } from '../src/world/puzzles.ts';
+import { checkPuzzles, withMagic } from '../src/world/puzzles.ts';
 import { loadArea, loadEffects, loadKnownTags, loadProps, loadTerrainParams } from '../src/world/load.ts';
 import { cast, enchantFromCast, findReactions, loadRuneBook, parseChain, strike } from '../src/magic/index.ts';
 
@@ -155,7 +155,7 @@ test('мир: тот же каст — тот же пожар (распрост�
 
 // Вопрос 9 решён 10 дек 2026: проходы у всех шести головоломок, решения проверяются по-настоящему.
 test('головоломки: у всех шести работают все решения из цепочек и оружия, а без решения проход закрыт', () => {
-  const res = checkPuzzles(area, t, params, props, pp, ep, react, {
+  const res = checkPuzzles(withMagic(area, 'old'), t, params, props, pp, ep, react, {
     spell,
     weapon(id, chain) {
       const w = book.weapons.find((x) => x.id === id);

@@ -58,7 +58,11 @@ namespace OpenFW.Import
             {
                 m.EnableKeyword("_EMISSION");
                 m.SetColor("_EmissionColor", color * glow);
+#if UNITY_6000_7_OR_NEWER
+                m.globalIlluminationFlags = MaterialGlobalIlluminationFlags.RealtimeIndirectEmission;
+#else
                 m.globalIlluminationFlags = MaterialGlobalIlluminationFlags.RealtimeEmissive;
+#endif
             }
             m.enableInstancing = true;
             return m;
