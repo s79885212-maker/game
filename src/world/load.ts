@@ -8,6 +8,7 @@ import type { TerrainParams } from './terrain.ts';
 import type { PropsParams } from './props.ts';
 import type { EffectsParams } from './effects.ts';
 import type { CombatData } from './combat.ts';
+import type { LookParams } from './look.ts';
 
 export const DATA_DIR = join(import.meta.dirname, '..', '..', 'data');
 
@@ -45,4 +46,9 @@ export function loadCombat(): CombatData {
 /** Все метки, известные игре (ключи data/tags.json). */
 export function loadKnownTags(): string[] {
   return Object.keys(readJson('tags.json').names);
+}
+
+/** Вид мира в движке: cel-shading, трава, вода, горы, небо (data/look.json). */
+export function loadLook(): LookParams {
+  return readJson('look.json') as LookParams;
 }

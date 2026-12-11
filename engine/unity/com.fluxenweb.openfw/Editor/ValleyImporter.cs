@@ -77,10 +77,21 @@ namespace OpenFW.Import
                 root.AddComponent<ValleyRoot>().data = data;
 
                 Progress("Земля: высоты и поверхности", 0.1f);
-                TerrainBuilder.BuildTerrain(files).transform.SetParent(root.transform, true);
+                GameObject terrainGo = TerrainBuilder.BuildTerrain(files);
+                terrainGo.transform.SetParent(root.transform, true);
 
                 Progress("Вода", 0.4f);
-                TerrainBuilder.BuildWater(files).transform.SetParent(root.transform, false);
+                GameObject waterGo = TerrainBuilder.BuildWater(files);
+                waterGo.transform.SetParent(root.transform, false);
+
+                // Вид в духе аниме (data/look.json): только в URP; иначе остаётся простой вид.
+                Progress("Вид: земля, вода, трава, горы, небо", 0.45f);
+                LookFile look = LookFile.Load(dir);
+                string noLook;
+                if (LookBuilder.Available(look, out noLook))
+                    LookBuilder.Build(files, look, root, terrainGo.GetComponent<Terrain>(), waterGo, data);
+                else
+                    Debug.LogWarning("OpenFW: простой вид без cel-shading — " + noLook + ".");
 
                 Progress("Объекты: префабы видов", 0.55f);
                 ModelLibrary models = new ModelLibrary(files.modelsDir);

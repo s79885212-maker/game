@@ -9,6 +9,7 @@
 //   terrain.json    — размеры, шкала высот, список поверхностей с метками и цветами, правила ходьбы
 //   props.json      — объекты (деревья, камни, дома, объекты на точках) в координатах движка + их виды
 //   points.json     — точки (NPC, враги, головоломки) и квесты в координатах движка
+//   look.json       — вид мира в движке (data/look.json, проверенный): cel-shading, трава, вода, горы, небо
 // Сырые .r16/.r8 читает импорт в Unity (engine/unity): 16-bit PNG Unity грузит ненадёжно.
 // И картинка для глаз: docs/world/terrain-preview.png (тени, горизонтали через 5 м, цвета поверхностей).
 
@@ -17,7 +18,8 @@ import { join, relative, sep } from 'node:path';
 import { validateArea } from '../src/world/area.ts';
 import { generateTerrain, heightAt, slopeAt, waterAt } from '../src/world/terrain.ts';
 import { placeProps, validateProps } from '../src/world/props.ts';
-import { loadArea, loadKnownTags, loadProps, loadTerrainParams } from '../src/world/load.ts';
+import { validateLook } from '../src/world/look.ts';
+import { loadArea, loadKnownTags, loadLook, loadProps, loadTerrainParams } from '../src/world/load.ts';
 import { encodePng } from './png.ts';
 import { renderPreview } from './preview.ts';
 
@@ -38,6 +40,13 @@ if (problems.length) {
 const propProblems = validateProps(propsParams, area, loadKnownTags());
 if (propProblems.length) {
   console.error('В data/props.json есть ошибки:\n- ' + propProblems.join('\n- '));
+  process.exit(1);
+}
+
+const look = loadLook();
+const lookProblems = validateLook(look, area.surfaces.map((s) => s.id));
+if (lookProblems.length) {
+  console.error('В data/look.json есть ошибки:\n- ' + lookProblems.join('\n- '));
   process.exit(1);
 }
 
@@ -135,6 +144,13 @@ const propsOut = {
   })),
 };
 writeFileSync(join(OUT_DIR, 'props.json'), JSON.stringify(propsOut) + '\n');
+// Unity читает JSON через JsonUtility — он не понимает словарей, поэтому «id → значение» становится списком.
+const lookOut = {
+  ...look,
+  ground: { ...look.ground, surfaces: Object.entries(look.ground.surfaces).map(([id, v]) => ({ id, ...v })) },
+  grass: { ...look.grass, density: Object.entries(look.grass.density).map(([id, value]) => ({ id, value })) },
+};
+writeFileSync(join(OUT_DIR, 'look.json'), JSON.stringify(lookOut, null, 2) + '\n');
 // Модели, которых ещё нет в art/models, — не ошибка: движок поставит фигуры. Но сказать об этом надо.
 const missingModels = propsParams.kinds.filter((k) => k.model && !existsSync(join(MODELS_DIR, k.model)));
 for (const k of missingModels) console.warn(`  нет модели art/models/${k.model} (вид ${k.id}) — в движке останутся фигуры`);

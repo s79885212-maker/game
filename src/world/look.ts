@@ -1,0 +1,114 @@
+// Вид мира в движке (data/look.json): cel-shading, трава, вода, дальние горы, небо.
+// Это картинка, не правила игры: ядро и проверки пешком на эти числа не смотрят.
+// Здесь только проверка файла — числа читает импорт долины в Unity.
+
+/** Все строки в look.json (кроме пояснений "_…") — цвета #rrggbb. */
+export interface LookParams {
+  toon: { lightColor: string; shadowColor: string; threshold: number; softness: number; ambient: number; rim: { color: string; strength: number; power: number } };
+  sun: { elevation: number; azimuth: number; color: string; intensity: number };
+  ground: {
+    blotch: { size: number; strength: number; dark: number; hue: number };
+    fine: { size: number; strength: number };
+    edgeNoise: number;
+    /** id поверхности → основной тон (вместо цвета из area.json), второй тон пятен и светлый тон. */
+    surfaces: Record<string, { base?: string; second?: string; light?: string }>;
+  };
+  rock: { slope: [number, number]; light: string; dark: string; moss: string; strata: number; snow: { height: number; color: string } };
+  grass: {
+    radius: number;
+    fadeFrom: number;
+    chunk: number;
+    bladesPerClump: number;
+    height: [number, number];
+    width: number;
+    /** id поверхности → пучков на м². */
+    density: Record<string, number>;
+    tip: string;
+    tipMix: number;
+    wind: { strength: number; speed: number; gust: number };
+  };
+  water: {
+    shallow: string;
+    deep: string;
+    deepAt: number;
+    opacity: [number, number];
+    foam: { width: number; color: string; strength: number };
+    sparkle: number;
+    ripple: { size: number; speed: number; strength: number };
+  };
+  mountains: { width: number; cell: number; rise: number; height: [number, number]; peak: number; seed: number };
+  sky: { zenith: string; horizon: string; sharpness: number; fog: { color: string; near: number; far: number } };
+}
+
+const COLOR = /^#[0-9a-f]{6}$/i;
+
+/** Проверка data/look.json. surfaceIds — поверхности из area.json. Пустой список — всё в порядке. */
+export function validateLook(look: LookParams, surfaceIds: Iterable<string>): string[] {
+  const problems: string[] = [];
+  const surfaces = new Set(surfaceIds);
+
+  // Обход всего файла: строки — цвета, числа — конечные.
+  const walk = (v: unknown, path: string): void => {
+    if (typeof v === 'string') {
+      if (!COLOR.test(v)) problems.push(`${path}: цвет в виде #rrggbb (сейчас «${v}»)`);
+    } else if (typeof v === 'number') {
+      if (!Number.isFinite(v)) problems.push(`${path}: не число`);
+    } else if (Array.isArray(v)) {
+      v.forEach((x, i) => walk(x, `${path}[${i}]`));
+    } else if (v && typeof v === 'object') {
+      for (const [k, x] of Object.entries(v)) if (!k.startsWith('_')) walk(x, path ? `${path}.${k}` : k);
+    } else {
+      problems.push(`${path}: пусто`);
+    }
+  };
+  walk(look, '');
+
+  const need = (ok: boolean, msg: string) => {
+    if (!ok) problems.push(msg);
+  };
+  const range = (r: unknown, path: string) =>
+    need(Array.isArray(r) && r.length === 2 && r[0] <= r[1], `${path}: [мин, макс], мин ≤ макс`);
+  const positive = (v: number, path: string) => need(v > 0, `${path}: должно быть > 0`);
+
+  const missing = (['toon', 'sun', 'ground', 'rock', 'grass', 'water', 'mountains', 'sky'] as const).filter((k) => look[k] === undefined);
+  for (const key of missing) problems.push(`нет раздела ${key}`);
+  if (missing.length) return problems; // дальше разделы нужны целиком
+
+  need(look.toon.softness >= 0 && look.toon.softness <= 1, 'toon.softness: 0..1');
+  need(look.toon.ambient >= 0 && look.toon.ambient <= 1, 'toon.ambient: 0..1');
+  need(look.sun.elevation > 0 && look.sun.elevation < 90, 'sun.elevation: 0..90°');
+
+  for (const id of Object.keys(look.ground.surfaces)) need(surfaces.has(id), `ground.surfaces.${id}: нет такой поверхности в area.json`);
+  positive(look.ground.blotch.size, 'ground.blotch.size');
+  positive(look.ground.fine.size, 'ground.fine.size');
+
+  range(look.rock.slope, 'rock.slope');
+  need(look.rock.slope[0] > 0 && look.rock.slope[1] < 90, 'rock.slope: от 0 до 90°');
+
+  const g = look.grass;
+  for (const [id, d] of Object.entries(g.density)) {
+    need(surfaces.has(id), `grass.density.${id}: нет такой поверхности в area.json`);
+    need(d >= 0 && d <= 20, `grass.density.${id}: 0..20 пучков на м²`);
+  }
+  range(g.height, 'grass.height');
+  need(g.fadeFrom > 0 && g.fadeFrom < g.radius, 'grass.fadeFrom: больше 0 и меньше radius');
+  // Пучков в одном куске — не больше 1023: столько Unity рисует за один вызов.
+  const maxDensity = Math.max(0, ...Object.values(g.density));
+  need(maxDensity * g.chunk * g.chunk <= 1023, `grass.chunk: при плотности ${maxDensity} в куске ${g.chunk}×${g.chunk} м больше 1023 пучков — уменьшите chunk`);
+  need(Number.isInteger(g.bladesPerClump) && g.bladesPerClump >= 1 && g.bladesPerClump <= 16, 'grass.bladesPerClump: целое 1..16');
+  need(g.tipMix >= 0 && g.tipMix <= 1, 'grass.tipMix: 0..1');
+
+  const w = look.water;
+  positive(w.deepAt, 'water.deepAt');
+  range(w.opacity, 'water.opacity');
+  need(w.opacity[0] >= 0 && w.opacity[1] <= 1, 'water.opacity: 0..1');
+
+  const m = look.mountains;
+  positive(m.cell, 'mountains.cell');
+  need(m.width >= m.rise && m.rise > 0, 'mountains: 0 < rise ≤ width');
+  range(m.height, 'mountains.height');
+  need(m.width / m.cell <= 200, 'mountains: width / cell ≤ 200 (иначе слишком большой меш)');
+
+  need(look.sky.fog.near < look.sky.fog.far, 'sky.fog: near < far');
+  return problems;
+}
