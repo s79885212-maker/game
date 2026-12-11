@@ -12,8 +12,8 @@
 // Сырые .r16/.r8 читает импорт в Unity (engine/unity): 16-bit PNG Unity грузит ненадёжно.
 // И картинка для глаз: docs/world/terrain-preview.png (тени, горизонтали через 5 м, цвета поверхностей).
 
-import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { join, relative, sep } from 'node:path';
 import { validateArea } from '../src/world/area.ts';
 import { generateTerrain, heightAt, slopeAt, waterAt } from '../src/world/terrain.ts';
 import { placeProps, validateProps } from '../src/world/props.ts';
@@ -23,6 +23,8 @@ import { renderPreview } from './preview.ts';
 
 const ROOT = join(import.meta.dirname, '..');
 const OUT_DIR = join(ROOT, 'build', 'terrain');
+// 3D-модели видов объектов (поле model в data/props.json). Арт — через Git LFS.
+const MODELS_DIR = join(ROOT, 'art', 'models');
 const PREVIEW = join(ROOT, 'docs', 'world', 'terrain-preview.png');
 
 const area = loadArea();
@@ -125,6 +127,8 @@ const propsOut = {
     smallFar: render.props.smallFar,
     casterHeight: render.shadow.casterHeight,
   },
+  // Папка моделей (поле model у видов) — относительно этой папки выгрузки, чтобы движок нашёл её на любой машине.
+  modelsDir: relative(OUT_DIR, MODELS_DIR).split(sep).join('/'),
   kinds: propsParams.kinds,
   instances: props.map((p) => ({
     kind: p.kind,
@@ -137,6 +141,9 @@ const propsOut = {
   })),
 };
 writeFileSync(join(OUT_DIR, 'props.json'), JSON.stringify(propsOut) + '\n');
+// Модели, которых ещё нет в art/models, — не ошибка: движок поставит фигуры. Но сказать об этом надо.
+const missingModels = propsParams.kinds.filter((k) => k.model && !existsSync(join(MODELS_DIR, k.model)));
+for (const k of missingModels) console.warn(`  нет модели art/models/${k.model} (вид ${k.id}) — в движке останутся фигуры`);
 
 // Точки и квесты: в движке это пустые объекты-метки, к которым крепятся NPC, враги и головоломки.
 // y — верх под точкой (вода, если она есть, иначе земля).
