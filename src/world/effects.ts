@@ -13,7 +13,8 @@
 //   • spread — состояние ползёт к соседним клеткам с нужными метками, но не дальше steps клеток
 //     от места попадания: огонь пятном растёт и гаснет, а не выжигает весь лес.
 //   • Объект в состоянии может стать другим видом (props.json → becomes): дерево — пнём,
-//     заросли — ничем (путь свободен). Ходьба это видит через WalkOverlay (holdsAt, kindOf).
+//     заросли — ничем (путь свободен). Ходьба это видит через WalkOverlay (holdsAt, hasTag, kindOf):
+//     лёд и корни держат над водой, по лозе и груде камней можно лезть (метка climb.tag из terrain.json).
 //
 // Случайность (куда перекинется огонь) — из hash(клетка, шаг, seed): та же игра → тот же пожар,
 // поэтому тесты и npm run walk повторяемы.
@@ -209,6 +210,8 @@ export interface WorldMagic {
   tagsAt(x: number, z: number): string[];
   stateAt(x: number, z: number): WorldStateDef | null;
   holdsAt(x: number, z: number): boolean;
+  /** Есть ли у места метка (поверхность + состояние). */
+  hasTag(x: number, z: number, tag: string): boolean;
   /** Текущий вид объекта (null — объекта нет); undefined — объект не из этого мира. */
   kindOf(pr: Prop): PropKind | null | undefined;
   propState(pr: Prop): WorldStateDef | null;
@@ -221,7 +224,19 @@ export interface WorldMagic {
   reset(): void;
 }
 
-export function createWorldMagic(area: Area, t: Terrain, props: Prop[], pp: PropsParams, ep: EffectsParams, react: React): WorldMagic {
+/**
+ * passTags — метки, от которых зависит ходьба (terrain.json → climb.tag): когда состояние с такой меткой
+ * появляется или уходит, растёт passVersion, и проверка пешком пересчитывает путь.
+ */
+export function createWorldMagic(
+  area: Area,
+  t: Terrain,
+  props: Prop[],
+  pp: PropsParams,
+  ep: EffectsParams,
+  react: React,
+  passTags: readonly string[] = [],
+): WorldMagic {
   const cell = ep.cell;
   const n = Math.ceil(area.size / cell);
   const states = ep.states;
@@ -230,6 +245,8 @@ export function createWorldMagic(area: Area, t: Terrain, props: Prop[], pp: Prop
   const byReaction = new Map<string, number>();
   states.forEach((s, k) => s.from?.forEach((r) => byReaction.set(r, k + 1)));
   const holds = states.map((s) => !!s.holds);
+  /** Меняет ли состояние ходьбу: держит над водой или даёт метку из passTags (лазание). */
+  const passKey = states.map((s) => (s.holds ? 'h' : '') + passTags.filter((tag) => s.add?.includes(tag)).join(','));
   const addSets = states.map((s) => new Set(s.add ?? []));
   const removeSets = states.map((s) => new Set(s.remove ?? []));
 
@@ -310,7 +327,7 @@ export function createWorldMagic(area: Area, t: Terrain, props: Prop[], pp: Prop
       active.add(i);
     } else active.delete(i);
     version++;
-    if (!!holds[before - 1] !== !!holds[s - 1]) passVersion++;
+    if ((passKey[before - 1] ?? '') !== (passKey[s - 1] ?? '')) passVersion++;
   }
 
   /**
@@ -610,6 +627,10 @@ export function createWorldMagic(area: Area, t: Terrain, props: Prop[], pp: Prop
       const c = cellOf(x, z);
       return c >= 0 && cellState[c] > 0 && holds[cellState[c] - 1];
     },
+    hasTag(x, z, tag) {
+      const c = cellOf(x, z);
+      return c >= 0 && cellHasAny(c, [tag]);
+    },
     kindOf(pr) {
       const i = propNo.get(pr);
       return i === undefined ? undefined : kindNow(i);
@@ -633,24 +654,36 @@ export function createWorldMagic(area: Area, t: Terrain, props: Prop[], pp: Prop
 
 // ---------- снимки для проверки пешком ----------
 
-/** Что держит героя и какие объекты изменились — копия на момент вызова (мир дальше живёт сам). */
+/** Что держит героя, где можно лезть и какие объекты изменились — копия на момент вызова (мир дальше живёт сам). */
 export interface FrozenOverlay {
   holdsAt(x: number, z: number): boolean;
+  /** Метка от состояния места (лоза, груда камней); метки поверхности walker смотрит сам. */
+  hasTag(x: number, z: number, tag: string): boolean;
   kindOf(pr: Prop): PropKind | null | undefined;
 }
 
 export function snapshotOverlay(m: WorldMagic): FrozenOverlay {
   const cell = m.params.cell;
   const n = m.n;
-  const hold = new Uint8Array(n * n);
-  for (const i of m.active) if (m.params.states[m.cellState[i] - 1]?.holds) hold[i] = 1;
+  const states = m.params.states;
+  /** Номер состояния клетки на момент снимка (0 — нет). */
+  const state = new Uint8Array(n * n);
+  for (const i of m.active) state[i] = m.cellState[i];
+  const at = (x: number, z: number) => {
+    const ix = Math.floor(x / cell);
+    const iz = Math.floor(z / cell);
+    return ix >= 0 && iz >= 0 && ix < n && iz < n ? state[ix + iz * n] : 0;
+  };
   const kinds = new Map<Prop, PropKind | null>();
   for (const i of m.activeProps) kinds.set(m.props[i], m.kindOf(m.props[i]) ?? null);
   return {
     holdsAt(x, z) {
-      const ix = Math.floor(x / cell);
-      const iz = Math.floor(z / cell);
-      return ix >= 0 && iz >= 0 && ix < n && iz < n && hold[ix + iz * n] === 1;
+      const s = at(x, z);
+      return s > 0 && !!states[s - 1].holds;
+    },
+    hasTag(x, z, tag) {
+      const s = at(x, z);
+      return s > 0 && !!states[s - 1].add?.includes(tag);
     },
     kindOf: (pr) => (kinds.has(pr) ? kinds.get(pr) : undefined),
   };
@@ -660,6 +693,7 @@ export function snapshotOverlay(m: WorldMagic): FrozenOverlay {
 export function mergeOverlays(list: FrozenOverlay[]): FrozenOverlay {
   return {
     holdsAt: (x, z) => list.some((o) => o.holdsAt(x, z)),
+    hasTag: (x, z, tag) => list.some((o) => o.hasTag(x, z, tag)),
     kindOf(pr) {
       for (const o of list) {
         const k = o.kindOf(pr);

@@ -1,0 +1,668 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<title>Бумажный тест рунной магии</title>
+<style>
+@page { size: A4 portrait; margin: 0; }
+* { box-sizing: border-box; }
+html, body { margin: 0; padding: 0; }
+body { font: 9.5pt/1.35 "Segoe UI", "PT Sans", Arial, sans-serif; color: #1d1d1f; background: #e8e6e1;
+  -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+.screen-only { max-width: 210mm; margin: 8mm auto 0; padding: 3mm 5mm; background: #fff8dc; border: 1px solid #e0c870; }
+section { width: 210mm; height: 297mm; margin: 8mm auto; background: #fff; overflow: hidden; position: relative;
+  page-break-after: always; break-after: page; }
+section.page { padding: 12mm 13mm; }
+section.cards { padding: 16.5mm 10.5mm; display: grid; grid-template-columns: repeat(3, 63mm);
+  grid-auto-rows: 88mm; gap: 0; align-content: start; }
+@media print {
+  body { background: #fff; }
+  .screen-only { display: none; }
+  section { margin: 0; box-shadow: none; }
+}
+h1 { font-size: 17pt; margin: 0 0 3mm; letter-spacing: -0.01em; }
+h2 { font-size: 12pt; margin: 4mm 0 1.5mm; }
+h3 { font-size: 10.5pt; margin: 3mm 0 1mm; }
+p { margin: 0 0 2mm; }
+ul, ol { margin: 0 0 2mm; padding-left: 5mm; }
+li { margin: 0 0 0.6mm; }
+.muted { color: #6b6b70; }
+.small { font-size: 8pt; }
+.chain { font-family: Consolas, "Courier New", monospace; font-size: 8.6pt; letter-spacing: 0.02em; }
+table { border-collapse: collapse; width: 100%; margin: 1mm 0 3mm; font-size: 8.6pt; }
+th, td { border: 0.25mm solid #c9c7c2; padding: 0.9mm 1.4mm; text-align: left; vertical-align: top; }
+th { background: #f1efea; font-weight: 600; }
+td.n, th.n { text-align: right; white-space: nowrap; }
+.cols { display: grid; grid-template-columns: 1fr 1fr; gap: 6mm; }
+.box { border: 0.3mm solid #c9c7c2; border-radius: 1.5mm; padding: 2.5mm 3mm; margin: 0 0 3mm; }
+.box.key { background: #fbf7ec; }
+.write { display: inline-block; min-width: 14mm; border-bottom: 0.25mm solid #888; height: 5mm; }
+.track { display: flex; flex-wrap: wrap; gap: 0.6mm; margin: 1mm 0; }
+.track i { width: 3.6mm; height: 3.6mm; border: 0.2mm solid #999; font-size: 5pt; font-style: normal; color: #aaa;
+  display: flex; align-items: center; justify-content: center; }
+.slots { display: flex; gap: 1mm; flex-wrap: wrap; margin: 1mm 0 2mm; }
+.slots span { border: 0.3mm solid #888; border-radius: 1mm; padding: 0.6mm 1.6mm; font-size: 8.4pt; }
+.slots span.opt { border-style: dashed; color: #555; }
+.calc td { height: 7mm; }
+.proto td { height: 15mm; }
+.calc td.lbl { width: 62mm; font-size: 8pt; color: #444; height: auto; }
+.situation { height: 82mm; border: 0.3mm solid #c9c7c2; border-radius: 2mm; padding: 4mm 5mm; margin: 0 0 4mm; overflow: hidden; }
+.situation h2 { margin-top: 0; }
+.tag { display: inline-block; border: 0.2mm solid #b8b5ae; border-radius: 0.8mm; padding: 0 1mm; margin: 0 0.6mm 0.6mm 0;
+  font-size: 7.8pt; background: #f6f4ef; white-space: nowrap; }
+
+/* --- Карточка руны 63×88 мм --- */
+.card { width: 63mm; height: 88mm; border: 0.2mm dashed #b5b2ab; padding: 2.2mm; position: relative; overflow: hidden; }
+.card .in { height: 100%; border-radius: 2.4mm; border: 0.5mm solid var(--c); display: flex; flex-direction: column; overflow: hidden; }
+.card .top { background: var(--c); color: var(--ink, #fff); padding: 1.6mm 2.2mm 1.4mm; position: relative; }
+.card .cat { font-size: 6.6pt; text-transform: uppercase; letter-spacing: 0.08em; opacity: 0.92; }
+.card .name { font-size: 13pt; font-weight: 700; line-height: 1.1; padding-right: 10mm; }
+.card .id { font-family: Consolas, "Courier New", monospace; font-size: 7.4pt; opacity: 0.92; }
+.card .cost { position: absolute; right: 1.6mm; top: 1.6mm; width: 9.5mm; height: 9.5mm; border-radius: 50%;
+  background: #fff; color: #1d1d1f; font-weight: 700; font-size: 11pt; display: flex; align-items: center; justify-content: center;
+  border: 0.4mm solid rgba(0,0,0,0.25); }
+.card .cost small { font-size: 5pt; display: block; }
+.card .body { padding: 1.6mm 2.2mm; font-size: 8.4pt; line-height: 1.3; flex: 1; display: flex; flex-direction: column; gap: 1mm; }
+.card .big { font-size: 10.5pt; font-weight: 700; }
+.card .row b { font-weight: 600; }
+.card .foot { margin-top: auto; font-size: 6.6pt; color: #77757a; }
+.card.amp .half { flex: 1; display: flex; flex-direction: column; }
+.card.amp .half + .half { transform: rotate(180deg); border-top: 0.3mm dashed var(--c); }
+.card.amp .half .top { padding: 1.2mm 2.2mm; }
+.card.amp .half .name { font-size: 11pt; }
+.card.amp .half .body { padding: 1.2mm 2.2mm; }
+.card.enemy .hp { margin-top: auto; }
+</style>
+</head>
+<body>
+<p class="screen-only">Печать: A4, книжная, масштаб 100% (не «по размеру страницы»), поля — «нет» или «минимальные»,
+фон и цвета — включить. Карточки рун — на плотной бумаге, резать по серым линиям.</p>
+<section class="page"><h1>Бумажный тест рунной магии</h1>
+<p class="muted">Ворота 1 плана: бумажный тест системы рун — 17 января 2027. Собрано из <span class="chain">data/*.json</span> (10 декабря 2026 г.).
+Поменяли руны или врагов — пересоберите: <span class="chain">npm run paper</span>.</p>
+<h2>Что проверяем</h2>
+<ul>
+<li>Интересно ли <b>собирать заклинание под задачу</b> из рун, а не выбирать готовое.</li>
+<li>Понятно ли, <b>что получится</b>, до того как посчитал; хочется ли искать <b>реакции</b> с местом и врагом.</li>
+<li>Не раздражают ли <b>побочки</b> («Руны рассыпались», «Не тот адресат») — вопрос 5 из <span class="chain">docs/magic/open-questions.md</span>.</li>
+<li>Какие руны не берут ни разу, а какие берут всегда (перекосы, которые автопроверка не видит).</li>
+</ul>
+<h2>Состав</h2>
+<table class=""><thead><tr><th>Что</th><th>Сколько печатать</th><th>Страницы</th></tr></thead><tbody><tr><td>Правила, лист расчёта, примеры</td><td>1 на стол</td><td>правила</td></tr><tr><td>Бланк расчёта</td><td>2–3 на игрока</td><td>бланк</td></tr><tr><td>Таблица реакций и «где взять метку»</td><td>1 на игрока</td><td>реакции</td></tr><tr><td>Памятка боя (раунды, состояния)</td><td>1 на стол</td><td>бой</td></tr><tr><td>Ситуации долины</td><td>1 на стол (читает ведущий)</td><td>ситуации</td></tr><tr><td>Дуэль</td><td>1 на пару</td><td>дуэль</td></tr><tr><td>Ключ ведущего, протокол</td><td>1 ведущему</td><td>ключ, протокол</td></tr><tr><td>Анкета</td><td>1 на игрока</td><td>анкета</td></tr><tr><td>Карточки рун: 102 шт. (57 рун)</td><td>плотная бумага, резать</td><td>12 листов</td></tr><tr><td>Карточки врагов: 10 шт.</td><td>ведущему</td><td>1 лист</td></tr></tbody></table>
+<h2>Подготовка</h2>
+<ol>
+<li>Разложите карточки рун открыто, по видам: энергия, объект, форма, усилитель, действие, условие, цель. Набор общий: руну, которую взял один игрок, до конца раунда не берёт другой.</li>
+<li>Каждому игроку — бланк расчёта, таблица реакций, карандаш. Ведущему — ключ, протокол, карточки врагов, таймер на 3 мин.</li>
+<li>2–4 игрока — маги, ведущий читает ситуации, ведёт врагов и записывает протокол. Партия: режим «Долина» (~90 мин), потом «Дуэль» (~30 мин), потом анкета.</li>
+</ol></section>
+<section class="page"><h1>Правила</h1>
+<h2>Заклинание — цепочка рун</h2>
+<div class="slots"><span class="">Энергия</span> → <span class="opt">Объект</span> → <span class="opt">Форма</span> → <span class="opt">Усилитель ×0–2</span> → <span class="">Действие ×1–3</span> → <span class="opt">Условие</span> → <span class="">Цель</span></div>
+<p>Сплошная рамка — обязательно, пунктир — по желанию. Карточки кладут слева направо. Запись для бланка — id через дефис:
+<span class="chain">FIRE-WOOD-BOLT-BURN-ENEMY</span>. Усилитель кладут лицом (+1) или перевёрнутым (−1, пишется <span class="chain">AMPLIFY:-1</span>):
+«−» бесплатен и удешевляет всё заклинание, но ослабляет. Скидка — только если «−» правда что-то отнимает: «Сужение» при одной цели и «Дестабилизация» без побочек не действуют и не удешевляют.</p>
+<p><b>Плохое заклинание — не ошибка.</b> Любая цепочка что-то делает. Неверный порядок — «Руны рассыпались»: сгорает половина
+цены рун, больше ничего. Энергия против действия (жар + заморозка) — побочный эффект и слабая сила. Тексты побочек — на странице «Побочки и место».</p>
+<p>Предел одного заклинания — 50 энергии: дороже — «Истощение», сила ×0,3.</p>
+
+<h2>Режим «Долина»: ситуация</h2>
+<ol>
+<li>Ведущий читает ситуацию: что видно, на чём стоят цели (их метки), какие враги.</li>
+<li>У игроков 3 мин: каждый собирает своё заклинание из общего набора и считает его по бланку. Можно советоваться.</li>
+<li>Все открывают цепочки. Ведущий сверяет с ключом и рассказывает, что случилось: реакции с местом, побочки.
+Головоломка решена, если заклинание правдоподобно делает то, что нужно (ключ — подсказка, а не единственный ответ). Новое решение — в протокол.</li>
+<li>Если в ситуации враги — дальше бой раундами.</li>
+</ol>
+
+<h2>Бой раундами (раунд = 3 с игры)</h2>
+<ol>
+<li><b>Начало раунда.</b> Энергия: +20, если в прошлом раунде колдовал, иначе +27 (не больше 100; в начале боя — 100).
+Состояния: урон «−N в конце раунда», счётчик раундов −1. Здоровье мага 100; не ранен 2 раунда подряд — +12 за раунд.</li>
+<li><b>Ведущий объявляет</b>, кто из врагов на кого замахивается. Чужой маг показывает свою цепочку.</li>
+<li><b>Игроки тайно выбирают</b> одно: заклинание (записать на бланке) · удар оружием (Меч: −10, метки клинка <span class="tag">твёрдость</span>, энергии не тратит) · уклон.</li>
+<li><b>Открыли.</b> Не хватает энергии — заклинание не состоялось, энергия цела, ход потерян. Форма на перезарядке — нельзя.</li>
+<li><b>Всё срабатывает по времени:</b> заклинания — по времени каста (шаг 8 бланка), враги ближнего боя — в момент замаха (на их карточке).
+Кого оглушили или сбили с ног раньше его момента — теряет действие.</li>
+<li><b>Урон по цели</b> = (сила на цель + бонусы реакций с метками цели и места) × условие. Поддержка лечит. Целей больше одной —
+по разным врагам. «Область» и «Точка» задевают всех рядом, своих тоже — решает ведущий.</li>
+<li><b>Уклон:</b> удары ближнего боя и заклинания «Вперёд» по уклонившемуся — мимо. «Враг» (автонаводка) попадает всё равно.</li>
+<li><b>Здоровье 0</b> — маг повержен: до конца боя не играет, в следующей ситуации — с полным здоровьем (возродился у последней значимой точки).
+Враги, когда все маги повержены, возвращаются в лагерь здоровыми.</li>
+</ol></section>
+<section class="page"><h1>Лист расчёта</h1>
+<p>Считайте по шагам, числа — на карточках. Округлять только в конце, до десятых.</p>
+<table class=""><thead><tr><th>Шаг</th><th>Что делать</th></tr></thead><tbody><tr><td>1. Цены рун</td><td>Сложить цены всех рун (число в кружке). Усилитель −1 — 0. Тот же усилитель или действие второй раз — ×1,5, третий — ×2,25.</td></tr><tr><td>2. Цена</td><td>Умножить на «цена заклинания ×» с карточки цели и усилителей. Это и есть цена (не меньше 1). Больше 50 — «Истощение» (шаг 5).</td></tr><tr><td>3. Действия</td><td>Сила каждого действия. Если у энергии или объекта есть метка из «сродства» — ×1,5. Если у энергии метка из «не терпит» — ×0,3 и побочка (с «Стабилизация» +1 — ×0,7). «Эхо» — предыдущее действие ×0,7.</td></tr><tr><td>4. Добавки</td><td>Плюс сила объекта. Плюс бонус каждой реакции между метками самого заклинания (энергия, объект, метки действий) — по таблице реакций.</td></tr><tr><td>5. Сила на цель</td><td>Сумма шагов 3–4 × «сила ×» формы × «сила ×» усилителей (× 0,3 при истощении). Если ни одно действие не дало силы — 0.</td></tr><tr><td>6. Целей</td><td>Целей у формы (без формы — 1) × «целей ×» цели, плюс «целей +» усилителей. Не меньше 1.</td></tr><tr><td>7. Условие</td><td>Если условие выполнено — × большее число на карточке, иначе × меньшее. Без условия — ×1.</td></tr><tr><td>8. Время каста</td><td>0,5 + 0,12 × число рун, × «время каста ×» усилителей. Кто быстрее — тот раньше в раунде.</td></tr><tr><td>В цель</td><td>Урон или лечение = (сила на цель + бонусы реакций с меткой цели и места) × условие.</td></tr></tbody></table></section>
+<section class="page"><h1>Разобранные примеры</h1><div class="box"><div class="chain"><b>FIRE-WOOD-BOLT-BURN-ENEMY</b></div><table class="small"><tbody><tr><td>1. Цены рун</td><td>Огонь 10 · Дерево 3 · Снаряд 4 · Поджог 6 · Враг 3 → <b>26</b></td></tr><tr><td>2. Цена</td><td>26 · цель «Враг» ×1,2 → <b>31,2</b></td></tr><tr><td>3. Действия</td><td>Поджог 9 <span class="muted">(сродство ×1,5)</span></td></tr><tr><td>4. Добавки</td><td>объект «Дерево» +1 · реакция «Возгорание» +4</td></tr><tr><td>5. Сила на цель</td><td>сумма шагов 3–4 = 14 → <b>14</b></td></tr><tr><td>6. Целей</td><td>форма «Снаряд» 1 → <b>1</b></td></tr><tr><td>7. Условие</td><td>нет</td></tr><tr><td>8. Время каста</td><td><b>1,1 с</b></td></tr><tr><td>Побочки</td><td>нет</td></tr></tbody></table></div><div class="box"><div class="chain"><b>FROST-WATER-CONE-AMPLIFY-FREEZE-SHATTER-POINT</b></div><table class="small"><tbody><tr><td>1. Цены рун</td><td>Мороз 10 · Вода 3 · Конус 6 · Усиление +1 6 · Заморозка 6 · Раскол 8 · Точка 1 → <b>40</b></td></tr><tr><td>2. Цена</td><td>40 → <b>40</b></td></tr><tr><td>3. Действия</td><td>Заморозка 7,5 <span class="muted">(сродство ×1,5)</span> · Раскол 7</td></tr><tr><td>4. Добавки</td><td>объект «Вода» +1 · реакция «Ледяная корка» +2</td></tr><tr><td>5. Сила на цель</td><td>сумма шагов 3–4 = 17,5 · форма «Конус» ×0,8 · Усиление +1 ×1,5 → <b>21</b></td></tr><tr><td>6. Целей</td><td>форма «Конус» 3 → <b>3</b></td></tr><tr><td>7. Условие</td><td>нет</td></tr><tr><td>8. Время каста</td><td><b>1,34 с</b></td></tr><tr><td>Побочки</td><td>нет</td></tr></tbody></table></div><div class="box"><div class="chain"><b>STORM-METAL-RING-WIDEN:-1-SHOCK-SHOCK-IF_WET-AREA</b></div><table class="small"><tbody><tr><td>1. Цены рун</td><td>Гроза 11 · Металл 5 · Кольцо 7 · Сужение −1 0 <span class="muted">(ослабление бесплатно)</span> · Разряд 6 · Разряд 9 <span class="muted">(повтор: ×1,5)</span> · Если мокро 3 · Область 3 → <b>44</b></td></tr><tr><td>2. Цена</td><td>44 · цель «Область» ×1,3 · Сужение −1 ×0,88 → <b>50,3</b></td></tr><tr><td>3. Действия</td><td>Разряд 9 <span class="muted">(сродство ×1,5)</span> · Разряд 9 <span class="muted">(сродство ×1,5)</span></td></tr><tr><td>4. Добавки</td><td>объект «Металл» +2 · реакция «Цепная молния» +3</td></tr><tr><td>5. Сила на цель</td><td>сумма шагов 3–4 = 23 · форма «Кольцо» ×0,7 · Сужение −1 ×1,25 · истощение: цена больше 50 ×0,3 → <b>6</b></td></tr><tr><td>6. Целей</td><td>форма «Кольцо» 4 · цель «Область» ×2 · Сужение −1 −2 → <b>6</b></td></tr><tr><td>7. Условие</td><td>×1,6 / ×0,5</td></tr><tr><td>8. Время каста</td><td><b>1,46 с</b></td></tr><tr><td>Побочки</td><td>Истощение</td></tr></tbody></table></div></section>
+<section class="page"><h1>Бланк расчёта</h1><p class="muted small">Игрок: <span class="write" style="min-width:60mm"></span> · запас энергии
+100, здоровье 100</p><div class="box"><b>Заклинание 1</b> · цепочка: <span class="write" style="min-width:120mm"></span>
+<table class="calc"><tbody>
+<tr><td class="lbl">1. Цены рун (сумма)</td><td></td><td class="lbl">5. Сила на цель</td><td></td></tr>
+<tr><td class="lbl">2. Цена (× цели и усилители)</td><td></td><td class="lbl">6. Целей</td><td></td></tr>
+<tr><td class="lbl">3. Действия (каждое)</td><td></td><td class="lbl">7. Условие ×</td><td></td></tr>
+<tr><td class="lbl">4. Объект + реакции</td><td></td><td class="lbl">8. Время каста, с</td><td></td></tr>
+<tr><td class="lbl">Побочки, реакции с целью</td><td colspan="3"></td></tr>
+</tbody></table></div><div class="box"><b>Заклинание 2</b> · цепочка: <span class="write" style="min-width:120mm"></span>
+<table class="calc"><tbody>
+<tr><td class="lbl">1. Цены рун (сумма)</td><td></td><td class="lbl">5. Сила на цель</td><td></td></tr>
+<tr><td class="lbl">2. Цена (× цели и усилители)</td><td></td><td class="lbl">6. Целей</td><td></td></tr>
+<tr><td class="lbl">3. Действия (каждое)</td><td></td><td class="lbl">7. Условие ×</td><td></td></tr>
+<tr><td class="lbl">4. Объект + реакции</td><td></td><td class="lbl">8. Время каста, с</td><td></td></tr>
+<tr><td class="lbl">Побочки, реакции с целью</td><td colspan="3"></td></tr>
+</tbody></table></div><div class="box"><b>Заклинание 3</b> · цепочка: <span class="write" style="min-width:120mm"></span>
+<table class="calc"><tbody>
+<tr><td class="lbl">1. Цены рун (сумма)</td><td></td><td class="lbl">5. Сила на цель</td><td></td></tr>
+<tr><td class="lbl">2. Цена (× цели и усилители)</td><td></td><td class="lbl">6. Целей</td><td></td></tr>
+<tr><td class="lbl">3. Действия (каждое)</td><td></td><td class="lbl">7. Условие ×</td><td></td></tr>
+<tr><td class="lbl">4. Объект + реакции</td><td></td><td class="lbl">8. Время каста, с</td><td></td></tr>
+<tr><td class="lbl">Побочки, реакции с целью</td><td colspan="3"></td></tr>
+</tbody></table></div><div class="box"><b>Заклинание 4</b> · цепочка: <span class="write" style="min-width:120mm"></span>
+<table class="calc"><tbody>
+<tr><td class="lbl">1. Цены рун (сумма)</td><td></td><td class="lbl">5. Сила на цель</td><td></td></tr>
+<tr><td class="lbl">2. Цена (× цели и усилители)</td><td></td><td class="lbl">6. Целей</td><td></td></tr>
+<tr><td class="lbl">3. Действия (каждое)</td><td></td><td class="lbl">7. Условие ×</td><td></td></tr>
+<tr><td class="lbl">4. Объект + реакции</td><td></td><td class="lbl">8. Время каста, с</td><td></td></tr>
+<tr><td class="lbl">Побочки, реакции с целью</td><td colspan="3"></td></tr>
+</tbody></table></div></section>
+<section class="page"><h1>Таблица реакций</h1>
+<p>Реакция случается, когда встречаются две метки: внутри заклинания (энергия, объект, метки действий) или заклинания с целью и местом.
+Каждая реакция — один раз за заклинание.</p>
+<table class=""><thead><tr><th>Метки</th><th>Реакция</th><th>Сила</th><th>Что добавляет цели</th></tr></thead><tbody><tr><td><span class="tag">жар</span> + <span class="tag">горючесть</span></td><td><b>Возгорание</b></td><td>+4</td><td>горение на 2 раунда: −12 здоровья в конце раунда</td></tr><tr><td><span class="tag">жар</span> + <span class="tag">влага</span></td><td><b>Пар</b></td><td>+1</td><td>пар на 2 раунда: заклинания с целью «Враг» не могут на него навестись</td></tr><tr><td><span class="tag">жар</span> + <span class="tag">газ</span></td><td><b>Вспышка</b></td><td>+3</td><td>—</td></tr><tr><td><span class="tag">жар</span> + <span class="tag">проводимость</span></td><td><b>Расплав</b></td><td>+2</td><td>расплав на 2 раунда: −9 здоровья в конце раунда</td></tr><tr><td><span class="tag">холод</span> + <span class="tag">влага</span></td><td><b>Ледяная корка</b></td><td>+2</td><td>вмерзание на 1 раунд: не может уклониться; враг ближнего боя не дотягивается до мага<br>скольжение на 1 раунд: не может уклониться</td></tr><tr><td><span class="tag">холод</span> + <span class="tag">хрупкость</span></td><td><b>Хрупкость</b></td><td>+3</td><td>—</td></tr><tr><td><span class="tag">заряд</span> + <span class="tag">влага</span></td><td><b>Наэлектризовано</b></td><td>+3</td><td>оглушение на 1 раунд: пропускает ход: не колдует, не бьёт, не уклоняется</td></tr><tr><td><span class="tag">заряд</span> + <span class="tag">проводимость</span></td><td><b>Цепная молния</b></td><td>+3</td><td>—</td></tr><tr><td><span class="tag">сила удара</span> + <span class="tag">сыпучесть</span></td><td><b>Песчаный вихрь</b></td><td>+2</td><td>ослепление на 2 раунда: его заклинания с целью «Вперёд» летят мимо</td></tr><tr><td><span class="tag">жизнь</span> + <span class="tag">органика</span></td><td><b>Буйный рост</b></td><td>+3</td><td>опутывание на 1 раунд: не может уклониться; враг ближнего боя не дотягивается до мага</td></tr><tr><td><span class="tag">жизнь</span> + <span class="tag">мёртвая материя</span></td><td><b>Очищение</b></td><td>+4</td><td>—</td></tr><tr><td><span class="tag">нестабильность</span> + <span class="tag">тяжесть</span></td><td><b>Обвал</b></td><td>+4</td><td>падение на 1 раунд: пропускает ход: не колдует, не бьёт, не уклоняется</td></tr><tr><td><span class="tag">нестабильность</span> + <span class="tag">свечение</span></td><td><b>Искажённый свет</b></td><td>+3</td><td>ослепление на 2 раунда: его заклинания с целью «Вперёд» летят мимо</td></tr><tr><td><span class="tag">сила удара</span> + <span class="tag">хрупкость</span></td><td><b>Раскалывание</b></td><td>+3</td><td>—</td></tr><tr><td><span class="tag">свечение</span> + <span class="tag">фокус</span></td><td><b>Фокус</b></td><td>+2</td><td>—</td></tr></tbody></table></section><section class="page"><h1>Где взять метку</h1><p>Для реакции нужна вторая метка: здесь — у каких рун и клинков она есть и где в долине лежит.</p>
+<table class=""><thead><tr><th>Метка</th><th>Руны и клинки</th><th>Места в долине</th></tr></thead><tbody><tr><td><span class="tag">жар</span></td><td>Огонь, Пламенный клинок</td><td>—</td></tr><tr><td><span class="tag">горючесть</span></td><td>Дерево, Масло</td><td>Луг, Лес, Дёготь</td></tr><tr><td><span class="tag">влага</span></td><td>Вода</td><td>Вода, Болото</td></tr><tr><td><span class="tag">газ</span></td><td>Воздух</td><td>—</td></tr><tr><td><span class="tag">проводимость</span></td><td>Вода, Металл, Грозовой клинок</td><td>Вода, Болото, Рудная жила</td></tr><tr><td><span class="tag">холод</span></td><td>Мороз, Ледяной клинок</td><td>—</td></tr><tr><td><span class="tag">хрупкость</span></td><td>Кристалл, Ледяной клинок</td><td>Кристаллы</td></tr><tr><td><span class="tag">заряд</span></td><td>Гроза, Грозовой клинок</td><td>—</td></tr><tr><td><span class="tag">сила удара</span></td><td>Толчок, Притяжение, Раскол, Подъём, Двуручник</td><td>—</td></tr><tr><td><span class="tag">сыпучесть</span></td><td>Песок</td><td>Песок</td></tr><tr><td><span class="tag">жизнь</span></td><td>Жизнь</td><td>—</td></tr><tr><td><span class="tag">органика</span></td><td>Дерево, Кость</td><td>Луг, Лес, Болото</td></tr><tr><td><span class="tag">мёртвая материя</span></td><td>Кость</td><td>—</td></tr><tr><td><span class="tag">нестабильность</span></td><td>Пустота</td><td>—</td></tr><tr><td><span class="tag">тяжесть</span></td><td>Камень, Металл, Двуручник</td><td>Скала, Камни руин, Рудная жила</td></tr><tr><td><span class="tag">свечение</span></td><td>Свет</td><td>—</td></tr><tr><td><span class="tag">фокус</span></td><td>Кристалл</td><td>Кристаллы</td></tr></tbody></table></section>
+<section class="page"><h1>Побочки и место</h1>
+<h2>Энергия против действия</h2>
+<p>Метка энергии из «не терпит» действия — сила действия ×0,3 и побочка. Особые пары:</p>
+<table class=""><thead><tr><th>Пара меток</th><th>Побочка</th></tr></thead><tbody><tr><td><span class="tag">жар</span><span class="tag">холод</span></td><td>Паровой хлопок</td></tr><tr><td><span class="tag">жизнь</span><span class="tag">нестабильность</span></td><td>Дикая мутация</td></tr><tr><td><span class="tag">заряд</span><span class="tag">холод</span></td><td>Статический ступор</td></tr></tbody></table>
+<p class="muted">Остальные конфликты — «Диссонанс».</p>
+<h2>Все побочки</h2>
+<table class=""><thead><tr><th>Побочка</th><th>Что происходит (ведущий читает вслух)</th></tr></thead><tbody><tr><td><b>Руны рассыпались</b></td><td>Цепочка собрана неверно: руны разлетаются искрами, половина энергии сгорает впустую.</td></tr><tr><td><b>Паровой хлопок</b></td><td>Жар и холод встретились в руке: облако пара ослепляет заклинателя на 2 секунды.</td></tr><tr><td><b>Дикая мутация</b></td><td>Жизнь и пустота спорят: у цели вырастают безвредные, но очень заметные грибы.</td></tr><tr><td><b>Статический ступор</b></td><td>Заряд не даёт действию замедлиться: волосы встают дыбом, заклинатель на секунду оцепенел.</td></tr><tr><td><b>Диссонанс</b></td><td>Энергия не подходит действию: заклинание срабатывает втрое слабее.</td></tr><tr><td><b>Не тот адресат</b></td><td>Поддерживающее заклинание досталось врагу — он благодарно светится.</td></tr><tr><td><b>Сам себе враг</b></td><td>Вредящее заклинание направлено на себя. Больно, но поучительно.</td></tr><tr><td><b>Истощение</b></td><td>Заклинание дороже запаса энергии: заклинатель падает на колено, эффект слабый.</td></tr><tr><td><b>Перегрузка</b></td><td>Слишком много силы сразу: заклинание мощное, но рука заклинателя обожжена.</td></tr><tr><td><b>Эхо в пустоте</b></td><td>Эху нечего повторять — слышно только собственный голос.</td></tr></tbody></table>
+<h2>Место после реакции</h2>
+<p>Реакция заклинания с местом меняет его на время (data/effects.json). Ведущий отмечает это на столе.</p>
+<table class=""><thead><tr><th>Состояние места</th><th>От реакции</th><th>Раундов</th><th>Что значит</th></tr></thead><tbody><tr><td><b>Горит</b></td><td>Возгорание</td><td>3</td><td>+ <span class="tag">горение</span><span class="tag">жар</span> стоящим −18 за раунд расползается на <span class="tag">горючесть</span></td></tr><tr><td><b>Пепелище</b></td><td>—</td><td>20</td><td>+ <span class="tag">мёртвая материя</span><span class="tag">сухость</span> − <span class="tag">горючесть</span><span class="tag">органика</span></td></tr><tr><td><b>Лёд</b></td><td>Ледяная корка</td><td>14</td><td>+ <span class="tag">холод</span><span class="tag">твёрдость</span><span class="tag">скольжение</span><span class="tag">хрупкость</span> − <span class="tag">влага</span><span class="tag">жидкость</span><span class="tag">проводимость</span> по воде можно пройти расползается на <span class="tag">влага</span></td></tr><tr><td><b>Корни</b></td><td>Буйный рост</td><td>15</td><td>+ <span class="tag">опутывание</span><span class="tag">органика</span><span class="tag">горючесть</span><span class="tag">можно лезть</span> по воде можно пройти</td></tr><tr><td><b>Под током</b></td><td>Наэлектризовано</td><td>2</td><td>+ <span class="tag">оглушение</span> стоящим −15 за раунд расползается на <span class="tag">влага</span></td></tr><tr><td><b>Расколото</b></td><td>Раскалывание</td><td>20</td><td>− <span class="tag">хрупкость</span></td></tr><tr><td><b>Груда камней</b></td><td>Обвал</td><td>20</td><td>+ <span class="tag">тяжесть</span><span class="tag">твёрдость</span><span class="tag">можно лезть</span> − <span class="tag">влага</span><span class="tag">жидкость</span> по воде можно пройти</td></tr><tr><td><b>Под напряжением</b></td><td>Цепная молния</td><td>14</td><td></td></tr><tr><td><b>Свет в кристалле</b></td><td>Фокус</td><td>10</td><td>+ <span class="tag">свечение</span></td></tr><tr><td><b>Прорублено</b></td><td>—</td><td>30</td><td></td></tr></tbody></table></section>
+<section class="page"><h1>Памятка боя</h1>
+<div class="cols"><div>
+<h2>Энергия</h2>
+<p>Запас 100. В начале раунда: +20 после каста, +27 после раунда без каста.</p>
+<h2>Перезарядка форм</h2>
+<table class=""><thead><tr><th>Форма</th><th>В игре</th><th>Раундов после каста</th></tr></thead><tbody><tr><td>Снаряд</td><td>0 с</td><td>нет</td></tr><tr><td>Сфера</td><td>1,5 с</td><td>нет</td></tr><tr><td>Стена</td><td>8 с</td><td>пропустить 2</td></tr><tr><td>Конус</td><td>3 с</td><td>нет</td></tr><tr><td>Кольцо</td><td>6 с</td><td>пропустить 1</td></tr><tr><td>Луч</td><td>4 с</td><td>пропустить 1</td></tr><tr><td>Ловушка</td><td>5 с</td><td>пропустить 1</td></tr><tr><td>Аура</td><td>10 с</td><td>пропустить 3</td></tr></tbody></table>
+</div><div>
+<h2>Состояния</h2>
+<table class=""><thead><tr><th>Состояние</th><th>Раундов</th><th>Что значит</th></tr></thead><tbody><tr><td><span class="tag">горение</span></td><td>2</td><td>−12 здоровья в конце раунда</td></tr><tr><td><span class="tag">расплав</span></td><td>2</td><td>−9 здоровья в конце раунда</td></tr><tr><td><span class="tag">вмерзание</span></td><td>1</td><td>не может уклониться; враг ближнего боя не дотягивается до мага</td></tr><tr><td><span class="tag">опутывание</span></td><td>1</td><td>не может уклониться; враг ближнего боя не дотягивается до мага</td></tr><tr><td><span class="tag">скольжение</span></td><td>1</td><td>не может уклониться</td></tr><tr><td><span class="tag">замедление</span></td><td>2</td><td>не может уклониться</td></tr><tr><td><span class="tag">ускорение</span></td><td>2</td><td>может в одном раунде и уклониться, и колдовать</td></tr><tr><td><span class="tag">оглушение</span></td><td>1</td><td>пропускает ход: не колдует, не бьёт, не уклоняется</td></tr><tr><td><span class="tag">падение</span></td><td>1</td><td>пропускает ход: не колдует, не бьёт, не уклоняется</td></tr><tr><td><span class="tag">ослепление</span></td><td>2</td><td>его заклинания с целью «Вперёд» летят мимо</td></tr><tr><td><span class="tag">пар</span></td><td>2</td><td>заклинания с целью «Враг» не могут на него навестись</td></tr><tr><td><span class="tag">щит</span></td><td>2</td><td>урон по нему ×0,5</td></tr></tbody></table>
+</div></div>
+<h2>Враги</h2>
+<table class=""><thead><tr><th>Враг</th><th>Здоровье</th><th>Метки</th><th>Удар</th><th>Особенности</th></tr></thead><tbody><tr><td><b>Волк</b></td><td>55</td><td><span class="tag">органика</span><span class="tag">жизнь</span><span class="tag">горючесть</span><span class="tag">быстрота</span></td><td>−8 в 0,4 с</td><td>Убегает, когда здоровья ≤ 11.</td></tr><tr><td><b>Разбойник</b></td><td>110</td><td><span class="tag">органика</span><span class="tag">жизнь</span><span class="tag">проводимость</span><span class="tag">броня</span></td><td>−12 в 0,7 с</td><td></td></tr><tr><td><b>Чужой маг</b></td><td>130</td><td><span class="tag">органика</span><span class="tag">жизнь</span></td><td>заклинания</td><td>Колдует по кругу, раз в раунд, цепочку видно всем: <span class="chain">FIRE-BOLT-BURN-FORWARD</span> (сила 9, 0,98 с), <span class="chain">STORM-WATER-BOLT-SHOCK-ENEMY</span> (сила 16, 1,1 с), <span class="chain">FROST-WATER-CONE-FREEZE-FORWARD</span> (сила 8,4, 1,1 с). Здоровья меньше половины — вместо атаки <span class="chain">LIFE-HEAL-SELF</span> (+7,5).</td></tr><tr><td><b>Болотник</b></td><td>70</td><td><span class="tag">органика</span><span class="tag">жизнь</span><span class="tag">влага</span></td><td>−11 в 0,6 с</td><td>Прячется под водой: в первом раунде его не видно, по нему не попасть. Ходит только по месту с меткой <span class="tag">влага</span>. Если оно замёрзло — вмёрз: не бьёт, пока лёд.</td></tr></tbody></table>
+<p class="muted small">Раунд = 3 с игры. Удар за раунд = урон удара × 3 с ÷ (замах + перерыв) из data/combat.json.</p></section>
+<section class="page"><h1>Ситуации долины</h1><div class="situation"><h2>1. Тренировочная площадка</h2>
+<p><b>Разминка. Шесть манекенов на разных поверхностях. Каждый игрок выбирает манекен и собирает заклинание, которое вызовет реакцию с его поверхностью. Цель — понять лист расчёта.</b></p>
+<h3>Что здесь</h3><div>Луг: <span class="tag">горючесть</span><span class="tag">органика</span></div><div>Вода: <span class="tag">влага</span><span class="tag">жидкость</span><span class="tag">проводимость</span></div><div>Рудная жила: <span class="tag">проводимость</span><span class="tag">тяжесть</span></div><div>Песок: <span class="tag">сыпучесть</span><span class="tag">сухость</span></div><div>Дёготь: <span class="tag">горючесть</span><span class="tag">жидкость</span></div><div>Кристаллы: <span class="tag">фокус</span><span class="tag">хрупкость</span></div></div><div class="situation"><h2>2. Сгоревший мост</h2>
+<p><b>Мост к Дегтярю сгорел. Переберитесь через реку.</b></p>
+<h3>Что здесь</h3><div><b>Остатки моста:</b> <span class="tag">горючесть</span><span class="tag">мёртвая материя</span></div><div>Вода: <span class="tag">влага</span><span class="tag">жидкость</span><span class="tag">проводимость</span></div></div><div class="situation"><h2>3. Волки</h2>
+<p><b>Волки заметили вас на лугу. Победите или прогоните стаю.</b></p>
+<h3>Что здесь</h3><div>Луг: <span class="tag">горючесть</span><span class="tag">органика</span></div><h3>Враги</h3><div><b>Волк ×3</b> — здоровье 55, <span class="tag">органика</span><span class="tag">жизнь</span><span class="tag">горючесть</span><span class="tag">быстрота</span></div></div></section>
+<section class="page"><div class="situation"><h2>4. Колючие заросли</h2>
+<p><b>Колючие заросли закрыли проход в изгороди лагеря. Откройте проход — и не спалите лес.</b></p>
+<h3>Что здесь</h3><div><b>Колючие заросли:</b> <span class="tag">горючесть</span><span class="tag">органика</span></div><div>Лес: <span class="tag">горючесть</span><span class="tag">органика</span></div></div><div class="situation"><h2>5. Разбойники</h2>
+<p><b>Разбойники в железной броне держат лагерь за изгородью.</b></p>
+<h3>Что здесь</h3><div>Утоптанная земля: <span class="tag">твёрдость</span><span class="tag">сухость</span></div><h3>Враги</h3><div><b>Разбойник ×3</b> — здоровье 110, <span class="tag">органика</span><span class="tag">жизнь</span><span class="tag">проводимость</span><span class="tag">броня</span></div></div><div class="situation"><h2>6. Обрыв под руинами</h2>
+<p><b>Обрыв под руинами. Поднимитесь наверх.</b></p>
+<h3>Что здесь</h3><div>Скала: <span class="tag">твёрдость</span><span class="tag">тяжесть</span></div></div></section>
+<section class="page"><div class="situation"><h2>7. Дверь на рудной жиле</h2>
+<p><b>Дверь вросла в рудную жилу. Откройте её.</b></p>
+<h3>Что здесь</h3><div><b>Дверь в жилу:</b> <span class="tag">проводимость</span><span class="tag">тяжесть</span></div><div>Рудная жила: <span class="tag">проводимость</span><span class="tag">тяжесть</span></div></div><div class="situation"><h2>8. Печать в кристальном зале</h2>
+<p><b>Печать в кристальном зале. Снимите её.</b></p>
+<h3>Что здесь</h3><div><b>Печать:</b> <span class="tag">фокус</span><span class="tag">хрупкость</span></div><div>Кристаллы: <span class="tag">фокус</span><span class="tag">хрупкость</span></div></div><div class="situation"><h2>9. Болотники</h2>
+<p><b>На болоте что-то шевелится под водой. Необязательная ситуация.</b></p>
+<h3>Что здесь</h3><div>Болото: <span class="tag">влага</span><span class="tag">органика</span><span class="tag">проводимость</span></div><h3>Враги</h3><div><b>Болотник ×3</b> — здоровье 70, <span class="tag">органика</span><span class="tag">жизнь</span><span class="tag">влага</span></div></div></section>
+<section class="page"><div class="situation"><h2>10. Тайник на болоте</h2>
+<p><b>Тайник посреди болота. Доберитесь до него.</b></p>
+<h3>Что здесь</h3><div><b>Тайник:</b> <span class="tag">горючесть</span><span class="tag">твёрдость</span></div><div>Болото: <span class="tag">влага</span><span class="tag">органика</span><span class="tag">проводимость</span></div></div><div class="situation"><h2>11. Чужой маг</h2>
+<p><b>Чужой маг у святилища. Его цепочки видно — их можно подсмотреть.</b></p>
+<h3>Что здесь</h3><div>Камни руин: <span class="tag">твёрдость</span><span class="tag">тяжесть</span></div><h3>Враги</h3><div><b>Чужой маг ×1</b> — здоровье 130, <span class="tag">органика</span><span class="tag">жизнь</span></div></div></section>
+<section class="page"><h1>Дуэль магов</h1>
+<p>Двое игроков колдуют друг в друга по правилам боя раундами (памятка боя). Ведущий судит и считает время.
+Здоровье 100, энергия 100. Всё открывают одновременно: заклинание, удар или уклон.
+Победа — здоровье противника 0; после 10 раундов — у кого больше здоровья.</p>
+<p>Три дуэли, каждая на своём месте — метки места реагируют с заклинаниями обоих:</p><ol><li>Утоптанная земля: <span class="tag">твёрдость</span><span class="tag">сухость</span></li><li>Болото: <span class="tag">влага</span><span class="tag">органика</span><span class="tag">проводимость</span></li><li>Луг: <span class="tag">горючесть</span><span class="tag">органика</span></li></ol>
+<p>Что смотреть: повторяют ли одно и то же заклинание; уклоняются ли от «Вперёд»; используют ли место.</p>
+<div class="box"><b>Маг 1</b>: <span class="write" style="min-width:50mm"></span>
+<div class="small">Здоровье (100)</div><div class="track"><i>5</i><i>10</i><i>15</i><i>20</i><i>25</i><i>30</i><i>35</i><i>40</i><i>45</i><i>50</i><i>55</i><i>60</i><i>65</i><i>70</i><i>75</i><i>80</i><i>85</i><i>90</i><i>95</i><i>100</i></div><div class="small">Энергия (100)</div><div class="track"><i>5</i><i>10</i><i>15</i><i>20</i><i>25</i><i>30</i><i>35</i><i>40</i><i>45</i><i>50</i><i>55</i><i>60</i><i>65</i><i>70</i><i>75</i><i>80</i><i>85</i><i>90</i><i>95</i><i>100</i></div>
+<div class="small">Перезарядка форм, состояния: <span class="write" style="min-width:110mm"></span></div></div><div class="box"><b>Маг 2</b>: <span class="write" style="min-width:50mm"></span>
+<div class="small">Здоровье (100)</div><div class="track"><i>5</i><i>10</i><i>15</i><i>20</i><i>25</i><i>30</i><i>35</i><i>40</i><i>45</i><i>50</i><i>55</i><i>60</i><i>65</i><i>70</i><i>75</i><i>80</i><i>85</i><i>90</i><i>95</i><i>100</i></div><div class="small">Энергия (100)</div><div class="track"><i>5</i><i>10</i><i>15</i><i>20</i><i>25</i><i>30</i><i>35</i><i>40</i><i>45</i><i>50</i><i>55</i><i>60</i><i>65</i><i>70</i><i>75</i><i>80</i><i>85</i><i>90</i><i>95</i><i>100</i></div>
+<div class="small">Перезарядка форм, состояния: <span class="write" style="min-width:110mm"></span></div></div></section>
+<section class="page"><h1>Ключ ведущего</h1><div class="box key"><h3>1. Тренировочная площадка</h3><div class="muted">Манекены на поверхностях — песочница рун внутри мира.</div><div><b>Луг</b>: Возгорание (+4) ← Огонь; Буйный рост (+3) ← Жизнь</div><div><b>Вода</b>: Пар (+1) ← Огонь; Расплав (+2) ← Огонь; Ледяная корка (+2) ← Мороз; Наэлектризовано (+3) ← Гроза; Цепная молния (+3) ← Гроза</div><div><b>Рудная жила</b>: Расплав (+2) ← Огонь; Цепная молния (+3) ← Гроза; Обвал (+4) ← Пустота</div><div><b>Песок</b>: Песчаный вихрь (+2) ← Толчок, Притяжение, Раскол, Подъём</div><div><b>Дёготь</b>: Возгорание (+4) ← Огонь</div><div><b>Кристаллы</b>: Хрупкость (+3) ← Мороз; Раскалывание (+3) ← Толчок, Притяжение, Раскол, Подъём; Фокус (+2) ← Свет</div></div><div class="box key"><h3>2. Сгоревший мост</h3><div>• Ледяной мост по воде: <span class="chain">FROST-WATER-WALL-FREEZE-POINT</span> — цена 28, сила 18,9, с целью: Ледяная корка</div><div>• Вырастить мост из корней: <span class="chain">LIFE-WOOD-WALL-GROW-POINT</span> — цена 26, сила 18, с целью: Очищение</div><div>• Перейти вброд у отмели — длинный обход <span class="muted">(без заклинания)</span></div></div><div class="box key"><h3>3. Волки</h3><div class="muted">Тип 1: быстрые, живые (organic) — горят и опутываются.</div><div><b>Луг</b>: Возгорание (+4) ← Огонь; Буйный рост (+3) ← Жизнь</div><div><b>Волк</b>: Возгорание (+4) ← Огонь; Буйный рост (+3) ← Жизнь, Дерево, Кость; Очищение (+4) ← Кость</div></div><div class="box key"><h3>4. Колючие заросли</h3><div class="muted">Заросли закрыли единственный проход в колючей изгороди вокруг лагеря (placed → hedge).</div><div>• Сжечь (огонь может перекинуться на лес!): <span class="chain">FIRE-BOLT-BURN-POINT</span> — цена 21, сила 9, с целью: Возгорание</div><div>• Заморозить и расколоть: <span class="chain">FROST-WATER-CONE-FREEZE-SHATTER-POINT</span> — цена 34, сила 42</div><div>• Прорубить мечом — медленно <span class="muted">(без заклинания)</span></div></div></section>
+<section class="page"><div class="box key"><h3>5. Разбойники</h3><div class="muted">Тип 2: в железной броне (conductive) — молния, цепная молния.</div><div><b>Утоптанная земля</b>: <span class="muted">реакций нет</span></div><div><b>Разбойник</b>: Расплав (+2) ← Огонь; Цепная молния (+3) ← Гроза; Буйный рост (+3) ← Жизнь, Дерево, Кость; Очищение (+4) ← Кость</div></div><div class="box key"><h3>6. Обрыв под руинами</h3><div class="muted">Обрыв 24 м: ни пешком, ни прыжком. Обвал (пустота + камень) оставляет груду камней, корни — лозу; по обоим можно лезть (climb в terrain.json).</div><div>• Обрушить скалу в каменные ступени: <span class="chain">VOID-STONE-WALL-LIFT-POINT</span> — цена 30, сила 16,2, с целью: Обвал</div><div>• Вырастить лозу по стене и залезть: <span class="chain">LIFE-WOOD-WALL-GROW-POINT</span> — цена 26, сила 18</div><div>• Серпантин: в обход обрыва террасы через западные холмы — долго (~250 м) <span class="muted">(без заклинания)</span></div></div><div class="box key"><h3>7. Дверь на рудной жиле</h3><div class="muted">Ток по жиле (реакция «Цепная молния») — дверь под напряжением открывается, за ней лестница в скале наверх (ore_door_open, можно лезть).</div><div>• Разряд в жилу: <span class="chain">STORM-BOLT-SHOCK-POINT</span> — цена 22, сила 9, с целью: Цепная молния</div><div>• Зачаровать меч грозой и ударить по жиле: <span class="chain">STORM-METAL-SHOCK-WEAPON</span> — цена 24, сила 14, с целью: Цепная молния</div><div>• Грозовой клинок от кузнеца <span class="muted">(без заклинания)</span></div></div><div class="box key"><h3>8. Печать в кристальном зале</h3><div class="muted">Печать — ворота в колоннаде кристального зала (placed → column), внутри святилище. Свет в кристалле (реакция «Фокус») или раскол снимают печать.</div><div>• Луч света через кристалл-линзу: <span class="chain">FIRE-LIGHT-BEAM-BURN-POINT</span> — цена 31, сила 14, с целью: Фокус</div><div>• Расколоть кристалл (печать откроется, награда хуже): <span class="chain">VOID-CRYSTAL-ORB-SHATTER-POINT</span> — цена 33, сила 20,2, с целью: Раскалывание</div><div>• Найти щель в колоннаде со стороны ручья — обход <span class="muted">(без заклинания)</span></div></div></section>
+<section class="page"><div class="box key"><h3>9. Болотники</h3><div class="muted">Необязательные. Стоят в воде (wet) — уязвимы к разряду.</div><div><b>Болото</b>: Пар (+1) ← Огонь; Расплав (+2) ← Огонь; Ледяная корка (+2) ← Мороз; Наэлектризовано (+3) ← Гроза; Цепная молния (+3) ← Гроза; Буйный рост (+3) ← Жизнь</div><div><b>Болотник</b>: Пар (+1) ← Огонь; Ледяная корка (+2) ← Мороз; Наэлектризовано (+3) ← Гроза; Буйный рост (+3) ← Жизнь, Дерево, Кость; Очищение (+4) ← Кость</div></div><div class="box key"><h3>10. Тайник на болоте</h3><div class="muted">Тайник на кочке посреди топи (bog_pool, глубже брода). Нужна тропа по воде: лёд, корни или груда камней.</div><div>• Заморозить топь в тропу: <span class="chain">FROST-RING-FREEZE-AREA</span> — цена 33,8, сила 42, с целью: Ледяная корка</div><div>• Мостик из корней: <span class="chain">LIFE-WOOD-WALL-GROW-POINT</span> — цена 26, сила 18, с целью: Буйный рост</div><div>• Обрушить камень в топь — гать: <span class="chain">VOID-STONE-WALL-LIFT-POINT</span> — цена 30, сила 16,2</div></div><div class="box key"><h3>11. Чужой маг</h3><div class="muted">Тип 3: колдует из тех же рун, игрок видит его цепочку.</div><div><b>Камни руин</b>: Обвал (+4) ← Пустота</div><div><b>Чужой маг</b>: Буйный рост (+3) ← Жизнь, Дерево, Кость; Очищение (+4) ← Кость</div></div></section>
+<section class="page"><h1>Протокол ведущего</h1>
+<p class="muted">Дата <span class="write"></span> · ведущий <span class="write" style="min-width:40mm"></span> · игроки <span class="write" style="min-width:70mm"></span></p>
+<p>Записывайте как есть, без оценок. Время — от «собирайте» до «открыли». «Ошибся в счёте» — сверить по ключу или <span class="chain">npm run cast</span>.</p>
+<table class="proto"><thead><tr><th>Ситуация</th><th>Время, мин</th><th>Цепочки игроков</th><th>Ошибки в счёте</th><th>Решено? Как?</th><th>Заметки: где застряли, что смешно</th></tr></thead><tbody><tr><td>1. Тренировочная площадка</td><td></td><td></td><td></td><td></td><td></td></tr><tr><td>2. Сгоревший мост</td><td></td><td></td><td></td><td></td><td></td></tr><tr><td>3. Волки</td><td></td><td></td><td></td><td></td><td></td></tr><tr><td>4. Колючие заросли</td><td></td><td></td><td></td><td></td><td></td></tr><tr><td>5. Разбойники</td><td></td><td></td><td></td><td></td><td></td></tr><tr><td>6. Обрыв под руинами</td><td></td><td></td><td></td><td></td><td></td></tr><tr><td>7. Дверь на рудной жиле</td><td></td><td></td><td></td><td></td><td></td></tr><tr><td>8. Печать в кристальном зале</td><td></td><td></td><td></td><td></td><td></td></tr><tr><td>9. Болотники</td><td></td><td></td><td></td><td></td><td></td></tr><tr><td>10. Тайник на болоте</td><td></td><td></td><td></td><td></td><td></td></tr><tr><td>11. Чужой маг</td><td></td><td></td><td></td><td></td><td></td></tr></tbody></table>
+<h2>Дуэль</h2>
+<table class="calc"><thead><tr><th>Место</th><th>Раундов</th><th>Победил</th><th>Чем побеждали</th><th>Заметки</th></tr></thead><tbody><tr><td>Утоптанная земля</td><td></td><td></td><td></td><td></td></tr><tr><td>Болото</td><td></td><td></td><td></td><td></td></tr><tr><td>Луг</td><td></td><td></td><td></td><td></td></tr></tbody></table></section>
+<section class="page"><div class="box"><b>Анкета игрока</b> · имя <span class="write" style="min-width:50mm"></span>
+<table class="small"><thead><tr><th>Вопрос</th><th>1</th><th>2</th><th>3</th><th>4</th><th>5</th></tr></thead><tbody><tr><td>Насколько интересно собирать заклинание под задачу?</td><td></td><td></td><td></td><td></td><td></td></tr><tr><td>Насколько понятно, что получится, до того как посчитал?</td><td></td><td></td><td></td><td></td><td></td></tr><tr><td>Насколько тяжело считать силу и цену по листу?</td><td></td><td></td><td></td><td></td><td></td></tr><tr><td>Хотелось ли искать реакции с местом и врагом?</td><td></td><td></td><td></td><td></td><td></td></tr><tr><td>Побочный эффект («рассыпались», «не тот адресат») — весело (5) или раздражает (1)?</td><td></td><td></td><td></td><td></td><td></td></tr><tr><td>Хотелось бы сыграть ещё одну партию?</td><td></td><td></td><td></td><td></td><td></td></tr></tbody></table>
+<p class="small">Какое заклинание вы придумали сами и гордитесь им?<br><span class="write" style="min-width:178mm"></span></p><p class="small">Какая руна показалась бесполезной? Какой не хватило?<br><span class="write" style="min-width:178mm"></span></p><p class="small">Где вы запутались?<br><span class="write" style="min-width:178mm"></span></p></div><div class="box"><b>Анкета игрока</b> · имя <span class="write" style="min-width:50mm"></span>
+<table class="small"><thead><tr><th>Вопрос</th><th>1</th><th>2</th><th>3</th><th>4</th><th>5</th></tr></thead><tbody><tr><td>Насколько интересно собирать заклинание под задачу?</td><td></td><td></td><td></td><td></td><td></td></tr><tr><td>Насколько понятно, что получится, до того как посчитал?</td><td></td><td></td><td></td><td></td><td></td></tr><tr><td>Насколько тяжело считать силу и цену по листу?</td><td></td><td></td><td></td><td></td><td></td></tr><tr><td>Хотелось ли искать реакции с местом и врагом?</td><td></td><td></td><td></td><td></td><td></td></tr><tr><td>Побочный эффект («рассыпались», «не тот адресат») — весело (5) или раздражает (1)?</td><td></td><td></td><td></td><td></td><td></td></tr><tr><td>Хотелось бы сыграть ещё одну партию?</td><td></td><td></td><td></td><td></td><td></td></tr></tbody></table>
+<p class="small">Какое заклинание вы придумали сами и гордитесь им?<br><span class="write" style="min-width:178mm"></span></p><p class="small">Какая руна показалась бесполезной? Какой не хватило?<br><span class="write" style="min-width:178mm"></span></p><p class="small">Где вы запутались?<br><span class="write" style="min-width:178mm"></span></p></div></section>
+<section class="cards"><div class="card" style="--c:#ff6a2a;--ink:#fff"><div class="in">
+<div class="top"><div class="cat">Энергия</div><div class="name">Огонь</div>
+<div class="id">FIRE</div><div class="cost">10</div></div>
+<div class="body"><div class="row"><b>Метки:</b> <span class="tag">жар</span></div>
+<div class="row"><b>Реагирует с:</b><div>+ горючесть → Возгорание +4</div><div>+ влага → Пар +1</div><div>+ газ → Вспышка +3</div><div>+ проводимость → Расплав +2</div></div>
+<div class="foot">Обязательна, всегда первая в цепочке.</div></div></div></div><div class="card" style="--c:#ff6a2a;--ink:#fff"><div class="in">
+<div class="top"><div class="cat">Энергия</div><div class="name">Огонь</div>
+<div class="id">FIRE</div><div class="cost">10</div></div>
+<div class="body"><div class="row"><b>Метки:</b> <span class="tag">жар</span></div>
+<div class="row"><b>Реагирует с:</b><div>+ горючесть → Возгорание +4</div><div>+ влага → Пар +1</div><div>+ газ → Вспышка +3</div><div>+ проводимость → Расплав +2</div></div>
+<div class="foot">Обязательна, всегда первая в цепочке.</div></div></div></div><div class="card" style="--c:#7fd6ff;--ink:#1d1d1f"><div class="in">
+<div class="top"><div class="cat">Энергия</div><div class="name">Мороз</div>
+<div class="id">FROST</div><div class="cost">10</div></div>
+<div class="body"><div class="row"><b>Метки:</b> <span class="tag">холод</span></div>
+<div class="row"><b>Реагирует с:</b><div>+ влага → Ледяная корка +2</div><div>+ хрупкость → Хрупкость +3</div></div>
+<div class="foot">Обязательна, всегда первая в цепочке.</div></div></div></div><div class="card" style="--c:#7fd6ff;--ink:#1d1d1f"><div class="in">
+<div class="top"><div class="cat">Энергия</div><div class="name">Мороз</div>
+<div class="id">FROST</div><div class="cost">10</div></div>
+<div class="body"><div class="row"><b>Метки:</b> <span class="tag">холод</span></div>
+<div class="row"><b>Реагирует с:</b><div>+ влага → Ледяная корка +2</div><div>+ хрупкость → Хрупкость +3</div></div>
+<div class="foot">Обязательна, всегда первая в цепочке.</div></div></div></div><div class="card" style="--c:#c9a7ff;--ink:#1d1d1f"><div class="in">
+<div class="top"><div class="cat">Энергия</div><div class="name">Гроза</div>
+<div class="id">STORM</div><div class="cost">11</div></div>
+<div class="body"><div class="row"><b>Метки:</b> <span class="tag">заряд</span></div>
+<div class="row"><b>Реагирует с:</b><div>+ влага → Наэлектризовано +3</div><div>+ проводимость → Цепная молния +3</div></div>
+<div class="foot">Обязательна, всегда первая в цепочке.</div></div></div></div><div class="card" style="--c:#c9a7ff;--ink:#1d1d1f"><div class="in">
+<div class="top"><div class="cat">Энергия</div><div class="name">Гроза</div>
+<div class="id">STORM</div><div class="cost">11</div></div>
+<div class="body"><div class="row"><b>Метки:</b> <span class="tag">заряд</span></div>
+<div class="row"><b>Реагирует с:</b><div>+ влага → Наэлектризовано +3</div><div>+ проводимость → Цепная молния +3</div></div>
+<div class="foot">Обязательна, всегда первая в цепочке.</div></div></div></div><div class="card" style="--c:#6fe07a;--ink:#1d1d1f"><div class="in">
+<div class="top"><div class="cat">Энергия</div><div class="name">Жизнь</div>
+<div class="id">LIFE</div><div class="cost">9</div></div>
+<div class="body"><div class="row"><b>Метки:</b> <span class="tag">жизнь</span></div>
+<div class="row"><b>Реагирует с:</b><div>+ органика → Буйный рост +3</div><div>+ мёртвая материя → Очищение +4</div></div>
+<div class="foot">Обязательна, всегда первая в цепочке.</div></div></div></div><div class="card" style="--c:#6fe07a;--ink:#1d1d1f"><div class="in">
+<div class="top"><div class="cat">Энергия</div><div class="name">Жизнь</div>
+<div class="id">LIFE</div><div class="cost">9</div></div>
+<div class="body"><div class="row"><b>Метки:</b> <span class="tag">жизнь</span></div>
+<div class="row"><b>Реагирует с:</b><div>+ органика → Буйный рост +3</div><div>+ мёртвая материя → Очищение +4</div></div>
+<div class="foot">Обязательна, всегда первая в цепочке.</div></div></div></div><div class="card" style="--c:#5b3f8f;--ink:#fff"><div class="in">
+<div class="top"><div class="cat">Энергия</div><div class="name">Пустота</div>
+<div class="id">VOID</div><div class="cost">12</div></div>
+<div class="body"><div class="row"><b>Метки:</b> <span class="tag">нестабильность</span></div>
+<div class="row"><b>Реагирует с:</b><div>+ тяжесть → Обвал +4</div><div>+ свечение → Искажённый свет +3</div></div>
+<div class="foot">Обязательна, всегда первая в цепочке.</div></div></div></div></section>
+<section class="cards"><div class="card" style="--c:#5b3f8f;--ink:#fff"><div class="in">
+<div class="top"><div class="cat">Энергия</div><div class="name">Пустота</div>
+<div class="id">VOID</div><div class="cost">12</div></div>
+<div class="body"><div class="row"><b>Метки:</b> <span class="tag">нестабильность</span></div>
+<div class="row"><b>Реагирует с:</b><div>+ тяжесть → Обвал +4</div><div>+ свечение → Искажённый свет +3</div></div>
+<div class="foot">Обязательна, всегда первая в цепочке.</div></div></div></div><div class="card" style="--c:#a08060;--ink:#fff"><div class="in">
+<div class="top"><div class="cat">Объект</div><div class="name">Камень</div>
+<div class="id">STONE</div><div class="cost">4</div></div>
+<div class="body"><div class="big">Сила +2</div><div class="row"><b>Метки:</b> <span class="tag">тяжесть</span><span class="tag">твёрдость</span></div>
+<div class="foot">Необязателен. Один на заклинание.</div></div></div></div><div class="card" style="--c:#a08060;--ink:#fff"><div class="in">
+<div class="top"><div class="cat">Объект</div><div class="name">Камень</div>
+<div class="id">STONE</div><div class="cost">4</div></div>
+<div class="body"><div class="big">Сила +2</div><div class="row"><b>Метки:</b> <span class="tag">тяжесть</span><span class="tag">твёрдость</span></div>
+<div class="foot">Необязателен. Один на заклинание.</div></div></div></div><div class="card" style="--c:#a08060;--ink:#fff"><div class="in">
+<div class="top"><div class="cat">Объект</div><div class="name">Вода</div>
+<div class="id">WATER</div><div class="cost">3</div></div>
+<div class="body"><div class="big">Сила +1</div><div class="row"><b>Метки:</b> <span class="tag">влага</span><span class="tag">жидкость</span><span class="tag">проводимость</span></div>
+<div class="foot">Необязателен. Один на заклинание.</div></div></div></div><div class="card" style="--c:#a08060;--ink:#fff"><div class="in">
+<div class="top"><div class="cat">Объект</div><div class="name">Вода</div>
+<div class="id">WATER</div><div class="cost">3</div></div>
+<div class="body"><div class="big">Сила +1</div><div class="row"><b>Метки:</b> <span class="tag">влага</span><span class="tag">жидкость</span><span class="tag">проводимость</span></div>
+<div class="foot">Необязателен. Один на заклинание.</div></div></div></div><div class="card" style="--c:#a08060;--ink:#fff"><div class="in">
+<div class="top"><div class="cat">Объект</div><div class="name">Дерево</div>
+<div class="id">WOOD</div><div class="cost">3</div></div>
+<div class="body"><div class="big">Сила +1</div><div class="row"><b>Метки:</b> <span class="tag">горючесть</span><span class="tag">органика</span></div>
+<div class="foot">Необязателен. Один на заклинание.</div></div></div></div><div class="card" style="--c:#a08060;--ink:#fff"><div class="in">
+<div class="top"><div class="cat">Объект</div><div class="name">Дерево</div>
+<div class="id">WOOD</div><div class="cost">3</div></div>
+<div class="body"><div class="big">Сила +1</div><div class="row"><b>Метки:</b> <span class="tag">горючесть</span><span class="tag">органика</span></div>
+<div class="foot">Необязателен. Один на заклинание.</div></div></div></div><div class="card" style="--c:#a08060;--ink:#fff"><div class="in">
+<div class="top"><div class="cat">Объект</div><div class="name">Металл</div>
+<div class="id">METAL</div><div class="cost">5</div></div>
+<div class="body"><div class="big">Сила +2</div><div class="row"><b>Метки:</b> <span class="tag">проводимость</span><span class="tag">тяжесть</span></div>
+<div class="foot">Необязателен. Один на заклинание.</div></div></div></div><div class="card" style="--c:#a08060;--ink:#fff"><div class="in">
+<div class="top"><div class="cat">Объект</div><div class="name">Металл</div>
+<div class="id">METAL</div><div class="cost">5</div></div>
+<div class="body"><div class="big">Сила +2</div><div class="row"><b>Метки:</b> <span class="tag">проводимость</span><span class="tag">тяжесть</span></div>
+<div class="foot">Необязателен. Один на заклинание.</div></div></div></div></section>
+<section class="cards"><div class="card" style="--c:#a08060;--ink:#fff"><div class="in">
+<div class="top"><div class="cat">Объект</div><div class="name">Воздух</div>
+<div class="id">AIR</div><div class="cost">2</div></div>
+<div class="body"><div class="big">Сила +0</div><div class="row"><b>Метки:</b> <span class="tag">газ</span><span class="tag">лёгкость</span></div>
+<div class="foot">Необязателен. Один на заклинание.</div></div></div></div><div class="card" style="--c:#a08060;--ink:#fff"><div class="in">
+<div class="top"><div class="cat">Объект</div><div class="name">Воздух</div>
+<div class="id">AIR</div><div class="cost">2</div></div>
+<div class="body"><div class="big">Сила +0</div><div class="row"><b>Метки:</b> <span class="tag">газ</span><span class="tag">лёгкость</span></div>
+<div class="foot">Необязателен. Один на заклинание.</div></div></div></div><div class="card" style="--c:#a08060;--ink:#fff"><div class="in">
+<div class="top"><div class="cat">Объект</div><div class="name">Масло</div>
+<div class="id">OIL</div><div class="cost">4</div></div>
+<div class="body"><div class="big">Сила +1</div><div class="row"><b>Метки:</b> <span class="tag">горючесть</span><span class="tag">жидкость</span></div>
+<div class="foot">Необязателен. Один на заклинание.</div></div></div></div><div class="card" style="--c:#a08060;--ink:#fff"><div class="in">
+<div class="top"><div class="cat">Объект</div><div class="name">Масло</div>
+<div class="id">OIL</div><div class="cost">4</div></div>
+<div class="body"><div class="big">Сила +1</div><div class="row"><b>Метки:</b> <span class="tag">горючесть</span><span class="tag">жидкость</span></div>
+<div class="foot">Необязателен. Один на заклинание.</div></div></div></div><div class="card" style="--c:#a08060;--ink:#fff"><div class="in">
+<div class="top"><div class="cat">Объект</div><div class="name">Кристалл</div>
+<div class="id">CRYSTAL</div><div class="cost">6</div></div>
+<div class="body"><div class="big">Сила +2</div><div class="row"><b>Метки:</b> <span class="tag">фокус</span><span class="tag">хрупкость</span></div>
+<div class="foot">Необязателен. Один на заклинание.</div></div></div></div><div class="card" style="--c:#a08060;--ink:#fff"><div class="in">
+<div class="top"><div class="cat">Объект</div><div class="name">Кристалл</div>
+<div class="id">CRYSTAL</div><div class="cost">6</div></div>
+<div class="body"><div class="big">Сила +2</div><div class="row"><b>Метки:</b> <span class="tag">фокус</span><span class="tag">хрупкость</span></div>
+<div class="foot">Необязателен. Один на заклинание.</div></div></div></div><div class="card" style="--c:#a08060;--ink:#fff"><div class="in">
+<div class="top"><div class="cat">Объект</div><div class="name">Песок</div>
+<div class="id">SAND</div><div class="cost">2</div></div>
+<div class="body"><div class="big">Сила +1</div><div class="row"><b>Метки:</b> <span class="tag">сыпучесть</span><span class="tag">сухость</span></div>
+<div class="foot">Необязателен. Один на заклинание.</div></div></div></div><div class="card" style="--c:#a08060;--ink:#fff"><div class="in">
+<div class="top"><div class="cat">Объект</div><div class="name">Песок</div>
+<div class="id">SAND</div><div class="cost">2</div></div>
+<div class="body"><div class="big">Сила +1</div><div class="row"><b>Метки:</b> <span class="tag">сыпучесть</span><span class="tag">сухость</span></div>
+<div class="foot">Необязателен. Один на заклинание.</div></div></div></div><div class="card" style="--c:#a08060;--ink:#fff"><div class="in">
+<div class="top"><div class="cat">Объект</div><div class="name">Свет</div>
+<div class="id">LIGHT</div><div class="cost">5</div></div>
+<div class="body"><div class="big">Сила +1</div><div class="row"><b>Метки:</b> <span class="tag">свечение</span></div>
+<div class="foot">Необязателен. Один на заклинание.</div></div></div></div></section>
+<section class="cards"><div class="card" style="--c:#a08060;--ink:#fff"><div class="in">
+<div class="top"><div class="cat">Объект</div><div class="name">Свет</div>
+<div class="id">LIGHT</div><div class="cost">5</div></div>
+<div class="body"><div class="big">Сила +1</div><div class="row"><b>Метки:</b> <span class="tag">свечение</span></div>
+<div class="foot">Необязателен. Один на заклинание.</div></div></div></div><div class="card" style="--c:#a08060;--ink:#fff"><div class="in">
+<div class="top"><div class="cat">Объект</div><div class="name">Кость</div>
+<div class="id">BONE</div><div class="cost">4</div></div>
+<div class="body"><div class="big">Сила +1</div><div class="row"><b>Метки:</b> <span class="tag">органика</span><span class="tag">мёртвая материя</span></div>
+<div class="foot">Необязателен. Один на заклинание.</div></div></div></div><div class="card" style="--c:#a08060;--ink:#fff"><div class="in">
+<div class="top"><div class="cat">Объект</div><div class="name">Кость</div>
+<div class="id">BONE</div><div class="cost">4</div></div>
+<div class="body"><div class="big">Сила +1</div><div class="row"><b>Метки:</b> <span class="tag">органика</span><span class="tag">мёртвая материя</span></div>
+<div class="foot">Необязателен. Один на заклинание.</div></div></div></div><div class="card" style="--c:#5c87b8;--ink:#fff"><div class="in">
+<div class="top"><div class="cat">Форма</div><div class="name">Снаряд</div>
+<div class="id">BOLT</div><div class="cost">4</div></div>
+<div class="body"><div class="big">Сила ×1</div><div class="row"><b>Целей:</b> 1</div>
+<div class="row"><b>Перезарядка:</b> нет</div>
+<div class="foot">Необязательна. Без формы: сила ×1, одна цель.</div></div></div></div><div class="card" style="--c:#5c87b8;--ink:#fff"><div class="in">
+<div class="top"><div class="cat">Форма</div><div class="name">Снаряд</div>
+<div class="id">BOLT</div><div class="cost">4</div></div>
+<div class="body"><div class="big">Сила ×1</div><div class="row"><b>Целей:</b> 1</div>
+<div class="row"><b>Перезарядка:</b> нет</div>
+<div class="foot">Необязательна. Без формы: сила ×1, одна цель.</div></div></div></div><div class="card" style="--c:#5c87b8;--ink:#fff"><div class="in">
+<div class="top"><div class="cat">Форма</div><div class="name">Сфера</div>
+<div class="id">ORB</div><div class="cost">6</div></div>
+<div class="body"><div class="big">Сила ×1,3</div><div class="row"><b>Целей:</b> 1</div>
+<div class="row"><b>Перезарядка:</b> нет <span class="muted">(1,5 с)</span></div>
+<div class="foot">Необязательна. Без формы: сила ×1, одна цель.</div></div></div></div><div class="card" style="--c:#5c87b8;--ink:#fff"><div class="in">
+<div class="top"><div class="cat">Форма</div><div class="name">Сфера</div>
+<div class="id">ORB</div><div class="cost">6</div></div>
+<div class="body"><div class="big">Сила ×1,3</div><div class="row"><b>Целей:</b> 1</div>
+<div class="row"><b>Перезарядка:</b> нет <span class="muted">(1,5 с)</span></div>
+<div class="foot">Необязательна. Без формы: сила ×1, одна цель.</div></div></div></div><div class="card" style="--c:#5c87b8;--ink:#fff"><div class="in">
+<div class="top"><div class="cat">Форма</div><div class="name">Стена</div>
+<div class="id">WALL</div><div class="cost">8</div></div>
+<div class="body"><div class="big">Сила ×0,6</div><div class="row"><b>Целей:</b> 3</div>
+<div class="row"><b>Перезарядка:</b> пропусти 2 раунда <span class="muted">(8 с)</span></div>
+<div class="foot">Необязательна. Без формы: сила ×1, одна цель.</div></div></div></div><div class="card" style="--c:#5c87b8;--ink:#fff"><div class="in">
+<div class="top"><div class="cat">Форма</div><div class="name">Стена</div>
+<div class="id">WALL</div><div class="cost">8</div></div>
+<div class="body"><div class="big">Сила ×0,6</div><div class="row"><b>Целей:</b> 3</div>
+<div class="row"><b>Перезарядка:</b> пропусти 2 раунда <span class="muted">(8 с)</span></div>
+<div class="foot">Необязательна. Без формы: сила ×1, одна цель.</div></div></div></div></section>
+<section class="cards"><div class="card" style="--c:#5c87b8;--ink:#fff"><div class="in">
+<div class="top"><div class="cat">Форма</div><div class="name">Конус</div>
+<div class="id">CONE</div><div class="cost">6</div></div>
+<div class="body"><div class="big">Сила ×0,8</div><div class="row"><b>Целей:</b> 3</div>
+<div class="row"><b>Перезарядка:</b> нет <span class="muted">(3 с)</span></div>
+<div class="foot">Необязательна. Без формы: сила ×1, одна цель.</div></div></div></div><div class="card" style="--c:#5c87b8;--ink:#fff"><div class="in">
+<div class="top"><div class="cat">Форма</div><div class="name">Конус</div>
+<div class="id">CONE</div><div class="cost">6</div></div>
+<div class="body"><div class="big">Сила ×0,8</div><div class="row"><b>Целей:</b> 3</div>
+<div class="row"><b>Перезарядка:</b> нет <span class="muted">(3 с)</span></div>
+<div class="foot">Необязательна. Без формы: сила ×1, одна цель.</div></div></div></div><div class="card" style="--c:#5c87b8;--ink:#fff"><div class="in">
+<div class="top"><div class="cat">Форма</div><div class="name">Кольцо</div>
+<div class="id">RING</div><div class="cost">7</div></div>
+<div class="body"><div class="big">Сила ×0,7</div><div class="row"><b>Целей:</b> 4</div>
+<div class="row"><b>Перезарядка:</b> пропусти 1 раунд <span class="muted">(6 с)</span></div>
+<div class="foot">Необязательна. Без формы: сила ×1, одна цель.</div></div></div></div><div class="card" style="--c:#5c87b8;--ink:#fff"><div class="in">
+<div class="top"><div class="cat">Форма</div><div class="name">Кольцо</div>
+<div class="id">RING</div><div class="cost">7</div></div>
+<div class="body"><div class="big">Сила ×0,7</div><div class="row"><b>Целей:</b> 4</div>
+<div class="row"><b>Перезарядка:</b> пропусти 1 раунд <span class="muted">(6 с)</span></div>
+<div class="foot">Необязательна. Без формы: сила ×1, одна цель.</div></div></div></div><div class="card" style="--c:#5c87b8;--ink:#fff"><div class="in">
+<div class="top"><div class="cat">Форма</div><div class="name">Луч</div>
+<div class="id">BEAM</div><div class="cost">9</div></div>
+<div class="body"><div class="big">Сила ×1,4</div><div class="row"><b>Целей:</b> 1</div>
+<div class="row"><b>Перезарядка:</b> пропусти 1 раунд <span class="muted">(4 с)</span></div>
+<div class="foot">Необязательна. Без формы: сила ×1, одна цель.</div></div></div></div><div class="card" style="--c:#5c87b8;--ink:#fff"><div class="in">
+<div class="top"><div class="cat">Форма</div><div class="name">Луч</div>
+<div class="id">BEAM</div><div class="cost">9</div></div>
+<div class="body"><div class="big">Сила ×1,4</div><div class="row"><b>Целей:</b> 1</div>
+<div class="row"><b>Перезарядка:</b> пропусти 1 раунд <span class="muted">(4 с)</span></div>
+<div class="foot">Необязательна. Без формы: сила ×1, одна цель.</div></div></div></div><div class="card" style="--c:#5c87b8;--ink:#fff"><div class="in">
+<div class="top"><div class="cat">Форма</div><div class="name">Ловушка</div>
+<div class="id">TRAP</div><div class="cost">5</div></div>
+<div class="body"><div class="big">Сила ×1,2</div><div class="row"><b>Целей:</b> 1</div>
+<div class="row"><b>Перезарядка:</b> пропусти 1 раунд <span class="muted">(5 с)</span></div>
+<div class="foot">Необязательна. Без формы: сила ×1, одна цель.</div></div></div></div><div class="card" style="--c:#5c87b8;--ink:#fff"><div class="in">
+<div class="top"><div class="cat">Форма</div><div class="name">Ловушка</div>
+<div class="id">TRAP</div><div class="cost">5</div></div>
+<div class="body"><div class="big">Сила ×1,2</div><div class="row"><b>Целей:</b> 1</div>
+<div class="row"><b>Перезарядка:</b> пропусти 1 раунд <span class="muted">(5 с)</span></div>
+<div class="foot">Необязательна. Без формы: сила ×1, одна цель.</div></div></div></div><div class="card" style="--c:#5c87b8;--ink:#fff"><div class="in">
+<div class="top"><div class="cat">Форма</div><div class="name">Аура</div>
+<div class="id">AURA</div><div class="cost">10</div></div>
+<div class="body"><div class="big">Сила ×0,5</div><div class="row"><b>Целей:</b> 5</div>
+<div class="row"><b>Перезарядка:</b> пропусти 3 раунда <span class="muted">(10 с)</span></div>
+<div class="foot">Необязательна. Без формы: сила ×1, одна цель.</div></div></div></div></section>
+<section class="cards"><div class="card" style="--c:#5c87b8;--ink:#fff"><div class="in">
+<div class="top"><div class="cat">Форма</div><div class="name">Аура</div>
+<div class="id">AURA</div><div class="cost">10</div></div>
+<div class="body"><div class="big">Сила ×0,5</div><div class="row"><b>Целей:</b> 5</div>
+<div class="row"><b>Перезарядка:</b> пропусти 3 раунда <span class="muted">(10 с)</span></div>
+<div class="foot">Необязательна. Без формы: сила ×1, одна цель.</div></div></div></div><div class="card" style="--c:#b8554a;--ink:#fff"><div class="in">
+<div class="top"><div class="cat">Действие</div><div class="name">Толчок</div>
+<div class="id">PUSH</div><div class="cost">4</div></div>
+<div class="body"><div class="big">Сила 3 <span class="muted small">· контроль</span></div><div class="row"><b>Сродство ×1,5:</b> <span class="tag">тяжесть</span> <span class="muted">— у энергии или объекта</span></div><div class="row"><b>Добавляет метку:</b> <span class="tag">сила удара</span></div><div class="row"><b>Цель:</b> отброшена на 4 м — враг ближнего боя в этом раунде не бьёт</div><div class="foot">От 1 до 3 действий; повтор — цена ×1,5.</div></div></div></div><div class="card" style="--c:#b8554a;--ink:#fff"><div class="in">
+<div class="top"><div class="cat">Действие</div><div class="name">Толчок</div>
+<div class="id">PUSH</div><div class="cost">4</div></div>
+<div class="body"><div class="big">Сила 3 <span class="muted small">· контроль</span></div><div class="row"><b>Сродство ×1,5:</b> <span class="tag">тяжесть</span> <span class="muted">— у энергии или объекта</span></div><div class="row"><b>Добавляет метку:</b> <span class="tag">сила удара</span></div><div class="row"><b>Цель:</b> отброшена на 4 м — враг ближнего боя в этом раунде не бьёт</div><div class="foot">От 1 до 3 действий; повтор — цена ×1,5.</div></div></div></div><div class="card" style="--c:#b8554a;--ink:#fff"><div class="in">
+<div class="top"><div class="cat">Действие</div><div class="name">Притяжение</div>
+<div class="id">PULL</div><div class="cost">4</div></div>
+<div class="body"><div class="big">Сила 3 <span class="muted small">· контроль</span></div><div class="row"><b>Сродство ×1,5:</b> <span class="tag">нестабильность</span> <span class="muted">— у энергии или объекта</span></div><div class="row"><b>Добавляет метку:</b> <span class="tag">сила удара</span></div><div class="row"><b>Цель:</b> притянута на 3 м к магу</div><div class="foot">От 1 до 3 действий; повтор — цена ×1,5.</div></div></div></div><div class="card" style="--c:#b8554a;--ink:#fff"><div class="in">
+<div class="top"><div class="cat">Действие</div><div class="name">Притяжение</div>
+<div class="id">PULL</div><div class="cost">4</div></div>
+<div class="body"><div class="big">Сила 3 <span class="muted small">· контроль</span></div><div class="row"><b>Сродство ×1,5:</b> <span class="tag">нестабильность</span> <span class="muted">— у энергии или объекта</span></div><div class="row"><b>Добавляет метку:</b> <span class="tag">сила удара</span></div><div class="row"><b>Цель:</b> притянута на 3 м к магу</div><div class="foot">От 1 до 3 действий; повтор — цена ×1,5.</div></div></div></div><div class="card" style="--c:#b8554a;--ink:#fff"><div class="in">
+<div class="top"><div class="cat">Действие</div><div class="name">Поджог</div>
+<div class="id">BURN</div><div class="cost">6</div></div>
+<div class="body"><div class="big">Сила 6 <span class="muted small">· вред</span></div><div class="row"><b>Сродство ×1,5:</b> <span class="tag">жар</span> <span class="muted">— у энергии или объекта</span></div><div class="row"><b>Не терпит</b> <span class="tag">холод</span> <span class="muted">у энергии — побочка, сила ×0,3</span></div><div class="foot">Вредит цели. На себя — побочка «Сам себе враг».</div></div></div></div><div class="card" style="--c:#b8554a;--ink:#fff"><div class="in">
+<div class="top"><div class="cat">Действие</div><div class="name">Поджог</div>
+<div class="id">BURN</div><div class="cost">6</div></div>
+<div class="body"><div class="big">Сила 6 <span class="muted small">· вред</span></div><div class="row"><b>Сродство ×1,5:</b> <span class="tag">жар</span> <span class="muted">— у энергии или объекта</span></div><div class="row"><b>Не терпит</b> <span class="tag">холод</span> <span class="muted">у энергии — побочка, сила ×0,3</span></div><div class="foot">Вредит цели. На себя — побочка «Сам себе враг».</div></div></div></div><div class="card" style="--c:#b8554a;--ink:#fff"><div class="in">
+<div class="top"><div class="cat">Действие</div><div class="name">Заморозка</div>
+<div class="id">FREEZE</div><div class="cost">6</div></div>
+<div class="body"><div class="big">Сила 5 <span class="muted small">· контроль</span></div><div class="row"><b>Сродство ×1,5:</b> <span class="tag">холод</span> <span class="muted">— у энергии или объекта</span></div><div class="row"><b>Не терпит</b> <span class="tag">жар</span> <span class="muted">у энергии — побочка, сила ×0,3</span></div><div class="row"><b>Цель:</b> замедление на 2 раунда: не может уклониться</div><div class="foot">От 1 до 3 действий; повтор — цена ×1,5.</div></div></div></div><div class="card" style="--c:#b8554a;--ink:#fff"><div class="in">
+<div class="top"><div class="cat">Действие</div><div class="name">Заморозка</div>
+<div class="id">FREEZE</div><div class="cost">6</div></div>
+<div class="body"><div class="big">Сила 5 <span class="muted small">· контроль</span></div><div class="row"><b>Сродство ×1,5:</b> <span class="tag">холод</span> <span class="muted">— у энергии или объекта</span></div><div class="row"><b>Не терпит</b> <span class="tag">жар</span> <span class="muted">у энергии — побочка, сила ×0,3</span></div><div class="row"><b>Цель:</b> замедление на 2 раунда: не может уклониться</div><div class="foot">От 1 до 3 действий; повтор — цена ×1,5.</div></div></div></div></section>
+<section class="cards"><div class="card" style="--c:#b8554a;--ink:#fff"><div class="in">
+<div class="top"><div class="cat">Действие</div><div class="name">Разряд</div>
+<div class="id">SHOCK</div><div class="cost">6</div></div>
+<div class="body"><div class="big">Сила 6 <span class="muted small">· вред</span></div><div class="row"><b>Сродство ×1,5:</b> <span class="tag">заряд</span> <span class="muted">— у энергии или объекта</span></div><div class="foot">Вредит цели. На себя — побочка «Сам себе враг».</div></div></div></div><div class="card" style="--c:#b8554a;--ink:#fff"><div class="in">
+<div class="top"><div class="cat">Действие</div><div class="name">Разряд</div>
+<div class="id">SHOCK</div><div class="cost">6</div></div>
+<div class="body"><div class="big">Сила 6 <span class="muted small">· вред</span></div><div class="row"><b>Сродство ×1,5:</b> <span class="tag">заряд</span> <span class="muted">— у энергии или объекта</span></div><div class="foot">Вредит цели. На себя — побочка «Сам себе враг».</div></div></div></div><div class="card" style="--c:#b8554a;--ink:#fff"><div class="in">
+<div class="top"><div class="cat">Действие</div><div class="name">Лечение</div>
+<div class="id">HEAL</div><div class="cost">7</div></div>
+<div class="body"><div class="big">Сила 5 <span class="muted small">· поддержка</span></div><div class="row"><b>Сродство ×1,5:</b> <span class="tag">жизнь</span> <span class="muted">— у энергии или объекта</span></div><div class="row"><b>Не терпит</b> <span class="tag">нестабильность</span> <span class="muted">у энергии — побочка, сила ×0,3</span></div><div class="foot">Помогает цели. На врага — побочка «Не тот адресат».</div></div></div></div><div class="card" style="--c:#b8554a;--ink:#fff"><div class="in">
+<div class="top"><div class="cat">Действие</div><div class="name">Лечение</div>
+<div class="id">HEAL</div><div class="cost">7</div></div>
+<div class="body"><div class="big">Сила 5 <span class="muted small">· поддержка</span></div><div class="row"><b>Сродство ×1,5:</b> <span class="tag">жизнь</span> <span class="muted">— у энергии или объекта</span></div><div class="row"><b>Не терпит</b> <span class="tag">нестабильность</span> <span class="muted">у энергии — побочка, сила ×0,3</span></div><div class="foot">Помогает цели. На врага — побочка «Не тот адресат».</div></div></div></div><div class="card" style="--c:#b8554a;--ink:#fff"><div class="in">
+<div class="top"><div class="cat">Действие</div><div class="name">Путы</div>
+<div class="id">BIND</div><div class="cost">6</div></div>
+<div class="body"><div class="big">Сила 4 <span class="muted small">· контроль</span></div><div class="row"><b>Сродство ×1,5:</b> <span class="tag">жизнь</span> <span class="muted">— у энергии или объекта</span></div><div class="row"><b>Цель:</b> опутывание на 1 раунд: не может уклониться; враг ближнего боя не дотягивается до мага</div><div class="foot">От 1 до 3 действий; повтор — цена ×1,5.</div></div></div></div><div class="card" style="--c:#b8554a;--ink:#fff"><div class="in">
+<div class="top"><div class="cat">Действие</div><div class="name">Путы</div>
+<div class="id">BIND</div><div class="cost">6</div></div>
+<div class="body"><div class="big">Сила 4 <span class="muted small">· контроль</span></div><div class="row"><b>Сродство ×1,5:</b> <span class="tag">жизнь</span> <span class="muted">— у энергии или объекта</span></div><div class="row"><b>Цель:</b> опутывание на 1 раунд: не может уклониться; враг ближнего боя не дотягивается до мага</div><div class="foot">От 1 до 3 действий; повтор — цена ×1,5.</div></div></div></div><div class="card" style="--c:#b8554a;--ink:#fff"><div class="in">
+<div class="top"><div class="cat">Действие</div><div class="name">Обмен местами</div>
+<div class="id">SWAP</div><div class="cost">12</div></div>
+<div class="body"><div class="big">Сила 2 <span class="muted small">· контроль</span></div><div class="row"><b>Сродство ×1,5:</b> <span class="tag">нестабильность</span> <span class="muted">— у энергии или объекта</span></div><div class="row muted">С целью «На себя» не действует.</div><div class="foot">От 1 до 3 действий; повтор — цена ×1,5.</div></div></div></div><div class="card" style="--c:#b8554a;--ink:#fff"><div class="in">
+<div class="top"><div class="cat">Действие</div><div class="name">Обмен местами</div>
+<div class="id">SWAP</div><div class="cost">12</div></div>
+<div class="body"><div class="big">Сила 2 <span class="muted small">· контроль</span></div><div class="row"><b>Сродство ×1,5:</b> <span class="tag">нестабильность</span> <span class="muted">— у энергии или объекта</span></div><div class="row muted">С целью «На себя» не действует.</div><div class="foot">От 1 до 3 действий; повтор — цена ×1,5.</div></div></div></div><div class="card" style="--c:#b8554a;--ink:#fff"><div class="in">
+<div class="top"><div class="cat">Действие</div><div class="name">Рост</div>
+<div class="id">GROW</div><div class="cost">5</div></div>
+<div class="body"><div class="big">Сила 4 <span class="muted small">· поддержка</span></div><div class="row"><b>Сродство ×1,5:</b> <span class="tag">жизнь</span> <span class="muted">— у энергии или объекта</span></div><div class="row"><b>Не терпит</b> <span class="tag">холод</span> <span class="muted">у энергии — побочка, сила ×0,3</span></div><div class="foot">Помогает цели. На врага — побочка «Не тот адресат».</div></div></div></div></section>
+<section class="cards"><div class="card" style="--c:#b8554a;--ink:#fff"><div class="in">
+<div class="top"><div class="cat">Действие</div><div class="name">Рост</div>
+<div class="id">GROW</div><div class="cost">5</div></div>
+<div class="body"><div class="big">Сила 4 <span class="muted small">· поддержка</span></div><div class="row"><b>Сродство ×1,5:</b> <span class="tag">жизнь</span> <span class="muted">— у энергии или объекта</span></div><div class="row"><b>Не терпит</b> <span class="tag">холод</span> <span class="muted">у энергии — побочка, сила ×0,3</span></div><div class="foot">Помогает цели. На врага — побочка «Не тот адресат».</div></div></div></div><div class="card" style="--c:#b8554a;--ink:#fff"><div class="in">
+<div class="top"><div class="cat">Действие</div><div class="name">Раскол</div>
+<div class="id">SHATTER</div><div class="cost">8</div></div>
+<div class="body"><div class="big">Сила 7 <span class="muted small">· вред</span></div><div class="row"><b>Сродство ×1,5:</b> <span class="tag">нестабильность</span> <span class="muted">— у энергии или объекта</span></div><div class="row"><b>Добавляет метку:</b> <span class="tag">сила удара</span></div><div class="foot">Вредит цели. На себя — побочка «Сам себе враг».</div></div></div></div><div class="card" style="--c:#b8554a;--ink:#fff"><div class="in">
+<div class="top"><div class="cat">Действие</div><div class="name">Раскол</div>
+<div class="id">SHATTER</div><div class="cost">8</div></div>
+<div class="body"><div class="big">Сила 7 <span class="muted small">· вред</span></div><div class="row"><b>Сродство ×1,5:</b> <span class="tag">нестабильность</span> <span class="muted">— у энергии или объекта</span></div><div class="row"><b>Добавляет метку:</b> <span class="tag">сила удара</span></div><div class="foot">Вредит цели. На себя — побочка «Сам себе враг».</div></div></div></div><div class="card" style="--c:#b8554a;--ink:#fff"><div class="in">
+<div class="top"><div class="cat">Действие</div><div class="name">Подъём</div>
+<div class="id">LIFT</div><div class="cost">5</div></div>
+<div class="body"><div class="big">Сила 3 <span class="muted small">· контроль</span></div><div class="row"><b>Добавляет метку:</b> <span class="tag">сила удара</span></div><div class="row"><b>Цель:</b> падение на 1 раунд: пропускает ход: не колдует, не бьёт, не уклоняется</div><div class="foot">От 1 до 3 действий; повтор — цена ×1,5.</div></div></div></div><div class="card" style="--c:#b8554a;--ink:#fff"><div class="in">
+<div class="top"><div class="cat">Действие</div><div class="name">Подъём</div>
+<div class="id">LIFT</div><div class="cost">5</div></div>
+<div class="body"><div class="big">Сила 3 <span class="muted small">· контроль</span></div><div class="row"><b>Добавляет метку:</b> <span class="tag">сила удара</span></div><div class="row"><b>Цель:</b> падение на 1 раунд: пропускает ход: не колдует, не бьёт, не уклоняется</div><div class="foot">От 1 до 3 действий; повтор — цена ×1,5.</div></div></div></div><div class="card" style="--c:#b8554a;--ink:#fff"><div class="in">
+<div class="top"><div class="cat">Действие</div><div class="name">Замедление</div>
+<div class="id">SLOW</div><div class="cost">4</div></div>
+<div class="body"><div class="big">Сила 3 <span class="muted small">· контроль</span></div><div class="row"><b>Сродство ×1,5:</b> <span class="tag">холод</span> <span class="muted">— у энергии или объекта</span></div><div class="row"><b>Не терпит</b> <span class="tag">заряд</span> <span class="muted">у энергии — побочка, сила ×0,3</span></div><div class="row"><b>Цель:</b> замедление на 2 раунда: не может уклониться</div><div class="foot">От 1 до 3 действий; повтор — цена ×1,5.</div></div></div></div><div class="card" style="--c:#b8554a;--ink:#fff"><div class="in">
+<div class="top"><div class="cat">Действие</div><div class="name">Замедление</div>
+<div class="id">SLOW</div><div class="cost">4</div></div>
+<div class="body"><div class="big">Сила 3 <span class="muted small">· контроль</span></div><div class="row"><b>Сродство ×1,5:</b> <span class="tag">холод</span> <span class="muted">— у энергии или объекта</span></div><div class="row"><b>Не терпит</b> <span class="tag">заряд</span> <span class="muted">у энергии — побочка, сила ×0,3</span></div><div class="row"><b>Цель:</b> замедление на 2 раунда: не может уклониться</div><div class="foot">От 1 до 3 действий; повтор — цена ×1,5.</div></div></div></div><div class="card" style="--c:#b8554a;--ink:#fff"><div class="in">
+<div class="top"><div class="cat">Действие</div><div class="name">Ускорение</div>
+<div class="id">HASTE</div><div class="cost">5</div></div>
+<div class="body"><div class="big">Сила 3 <span class="muted small">· поддержка</span></div><div class="row"><b>Сродство ×1,5:</b> <span class="tag">заряд</span> <span class="muted">— у энергии или объекта</span></div><div class="row"><b>Не терпит</b> <span class="tag">холод</span> <span class="muted">у энергии — побочка, сила ×0,3</span></div><div class="row"><b>Цель:</b> ускорение на 2 раунда: может в одном раунде и уклониться, и колдовать</div><div class="foot">Помогает цели. На врага — побочка «Не тот адресат».</div></div></div></div><div class="card" style="--c:#b8554a;--ink:#fff"><div class="in">
+<div class="top"><div class="cat">Действие</div><div class="name">Ускорение</div>
+<div class="id">HASTE</div><div class="cost">5</div></div>
+<div class="body"><div class="big">Сила 3 <span class="muted small">· поддержка</span></div><div class="row"><b>Сродство ×1,5:</b> <span class="tag">заряд</span> <span class="muted">— у энергии или объекта</span></div><div class="row"><b>Не терпит</b> <span class="tag">холод</span> <span class="muted">у энергии — побочка, сила ×0,3</span></div><div class="row"><b>Цель:</b> ускорение на 2 раунда: может в одном раунде и уклониться, и колдовать</div><div class="foot">Помогает цели. На врага — побочка «Не тот адресат».</div></div></div></div></section>
+<section class="cards"><div class="card" style="--c:#b8554a;--ink:#fff"><div class="in">
+<div class="top"><div class="cat">Действие</div><div class="name">Щит</div>
+<div class="id">SHIELD</div><div class="cost">7</div></div>
+<div class="body"><div class="big">Сила 4 <span class="muted small">· поддержка</span></div><div class="row"><b>Сродство ×1,5:</b> <span class="tag">твёрдость</span> <span class="muted">— у энергии или объекта</span></div><div class="row"><b>Цель:</b> щит на 2 раунда: урон по нему ×0,5</div><div class="foot">Помогает цели. На врага — побочка «Не тот адресат».</div></div></div></div><div class="card" style="--c:#b8554a;--ink:#fff"><div class="in">
+<div class="top"><div class="cat">Действие</div><div class="name">Щит</div>
+<div class="id">SHIELD</div><div class="cost">7</div></div>
+<div class="body"><div class="big">Сила 4 <span class="muted small">· поддержка</span></div><div class="row"><b>Сродство ×1,5:</b> <span class="tag">твёрдость</span> <span class="muted">— у энергии или объекта</span></div><div class="row"><b>Цель:</b> щит на 2 раунда: урон по нему ×0,5</div><div class="foot">Помогает цели. На врага — побочка «Не тот адресат».</div></div></div></div><div class="card" style="--c:#b8554a;--ink:#fff"><div class="in">
+<div class="top"><div class="cat">Действие</div><div class="name">Эхо</div>
+<div class="id">ECHO</div><div class="cost">4</div></div>
+<div class="body"><div class="big">Повтор</div><div class="row">Повторяет предыдущее действие: его сила ×0,7. Без действия перед ним — побочка.</div><div class="foot">От 1 до 3 действий; повтор — цена ×1,5.</div></div></div></div><div class="card" style="--c:#b8554a;--ink:#fff"><div class="in">
+<div class="top"><div class="cat">Действие</div><div class="name">Эхо</div>
+<div class="id">ECHO</div><div class="cost">4</div></div>
+<div class="body"><div class="big">Повтор</div><div class="row">Повторяет предыдущее действие: его сила ×0,7. Без действия перед ним — побочка.</div><div class="foot">От 1 до 3 действий; повтор — цена ×1,5.</div></div></div></div><div class="card" style="--c:#4a9a7a;--ink:#fff"><div class="in">
+<div class="top"><div class="cat">Цель</div><div class="name">На себя</div>
+<div class="id">SELF</div><div class="cost">0</div></div>
+<div class="body"><div class="row"><b>Кто:</b> на себя</div><div class="foot">Обязательна, всегда последняя.</div></div></div></div><div class="card" style="--c:#4a9a7a;--ink:#fff"><div class="in">
+<div class="top"><div class="cat">Цель</div><div class="name">На себя</div>
+<div class="id">SELF</div><div class="cost">0</div></div>
+<div class="body"><div class="row"><b>Кто:</b> на себя</div><div class="foot">Обязательна, всегда последняя.</div></div></div></div><div class="card" style="--c:#4a9a7a;--ink:#fff"><div class="in">
+<div class="top"><div class="cat">Цель</div><div class="name">Союзник</div>
+<div class="id">ALLY</div><div class="cost">1</div></div>
+<div class="body"><div class="row"><b>Кто:</b> союзник</div><div class="foot">Обязательна, всегда последняя.</div></div></div></div><div class="card" style="--c:#4a9a7a;--ink:#fff"><div class="in">
+<div class="top"><div class="cat">Цель</div><div class="name">Союзник</div>
+<div class="id">ALLY</div><div class="cost">1</div></div>
+<div class="body"><div class="row"><b>Кто:</b> союзник</div><div class="foot">Обязательна, всегда последняя.</div></div></div></div><div class="card" style="--c:#4a9a7a;--ink:#fff"><div class="in">
+<div class="top"><div class="cat">Цель</div><div class="name">Враг</div>
+<div class="id">ENEMY</div><div class="cost">3</div></div>
+<div class="body"><div class="row"><b>Кто:</b> враг</div><div class="row"><b>Цена заклинания</b> ×1,2</div><div class="row">Наводится сама: попадает, даже если цель уклоняется.</div><div class="foot">Обязательна, всегда последняя.</div></div></div></div></section>
+<section class="cards"><div class="card" style="--c:#4a9a7a;--ink:#fff"><div class="in">
+<div class="top"><div class="cat">Цель</div><div class="name">Враг</div>
+<div class="id">ENEMY</div><div class="cost">3</div></div>
+<div class="body"><div class="row"><b>Кто:</b> враг</div><div class="row"><b>Цена заклинания</b> ×1,2</div><div class="row">Наводится сама: попадает, даже если цель уклоняется.</div><div class="foot">Обязательна, всегда последняя.</div></div></div></div><div class="card" style="--c:#4a9a7a;--ink:#fff"><div class="in">
+<div class="top"><div class="cat">Цель</div><div class="name">Область</div>
+<div class="id">AREA</div><div class="cost">3</div></div>
+<div class="body"><div class="row"><b>Кто:</b> кто угодно</div><div class="row"><b>Цена заклинания</b> ×1,3</div><div class="row"><b>Целей</b> ×2</div><div class="foot">Обязательна, всегда последняя.</div></div></div></div><div class="card" style="--c:#4a9a7a;--ink:#fff"><div class="in">
+<div class="top"><div class="cat">Цель</div><div class="name">Область</div>
+<div class="id">AREA</div><div class="cost">3</div></div>
+<div class="body"><div class="row"><b>Кто:</b> кто угодно</div><div class="row"><b>Цена заклинания</b> ×1,3</div><div class="row"><b>Целей</b> ×2</div><div class="foot">Обязательна, всегда последняя.</div></div></div></div><div class="card" style="--c:#4a9a7a;--ink:#fff"><div class="in">
+<div class="top"><div class="cat">Цель</div><div class="name">Точка</div>
+<div class="id">POINT</div><div class="cost">1</div></div>
+<div class="body"><div class="row"><b>Кто:</b> кто угодно</div><div class="foot">Обязательна, всегда последняя.</div></div></div></div><div class="card" style="--c:#4a9a7a;--ink:#fff"><div class="in">
+<div class="top"><div class="cat">Цель</div><div class="name">Точка</div>
+<div class="id">POINT</div><div class="cost">1</div></div>
+<div class="body"><div class="row"><b>Кто:</b> кто угодно</div><div class="foot">Обязательна, всегда последняя.</div></div></div></div><div class="card amp" style="--c:#c9a23a;--ink:#1d1d1f"><div class="in"><div class="half"><div class="top"><div class="cat">Усилитель +1</div><div class="name">Усиление</div>
+<div class="id">AMPLIFY</div><div class="cost">6</div></div><div class="body"><div class="row"><b>Сила</b> ×1,5</div></div></div><div class="half"><div class="top"><div class="cat">Усилитель −1</div><div class="name">Приглушение</div>
+<div class="id">AMPLIFY:-1</div><div class="cost">0</div></div><div class="body"><div class="row"><b>Сила</b> ×0,67</div><div class="row"><b>Цена заклинания</b> ×0,88</div></div></div></div></div><div class="card amp" style="--c:#c9a23a;--ink:#1d1d1f"><div class="in"><div class="half"><div class="top"><div class="cat">Усилитель +1</div><div class="name">Расширение</div>
+<div class="id">WIDEN</div><div class="cost">5</div></div><div class="body"><div class="row"><b>Сила</b> ×0,8</div><div class="row"><b>Целей</b> +2</div></div></div><div class="half"><div class="top"><div class="cat">Усилитель −1</div><div class="name">Сужение</div>
+<div class="id">WIDEN:-1</div><div class="cost">0</div></div><div class="body"><div class="row"><b>Сила</b> ×1,25</div><div class="row"><b>Целей</b> −2</div><div class="row"><b>Цена заклинания</b> ×0,88</div></div></div></div></div><div class="card amp" style="--c:#c9a23a;--ink:#1d1d1f"><div class="in"><div class="half"><div class="top"><div class="cat">Усилитель +1</div><div class="name">Быстрый каст</div>
+<div class="id">QUICKEN</div><div class="cost">4</div></div><div class="body"><div class="row"><b>Время каста</b> ×0,5</div></div></div><div class="half"><div class="top"><div class="cat">Усилитель −1</div><div class="name">Медленный каст</div>
+<div class="id">QUICKEN:-1</div><div class="cost">0</div></div><div class="body"><div class="row"><b>Цена заклинания</b> ×0,88</div><div class="row"><b>Время каста</b> ×2</div></div></div></div></div><div class="card amp" style="--c:#c9a23a;--ink:#1d1d1f"><div class="in"><div class="half"><div class="top"><div class="cat">Усилитель +1</div><div class="name">Концентрация</div>
+<div class="id">CONCENTRATE</div><div class="cost">2</div></div><div class="body"><div class="row"><b>Цена заклинания</b> ×0,8</div><div class="row"><b>Время каста</b> ×1,8</div></div></div><div class="half"><div class="top"><div class="cat">Усилитель −1</div><div class="name">Спешка</div>
+<div class="id">CONCENTRATE:-1</div><div class="cost">0</div></div><div class="body"><div class="row"><b>Цена заклинания</b> ×1,1</div><div class="row"><b>Время каста</b> ×0,56</div></div></div></div></div></section>
+<section class="cards"><div class="card amp" style="--c:#c9a23a;--ink:#1d1d1f"><div class="in"><div class="half"><div class="top"><div class="cat">Усилитель +1</div><div class="name">Стабилизация</div>
+<div class="id">STABILIZE</div><div class="cost">4</div></div><div class="body"><div class="row">Конфликт стихий мягче: сила ×0,7</div></div></div><div class="half"><div class="top"><div class="cat">Усилитель −1</div><div class="name">Дестабилизация</div>
+<div class="id">STABILIZE:-1</div><div class="cost">0</div></div><div class="body"><div class="row"><b>Цена заклинания</b> ×0,88</div><div class="row">Конфликт стихий больнее: сила ×0,05</div></div></div></div></div><div class="card amp" style="--c:#c9a23a;--ink:#1d1d1f"><div class="in"><div class="half"><div class="top"><div class="cat">Усилитель +1</div><div class="name">Перегрузка</div>
+<div class="id">OVERCHARGE</div><div class="cost">3</div></div><div class="body"><div class="row"><b>Сила</b> ×2</div><div class="row">Всегда побочка: «Перегрузка»</div></div></div><div class="half"><div class="top"><div class="cat">Усилитель −1</div><div class="name">Недогрузка</div>
+<div class="id">OVERCHARGE:-1</div><div class="cost">0</div></div><div class="body"><div class="row"><b>Сила</b> ×0,5</div><div class="row"><b>Цена заклинания</b> ×0,88</div></div></div></div></div><div class="card" style="--c:#7a6aa8;--ink:#fff"><div class="in">
+<div class="top"><div class="cat">Условие</div><div class="name">Если мокро</div>
+<div class="id">IF_WET</div><div class="cost">3</div></div>
+<div class="body"><div class="row"><b>Если</b> у цели есть <span class="tag">влага</span></div><div class="big">×1,6</div>
+<div class="row">иначе ×0,5</div><div class="foot">Необязательно. Одно, перед целью.</div></div></div></div><div class="card" style="--c:#7a6aa8;--ink:#fff"><div class="in">
+<div class="top"><div class="cat">Условие</div><div class="name">Если горит</div>
+<div class="id">IF_BURNING</div><div class="cost">3</div></div>
+<div class="body"><div class="row"><b>Если</b> у цели есть <span class="tag">горение</span></div><div class="big">×1,8</div>
+<div class="row">иначе ×0,5</div><div class="foot">Необязательно. Одно, перед целью.</div></div></div></div><div class="card" style="--c:#7a6aa8;--ink:#fff"><div class="in">
+<div class="top"><div class="cat">Условие</div><div class="name">Если металл</div>
+<div class="id">IF_METAL</div><div class="cost">3</div></div>
+<div class="body"><div class="row"><b>Если</b> у цели есть <span class="tag">проводимость</span></div><div class="big">×1,5</div>
+<div class="row">иначе ×0,6</div><div class="foot">Необязательно. Одно, перед целью.</div></div></div></div><div class="card" style="--c:#7a6aa8;--ink:#fff"><div class="in">
+<div class="top"><div class="cat">Условие</div><div class="name">Если живое</div>
+<div class="id">IF_ALIVE</div><div class="cost">2</div></div>
+<div class="body"><div class="row"><b>Если</b> у цели есть <span class="tag">органика</span><span class="tag">жизнь</span></div><div class="big">×1,4</div>
+<div class="row">иначе ×0,6</div><div class="foot">Необязательно. Одно, перед целью.</div></div></div></div><div class="card" style="--c:#7a6aa8;--ink:#fff"><div class="in">
+<div class="top"><div class="cat">Условие</div><div class="name">Добивание</div>
+<div class="id">FINISHER</div><div class="cost">4</div></div>
+<div class="body"><div class="row"><b>Если</b> здоровье цели ниже 40%</div><div class="big">×2</div>
+<div class="row">иначе ×0,7</div><div class="foot">Необязательно. Одно, перед целью.</div></div></div></div><div class="card" style="--c:#7a6aa8;--ink:#fff"><div class="in">
+<div class="top"><div class="cat">Условие</div><div class="name">Отсрочка</div>
+<div class="id">DELAY</div><div class="cost">2</div></div>
+<div class="body"><div class="row">Срабатывает на 1,5 с позже</div><div class="big">×1,3</div>
+<div class="foot">Необязательно. Одно, перед целью.</div></div></div></div><div class="card" style="--c:#4a9a7a;--ink:#fff"><div class="in">
+<div class="top"><div class="cat">Цель</div><div class="name">Вперёд</div>
+<div class="id">FORWARD</div><div class="cost">0</div></div>
+<div class="body"><div class="row"><b>Кто:</b> враг</div><div class="row"><b>Цена заклинания</b> ×0,9</div><div class="row">Летит прямо: по цели, которая в этом раунде уклоняется, — промах.</div><div class="foot">Обязательна, всегда последняя.</div></div></div></div></section>
+<section class="cards"><div class="card" style="--c:#4a9a7a;--ink:#fff"><div class="in">
+<div class="top"><div class="cat">Цель</div><div class="name">Вперёд</div>
+<div class="id">FORWARD</div><div class="cost">0</div></div>
+<div class="body"><div class="row"><b>Кто:</b> враг</div><div class="row"><b>Цена заклинания</b> ×0,9</div><div class="row">Летит прямо: по цели, которая в этом раунде уклоняется, — промах.</div><div class="foot">Обязательна, всегда последняя.</div></div></div></div><div class="card" style="--c:#4a9a7a;--ink:#fff"><div class="in">
+<div class="top"><div class="cat">Цель</div><div class="name">На оружие</div>
+<div class="id">WEAPON</div><div class="cost">2</div></div>
+<div class="body"><div class="row"><b>Кто:</b> враг</div><div class="row">Ложится на оружие: 6 ударов (до 10 раундов), каждый удар + сила заклинания ×0,5 и его метки.</div><div class="foot">Обязательна, всегда последняя.</div></div></div></div><div class="card" style="--c:#4a9a7a;--ink:#fff"><div class="in">
+<div class="top"><div class="cat">Цель</div><div class="name">На оружие</div>
+<div class="id">WEAPON</div><div class="cost">2</div></div>
+<div class="body"><div class="row"><b>Кто:</b> враг</div><div class="row">Ложится на оружие: 6 ударов (до 10 раундов), каждый удар + сила заклинания ×0,5 и его метки.</div><div class="foot">Обязательна, всегда последняя.</div></div></div></div></section>
+<section class="cards"><div class="card enemy" style="--c:#3a3a40"><div class="in">
+<div class="top"><div class="cat">Враг</div><div class="name">Волк</div><div class="id">wolf</div>
+<div class="cost">55<small></small></div></div>
+<div class="body"><div class="row"><b>Метки:</b> <span class="tag">органика</span><span class="tag">жизнь</span><span class="tag">горючесть</span><span class="tag">быстрота</span></div><div class="row"><b>Удар:</b> −8 за раунд, в момент 0,4 с</div><div class="row">Убегает, когда здоровья ≤ 11.</div><div class="hp small">Здоровье (зачёркивай по 5):<div class="track"><i>5</i><i>10</i><i>15</i><i>20</i><i>25</i><i>30</i><i>35</i><i>40</i><i>45</i><i>50</i><i>55</i></div></div></div></div></div><div class="card enemy" style="--c:#3a3a40"><div class="in">
+<div class="top"><div class="cat">Враг</div><div class="name">Волк</div><div class="id">wolf</div>
+<div class="cost">55<small></small></div></div>
+<div class="body"><div class="row"><b>Метки:</b> <span class="tag">органика</span><span class="tag">жизнь</span><span class="tag">горючесть</span><span class="tag">быстрота</span></div><div class="row"><b>Удар:</b> −8 за раунд, в момент 0,4 с</div><div class="row">Убегает, когда здоровья ≤ 11.</div><div class="hp small">Здоровье (зачёркивай по 5):<div class="track"><i>5</i><i>10</i><i>15</i><i>20</i><i>25</i><i>30</i><i>35</i><i>40</i><i>45</i><i>50</i><i>55</i></div></div></div></div></div><div class="card enemy" style="--c:#3a3a40"><div class="in">
+<div class="top"><div class="cat">Враг</div><div class="name">Волк</div><div class="id">wolf</div>
+<div class="cost">55<small></small></div></div>
+<div class="body"><div class="row"><b>Метки:</b> <span class="tag">органика</span><span class="tag">жизнь</span><span class="tag">горючесть</span><span class="tag">быстрота</span></div><div class="row"><b>Удар:</b> −8 за раунд, в момент 0,4 с</div><div class="row">Убегает, когда здоровья ≤ 11.</div><div class="hp small">Здоровье (зачёркивай по 5):<div class="track"><i>5</i><i>10</i><i>15</i><i>20</i><i>25</i><i>30</i><i>35</i><i>40</i><i>45</i><i>50</i><i>55</i></div></div></div></div></div><div class="card enemy" style="--c:#3a3a40"><div class="in">
+<div class="top"><div class="cat">Враг</div><div class="name">Разбойник</div><div class="id">bandit</div>
+<div class="cost">110<small></small></div></div>
+<div class="body"><div class="row"><b>Метки:</b> <span class="tag">органика</span><span class="tag">жизнь</span><span class="tag">проводимость</span><span class="tag">броня</span></div><div class="row"><b>Удар:</b> −12 за раунд, в момент 0,7 с</div><div class="hp small">Здоровье (зачёркивай по 5):<div class="track"><i>5</i><i>10</i><i>15</i><i>20</i><i>25</i><i>30</i><i>35</i><i>40</i><i>45</i><i>50</i><i>55</i><i>60</i><i>65</i><i>70</i><i>75</i><i>80</i><i>85</i><i>90</i><i>95</i><i>100</i><i>105</i><i>110</i></div></div></div></div></div><div class="card enemy" style="--c:#3a3a40"><div class="in">
+<div class="top"><div class="cat">Враг</div><div class="name">Разбойник</div><div class="id">bandit</div>
+<div class="cost">110<small></small></div></div>
+<div class="body"><div class="row"><b>Метки:</b> <span class="tag">органика</span><span class="tag">жизнь</span><span class="tag">проводимость</span><span class="tag">броня</span></div><div class="row"><b>Удар:</b> −12 за раунд, в момент 0,7 с</div><div class="hp small">Здоровье (зачёркивай по 5):<div class="track"><i>5</i><i>10</i><i>15</i><i>20</i><i>25</i><i>30</i><i>35</i><i>40</i><i>45</i><i>50</i><i>55</i><i>60</i><i>65</i><i>70</i><i>75</i><i>80</i><i>85</i><i>90</i><i>95</i><i>100</i><i>105</i><i>110</i></div></div></div></div></div><div class="card enemy" style="--c:#3a3a40"><div class="in">
+<div class="top"><div class="cat">Враг</div><div class="name">Разбойник</div><div class="id">bandit</div>
+<div class="cost">110<small></small></div></div>
+<div class="body"><div class="row"><b>Метки:</b> <span class="tag">органика</span><span class="tag">жизнь</span><span class="tag">проводимость</span><span class="tag">броня</span></div><div class="row"><b>Удар:</b> −12 за раунд, в момент 0,7 с</div><div class="hp small">Здоровье (зачёркивай по 5):<div class="track"><i>5</i><i>10</i><i>15</i><i>20</i><i>25</i><i>30</i><i>35</i><i>40</i><i>45</i><i>50</i><i>55</i><i>60</i><i>65</i><i>70</i><i>75</i><i>80</i><i>85</i><i>90</i><i>95</i><i>100</i><i>105</i><i>110</i></div></div></div></div></div><div class="card enemy" style="--c:#3a3a40"><div class="in">
+<div class="top"><div class="cat">Враг</div><div class="name">Болотник</div><div class="id">bog_thing</div>
+<div class="cost">70<small></small></div></div>
+<div class="body"><div class="row"><b>Метки:</b> <span class="tag">органика</span><span class="tag">жизнь</span><span class="tag">влага</span></div><div class="row"><b>Удар:</b> −11 за раунд, в момент 0,6 с</div><div class="row">Прячется под водой: в первом раунде его не видно, по нему не попасть.</div><div class="row">Ходит только по месту с меткой <span class="tag">влага</span>. Если оно замёрзло — вмёрз: не бьёт, пока лёд.</div><div class="hp small">Здоровье (зачёркивай по 5):<div class="track"><i>5</i><i>10</i><i>15</i><i>20</i><i>25</i><i>30</i><i>35</i><i>40</i><i>45</i><i>50</i><i>55</i><i>60</i><i>65</i><i>70</i></div></div></div></div></div><div class="card enemy" style="--c:#3a3a40"><div class="in">
+<div class="top"><div class="cat">Враг</div><div class="name">Болотник</div><div class="id">bog_thing</div>
+<div class="cost">70<small></small></div></div>
+<div class="body"><div class="row"><b>Метки:</b> <span class="tag">органика</span><span class="tag">жизнь</span><span class="tag">влага</span></div><div class="row"><b>Удар:</b> −11 за раунд, в момент 0,6 с</div><div class="row">Прячется под водой: в первом раунде его не видно, по нему не попасть.</div><div class="row">Ходит только по месту с меткой <span class="tag">влага</span>. Если оно замёрзло — вмёрз: не бьёт, пока лёд.</div><div class="hp small">Здоровье (зачёркивай по 5):<div class="track"><i>5</i><i>10</i><i>15</i><i>20</i><i>25</i><i>30</i><i>35</i><i>40</i><i>45</i><i>50</i><i>55</i><i>60</i><i>65</i><i>70</i></div></div></div></div></div><div class="card enemy" style="--c:#3a3a40"><div class="in">
+<div class="top"><div class="cat">Враг</div><div class="name">Болотник</div><div class="id">bog_thing</div>
+<div class="cost">70<small></small></div></div>
+<div class="body"><div class="row"><b>Метки:</b> <span class="tag">органика</span><span class="tag">жизнь</span><span class="tag">влага</span></div><div class="row"><b>Удар:</b> −11 за раунд, в момент 0,6 с</div><div class="row">Прячется под водой: в первом раунде его не видно, по нему не попасть.</div><div class="row">Ходит только по месту с меткой <span class="tag">влага</span>. Если оно замёрзло — вмёрз: не бьёт, пока лёд.</div><div class="hp small">Здоровье (зачёркивай по 5):<div class="track"><i>5</i><i>10</i><i>15</i><i>20</i><i>25</i><i>30</i><i>35</i><i>40</i><i>45</i><i>50</i><i>55</i><i>60</i><i>65</i><i>70</i></div></div></div></div></div></section>
+<section class="cards"><div class="card enemy" style="--c:#3a3a40"><div class="in">
+<div class="top"><div class="cat">Враг</div><div class="name">Чужой маг</div><div class="id">rune_mage</div>
+<div class="cost">130<small></small></div></div>
+<div class="body"><div class="row"><b>Метки:</b> <span class="tag">органика</span><span class="tag">жизнь</span></div><div class="row">Колдует по кругу, раз в раунд, цепочку видно всем: <span class="chain">FIRE-BOLT-BURN-FORWARD</span> (сила 9, 0,98 с), <span class="chain">STORM-WATER-BOLT-SHOCK-ENEMY</span> (сила 16, 1,1 с), <span class="chain">FROST-WATER-CONE-FREEZE-FORWARD</span> (сила 8,4, 1,1 с).</div><div class="row">Здоровья меньше половины — вместо атаки <span class="chain">LIFE-HEAL-SELF</span> (+7,5).</div><div class="hp small">Здоровье (зачёркивай по 5):<div class="track"><i>5</i><i>10</i><i>15</i><i>20</i><i>25</i><i>30</i><i>35</i><i>40</i><i>45</i><i>50</i><i>55</i><i>60</i><i>65</i><i>70</i><i>75</i><i>80</i><i>85</i><i>90</i><i>95</i><i>100</i><i>105</i><i>110</i><i>115</i><i>120</i><i>125</i><i>130</i></div></div></div></div></div></section>
+</body>
+</html>

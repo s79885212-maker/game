@@ -196,6 +196,25 @@ export function cast(input: string | ParsedChain, book: RuneBook, options: CastO
   const issues: Issue[] = [];
   const issue = (i: Issue) => issues.push(i);
 
+  // --- Ослабление даёт скидку, только если что-то отнимает у этого заклинания (решено 10 дек 2026):
+  // силу, цели, скорость каста, дешевизну или защиту от побочек, когда побочки есть. Иначе руна «пустая»:
+  // не действует и не экономит. «Дестабилизацию» решаем после действий — там видно, будут ли побочки.
+  const plusTargets = (form?.targets ?? 1) * target.targetsMul + amps.reduce((s, a) => s + Math.max(0, a.targetsAdd), 0);
+  const takesAway = (a: AmplifierEffect) =>
+    a.powerMul < 1 || a.castTimeMul > 1 || a.costMul > 1 || (a.targetsAdd < 0 && plusTargets > 1);
+  const idleWhy = new Map<number, string>();
+  const makeIdle = (i: number, why: string) => {
+    amps[i] = { ...amps[i], powerMul: 1, targetsAdd: 0, castTimeMul: 1, costMul: 1, discountMul: 1, guardDelta: 0, idle: true };
+    idleWhy.set(i, why);
+  };
+  /** Ослабления, которые отнимают только защиту от побочек: решим после действий. */
+  const guardOnly: number[] = [];
+  amps.forEach((a, i) => {
+    if (a.level >= 0 || takesAway(a)) return;
+    if (a.guardDelta < 0) guardOnly.push(i);
+    else makeIdle(i, a.targetsAdd < 0 ? 'цель и так одна' : 'ему нечего ослаблять');
+  });
+
   // --- Энергия: повтор того же действия или усилителя дорожает геометрически.
   const seen = new Map<string, number>();
   let cost = 0;
@@ -217,7 +236,7 @@ export function cast(input: string | ParsedChain, book: RuneBook, options: CastO
   const reactions = findReactions(tags, tags, book);
 
   // --- Побочные эффекты: «Стабилизация» смягчает штраф, «Дестабилизация» — наоборот.
-  const backfireMul = Math.min(
+  let backfireMul = Math.min(
     1,
     Math.max(rules.minBackfirePowerMul, rules.backfirePowerMul + amps.reduce((s, a) => s + a.guardDelta, 0)),
   );
@@ -339,6 +358,29 @@ export function cast(input: string | ParsedChain, book: RuneBook, options: CastO
         ? `Опустите шкалу ниже нуля — «${rune.weakName}» безопасна и экономит энергию, но слабее.`
         : 'Опустите шкалу ниже нуля.',
       backfire: b.id,
+    });
+  }
+
+  // «Дестабилизация» без побочек ничего не отнимает: скидки нет. Истощение не в счёт — оно от цены,
+  // а цена зависит от этой самой скидки.
+  if (guardOnly.length && backfires.length === 0) {
+    for (const i of guardOnly) {
+      cost /= amps[i].discountMul;
+      makeIdle(i, 'побочек у заклинания нет');
+    }
+    cost = Math.max(1, cost);
+    backfireMul = Math.min(
+      1,
+      Math.max(rules.minBackfirePowerMul, rules.backfirePowerMul + amps.reduce((s, a) => s + a.guardDelta, 0)),
+    );
+  }
+  for (const [i, why] of idleWhy) {
+    const a = amps[i];
+    issue({
+      level: 'weak',
+      runes: [a.id],
+      text: `«${a.name} ${a.level}» ничего не отнимает у этого заклинания (${why}) — не действует и скидки не даёт`,
+      fix: 'Уберите руну или ослабьте то, что заклинанию правда не нужно.',
     });
   }
 

@@ -12,6 +12,13 @@ namespace OpenFW
         public string displayName;
         public string[] tags;
         [Tooltip("Радиус ствола или стены, м. 0 — проходимый (куст, тростник)")] public float radius;
+        [Tooltip("Если у вида метка лазания: как близко к объекту можно лезть, м; 0 — ValleyData.climbReach")] public float climb;
+
+        /// <summary>Есть ли метка.</summary>
+        public bool HasTag(string tag)
+        {
+            return tags != null && System.Array.IndexOf(tags, tag) >= 0;
+        }
 
         /// <summary>Не пускает героя и ловит заклинания.</summary>
         public bool Solid

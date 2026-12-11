@@ -16,6 +16,7 @@
     "build:web": "node --disable-warning=ExperimentalWarning tools/build-web.ts",
     "area:map": "node tools/area-map.ts",
     "terrain": "node tools/terrain.ts",
-    "walk": "node tools/walk.ts"
+    "walk": "node tools/walk.ts",
+    "paper": "node tools/paper.ts"
   }
 }

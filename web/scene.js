@@ -1430,20 +1430,48 @@ export function createScene(container, labelsEl, { onSelect, onStrike, onCast, o
   }
 
   /**
-   * Шаг по рельефу: не круче walkableSlope вверх, не глубже wadeDepth, не за край области
-   * (правила — world.canStep). Если прямо нельзя, маг скользит вдоль препятствия по одной из осей.
+   * Шаг по рельефу: не круче walkableSlope вверх, не глубже wadeDepth, не за край области; в прыжке —
+   * уступ до jump.height, у лозы и груды камней — вверх по любой крутизне (правила — world.canStep,
+   * src/world/walk.ts). Если прямо нельзя, маг скользит вдоль препятствия по одной из осей.
    */
   function walkOnTerrain(step) {
     const from = player.group.position.clone();
     const tries = [step, new THREE.Vector3(step.x, 0, 0), new THREE.Vector3(0, 0, step.z)];
-    const ok = tries.map((s) => from.clone().add(s)).find((to) => world.canStep(from, to));
+    const ok = tries.map((s) => from.clone().add(s)).find((to) => world.canStep(from, to, airborne));
     if (ok) moveTo(ok);
   }
 
-  /** Поставить мага в точку на земле. В обзоре камера едет вместе с ним. */
+  // ---------- прыжок (только в долине; высота и падение — data/terrain.json → jump) ----------
+  /** В воздухе: высота ног (м) и скорость вверх (м/с). */
+  let airborne = false;
+  let airY = 0;
+  let airV = 0;
+  function jump() {
+    if (!world || airborne || castingNow || !heroAlive()) return;
+    const { height, gravity } = world.params.jump;
+    airborne = true;
+    airY = player.group.position.y;
+    airV = Math.sqrt(2 * gravity * height);
+  }
+  function updateJump(dt) {
+    if (!airborne) return;
+    // Точная парабола при любом dt: средняя скорость за кадр — так высота прыжка ровно jump.height.
+    const g = world.params.jump.gravity;
+    airY += (airV - (g * dt) / 2) * dt;
+    airV -= g * dt;
+    const p = player.group.position;
+    const ground = world.groundAt(p.x, p.z);
+    if (airY <= ground && airV < 0) {
+      airborne = false;
+      p.y = ground;
+    } else p.y = Math.max(ground, airY);
+  }
+
+  /** Поставить мага в точку на земле (в прыжке — не ниже его высоты). В обзоре камера едет вместе с ним. */
   function moveTo(pos) {
     const p = player.group.position;
-    const next = new THREE.Vector3(pos.x, world ? world.groundAt(pos.x, pos.z) : 0, pos.z);
+    const groundY = world ? world.groundAt(pos.x, pos.z) : 0;
+    const next = new THREE.Vector3(pos.x, airborne ? Math.max(groundY, airY) : groundY, pos.z);
     const delta = next.clone().sub(p);
     p.copy(next);
     if (view === 'overview') {
@@ -1592,6 +1620,7 @@ export function createScene(container, labelsEl, { onSelect, onStrike, onCast, o
     const dt = Math.min(0.05, t - lastFrame);
     lastFrame = t;
     updateMovement(dt);
+    updateJump(dt);
     player.group.rotation.y = yaw;
     applyPose(player.rig, gear, pose);
     applyPose(ally.rig, allyGear, allyPose);
@@ -1702,9 +1731,12 @@ export function createScene(container, labelsEl, { onSelect, onStrike, onCast, o
     heroBlocked,
     /** После экрана смерти: маг у последней значимой точки. Возвращает точку области. */
     respawnHero,
+    /** Прыжок (Пробел в долине). На полигоне ничего не делает. */
+    jump,
     /** Перенести мага в точку (мини-карта, «Перейти к…»). Только в долине. */
     teleport(pos) {
       if (!world || castingNow || striking) return;
+      airborne = false;
       moveTo(pos);
       if (view !== 'overview') updateCamera(1, true);
     },

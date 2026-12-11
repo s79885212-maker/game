@@ -50,6 +50,7 @@ namespace OpenFW.Import
             info.displayName = kind.name;
             info.tags = kind.tags;
             info.radius = kind.radius;
+            info.climb = kind.climb;
 
             float height = KindHeight(kind);
             bool castsShadow = height >= draw.casterHeight && kind.radius > 0f;

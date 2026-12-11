@@ -100,6 +100,12 @@ const meta = {
     wadeDepth: params.wadeDepth,
     speed: params.walkSpeed,
     heroRadius: propsParams.heroRadius,
+    // Прыжок и лазание (решено 10 дек 2026): уступ до jumpHeight, падение с gravity; лезть — у метки climbTag.
+    jumpHeight: params.jump.height,
+    gravity: params.jump.gravity,
+    climbTag: params.climb.tag,
+    climbReach: params.climb.reach,
+    climbSpeed: params.climb.speed,
   },
   // Шаг сетки глади воды в клетках — ближний уровень воды в песочнице (data/render.json → water.lod).
   waterStep: render.water.lod[0].step,

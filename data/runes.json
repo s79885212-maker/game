@@ -45,7 +45,7 @@
     { "id": "SLOW",    "name": "Замедление", "cost": 4,  "power": 3, "kind": "control", "motion": "drag",       "tags": [],          "affinity": ["cold"],     "conflicts": ["charged"], "applies": { "state": "slowed" } },
     { "id": "HASTE",   "name": "Ускорение",  "cost": 5,  "power": 3, "kind": "support", "motion": "streak",     "tags": [],          "affinity": ["charged"],  "conflicts": ["cold"], "applies": { "state": "hasted" } },
     { "id": "SHIELD",  "name": "Щит",        "cost": 7,  "power": 4, "kind": "support", "motion": "hold",       "tags": [],          "affinity": ["solid"],    "conflicts": [], "applies": { "state": "shielded" } },
-    { "id": "ECHO",    "name": "Эхо",        "cost": 8,  "power": 0, "kind": "special", "motion": "repeat",     "tags": [],          "affinity": [],           "conflicts": [] }
+    { "id": "ECHO",    "name": "Эхо",        "cost": 4,  "power": 0, "kind": "special", "motion": "repeat",     "tags": [],          "affinity": [],           "conflicts": [] }
   ],
   "targets": [
     { "id": "SELF",  "name": "На себя",  "cost": 0, "side": "self",  "costMul": 1.0, "targetsMul": 1 },

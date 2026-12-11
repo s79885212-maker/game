@@ -20,7 +20,7 @@ import type { FrozenOverlay } from '../src/world/effects.ts';
 import { impactFromCast, mergeOverlays, validateEffects } from '../src/world/effects.ts';
 import { checkPuzzles } from '../src/world/puzzles.ts';
 import { loadArea, loadEffects, loadKnownTags, loadProps, loadTerrainParams } from '../src/world/load.ts';
-import { cast, findReactions, loadRuneBook, parseChain, strike } from '../src/magic/index.ts';
+import { cast, enchantFromCast, findReactions, loadRuneBook, parseChain, strike } from '../src/magic/index.ts';
 import { encodePng } from './png.ts';
 import { hexToRgb, renderPreview } from './preview.ts';
 
@@ -53,9 +53,13 @@ const puzzles = checkPuzzles(area, t, params, props, propsParams, effects, (a, b
     const harm = parsed.runes.some((x) => x.category === 'action' && x.kind === 'harm');
     return impactFromCast(res, harm) ?? `заклинание не сработало: ${res.issues[0]?.text ?? 'пустое'}`;
   },
-  weapon(id) {
+  weapon(id, chain) {
     const w = book.weapons.find((x) => x.id === id);
-    return w ? { name: w.name, swingTime: w.swingTime, reach: w.reach, arc: w.arc, hit: (tags: string[]) => strike(w, null, tags, book) } : null;
+    if (!w) return null;
+    // Зачарованный клинок: цепочка с целью WEAPON ложится на оружие (как в песочнице).
+    const enchant = chain ? enchantFromCast(cast(parseChain(chain, book), book), w, book) : null;
+    const name = enchant ? `${w.name} + ${chain}` : w.name;
+    return { name, swingTime: w.swingTime, reach: w.reach, arc: w.arc, hit: (tags: string[]) => strike(w, enchant, tags, book) };
   },
 });
 // Квесты — в мире, где каждая головоломка решена первым сработавшим решением.
@@ -89,7 +93,8 @@ lines.push(`# Проверка области пешком — ${area.name}`, ''
 lines.push(
   `Сгенерировано \`npm run walk\` (${new Date().toISOString().slice(0, 10)}). Правило шага как в песочнице: вверх не круче ` +
     `${params.walkableSlope}°, вброд не глубже ${params.wadeDepth} м, сквозь стволы и стены нельзя, вниз — всегда. ` +
-    `Скорость ${speed} м/с, сетка ${params.walkCheck.step} м. Точки на обрыве или в воде считаются достигнутыми ближе ${params.walkCheck.onRadius} м.`,
+    `Прыжком — уступ до ${params.jump.height} м с ровным верхом; у метки «${params.climb.tag}» (лоза, груда камней, ` +
+    `открытая дверь) — вверх по любой крутизне. Скорость ${speed} м/с, сетка ${params.walkCheck.step} м. Точки на обрыве или в воде считаются достигнутыми ближе ${params.walkCheck.onRadius} м.`,
   '',
 );
 lines.push('![Карта проверки](../docs/world/walk-map.png)', '');
@@ -156,11 +161,10 @@ for (const pz of puzzles) {
   lines.push(`Без решения: ${m(pz.closedLength)} (по прямой ${m(pz.straight)}).`, '');
   lines.push('| Решение | Как | Работает | Открылось через | Держится | Путь |', '|---|---|---|---|---|---|');
   for (const s of pz.solutions) {
-    const how = s.solution.chain
-      ? '`' + s.solution.chain + '`'
-      : s.solution.weapon
-        ? `${s.solution.weapon}, ударов: ${s.hits || '—'}`
-        : 'пешком';
+    const chain = s.solution.chain ? '`' + s.solution.chain + '`' : '';
+    const how = s.solution.weapon
+      ? `${s.solution.weapon}${chain ? ' + ' + chain : ''}, ударов: ${s.hits || '—'}`
+      : chain || 'пешком';
     const ok = s.opened ? 'да' : s.how === 'walk' ? '—' : `**нет**: ${s.why}`;
     const when = s.opened ? `${s.openAt} с` : '—';
     lines.push(`| ${s.solution.text} | ${how} | ${ok} | ${when} | ${s.opened ? secs(s.openFor) : '—'} | ${m(s.length)} |`);

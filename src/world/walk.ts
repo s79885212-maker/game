@@ -9,6 +9,11 @@
 //     (как slopeLimit в Unity и floor_max_angle в Godot). Иначе крутой склон проходится зигзагом:
 //     поперёк склона подъём по ходу маленький. Обе величины меряются на отрезке slopeProbe;
 //   • вниз — можно всегда (спрыгнуть с обрыва можно, забраться обратно — нет);
+//   • герой прыгает (решено 10 дек 2026): в прыжке берёт уступ до jump.height, если наверху ровно
+//     (не круче walkableSlope), — крутой склон прыжками не взять, глубокую воду не перепрыгнуть;
+//   • герой лазает там, где есть метка climb.tag (лоза от магии корней, груда камней от обвала, плющ,
+//     открытая дверь в жиле): у места (поверхность, состояние от магии) или у объекта ближе climb.reach.
+//     Там вверх можно по любой крутизне. Враги не прыгают и не лазают;
 //   • магия меняет правило через WalkOverlay (src/world/effects.ts): лёд и корни держат над водой,
 //     сгоревшие заросли не мешают. Если лёд растаял под ногами — из глубокой воды можно идти
 //     только туда, где мельче (к берегу), чтобы герой не застрял.
@@ -18,7 +23,7 @@
 
 import type { Area, Vec2 } from './area.ts';
 import type { Terrain, TerrainParams } from './terrain.ts';
-import { heightAt, waterAt } from './terrain.ts';
+import { heightAt, surfaceAt, waterAt } from './terrain.ts';
 import type { KindOf, Prop, PropsParams } from './props.ts';
 import { indexProps, maxSolidRadius, solidAt } from './props.ts';
 
@@ -26,12 +31,19 @@ import { indexProps, maxSolidRadius, solidAt } from './props.ts';
 export interface WalkOverlay {
   /** Держит ли место героя над водой (лёд, корни). */
   holdsAt(x: number, z: number): boolean;
+  /** Есть ли у места метка от магии (лоза, груда камней дают climb.tag). Метки поверхности и объекты walker смотрит сам. */
+  hasTag?(x: number, z: number, tag: string): boolean;
   kindOf: KindOf;
 }
 
 export interface Walker {
-  /** Можно ли шагнуть из (fx, fz) в (tx, tz). */
-  canStep(fx: number, fz: number, tx: number, tz: number): boolean;
+  /**
+   * Можно ли шагнуть из (fx, fz) в (tx, tz). hero — шагает герой: он лазает там, где можно (враги — нет);
+   * airborne — герой в прыжке: берёт уступ до jump.height.
+   */
+  canStep(fx: number, fz: number, tx: number, tz: number, hero?: boolean, airborne?: boolean): boolean;
+  /** Можно ли тут лезть вверх (метка climb.tag у места или объекта рядом). */
+  climbable(x: number, z: number): boolean;
   /** Можно ли стоять в точке: внутри области, не в объекте, не глубоко в воде. */
   canStand(x: number, z: number): boolean;
   /** Край играбельной части: от min до max по обеим осям. */
@@ -73,6 +85,27 @@ export function makeWalker(
       }
     : (x: number, z: number) => heightAt(t, x, z);
   const inside = (x: number, z: number) => x >= min && x <= max && z >= min && z <= max;
+  // Лазание: метка у поверхности, у состояния места (overlay) или у объекта ближе climb.reach.
+  const climbTag = p.climb.tag;
+  const climbSurface = (area.surfaces ?? []).map((s) => s.tags.includes(climbTag));
+  const anyClimbSurface = climbSurface.some(Boolean);
+  const climbKinds = (pp?.kinds ?? []).filter((k) => k.tags.includes(climbTag));
+  const reachOf = (k: { radius: number; climb?: number }) => k.radius + (k.climb ?? p.climb.reach);
+  const climbReach = Math.max(0, ...climbKinds.map(reachOf));
+  // Объект может стать лазучим от магии (дверь открылась) — тогда смотрим все объекты рядом, иначе только лазучие.
+  const climbProps = overlay ? props : props.filter((pr) => kinds.get(pr.kind)?.tags.includes(climbTag));
+  const climbIndex = indexProps(climbProps);
+  const propClimb = (x: number, z: number) => {
+    if (!climbProps.length) return false;
+    for (const pr of climbIndex.near(x, z, climbReach + 1)) {
+      const changed = kindOf?.(pr);
+      const k = changed === undefined ? kinds.get(pr.kind) : changed;
+      if (k && k.tags.includes(climbTag) && Math.hypot(x - pr.x, z - pr.z) <= k.radius * pr.scale + (k.climb ?? p.climb.reach)) return true;
+    }
+    return false;
+  };
+  const climbable = (x: number, z: number) =>
+    (anyClimbSurface && climbSurface[surfaceAt(t, x, z)]) || !!overlay?.hasTag?.(x, z, climbTag) || propClimb(x, z);
   /** Крутизна склона в точке (тангенс): разности высот на ±slopeProbe/2 по обеим осям. */
   const half = p.slopeProbe / 2;
   const steepness = (x: number, z: number) =>
@@ -82,7 +115,8 @@ export function makeWalker(
     min,
     max,
     canStand: (x, z) => inside(x, z) && !solid(x, z) && !deep(x, z),
-    canStep(fx, fz, tx, tz) {
+    climbable,
+    canStep(fx, fz, tx, tz, hero = false, airborne = false) {
       if (!inside(tx, tz)) return false;
       const blocker = solid(tx, tz);
       if (blocker && Math.hypot(tx - blocker.x, tz - blocker.z) <= Math.hypot(fx - blocker.x, fz - blocker.z)) return false;
@@ -92,7 +126,11 @@ export function makeWalker(
       const k = p.slopeProbe / run;
       const rise = ground(fx + (tx - fx) * k, fz + (tz - fz) * k) - ground(fx, fz);
       if (rise <= 0) return true;
-      return rise / p.slopeProbe <= maxRise && steepness(tx, tz) <= maxRise;
+      if (rise / p.slopeProbe <= maxRise && steepness(tx, tz) <= maxRise) return true;
+      if (!hero) return false;
+      if (climbable(fx, fz) || climbable(tx, tz)) return true;
+      // Прыжок: уступ не выше jump.height, а там, куда приземлился (slopeProbe вперёд), — ровно.
+      return airborne && rise <= p.jump.height && steepness(fx + (tx - fx) * k, fz + (tz - fz) * k) <= maxRise;
     },
   };
 }
@@ -207,7 +245,8 @@ export function reach(g: WalkGrid, sources: number[], opts: { reverse?: boolean;
       if (nd >= dist[j]) continue;
       const tx = (jx + 0.5) * step;
       const tz = (jz + 0.5) * step;
-      const ok = opts.reverse ? walker.canStep(tx, tz, x, z) : walker.canStep(x, z, tx, tz);
+      // Ищем пути героя: он лазает и прыгает.
+      const ok = opts.reverse ? walker.canStep(tx, tz, x, z, true, true) : walker.canStep(x, z, tx, tz, true, true);
       if (!ok) continue;
       dist[j] = nd;
       prev[j] = i;

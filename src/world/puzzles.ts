@@ -13,7 +13,8 @@ import { cellsNear, makeWalker, reach, walkGrid } from './walk.ts';
 /** Чем решать: цепочка → след заклинания (строка — почему не сработает), оружие → удар. */
 export interface SolutionTools {
   spell(chain: string): SpellImpact | string;
-  weapon(id: string): { name: string; swingTime: number; reach: number; arc: number; hit: (tags: string[]) => StrikeLike } | null;
+  /** Оружие; enchant — цепочка, которой его зачаровали (руна цели WEAPON), иначе голый клинок. */
+  weapon(id: string, enchant?: string): { name: string; swingTime: number; reach: number; arc: number; hit: (tags: string[]) => StrikeLike } | null;
 }
 
 export interface SolutionCheck {
@@ -74,7 +75,7 @@ export function checkPuzzles(
     const solutions = (pt.solutions ?? []).map((sol): SolutionCheck => {
       const base: SolutionCheck = { solution: sol, how: 'walk', opened: false, openAt: 0, openFor: 0, length: Infinity, hits: 0, why: '', overlay: null };
       if (!sol.chain && !sol.weapon) return { ...base, length: closedLength, why: 'без магии и оружия: это путь без решения' };
-      const m = createWorldMagic(area, t, props, pp, ep, react);
+      const m = createWorldMagic(area, t, props, pp, ep, react, [p.climb.tag]);
       let lastPass = -1;
       let lastCheck = -Infinity;
       /** Открыт ли проход сейчас; считаем только когда изменилась проходимость (и не чаще раза в секунду). */
@@ -92,14 +93,14 @@ export function checkPuzzles(
         res.length = len;
         res.overlay = snapshotOverlay(m);
       };
-      if (sol.chain) {
+      if (sol.chain && !sol.weapon) {
         res.how = 'spell';
         const spell = tools.spell(sol.chain);
         if (typeof spell === 'string') return { ...res, why: spell };
         m.cast(spell, pt.pos, dir, 0);
       } else {
         res.how = 'weapon';
-        const w = tools.weapon(sol.weapon!);
+        const w = tools.weapon(sol.weapon!, sol.chain);
         if (!w) return { ...res, why: `нет оружия ${sol.weapon}` };
         // Герой подходит к точке вплотную со стороны from и бьёт, пока проход не откроется.
         const solidR = Math.max(0, ...props.filter((pr) => pr.point === pt.id).map((pr) => (pp.kinds.find((q) => q.id === pr.kind)?.radius ?? 0) * pr.scale));

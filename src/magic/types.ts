@@ -109,6 +109,11 @@ export interface AmplifierEffect {
   discountMul: number;
   guardDelta: number;
   backfire?: string;
+  /**
+   * Ослабление, которое у этого заклинания ничего не отнимает («Сужение» на одной цели, «Дестабилизация»
+   * без побочек): не действует и скидки не даёт. Почему — в issues.
+   */
+  idle?: boolean;
 }
 
 export type ConditionKind = 'tag' | 'hp' | 'delay';
