@@ -2,7 +2,7 @@
 //
 // Реакции — data/reactions.json: две метки встретились (жар + горючее) — реакция с прибавкой к урону
 // и метками-состояниями на цели. Удар оружием — набор меток клинка (data/weapons.json), реагирует с целью
-// по той же таблице. Зачарования клинка заклинанием пока нет: оно вернётся на этапе О1 (оружие на новой магии).
+// по той же таблице. Зачарования клинка заклинанием пока нет: оно вернётся на этапе О3 (оружие + магия).
 
 /** Реакция двух меток (data/reactions.json). */
 export interface TagReaction {
@@ -32,6 +32,10 @@ export interface Weapon {
   glow: string | null;
   /** Длина клинка (для модели), м. */
   length: number;
+  /** Выносливость за удар (data/warrior.json — запас). */
+  stamina: number;
+  /** Доля урона спереди, которую держит блок этим оружием. */
+  guard: number;
 }
 
 export interface StrikeResult {
@@ -71,6 +75,8 @@ export function createWeapons(raw: any, knownTags: Iterable<string>): Weapon[] {
   for (const w of list) {
     if (!(w.damage >= 0 && w.swingTime > 0 && w.reach > 0 && w.arc > 0)) problems.push(`оружие ${w.id}: нужны damage ≥ 0, swingTime, reach, arc > 0`);
     for (const t of w.tags) if (!tags.has(t)) problems.push(`оружие ${w.id}: метки «${t}» нет в tags.json`);
+    if (!(w.stamina >= 0)) problems.push(`оружие ${w.id}: stamina ≥ 0`);
+    if (!(w.guard >= 0 && w.guard <= 1)) problems.push(`оружие ${w.id}: guard от 0 до 1`);
   }
   if (!list.length) problems.push('нет ни одного оружия');
   if (problems.length) throw new Error(`Ошибки в data/weapons.json:\n- ${problems.join('\n- ')}`);
@@ -100,5 +106,5 @@ export function strike(weapon: Weapon, targetTags: Iterable<string>, reactions: 
 /** Описание клинка для интерфейса. */
 export function describeWeapon(weapon: Weapon, tagName: (t: string) => string): string {
   const own = weapon.tags.map(tagName).join(', ');
-  return `урон ${weapon.damage} · удар ${weapon.swingTime} с · ${weapon.reach} м${own ? ` · эффект: ${own}` : ''}`;
+  return `урон ${weapon.damage} · удар ${weapon.swingTime} с · ${weapon.reach} м · сил ${weapon.stamina} · блок ${Math.round(weapon.guard * 100)}%${own ? ` · эффект: ${own}` : ''}`;
 }

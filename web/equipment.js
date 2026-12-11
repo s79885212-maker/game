@@ -9,9 +9,9 @@ const lerp = THREE.MathUtils.lerp;
 const ease = (k) => 1 - (1 - k) ** 3;
 const smooth = (k) => k * k * (3 - 2 * k);
 
-/** Состояние позы. Все значения 0..1, strike = −1 — удара нет. */
+/** Состояние позы. Все значения 0..1, strike = −1 — удара нет; block — насколько поднят блок. */
 export function createPose() {
-  return { walkPhase: 0, walk: 0, cast: 0, bookOpen: 0, strike: -1 };
+  return { walkPhase: 0, walk: 0, cast: 0, bookOpen: 0, strike: -1, block: 0 };
 }
 
 /** Прикрепляет гримуар к левой руке. Меч — через setSword. */
@@ -69,8 +69,9 @@ export function applyPose(rig, gear, pose) {
   rig.knees[1].rotation.x = -Math.max(0, sw) * 0.9 - 0.05;
   rig.upper.position.y = 0.98 + Math.abs(Math.cos(pose.walkPhase)) * 0.03 * pose.walk;
 
-  // Правая рука держит меч; при ходьбе чуть покачивается.
-  const hold = { x: 0.35 - sw * 0.15, z: 0.14, el: 0.95 };
+  // Правая рука держит меч; при ходьбе чуть покачивается. Блок — меч поперёк груди, клинок вверх-влево.
+  const b = smooth(pose.block);
+  const hold = { x: lerp(0.35 - sw * 0.15, 1.35, b), z: lerp(0.14, -0.75, b), el: lerp(0.95, 1.35, b) };
   const r = pose.strike >= 0 ? strikeArm(pose.strike, hold) : { ...hold, twist: 0 };
   shR.rotation.set(r.x, 0, r.z);
   elR.rotation.x = r.el;

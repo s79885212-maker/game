@@ -7,6 +7,7 @@ import { createGrimoire } from './grimoire.js';
 import { createScene } from './scene.js';
 import { loadValley } from './valley.js';
 import { enemySpellFrom } from './world/combat.js';
+import { createDefense, validateWarrior } from './world/defense.js';
 
 const $ = (id) => document.getElementById(id);
 
@@ -23,6 +24,9 @@ let weapon = null;
 let magic = null;
 let kit = null;
 let grimoire = null;
+/** Выносливость и защита (data/warrior.json, src/world/defense.ts): удары, рывок, блок, броня. */
+let warrior = null;
+let defense = null;
 const reactionName = (id) => kit.reactionById(id)?.name ?? id;
 let setViewMode = () => {};
 
@@ -168,7 +172,7 @@ async function doCast(chainText = grimoire.chain, { ready = false } = {}) {
 
 // ---------- оружие ----------
 // Удар — метки клинка реагируют с целью (data/weapons.json, src/spell/weapon.ts). Зачарования клинка
-// заклинанием пока нет: оно вернётся на этапе О1 (оружие на новой магии).
+// заклинанием пока нет: оно вернётся на этапе О3 (оружие + магия).
 function renderWeapons() {
   const box = $('weapons');
   box.innerHTML = '';
@@ -201,10 +205,17 @@ function setWeapon(w) {
 }
 
 async function doStrike() {
-  if (!weapon || casting) return;
+  if (!weapon || casting || scene.busy) return;
   const blocked = scene.heroBlocked();
   if (blocked) {
     toast(blocked, 'Сейчас бить нельзя');
+    return;
+  }
+  if (defense.blocking()) return;
+  // Удар стоит выносливости (weapons.json → stamina).
+  const tired = defense.spend(weapon.stamina, performance.now() / 1000);
+  if (!tired.ok) {
+    toast('Нет сил', tired.why);
     return;
   }
   const report = await scene.playStrike(weapon.hit);
@@ -348,7 +359,7 @@ function setupPlace(place, world) {
 
 // ---------- бой: здоровье, мана, смерть ----------
 /** Полоски здоровья и маны и перезарядка форм — 10 раз в секунду, стили пишутся только при изменении. */
-const vitalsShown = { hp: -1, en: -1, cds: '' };
+const vitalsShown = { hp: -1, en: -1, st: -1, armor: '', cds: '' };
 function renderVitals() {
   if (!scene) return;
   const now = performance.now() / 1000;
@@ -367,6 +378,14 @@ function renderVitals() {
     $('enBar').style.width = `${(caster.energy(now) / caster.max) * 100}%`;
     $('enText').textContent = `${en} / ${caster.max}`;
   }
+  const st = Math.floor(defense.stamina(now));
+  if (st !== vitalsShown.st) {
+    vitalsShown.st = st;
+    $('stBar').style.width = `${(defense.stamina(now) / defense.max) * 100}%`;
+    $('stText').textContent = `${st} / ${defense.max}`;
+  }
+  const armor = `🛡 ${defense.armor.name}${defense.blocking() ? ' · блок' : ''}`;
+  if (armor !== vitalsShown.armor) $('armorText').textContent = vitalsShown.armor = armor;
   const cds = caster
     .cooldowns(now)
     .map((c) => `${c.form} ${Math.ceil(c.left)} с`)
@@ -410,6 +429,7 @@ function respawn() {
   const p = scene.respawnHero();
   if (!p) return;
   caster.reset();
+  defense.reset();
   $('death').hidden = true;
   toast('Маг снова в строю', p.name, 'good');
 }
@@ -419,6 +439,17 @@ async function main() {
   try {
     magic = await fetchMagic('./data');
     kit = magic.kit;
+    warrior = await (await fetch('./data/warrior.json', { cache: 'no-store' })).json();
+    const tags = await (await fetch('./data/tags.json', { cache: 'no-store' })).json();
+    const states = await (await fetch('./data/combat.json', { cache: 'no-store' })).json();
+    const problems = validateWarrior(warrior, new Set(Object.keys(states.states)), new Set(Object.keys(tags.names)));
+    if (problems.length) throw new Error(`data/warrior.json:\n${problems.join('\n')}`);
+    defense = createDefense(warrior);
+    try {
+      defense.setArmor(localStorage.getItem('openfw.sandbox.armor') ?? warrior.armor.default);
+    } catch {
+      /* без сохранения */
+    }
   } catch (err) {
     $('error').hidden = false;
     $('error').textContent = `Не удалось загрузить данные магии.\n\n${err.message}`;
@@ -440,6 +471,8 @@ async function main() {
           return typeof e === 'string' ? e : enemySpellFrom(e.result, e.target, e.kinds);
         },
         pool: () => createCaster(kit.pool()),
+        defense,
+        guard: () => weapon,
       });
     } catch (err) {
       $('error').hidden = false;
@@ -457,6 +490,8 @@ async function main() {
     tagLabel: kit.tagName,
     crosshair: document.querySelector('.crosshair'),
     world,
+    defense,
+    warrior,
   });
   grimoire = createGrimoire($('grimoire'), magic, {
     onCast: doCast,
@@ -487,6 +522,7 @@ async function main() {
   $('resetSceneBtn').onclick = () => {
     scene.reset();
     caster.reset();
+    defense.reset();
     $('death').hidden = true;
   };
   $('respawnBtn').onclick = respawn;
@@ -515,9 +551,9 @@ async function main() {
   // Вид: обзор, от 3-го лица, от 1-го лица.
   const VIEWS = ['overview', 'third', 'first'];
   const HELP = {
-    overview: 'Клик по манекену — цель · по земле — точка · WASD — идти · F — удар · 1–5 — оружие · V — вид · Shift — полный экран',
-    third: 'WASD — идти · тянуть мышью — осмотреться · цель — по прицелу · F — удар · V — вид · Shift — полный экран',
-    first: 'WASD — идти · тянуть мышью — осмотреться · цель — по прицелу · F — удар · V — вид · Shift — полный экран',
+    overview: 'Клик по манекену — цель · по земле — точка · WASD — идти · F — удар · C — рывок · X — блок · B — броня · 1–5 — оружие · V — вид · Shift — полный экран',
+    third: 'WASD — идти · тянуть мышью — осмотреться · цель — по прицелу · F — удар · C — рывок · X — блок · B — броня · V — вид · Shift — полный экран',
+    first: 'WASD — идти · тянуть мышью — осмотреться · цель — по прицелу · F — удар · C — рывок · X — блок · B — броня · V — вид · Shift — полный экран',
   };
   const setView = (mode) => {
     scene.setView(mode);
@@ -556,6 +592,24 @@ async function main() {
       if (fullMode) setFullMode(false);
     } else if (e.code === 'KeyF') {
       doStrike();
+    } else if (e.code === warrior.keys.dodge) {
+      if (!e.repeat) {
+        const why = scene.dodge();
+        if (why) toast('Рывок', why);
+      }
+    } else if (e.code === warrior.keys.block) {
+      if (!e.repeat) scene.setBlock(true);
+    } else if (e.code === warrior.keys.armor && !e.repeat) {
+      // Сменить броню по кругу (warrior.json → armor.list).
+      const list = warrior.armor.list;
+      const next = list[(list.findIndex((a) => a.id === defense.armor.id) + 1) % list.length];
+      defense.setArmor(next.id);
+      try {
+        localStorage.setItem('openfw.sandbox.armor', next.id);
+      } catch {
+        /* без сохранения */
+      }
+      toast('Броня', `${next.name}: физический урон ×${next.physical}, скорость ×${next.move}, выносливость растёт ×${next.staminaRegen}`);
     } else if (e.key === 'Shift' && !e.repeat) {
       toggleFullscreen();
     } else if (/^Digit[1-9]$/.test(e.code) && kit.weapons[Number(e.code.slice(5)) - 1]) {
@@ -565,6 +619,12 @@ async function main() {
       setView(order[(order.indexOf($('stage').dataset.view) + 1) % order.length]);
     }
   });
+
+  // Блок держится, пока нажата клавиша.
+  document.addEventListener('keyup', (e) => {
+    if (e.code === warrior.keys.block) scene.setBlock(false);
+  });
+  addEventListener('blur', () => scene.setBlock(false));
 
   renderLog();
 }

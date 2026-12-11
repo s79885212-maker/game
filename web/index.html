@@ -73,10 +73,11 @@
       <button class="btn small" id="resetSceneBtn">Сбросить сцену</button>
     </div>
     <div class="toasts" id="toasts"></div>
-    <div class="vitals" id="vitals" aria-label="Здоровье и мана мага">
+    <div class="vitals" id="vitals" aria-label="Здоровье, мана и выносливость мага">
       <div class="bar hp" title="Здоровье (data/combat.json → hero)"><div id="hpBar"></div><span id="hpText"></span></div>
       <div class="bar en" title="Мана: заклинание тратит столько, сколько стоит; запас — от уровня мага (magic/mastery.json → mage.pool)"><div id="enBar"></div><span id="enText"></span></div>
-      <div class="cds" id="cooldowns"></div>
+      <div class="bar st" title="Выносливость: удары, рывок (C), блок (X); броня (B) — data/warrior.json"><div id="stBar"></div><span id="stText"></span></div>
+      <div class="cds"><span id="armorText"></span> <span id="cooldowns"></span></div>
     </div>
     <div class="death" id="death" hidden>
       <b>Маг повержен</b>

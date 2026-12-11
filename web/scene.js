@@ -19,6 +19,13 @@ const SURFACES = [
 ];
 
 // Цвет вспышки реакции по её fx.
+/** Подпись над магом: что сделала защита (src/world/defense.ts → DefenseOutcome). */
+const DEFENSE_TEXT = {
+  dodged: ['увернулся', '#6fe07a'],
+  parried: ['парировал!', '#ffe680'],
+  blocked: ['блок', '#9fb8ff'],
+  broken: ['защита пробита', '#ff8a5a'],
+};
 const FX_COLOR = {
   'fire-spread': 0xff7a2a, 'steam-cloud': 0xf0f4f8, 'flash-burst': 0xffe680, 'glow-drip': 0xff4a1a,
   'ice-crust': 0xd8f4ff, 'frost-crack': 0x9fe0ff, 'arc-field': 0xb48cff, 'chain-arc': 0xc9a7ff,
@@ -113,7 +120,7 @@ function showStats(renderer, scene, camera, container, world) {
   };
 }
 
-export function createScene(container, labelsEl, { onSelect, onStrike, onCast, onCombat, tagLabel = (t) => t, crosshair, world = null }) {
+export function createScene(container, labelsEl, { onSelect, onStrike, onCast, onCombat, tagLabel = (t) => t, crosshair, world = null, defense = null, warrior = null }) {
   // Качество — из data/render.json (в долине); серому полигону хватает значений по умолчанию.
   const quality = world?.render ?? {
     maxPixelRatio: 1.5,
@@ -480,6 +487,7 @@ export function createScene(container, labelsEl, { onSelect, onStrike, onCast, o
 
   // ---------- бой: что показать из событий боя ----------
   const heroAlive = () => !combat || combat.hero.alive;
+  // defense — выносливость и защита героя (src/world/defense.ts), warrior — data/warrior.json; даёт app.js.
   /** Почему маг сейчас не может колдовать и бить ('' — может). */
   function heroBlocked() {
     if (!combat) return '';
@@ -538,6 +546,9 @@ export function createScene(container, labelsEl, { onSelect, onStrike, onCast, o
           break;
         case 'heroHit':
           if (ev.amount > 0) floatText(above(player.group.position, 2.4), `−${Math.round(ev.amount * 10) / 10}`, '#ff5a5a');
+          // Что сделала защита (src/world/defense.ts): рывок, парирование, блок, пробитая защита.
+          if (ev.defense !== 'hit') floatText(above(player.group.position, 3.4), DEFENSE_TEXT[ev.defense][0], DEFENSE_TEXT[ev.defense][1], true);
+          if (ev.defense === 'parried' && foe) particles(chest(at), 0xfff2a8, { n: 30, speed: 4 });
           for (const r of ev.reactions) floatText(above(player.group.position, 3.1), `${r}!`, '#f0b85a', true);
           if (ev.push) knockHero(ev.fromX, ev.fromZ, ev.push);
           break;
@@ -1025,7 +1036,7 @@ export function createScene(container, labelsEl, { onSelect, onStrike, onCast, o
     if (castingNow || striking || heroBlocked()) return null;
 
     // На оружие: каст без цели, энергия уходит в клинок. Само зачарование хранит app (setEnchant).
-    // Сейчас заклинаний на оружие нет — зачарование вернётся на этапе О1 (оружие на новой магии).
+    // Сейчас заклинаний на оружие нет — зачарование вернётся на этапе О3 (оружие + магия).
     if (aim === 'weapon') {
       await playCasting(result, runes, null);
       if (!result.visual) {
@@ -1244,7 +1255,7 @@ export function createScene(container, labelsEl, { onSelect, onStrike, onCast, o
    * Задевает манекены в пределах reach и ширины arc перед магом. Возвращает отчёт для журнала.
    */
   async function playStrike(computeStrike) {
-    if (!weapon || striking || castingNow || heroBlocked()) return null;
+    if (!weapon || striking || castingNow || heroBlocked() || defense?.blocking()) return null;
     striking = true;
     pulseCrosshair();
     const report = { hits: [] };
@@ -1418,7 +1429,8 @@ export function createScene(container, labelsEl, { onSelect, onStrike, onCast, o
     const move = new THREE.Vector3(-Math.sin(base) * fwd + Math.cos(base) * side, 0, -Math.cos(base) * fwd - Math.sin(base) * side).normalize();
     const speed = world?.params.walkSpeed ?? WALK_SPEED; // в долине — из data/terrain.json
     // Замедлен, опутан, ускорен — combat.json → states.
-    const status = combat ? combat.hero.status.move : 1;
+    // Броня и поднятый блок — warrior.json (defense.moveMul).
+    const status = (combat ? combat.hero.status.move : 1) * (defense ? defense.moveMul() : 1);
     const step = move.clone().multiplyScalar(speed * dt * (striking ? 0.4 : 1) * status);
     if (world) walkOnTerrain(step);
     else {
@@ -1443,6 +1455,46 @@ export function createScene(container, labelsEl, { onSelect, onStrike, onCast, o
     const tries = [step, new THREE.Vector3(step.x, 0, 0), new THREE.Vector3(0, 0, step.z)];
     const ok = tries.map((s) => from.clone().add(s)).find((to) => world.canStep(from, to, airborne));
     if (ok) moveTo(ok);
+  }
+
+  // ---------- рывок и блок (выносливость — src/world/defense.ts, числа — data/warrior.json) ----------
+  /**
+   * Рывок по WASD (без направления — назад): distance м за time с по правилам шага. Пока длится
+   * неуязвимость (dodge.invuln), удары по магу проходят мимо. Возвращает '' или почему нельзя.
+   */
+  function dodge() {
+    if (!defense || !warrior) return '';
+    const params = warrior.dodge;
+    const blocked = heroBlocked();
+    if (blocked) return blocked;
+    if (castingNow) return 'Маг колдует';
+    const r = defense.dodge(now());
+    if (!r.ok) return r.why;
+    const fwd = (keys.has('KeyW') || keys.has('ArrowUp') ? 1 : 0) - (keys.has('KeyS') || keys.has('ArrowDown') ? 1 : 0);
+    const side = (keys.has('KeyD') || keys.has('ArrowRight') ? 1 : 0) - (keys.has('KeyA') || keys.has('ArrowLeft') ? 1 : 0);
+    const base = view === 'overview' && (fwd || side) ? Math.atan2(camera.position.x - controls.target.x, camera.position.z - controls.target.z) : yaw;
+    const f = fwd || side ? fwd : -1;
+    const dir = new THREE.Vector3(-Math.sin(base) * f + Math.cos(base) * side, 0, -Math.cos(base) * f - Math.sin(base) * side).normalize();
+    let done = 0;
+    tween(params.time, (k) => {
+      const want = params.distance * ease(k);
+      const step = dir.clone().multiplyScalar(want - done);
+      done = want;
+      if (world) walkOnTerrain(step);
+      else {
+        const p = player.group.position.add(step);
+        p.x = THREE.MathUtils.clamp(p.x, -WORLD_EDGE, WORLD_EDGE);
+        p.z = THREE.MathUtils.clamp(p.z, -WORLD_EDGE, WORLD_EDGE);
+      }
+    });
+    particles(above(player.group.position, 0.2), 0xd8dde6, { n: 16, speed: 2, up: 0.5, spread: 1, life: 0.5, size: 0.12 });
+    return '';
+  }
+  /** Поднять или опустить блок (держать клавишу). Оглушённый и мёртвый не держит. */
+  function setBlock(on) {
+    if (!defense) return;
+    if (on && !heroBlocked() && !castingNow && !striking) defense.blockUp(now());
+    else if (!on) defense.blockDown(now());
   }
 
   // ---------- прыжок (только в долине; высота и падение — data/terrain.json → jump) ----------
@@ -1633,12 +1685,16 @@ export function createScene(container, labelsEl, { onSelect, onStrike, onCast, o
     autoLock();
     crosshair?.classList.toggle('moving', t - lastLookMove < 0.12 || pose.walk > 0.5);
     updateBlade(t);
+    // Блок: оглушили — опускается сам; поза догоняет за ~0,1 с.
+    if (defense?.blocking() && heroBlocked()) defense.blockDown(t);
+    pose.block += ((defense?.blocking() ? 1 : 0) - pose.block) * Math.min(1, dt * 14);
     if (world) {
       // Тени считаются в квадрате вокруг мага (render.json → shadow.radius) — солнце ходит за ним.
       sun.position.copy(player.group.position).add(SUN_OFFSET);
       sun.target.position.copy(player.group.position);
       // Бой: враги думают и ходят, огонь жжёт, маг получает удары — до отрисовки, чтобы враги стояли где надо.
-      if (combat) handleCombat(combat.update(t, dt, ...areaOf(player.group.position)));
+      // Куда смотрит маг — для блока спереди (src/world/defense.ts).
+      if (combat) handleCombat(combat.update(t, dt, ...areaOf(player.group.position), -Math.sin(yaw), -Math.cos(yaw)));
       world.update(camera, player.group.position, t);
     }
     renderer.render(scene, camera);
@@ -1737,6 +1793,10 @@ export function createScene(container, labelsEl, { onSelect, onStrike, onCast, o
     respawnHero,
     /** Прыжок (Пробел в долине). На полигоне ничего не делает. */
     jump,
+    /** Рывок (warrior.json → dodge): '' или почему нельзя. */
+    dodge,
+    /** Блок оружием: держать — true, отпустить — false. */
+    setBlock,
     /** Перенести мага в точку (мини-карта, «Перейти к…»). Только в долине. */
     teleport(pos) {
       if (!world || castingNow || striking) return;

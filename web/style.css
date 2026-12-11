@@ -351,6 +351,7 @@ h2 { margin: 0 0 8px; font-size: 12px; text-transform: uppercase; letter-spacing
 .vitals .bar > div { height: 100%; width: 100%; transition: width .15s linear; }
 .vitals .hp > div { background: linear-gradient(90deg, #b8333a, #e0564d); }
 .vitals .en > div { background: linear-gradient(90deg, #3a5fd0, #7fa6ff); }
+.vitals .st > div { background: linear-gradient(90deg, #b88a1e, #f0c75a); }
 .vitals .bar span { position: absolute; inset: 0; font: 600 10px/14px ui-monospace, Menlo, monospace; text-align: center; color: #fff; text-shadow: 0 1px 2px #000; }
 .vitals .cds { font-size: 11px; color: #ffd98a; min-height: 14px; text-shadow: 0 1px 2px #000; }
 .vitals.arena .hp { display: none; }

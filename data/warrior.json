@@ -1,0 +1,35 @@
+{
+  "_": "Выносливость и защита героя (этап О1, vision §20). Выносливость — «мана воина»: тратится на удары, рывок, блок и парирование, растёт сама через regenDelay с после траты. Удар — weapons.json → stamina у оружия; сколько урона держит блок — weapons.json → guard. Правила — src/world/defense.ts, тесты — tests/defense.test.ts. Песочница: клавиши keys.",
+
+  "stamina": { "max": 100, "regen": 28, "regenDelay": 0.7, "_": "запас; растёт на regen в секунду через regenDelay с после траты; пока держит блок — не растёт" },
+
+  "dodge": {
+    "_": "Рывок: cost выносливости, distance м за time с (по WASD, без направления — назад), неуязвим invuln с с начала рывка. Следующий — не раньше cooldown с.",
+    "cost": 22, "distance": 4, "time": 0.28, "invuln": 0.3, "cooldown": 0.6
+  },
+
+  "block": {
+    "_": "Блок оружием (держать клавишу): держит урон спереди в пределах arc градусов — доля по weapons.json → guard. Каждая удержанная единица урона стоит perDamage выносливости; кончилась — защита пробита: оставшийся урон проходит и герой получает состояние broken (combat.json → states). move — скорость, пока держит блок. Только физическое: удары и заклинания с физическими метками (physicalTags).",
+    "arc": 140, "perDamage": 1.6, "move": 0.5, "broken": "stunned"
+  },
+
+  "parry": {
+    "_": "Парирование: блок поднят не раньше чем за window с до удара — урон 0, нападающий получает stun (combat.json → states), стоит cost выносливости. Только удары в ближнем бою.",
+    "window": 0.22, "cost": 8, "stun": "stunned"
+  },
+
+  "physicalTags": ["solid", "heavy"],
+
+  "armor": {
+    "_": "Броня сама снижает урон (vision §20): physical — множитель физического урона (удары и заклинания с physicalTags). Тяжёлая броня защищает лучше, но замедляет (move) и мешает выносливости расти (staminaRegen). Как броня реагирует на магию (металл греется, проводит ток) — этап О3.",
+    "default": "leather",
+    "list": [
+      { "id": "none",    "name": "Без брони",   "physical": 1,    "move": 1,    "staminaRegen": 1 },
+      { "id": "leather", "name": "Кожаная",     "physical": 0.85, "move": 1,    "staminaRegen": 1 },
+      { "id": "chain",   "name": "Кольчуга",    "physical": 0.7,  "move": 0.92, "staminaRegen": 0.85 },
+      { "id": "plate",   "name": "Латы",        "physical": 0.5,  "move": 0.8,  "staminaRegen": 0.65 }
+    ]
+  },
+
+  "keys": { "dodge": "KeyC", "block": "KeyX", "armor": "KeyB" }
+}

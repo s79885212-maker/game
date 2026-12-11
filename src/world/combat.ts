@@ -15,6 +15,7 @@ import type { AiParams, Camp, EnemyEvent, EnemyKind, EnemySpell, EnemyTools } fr
 import { createHero } from './hero.ts';
 import type { HeroEvent, HeroParams } from './hero.ts';
 import type { StateDefs } from './status.ts';
+import type { Defense, DefenseOutcome, Guard } from './defense.ts';
 
 export interface CombatData {
   hero: HeroParams;
@@ -29,6 +30,12 @@ export type ReactFn = (a: string[], b: string[]) => { id: string; name: string; 
 
 export interface CombatTools extends EnemyTools {
   react: ReactFn;
+  /**
+   * Защита героя (этап О1, src/world/defense.ts): рывок, блок, парирование, броня. Нет — удары проходят как есть.
+   * guard — чем сейчас держат блок (оружие в руке).
+   */
+  defense?: Defense;
+  guard?: () => Guard | null;
 }
 
 /** Герой получил удар — для картинки и журнала. */
@@ -42,6 +49,12 @@ export interface HeroHit {
   push: number;
   fromX: number;
   fromZ: number;
+  /** Что сделала защита: увернулся, заблокировал, парировал, защиту пробили (или просто попали). */
+  defense: DefenseOutcome;
+  /** Сколько выносливости ушло на защиту. */
+  stamina: number;
+  /** Что снизило урон — для подсказки. */
+  parts: string[];
 }
 
 export type CombatEvent = EnemyEvent | HeroEvent | HeroHit;
@@ -73,11 +86,15 @@ export function createCombat(area: Area, data: CombatData, walker: Walker, tools
   const hero = createHero(area, data.hero, data.states);
   const view = { x: 0, z: 0, alive: true, hidden: 1 };
 
+  /** Куда смотрит герой (для блока спереди): ставит движок вместе с позицией. */
+  const facing = { x: 0, z: -1 };
+
   function hitHero(events: CombatEvent[], e: EnemyEvent & { type: 'attack' | 'cast' }, now: number) {
     let amount: number;
     let reactions: string[] = [];
     let states: string[] = [];
     let push = 0;
+    const support = e.type === 'cast' && e.spell.support;
     if (e.type === 'attack') amount = e.damage;
     else {
       // Заклинание реагирует с метками героя и его состояниями — как заклинание героя с манекеном.
@@ -88,9 +105,30 @@ export function createCombat(area: Area, data: CombatData, walker: Walker, tools
       push = e.spell.push;
       if (e.spell.support) amount = 0;
     }
+    // Защита: рывок — мимо; парирование, блок спереди и броня — меньше урона (src/world/defense.ts).
+    let outcome: DefenseOutcome = 'hit';
+    let stamina = 0;
+    let parts: string[] = [];
+    const d = tools.defense;
+    if (d && !support) {
+      const physical = e.type === 'attack' || d.isPhysical(e.spell.tags);
+      const r = d.resolveHit({ amount, physical, melee: e.type === 'attack', fromX: e.enemy.x, fromZ: e.enemy.z }, view.x, view.z, facing.x, facing.z, tools.guard?.() ?? null, now);
+      outcome = r.outcome;
+      stamina = r.stamina;
+      parts = r.parts;
+      amount = r.amount;
+      if (outcome === 'dodged') {
+        // Увернулся — ни урона, ни состояний, ни толчка.
+        states = [];
+        reactions = [];
+        push = 0;
+      }
+      if (r.heroState) states.push(r.heroState);
+      if (r.attackerState) enemies.addState(e.enemy, r.attackerState, now);
+    }
     const taken = hero.hurt(amount, now);
     for (const s of states) hero.addState(s, now);
-    events.push({ type: 'heroHit', amount: taken, from: e.enemy.type.name, reactions, states, push, fromX: e.enemy.x, fromZ: e.enemy.z });
+    events.push({ type: 'heroHit', amount: taken, from: e.enemy.type.name, reactions, states, push, fromX: e.enemy.x, fromZ: e.enemy.z, defense: outcome, stamina, parts });
   }
 
   return {
@@ -99,10 +137,13 @@ export function createCombat(area: Area, data: CombatData, walker: Walker, tools
     data,
 
     /**
-     * Шаг боя. (x, z) — где сейчас герой (координаты области). Возвращает события по порядку.
+     * Шаг боя. (x, z) — где сейчас герой (координаты области), (faceX, faceZ) — куда он смотрит (для блока).
+     * Возвращает события по порядку.
      * dt дробится на шаги не длиннее 0,1 с, чтобы враги не перепрыгивали препятствия.
      */
-    update(now: number, dt: number, x: number, z: number): CombatEvent[] {
+    update(now: number, dt: number, x: number, z: number, faceX = facing.x, faceZ = facing.z): CombatEvent[] {
+      facing.x = faceX;
+      facing.z = faceZ;
       const events: CombatEvent[] = [];
       const steps = Math.max(1, Math.ceil(dt / 0.1));
       const h = dt / steps;
@@ -127,10 +168,12 @@ export function createCombat(area: Area, data: CombatData, walker: Walker, tools
 
     /** Возродить героя (после экрана смерти). Возвращает точку области, куда его поставить. */
     respawn() {
+      tools.defense?.reset();
       return hero.respawn();
     },
 
     reset() {
+      tools.defense?.reset();
       hero.reset();
       enemies.reset();
     },

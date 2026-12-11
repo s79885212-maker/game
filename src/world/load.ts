@@ -4,6 +4,7 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { Area } from './area.ts';
+import type { WarriorParams } from './defense.ts';
 import type { TerrainParams } from './terrain.ts';
 import type { PropsParams } from './props.ts';
 import type { EffectsParams } from './effects.ts';
@@ -51,4 +52,9 @@ export function loadKnownTags(): string[] {
 /** Вид мира в движке: cel-shading, трава, вода, горы, небо (data/look.json). */
 export function loadLook(): LookParams {
   return readJson('look.json') as LookParams;
+}
+
+/** Выносливость и защита героя (data/warrior.json, этап О1). */
+export function loadWarrior(): WarriorParams {
+  return readJson('warrior.json') as WarriorParams;
 }
