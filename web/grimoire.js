@@ -133,6 +133,8 @@ export function createGrimoire(root, magic, { onCast, toast, progress = false, n
       btn.className = 'g-block';
       btn.style.setProperty('--c', STAGE_COLOR[stage]);
       btn.dataset.id = b.id;
+      // Высший блок (Остановить, Воскресить): слабому магу даётся тяжело — stability.json → penalties.high.
+      if (b.high) btn.classList.add('high');
       if (b.stage === 'energy') btn.dataset.source = b.source;
       btn.onclick = () => {
         if (!knows(b.id)) {

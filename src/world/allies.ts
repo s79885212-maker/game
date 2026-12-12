@@ -25,6 +25,45 @@ export interface AllySpec {
   follow: number;
   leash: number;
   lasts: number;
+  /** Иллюзия: не бьёт — только отвлекает (бежит к цели, враги бросаются на неё). */
+  illusion?: boolean;
+}
+
+/** Вид павшего врага — то, из чего встаёт дух (combat.json → enemies). */
+export interface FallenKind {
+  name: string;
+  hp: number;
+  tags: string[];
+  speed: number;
+  sight: number;
+  attack?: { damage: number; reach: number; windup: number; cooldown: number };
+}
+
+/**
+ * Дух павшего (временное воскрешение, src/spell/world.ts → raiseFromSpell): здоровье — hpShare от полного,
+ * удар — свой (у мага без удара — touchDamage), живёт seconds. follow и leash — как у призванных существ.
+ */
+export function specFromFallen(
+  kind: FallenKind,
+  raise: { seconds: number; hpShare: number; touchDamage: number },
+  base: { reach: number; windup: number; cooldown: number; follow: number; leash: number },
+): AllySpec {
+  const a = kind.attack;
+  return {
+    name: `Дух: ${kind.name}`,
+    tags: kind.tags,
+    applies: [],
+    hp: Math.max(1, Math.round(kind.hp * raise.hpShare)),
+    damage: a?.damage ?? raise.touchDamage,
+    speed: kind.speed,
+    reach: a?.reach ?? base.reach,
+    windup: a?.windup ?? base.windup,
+    cooldown: a?.cooldown ?? base.cooldown,
+    sight: kind.sight,
+    follow: base.follow,
+    leash: base.leash,
+    lasts: raise.seconds,
+  };
 }
 
 /** Цель для существа: id — чтобы вызывающий нашёл, кого ранить. */
@@ -136,7 +175,7 @@ export function createAllies(limit: number, canStep: StepFn | null = null) {
       return;
     }
     face(a, t.x, t.z);
-    if (now >= a.readyAt) {
+    if (now >= a.readyAt && a.spec.damage > 0 && !a.spec.illusion) {
       a.mode = 'windup';
       a.actAt = now + a.spec.windup;
       events.push({ type: 'windup', ally: a, target: t });

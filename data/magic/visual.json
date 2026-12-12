@@ -21,7 +21,7 @@
   "motion": {
     "_": "Явление → движение цели после попадания (web/scene.js → playMotion). Нет записи — без движения.",
     "PULL": "pull-in", "HOLD": "float-up", "COOL": "crystallize", "HEAT": "flicker", "CHARGE": "zigzag", "MEND": "rise", "COMPRESS": "wrap",
-    "TELEPORT": "blink", "HASTE": "streak", "SLOW": "drag", "DECEIVE": "flicker", "WARD": "wrap", "SPIN": "burst", "SUMMON": "rise", "CHARM": "wrap"
+    "TELEPORT": "blink", "HASTE": "streak", "SLOW": "drag", "DECEIVE": "flicker", "WARD": "wrap", "SPIN": "burst", "SUMMON": "rise", "CHARM": "wrap", "STOP": "drag", "POISON": "flicker", "DOUBLE": "blink", "DISPEL": "burst", "RAISE": "rise"
   },
 
   "failure": {

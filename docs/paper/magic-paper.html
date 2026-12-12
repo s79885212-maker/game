@@ -77,7 +77,7 @@ td.n, th.n { text-align: right; white-space: nowrap; }
 <body>
 <p class="screen-only">Печать: A4, книжная, масштаб 100% (не «по размеру страницы»), поля — «нет» или «минимальные»,
 фон и цвета — включить. Карточки рун — на плотной бумаге, резать по серым линиям.</p>
-<section class="page"><h1>Бумажный тест новой магии</h1><p class="muted">OPENFW · ворота 17 января 2027 · собрано 12 декабря 2026 г. · страниц 28, карточек 130</p>
+<section class="page"><h1>Бумажный тест новой магии</h1><p class="muted">OPENFW · ворота 17 января 2027 · собрано 12 декабря 2026 г. · страниц 29, карточек 142</p>
 <div class="box"><b>Что проверяем.</b> Интересно ли собирать заклинание как рецепт из блоков: энергия → объект → явление → направление.
 Понятно ли, что получится. Хочется ли рисковать стабильностью ради силы. Карточки, таблицы и лист расчёта собраны из тех же
 данных, что и игра (<span class="chain">data/magic</span>), и сверены с ядром тестом.</div>
@@ -102,7 +102,7 @@ td.n, th.n { text-align: right; white-space: nowrap; }
 <li>Игроки за 4 мин собирают заклинание из карточек и считают его на листе.</li>
 <li>Каждый рассказывает, что делает заклинание по шагам, и бросает d10 на сбой.</li>
 <li>Ведущий решает, получилось ли — по таблице веществ и здравому смыслу. Записывает в протокол.</li></ol>
-<p class="small muted">Блоков в наборе: 55. Мастерства на бумаге нет — все заклинания новые; контроль мага — 0,5 у всех.</p></section>
+<p class="small muted">Блоков в наборе: 61. Мастерства на бумаге нет — все заклинания новые; контроль мага — 0,5 у всех.</p></section>
 <section class="page"><h1>Лист расчёта: правила</h1><div class="cols"><div>
 <h3>1. Цена блоков</h3>
 <p>Сложите цены на карточках. Вещество после <b>чистой</b> энергии — ×1,5.
@@ -124,6 +124,7 @@ td.n, th.n { text-align: right; white-space: nowrap; }
 <li>каждая ступень усилителя с плюсом — −4%; с минусом — +5%;</li>
 <li>новое заклинание — −15%; контроль мага — −5%;</li>
 <li>чистая энергия, а её аспекта вокруг нет — −10%;</li>
+<li>высший блок (Остановить, Воскресить) — −24% (на бумаге маг — новичок);</li>
 <li>мана сверх 10 — −5% за каждые 10;</li>
 <li>каждая ступень явления на «то, что в мире» — −4%;</li>
 <li>странности: неизвестный блок −15%; энергия не первая −20%; усилитель без явления −10%; модификатор без объекта −8%; явление до энергии −15%; нет направления −5%; вещества не смешиваются −10%; явление ничего не меняет −5%.</li></ul>
@@ -615,6 +616,43 @@ td.n, th.n { text-align: right; white-space: nowrap; }
 <div class="body"><div class="row">Подчинить волю цели: враг на время дерётся за мага — бьёт своих, а свои бьют его. Сильного не взять, пока он не ранен: подчиняется, только если здоровья у него не больше силы × charm.hpPerPower. Сильнее с Разумом.</div><div class="big">подчиняет</div><div class="row muted">Действует на то, что стоит перед ним. Нет объекта — на саму энергию.</div><div class="foot">№ 54 · OPENFW · бумажный тест</div></div></div></div><div class="card" style="--c:#3f6fb0"><div class="in">
 <div class="top"><div class="cat">Явление</div><div class="name">Подчинить</div><div class="id">CHARM</div>
 <div class="cost">5<small>маны</small></div></div>
-<div class="body"><div class="row">Подчинить волю цели: враг на время дерётся за мага — бьёт своих, а свои бьют его. Сильного не взять, пока он не ранен: подчиняется, только если здоровья у него не больше силы × charm.hpPerPower. Сильнее с Разумом.</div><div class="big">подчиняет</div><div class="row muted">Действует на то, что стоит перед ним. Нет объекта — на саму энергию.</div><div class="foot">№ 54 · OPENFW · бумажный тест</div></div></div></div></section>
+<div class="body"><div class="row">Подчинить волю цели: враг на время дерётся за мага — бьёт своих, а свои бьют его. Сильного не взять, пока он не ранен: подчиняется, только если здоровья у него не больше силы × charm.hpPerPower. Сильнее с Разумом.</div><div class="big">подчиняет</div><div class="row muted">Действует на то, что стоит перед ним. Нет объекта — на саму энергию.</div><div class="foot">№ 54 · OPENFW · бумажный тест</div></div></div></div><div class="card" style="--c:#3f6fb0"><div class="in">
+<div class="top"><div class="cat">Явление</div><div class="name">Остановить</div><div class="id">STOP</div>
+<div class="cost">7<small>маны</small></div></div>
+<div class="body"><div class="row">Остановить время: на себя — всё живое вокруг мага замирает (не двигается, не бьёт, огонь на нём не жжёт), на цель — замирает она одна. Длится секунды: чем сильнее, тем дольше. Сильнее со Временем.</div><div class="big">останавливает время</div><div class="row muted">Действует на то, что стоит перед ним. Нет объекта — на саму энергию.</div><div class="foot">№ 55 · OPENFW · бумажный тест</div></div></div></div><div class="card" style="--c:#3f6fb0"><div class="in">
+<div class="top"><div class="cat">Явление</div><div class="name">Остановить</div><div class="id">STOP</div>
+<div class="cost">7<small>маны</small></div></div>
+<div class="body"><div class="row">Остановить время: на себя — всё живое вокруг мага замирает (не двигается, не бьёт, огонь на нём не жжёт), на цель — замирает она одна. Длится секунды: чем сильнее, тем дольше. Сильнее со Временем.</div><div class="big">останавливает время</div><div class="row muted">Действует на то, что стоит перед ним. Нет объекта — на саму энергию.</div><div class="foot">№ 55 · OPENFW · бумажный тест</div></div></div></div><div class="card" style="--c:#3e8e6e"><div class="in">
+<div class="top"><div class="cat">Направление</div><div class="name">На оружие</div><div class="id">WEAPON</div>
+<div class="cost">1<small>маны</small></div></div>
+<div class="body"><div class="row">Заклинание ложится на клинок: удары несут метки и состояния вещества (огонь поджигает, лёд замедляет) и бьют сильнее, пока держится энергия. Слабее, чем то же заклинание само по себе.</div><div class="foot">№ 56 · OPENFW · бумажный тест</div></div></div></div><div class="card" style="--c:#3e8e6e"><div class="in">
+<div class="top"><div class="cat">Направление</div><div class="name">На оружие</div><div class="id">WEAPON</div>
+<div class="cost">1<small>маны</small></div></div>
+<div class="body"><div class="row">Заклинание ложится на клинок: удары несут метки и состояния вещества (огонь поджигает, лёд замедляет) и бьют сильнее, пока держится энергия. Слабее, чем то же заклинание само по себе.</div><div class="foot">№ 56 · OPENFW · бумажный тест</div></div></div></div><div class="card" style="--c:#3f6fb0"><div class="in">
+<div class="top"><div class="cat">Явление</div><div class="name">Отравить</div><div class="id">POISON</div>
+<div class="cost">3<small>маны</small></div></div>
+<div class="body"><div class="row">Сделать то, что перед блоком, ядовитым: цель, в которую оно попало, отравлена — теряет здоровье несколько секунд. Сильнее с Тенью и Жизнью.</div><div class="big">ядовито</div><div class="row muted">Действует на то, что стоит перед ним. Нет объекта — на саму энергию.</div><div class="foot">№ 57 · OPENFW · бумажный тест</div></div></div></div></section>
+<section class="cards"><div class="card" style="--c:#3f6fb0"><div class="in">
+<div class="top"><div class="cat">Явление</div><div class="name">Отравить</div><div class="id">POISON</div>
+<div class="cost">3<small>маны</small></div></div>
+<div class="body"><div class="row">Сделать то, что перед блоком, ядовитым: цель, в которую оно попало, отравлена — теряет здоровье несколько секунд. Сильнее с Тенью и Жизнью.</div><div class="big">ядовито</div><div class="row muted">Действует на то, что стоит перед ним. Нет объекта — на саму энергию.</div><div class="foot">№ 57 · OPENFW · бумажный тест</div></div></div></div><div class="card" style="--c:#3f6fb0"><div class="in">
+<div class="top"><div class="cat">Явление</div><div class="name">Двойник</div><div class="id">DOUBLE</div>
+<div class="cost">4<small>маны</small></div></div>
+<div class="body"><div class="row">Создать иллюзию мага в точке попадания: враги видят её и бросаются на неё, первый удар её развеивает. Сама не бьёт. Сильнее с Разумом и Тенью.</div><div class="big">иллюзия</div><div class="row muted">Действует на то, что стоит перед ним. Нет объекта — на саму энергию.</div><div class="foot">№ 58 · OPENFW · бумажный тест</div></div></div></div><div class="card" style="--c:#3f6fb0"><div class="in">
+<div class="top"><div class="cat">Явление</div><div class="name">Двойник</div><div class="id">DOUBLE</div>
+<div class="cost">4<small>маны</small></div></div>
+<div class="body"><div class="row">Создать иллюзию мага в точке попадания: враги видят её и бросаются на неё, первый удар её развеивает. Сама не бьёт. Сильнее с Разумом и Тенью.</div><div class="big">иллюзия</div><div class="row muted">Действует на то, что стоит перед ним. Нет объекта — на саму энергию.</div><div class="foot">№ 58 · OPENFW · бумажный тест</div></div></div></div><div class="card" style="--c:#3f6fb0"><div class="in">
+<div class="top"><div class="cat">Явление</div><div class="name">Развеять</div><div class="id">DISPEL</div>
+<div class="cost">4<small>маны</small></div></div>
+<div class="body"><div class="row">Антимагия: на цель — снимает с неё магию (щит, ускорение, подчинение, остановку времени) и срывает её заклинание; на себя — снимает с мага чужую магию и на несколько секунд вражеские заклинания его не берут.</div><div class="big">развеивает магию</div><div class="row muted">Действует на то, что стоит перед ним. Нет объекта — на саму энергию.</div><div class="foot">№ 59 · OPENFW · бумажный тест</div></div></div></div><div class="card" style="--c:#3f6fb0"><div class="in">
+<div class="top"><div class="cat">Явление</div><div class="name">Развеять</div><div class="id">DISPEL</div>
+<div class="cost">4<small>маны</small></div></div>
+<div class="body"><div class="row">Антимагия: на цель — снимает с неё магию (щит, ускорение, подчинение, остановку времени) и срывает её заклинание; на себя — снимает с мага чужую магию и на несколько секунд вражеские заклинания его не берут.</div><div class="big">развеивает магию</div><div class="row muted">Действует на то, что стоит перед ним. Нет объекта — на саму энергию.</div><div class="foot">№ 59 · OPENFW · бумажный тест</div></div></div></div><div class="card" style="--c:#3f6fb0"><div class="in">
+<div class="top"><div class="cat">Явление</div><div class="name">Воскресить</div><div class="id">RAISE</div>
+<div class="cost">8<small>маны</small></div></div>
+<div class="body"><div class="row">Высший блок. Поднять павшего рядом с точкой попадания (врага или своё существо): он встаёт духом и дерётся за мага, пока держится энергия, потом снова падает. Сильнее с Жизнью и Тенью.</div><div class="big">воскрешает</div><div class="row muted">Действует на то, что стоит перед ним. Нет объекта — на саму энергию.</div><div class="foot">№ 60 · OPENFW · бумажный тест</div></div></div></div><div class="card" style="--c:#3f6fb0"><div class="in">
+<div class="top"><div class="cat">Явление</div><div class="name">Воскресить</div><div class="id">RAISE</div>
+<div class="cost">8<small>маны</small></div></div>
+<div class="body"><div class="row">Высший блок. Поднять павшего рядом с точкой попадания (врага или своё существо): он встаёт духом и дерётся за мага, пока держится энергия, потом снова падает. Сильнее с Жизнью и Тенью.</div><div class="big">воскрешает</div><div class="row muted">Действует на то, что стоит перед ним. Нет объекта — на саму энергию.</div><div class="foot">№ 60 · OPENFW · бумажный тест</div></div></div></div></section>
 </body>
 </html>

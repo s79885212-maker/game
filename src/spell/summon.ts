@@ -45,6 +45,8 @@ export interface Summon {
   leash: number;
   /** Сколько секунд живёт. */
   lasts: number;
+  /** Иллюзия (явление «Двойник»): приманка, сама не бьёт, первый удар её развеивает. */
+  illusion?: boolean;
   /** Почему такое — для журнала. */
   why: string[];
 }
@@ -71,10 +73,27 @@ export function checkSummonRules(s: any, book: BlockBook): string[] {
 const animatedThing = (c: SpellCast): Thing | undefined =>
   c.run.things.filter((t) => t.material !== 'nothing' && t.states.includes('animated')).at(-1);
 
+/** Двойник-иллюзия (world.json → illusion): приманка с одним ударом здоровья, не бьёт. */
+function illusionFromSpell(c: SpellCast, book: BlockBook, w: MagicWorldRules): Summon | null {
+  const t = c.run.things.filter((x) => x.states.includes('illusory')).at(-1);
+  if (!t || c.fizzled || c.power <= 0) return null;
+  const s = w.summon;
+  const il = w.illusion;
+  return {
+    name: il.name, material: t.material ?? 'mana', tags: [], applies: [],
+    hp: il.hp, damage: 0, speed: il.speed, reach: s.reach, windup: s.windup, cooldown: s.cooldown,
+    sight: s.sight, follow: s.follow, leash: s.leash,
+    lasts: Math.round(lifetime(c, book, w) * il.lifeMul * 10) / 10,
+    illusion: true,
+    why: ['иллюзия: враги бросаются на неё, первый удар развеивает'],
+  };
+}
+
 /** Существо из заклинания или null — в заклинании нет «Призвать» (или нечего оживить, не хватило маны). */
 export function summonFromSpell(c: SpellCast, book: BlockBook, w: MagicWorldRules): Summon | null {
   const t = animatedThing(c);
-  if (!t || c.fizzled || c.power <= 0) return null;
+  if (!t) return illusionFromSpell(c, book, w);
+  if (c.fizzled || c.power <= 0) return null;
   const s = w.summon;
   const ph = c.phenomena.filter((p) => p.id === 'SUMMON');
   const power = ph.length ? Math.max(...ph.map((p) => p.power)) : c.power;

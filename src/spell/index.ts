@@ -2,8 +2,10 @@
 export * from './types.ts';
 export { createBlockBook, MAGIC_FILES } from './book.ts';
 export { summonFromSpell } from './summon.ts';
-export { charmFromSpell } from './world.ts';
+export { charmFromSpell, dispelFromSpell, raiseFromSpell, timeStopFromSpell } from './world.ts';
+export { enchantFromSpell, enchantMove } from './enchant.ts';
 export type { Summon, SummonRules } from './summon.ts';
+export type { Enchant } from './enchant.ts';
 export type { RawMagic } from './book.ts';
 export { loadBlockBook, loadLearningRules, loadMagicKit, loadMagicWorldRules, loadMasteryRules, DEFAULT_MAGIC_DIR } from './load.ts';
 export { castAsMage, createMasteryRules, fingerprint, mageStats, newMage, practice, spellMastery } from './mastery.ts';

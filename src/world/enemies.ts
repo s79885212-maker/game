@@ -10,6 +10,8 @@
 //   dead    — повержен; лагерь оживает через camp.respawn с, если героя нет рядом.
 // Подчинённый (состояние с turned: true — явление «Подчинить») дерётся за героя: бьёт ближайшего
 // неподчинённого врага, а без цели держится рядом с героем; остальные враги бьют его, если он ближе героя.
+// Остановленный (состояние с paused: true — явление «Остановить») замирает целиком: не ходит, не бьёт,
+// его замах, перерыв и другие состояния ждут (огонь на нём не жжёт, путы не кончаются).
 // Числа — data/combat.json. Движение — по правилу шага героя (walk.ts): склоны, брод, стволы.
 // Маг колдует той же магией, что герой: заклинание считает ядро (подставляет вызывающий — tools.spell).
 
@@ -566,6 +568,12 @@ export function createEnemies(area: Area, kinds: EnemyKind[], camps: Camp[], ai:
             e.mode = 'chase';
             events.push({ type: 'turned', enemy: e, on: e.status.turned });
           }
+          if (e.status.paused) {
+            for (const [tag, until] of e.states) if (!defs[tag]?.paused) e.states.set(tag, until + dt);
+            e.actAt += dt;
+            e.readyAt += dt;
+            continue;
+          }
           // Урон от состояний (горит) и от места (стоит в огне).
           const harm = tools.harmAt(e.x, e.z);
           if (harm?.adds) addState(e.states, harm.adds, now, defs);
@@ -609,9 +617,25 @@ export function createEnemies(area: Area, kinds: EnemyKind[], camps: Camp[], ai:
     },
 
     /** Состояние на врага (из реакции или действия заклинания). */
-    addState(e: Enemy, tag: string, now: number) {
-      addState(e.states, tag, now, defs);
+    addState(e: Enemy, tag: string, now: number, seconds?: number) {
+      addState(e.states, tag, now, defs, seconds);
       statusOf(e.states, now, defs, e.status);
+    },
+
+    /**
+     * Антимагия (явление «Развеять»): снять магические состояния и сорвать заклинание, которое враг готовит.
+     * Возвращает, что снято и сорвано ли.
+     */
+    dispel(e: Enemy, states: string[], now: number): { removed: string[]; interrupted: boolean } {
+      const removed = states.filter((s) => e.states.delete(s));
+      const interrupted = e.action?.kind === 'spell';
+      if (interrupted) {
+        e.action = null;
+        e.mode = 'chase';
+        e.readyAt = now + 0.8;
+      }
+      statusOf(e.states, now, defs, e.status);
+      return { removed, interrupted };
     },
 
     /** Толчок: на meters от точки (fx, fz) (минус — к ней), полуметровыми шагами, пока можно. */

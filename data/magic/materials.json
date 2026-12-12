@@ -14,7 +14,7 @@
   },
 
   "_states": "Состояния вещей словами: их добавляют ответы веществ (adds), модификаторы и явления.",
-  "states": { "burning": "горит", "sharp": "острое", "mending": "лечит", "quickened": "ускорено", "sluggish": "замедлено", "veiled": "скрыто", "warded": "под защитой", "animated": "оживлено", "charming": "подчиняет" },
+  "states": { "burning": "горит", "sharp": "острое", "mending": "лечит", "quickened": "ускорено", "sluggish": "замедлено", "veiled": "скрыто", "warded": "под защитой", "animated": "оживлено", "charming": "подчиняет", "stopping": "останавливает время", "venomous": "ядовито", "illusory": "иллюзия", "dispelling": "развеивает магию", "raising": "воскрешает" },
 
   "materials": [
     { "id": "fire", "name": "Огонь", "props": { "temp": 2, "weight": -2, "flammability": -2 },
@@ -67,12 +67,12 @@
     "earth":     { "name": "земля",        "natural": true,  "material": "earth",     "adds": { "weight": 1 } },
     "lightning": { "name": "молния",       "natural": true,  "material": "lightning", "adds": { "charge": 2 } },
     "light":     { "name": "свет",         "natural": true,  "material": "light",     "adds": { "temp": 1 } },
-    "shadow":    { "name": "тень",         "natural": true,  "material": "shadow",    "adds": { "temp": -1 } },
-    "life":      { "name": "жизнь",        "natural": true,  "material": "life",      "adds": {}, "affinity": ["MEND", "HASTE", "SUMMON"] },
+    "shadow":    { "name": "тень",         "natural": true,  "material": "shadow",    "adds": { "temp": -1 }, "affinity": ["POISON", "DOUBLE", "RAISE"] },
+    "life":      { "name": "жизнь",        "natural": true,  "material": "life",      "adds": {}, "affinity": ["MEND", "HASTE", "SUMMON", "POISON", "RAISE"] },
     "force":     { "name": "напор",        "natural": false, "material": "force",     "adds": { "hardness": 1 }, "affinity": ["THROW", "PULL", "HOLD", "SPIN", "WARD"] },
     "space":     { "name": "пространство", "natural": false, "material": "rift",      "adds": {}, "affinity": ["TELEPORT", "PULL"] },
-    "time":      { "name": "время",        "natural": false, "material": "mana",      "adds": {}, "affinity": ["HASTE", "SLOW"] },
-    "mind":      { "name": "разум",        "natural": false, "material": "mana",      "adds": {}, "affinity": ["DECEIVE", "SLOW", "CHARM"] },
+    "time":      { "name": "время",        "natural": false, "material": "mana",      "adds": {}, "affinity": ["HASTE", "SLOW", "STOP"] },
+    "mind":      { "name": "разум",        "natural": false, "material": "mana",      "adds": {}, "affinity": ["DECEIVE", "SLOW", "CHARM", "DOUBLE", "DISPEL"] },
     "none":      { "name": "без типа",     "natural": false, "material": "mana",      "adds": {} }
   },
 

@@ -29,6 +29,8 @@ export interface CastOptions {
    * Числа — data/magic/learning.json → ready.penalty; text — для разбивки.
    */
   penalty?: { powerMul: number; costMul: number; stability: number; text: string };
+  /** Уровень мага: высшие блоки ниже penalties.high.minLevel — штраф стабильности. Нет — 0 (новичок). */
+  level?: number;
 }
 
 /** Слагаемое расчёта — для разбивки «откуда это число». */
@@ -219,6 +221,10 @@ export function castSpell(input: string | ParsedSpell | SpellRun, book: BlockBoo
   addPen('новое заклинание (мало мастерства)', pen.unmastered * (1 - mastery));
   addPen('контроль мага', pen.weakMage * (1 - control));
   if (penalty) addPen(penalty.text, penalty.stability);
+  // Высшие блоки (Остановить, Воскресить) слабому магу даются тяжело.
+  const high = spell.placed.filter((p) => p.block.high);
+  const below = Math.max(0, pen.high.minLevel - (options.level ?? 0));
+  if (high.length && below) addPen(`высший блок ${high.map((p) => p.block.name).join(', ')}: уровень мага ниже ${pen.high.minLevel}`, below * pen.high.perLevelBelow);
   for (const e of run.energy) {
     if (e.block.source === 'pure' && options.env?.absent?.includes(e.block.aspect)) {
       addPen(`${e.block.name}: аспекта вокруг нет`, pen.pureAbsent);

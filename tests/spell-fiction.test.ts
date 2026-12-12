@@ -51,6 +51,11 @@ test('способности из вымысла собираются: без с
     if (e.support) assert.ok(sceneKinds(sc).includes('support'), `${where}: должно быть поддержкой`);
     if (e.teleport) assert.equal(sc.teleport, true, `${where}: должно переносить мага`);
     if (e.summon) assert.ok(sc.summon, `${where}: должно призывать существо`);
+    if (e.charm) assert.ok(sc.charm, `${where}: должно подчинять`);
+    if (e.timeStop) assert.ok(sc.timeStop, `${where}: должно останавливать время`);
+    if (e.raise) assert.ok(sc.raise, `${where}: должно поднимать павшего`);
+    if (e.enchant) assert.ok(sc.enchant, `${where}: должно ложиться на оружие`);
+    if (e.dispel) assert.ok(sc.dispel, `${where}: должно развеивать магию`);
     if (e.geometry) assert.equal(sc.impact?.geometry, e.geometry, where);
     for (const s of e.applies ?? []) assert.ok(sc.applies.some((x) => x.state === s), `${where}: нет состояния ${s}`);
   }

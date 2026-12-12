@@ -14,6 +14,8 @@ interface BlockBase {
   text: string;
   /** Порядковый номер в blocks.json: новые блоки — только в конец, номера старых не сдвигаются. */
   code: number;
+  /** Высший блок (Остановить, Воскресить): маг ниже stability.json → penalties.high.minLevel держит его хуже. */
+  high?: boolean;
 }
 
 /** Энергия: чистая создаётся из ничего, природная берётся из мира (vision §3). */
@@ -56,7 +58,7 @@ export interface PhenomenonBlock extends BlockBase {
 /** Направление — куда или на кого (vision §6). */
 export interface DirectionBlock extends BlockBase {
   stage: 'direction';
-  aim: 'self' | 'forward' | 'chosen';
+  aim: 'self' | 'forward' | 'chosen' | 'weapon';
 }
 
 /** Усилитель прикрепляется к явлению; уровень от −3 до +3 без нуля (vision §7). */
@@ -119,6 +121,8 @@ export interface StabilityRules {
   pureAbsent: number;
   perExtraManaStep: number;
   perWorldPhenomenon: number;
+  /** Высшие блоки: штраф за каждый уровень мага ниже minLevel. */
+  high: { minLevel: number; perLevelBelow: number };
   oddities: Record<string, number>;
 }
 
@@ -301,7 +305,7 @@ export interface Thing {
   states: string[];
   motion: Motion | null;
   /** Куда отправлено: на себя, вперёд, на выбранное; null — туда, куда смотрит маг. */
-  aim: 'self' | 'forward' | 'chosen' | null;
+  aim: 'self' | 'forward' | 'chosen' | 'weapon' | null;
   /** Сдвиги свойств, которые надо применить к предмету мира, когда он станет известен (origin world). */
   pending: Props;
 }

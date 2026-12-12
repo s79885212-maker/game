@@ -2,7 +2,7 @@
 // Вся логика магии — в ядре (src/spell/, в браузере — /spell/*.js), здесь только интерфейс.
 // Сборка заклинаний — web/grimoire.js.
 
-import { createArmsMastery, createCaster, describeWeapon, fetchMagic, sceneCondition, sceneKinds } from './spell/browser.js';
+import { createArmsMastery, createCaster, describeWeapon, enchantMove, fetchMagic, sceneCondition, sceneKinds } from './spell/browser.js';
 import { createGrimoire } from './grimoire.js';
 import { createScene } from './scene.js';
 import { loadValley } from './valley.js';
@@ -20,6 +20,8 @@ let caster = null;
 const peeked = new Set();
 /** Оружие в руке и его удар (kit.weapon: метки клинка реагируют с целью). */
 let weapon = null;
+/** Зачарование клинка (src/spell/enchant.ts) или null; сколько осталось — scene.enchantLeft. */
+let enchant = null;
 /** Магия: данные (fetchMagic), всё для мира (kit) и гримуар. */
 let magic = null;
 let kit = null;
@@ -139,6 +141,15 @@ async function doCast(chainText = grimoire.chain, { ready = false } = {}) {
     });
     if (!report) return;
     pulse();
+    // На оружие: заклинание легло на клинок (src/spell/enchant.ts) — сцена светит клинком, удары берут его.
+    if (report.weapon && sc.enchant) {
+      if (!weapon) toast('Нет оружия в руке', 'Возьмите оружие (1–6), чтобы зачаровать клинок');
+      else {
+        enchant = sc.enchant;
+        scene.setEnchant({ duration: enchant.seconds, color: sc.visual.color, reactions: kit.react(weapon.tags, enchant.tags), conflict: null });
+        toast(`Клинок: ${enchant.name}`, `+${enchant.bonus} к удару · ${enchant.tags.map(kit.tagName).join(', ')} · ${enchant.seconds} с`, 'good');
+      }
+    }
     const world = [...new Set(report.worldReactions)];
     if (world.length) {
       const names = world.map(reactionName);
@@ -146,7 +157,7 @@ async function doCast(chainText = grimoire.chain, { ready = false } = {}) {
     }
     // Прокачка: настоящая ситуация — попали в цель или в мир; в пустоту — опыта нет.
     const hit = report.hits[0];
-    const target = hit?.name ?? report.summoned ?? report.ground?.surface ?? '';
+    const target = hit?.name ?? report.summoned ?? (report.weapon ? 'клинок' : undefined) ?? (report.stopped ? 'остановка времени' : undefined) ?? report.ground?.surface ?? '';
     const place = scene.world ? (scene.groundInfo().surface.name) : (hit?.surface ?? 'полигон');
     const before = grimoire.mastery(chainText);
     const pr = grimoire.practice(chainText, { place, target: target || 'воздух', empty: !target || sc.empty });
@@ -243,8 +254,10 @@ function renderWeaponInfo() {
 /** Приём оружия номер slot (warrior.json → keys.moves): 0 — обычный удар. */
 async function doStrike(slot = 0) {
   if (!weapon || casting || scene.busy) return;
-  const use = weapon.move(slot, arms.bonus(weapon.kind));
+  let use = weapon.move(slot, arms.bonus(weapon.kind));
   if (!use) return;
+  // Зачарование клинка (направление «На оружие»): метки и состояния вещества, удар сильнее.
+  if (enchant && scene.enchantLeft > 0) use = enchantMove(use, enchant, kit.reactions);
   const blocked = scene.heroBlocked();
   if (blocked) {
     toast(blocked, 'Сейчас бить нельзя');
@@ -544,7 +557,7 @@ async function main() {
     world,
     defense,
     warrior,
-    summonLimit: magic.world.summon.limit,
+    summonRules: magic.world.summon,
   });
   grimoire = createGrimoire($('grimoire'), magic, {
     onCast: doCast,

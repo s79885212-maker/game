@@ -24,7 +24,7 @@ const FIELDS: Partial<Record<Stage, Record<string, readonly string[] | null>>> =
   energy: { source: ['pure', 'natural'], aspect: null },
   object: { kind: ['material', 'shape', 'state', 'world'] },
   phenomenon: { group: ['motion', 'property', 'existence', 'life'] },
-  direction: { aim: ['self', 'forward', 'chosen'] },
+  direction: { aim: ['self', 'forward', 'chosen', 'weapon'] },
   amplifier: { affects: null, weakName: null },
   modifier: { adds: null },
   condition: { kind: null },
@@ -172,6 +172,7 @@ export function createBlockBook(raw: RawMagic): BlockBook {
     for (const s of [item.stage === 'modifier' ? item.adds : undefined, item.stage === 'phenomenon' ? item.effect?.adds : undefined]) {
       if (s && !(s in world.states)) problems.push(`${where}: состояния «${s}» нет в materials.json → states`);
     }
+    if (item.high !== undefined && typeof item.high !== 'boolean') problems.push(`${where}: high — true или нет поля`);
     const block = { ...item, code } as Block;
     blocks.push(block);
     byId.set(block.id, block);
@@ -232,6 +233,7 @@ function checkStability(raw: any, problems: string[]): { penalties: StabilityRul
   }
   if (isNum(p.perNegativeLevel) && p.perNegativeLevel > 0) problems.push('stability.json: perNegativeLevel ≤ 0 — минус стабилизирует');
   if (!isObj(p.oddities)) problems.push('stability.json: penalties.oddities — { код: штраф }');
+  if (!(p.high?.minLevel >= 0) || !isNum(p.high?.perLevelBelow)) problems.push('stability.json: penalties.high — { minLevel, perLevelBelow }');
   const failures: FailureKind[] = Array.isArray(raw?.failures) ? raw.failures : [];
   if (!failures.length) problems.push('stability.json: нет failures');
   if (!failures.some((f) => Array.isArray(f.needs) && f.needs.length === 0)) problems.push('stability.json: нужен хотя бы один сбой без needs — он подходит любому заклинанию');

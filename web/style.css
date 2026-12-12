@@ -484,6 +484,8 @@ body.full .panel { visibility: hidden; }
 .g-block { background: #11141c; border: 1px solid var(--line); border-left: 3px solid var(--c); border-radius: 5px; color: var(--text); font: inherit; font-size: 12px; padding: 3px 6px; cursor: pointer; }
 .g-block:hover { border-color: var(--c); }
 .g-block small { color: var(--muted); margin-left: 4px; }
+.g-block.high { box-shadow: inset 0 0 0 1px #c9a7ff; }
+.g-block.high::before { content: '★ '; color: #c9a7ff; }
 .g-source { background: #11141c; border: 1px solid var(--line); border-radius: 10px; color: var(--muted); font: inherit; font-size: 11px; padding: 2px 8px; cursor: pointer; }
 .g-source.on { color: var(--text); border-color: var(--c, #ff7a45); background: #222836; }
 .g-sub { margin: 4px 0 0; font-size: 11px; text-transform: uppercase; letter-spacing: .08em; color: var(--muted); }

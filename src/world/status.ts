@@ -24,6 +24,10 @@ export interface StateDef {
   damage?: number;
   /** Подчинён: дерётся за героя (enemies.ts). */
   turned?: boolean;
+  /** Время стоит: другие состояния не идут (enemies.ts продлевает их на время остановки). */
+  paused?: boolean;
+  /** Множитель урона и состояний от чужих заклинаний (антимагия — 0). */
+  spells?: number;
 }
 
 export type StateDefs = Record<string, StateDef>;
@@ -38,6 +42,8 @@ export interface Status {
   hidden: number;
   damage: number;
   turned: boolean;
+  paused: boolean;
+  spells: number;
 }
 
 /** Состояние с длительностью из данных; повторное — продлевает, но не укорачивает. */
@@ -59,7 +65,7 @@ export function prune(states: States, now: number): void {
 }
 
 export function statusOf(states: States, now: number, defs: StateDefs, out?: Status): Status {
-  const s = out ?? { move: 1, act: true, dps: 0, sight: 1, hidden: 1, damage: 1, turned: false };
+  const s = out ?? { move: 1, act: true, dps: 0, sight: 1, hidden: 1, damage: 1, turned: false, paused: false, spells: 1 };
   s.move = 1;
   s.act = true;
   s.dps = 0;
@@ -67,6 +73,8 @@ export function statusOf(states: States, now: number, defs: StateDefs, out?: Sta
   s.hidden = 1;
   s.damage = 1;
   s.turned = false;
+  s.paused = false;
+  s.spells = 1;
   for (const [tag, until] of states) {
     if (until <= now) continue;
     const d = defs[tag];
@@ -78,6 +86,8 @@ export function statusOf(states: States, now: number, defs: StateDefs, out?: Sta
     if (d.hidden !== undefined) s.hidden *= d.hidden;
     if (d.damage !== undefined) s.damage *= d.damage;
     if (d.turned) s.turned = true;
+    if (d.paused) s.paused = true;
+    if (d.spells !== undefined) s.spells *= d.spells;
   }
   return s;
 }

@@ -104,6 +104,13 @@ export function createCombat(area: Area, data: CombatData, walker: Walker, tools
       states = [...e.spell.states, ...found.flatMap((r) => r.adds)];
       push = e.spell.push;
       if (e.spell.support) amount = 0;
+      // Антимагия (status.spells): чужое заклинание слабее или совсем не берёт — ни урона, ни состояний.
+      amount *= hero.status.spells;
+      if (hero.status.spells <= 0) {
+        states = [];
+        reactions = [];
+        push = 0;
+      }
     }
     // Защита: рывок — мимо; парирование, блок спереди и броня — меньше урона (src/world/defense.ts).
     let outcome: DefenseOutcome = 'hit';
@@ -138,8 +145,8 @@ export function createCombat(area: Area, data: CombatData, walker: Walker, tools
     let amount = e.type === 'attack' ? e.damage : e.spell.support ? 0 : e.spell.power;
     if (e.type === 'cast') {
       const found = tools.react(e.spell.tags, [...v.tags, ...v.states.keys()]);
-      amount += found.reduce((s, r) => s + r.powerBonus, 0);
-      for (const s of [...e.spell.states, ...found.flatMap((r) => r.adds)]) enemies.addState(v, s, now);
+      amount = (amount + found.reduce((s, r) => s + r.powerBonus, 0)) * v.status.spells;
+      if (v.status.spells > 0) for (const s of [...e.spell.states, ...found.flatMap((r) => r.adds)]) enemies.addState(v, s, now);
     }
     v.hp -= amount * v.status.damage;
     if (!v.status.turned) enemies.provoke(v);

@@ -1,7 +1,19 @@
 {
-  "_": "Каталог способностей из книг, игр и аниме (vision §16: игрок может собрать всё, о чём может подумать человек). Это мера свободы магии, а не готовые заклинания: каждая запись — обобщённый образ (не конкретное произведение) и запись из блоков, которой его можно собрать. expect — что должно выйти в мире: harm — бьёт цель, support — поддержка (лечит, ускоряет, защищает себя), teleport — переносит мага, summon — призывает существо, charm — подчиняет цель, applies — состояния цели (combat.json → states), geometry — форма следа (world.json → geometry). Тест tests/spell-fiction.test.ts кастует все записи: странностей нет, ожидаемое выходит. gaps — чего пока нельзя собрать и что для этого нужно: список того, куда расти.",
+  "_": "Каталог способностей из книг, игр и аниме (vision §16: игрок может собрать всё, о чём может подумать человек). Это мера свободы магии, а не готовые заклинания: каждая запись — обобщённый образ (не конкретное произведение) и запись из блоков, которой его можно собрать. expect — что должно выйти в мире: harm — бьёт цель, support — поддержка (лечит, ускоряет, защищает себя), teleport — переносит мага, summon — призывает существо, charm — подчиняет цель, timeStop — останавливает время, raise — поднимает павшего, enchant — ложится на оружие, dispel — развеивает магию, applies — состояния цели (combat.json → states), geometry — форма следа (world.json → geometry). Тест tests/spell-fiction.test.ts кастует все записи: странностей нет, ожидаемое выходит. gaps — чего пока нельзя собрать и что для этого нужно: список того, куда расти.",
 
   "abilities": [
+    { "id": "raise_dead",    "name": "Поднять павшего",          "chain": "VITA-RAISE-FORWARD",                           "expect": { "raise": true } },
+    { "id": "necromancy",    "name": "Некромантия",              "chain": "GLOOM-RAISE-SELF",                             "expect": { "raise": true } },
+    { "id": "poison_dart",   "name": "Отравленный дротик",       "chain": "GROWTH-WOOD-ORB-SHARP-POISON-THROW-CHOSEN",   "expect": { "harm": true, "applies": ["poisoned"] } },
+    { "id": "poison_touch",  "name": "Ядовитое касание",         "chain": "SHADOW-POISON-HOLD-CHOSEN",                    "expect": { "applies": ["poisoned"] } },
+    { "id": "flame_blade",   "name": "Пылающий клинок",          "chain": "FLAME-WEAPON",                                 "expect": { "enchant": true } },
+    { "id": "frost_blade",   "name": "Ледяной клинок",           "chain": "FROST-WATER-WEAPON",                           "expect": { "enchant": true } },
+    { "id": "thunder_blade", "name": "Грозовой клинок",          "chain": "BOLT-WEAPON",                                  "expect": { "enchant": true } },
+    { "id": "mirror_image",  "name": "Двойник-иллюзия",          "chain": "MIND-DOUBLE-FORWARD",                          "expect": { "summon": true } },
+    { "id": "dispel",        "name": "Развеять магию",           "chain": "PURE-DISPEL-CHOSEN",                           "expect": { "dispel": true } },
+    { "id": "antimagic",     "name": "Антимагия",                "chain": "MIND-DISPEL-SELF",                             "expect": { "dispel": true } },
+    { "id": "time_stop",     "name": "Остановить время",         "chain": "TIME-STOP-SELF",                               "expect": { "timeStop": true } },
+    { "id": "time_freeze",   "name": "Застывший во времени",     "chain": "TIME-STOP-CHOSEN",                             "expect": { "timeStop": true, "applies": ["timestopped"] } },
     { "id": "mind_control",  "name": "Подчинить врага",          "chain": "MIND-CHARM-CHOSEN",                            "expect": { "charm": true, "applies": ["charmed"] } },
     { "id": "stone_golem",   "name": "Каменный голем",           "chain": "TERRA-STONE-SUMMON-FORWARD",                   "expect": { "summon": true } },
     { "id": "fire_elemental","name": "Огненный элементаль",      "chain": "FLAME-SUMMON-FORWARD",                         "expect": { "summon": true } },
@@ -36,14 +48,8 @@
   ],
 
   "gaps": [
-    { "id": "time_stop",    "name": "Остановить время",            "needs": "замедление мира вокруг, а не одной цели: состояние области в effects.ts" },
-    { "id": "resurrect",    "name": "Воскрешение",                 "needs": "«Воссоздать» (vision §5) и смерть союзников и врагов, которых можно вернуть" },
     { "id": "transform",    "name": "Превращение, смена облика",   "needs": "явление на существо: меняет его метки и тело (раса, размер) — после этапа классов и рас" },
     { "id": "flight",       "name": "Полёт",                       "needs": "Удержать / Бросить на себя двигают мага: правила шага в воздухе (walk.ts) и в Unity" },
-    { "id": "poison",       "name": "Яд, болезнь",                 "needs": "вещество с уроном во времени (как burning) и метка «отравлен» в combat.json → states" },
-    { "id": "weapon_enchant", "name": "Зачаровать оружие",          "needs": "этап О3 плана: заклинание ложится на клинок" },
-    { "id": "copy",         "name": "Скопировать чужую способность", "needs": "есть частично: подсмотреть блоки у врага-мага (learning.json → peek)" },
-    { "id": "clone",        "name": "Двойник-иллюзия",             "needs": "«Обмануть» в точку: ложная цель, на которую отвлекаются враги (enemies.ts)" },
-    { "id": "remove",       "name": "Стереть, развеять магию",     "needs": "«Удалить» (vision §5): снимает созданное магией и состояния" }
+    { "id": "copy",         "name": "Скопировать чужую способность", "needs": "есть частично: подсмотреть блоки у врага-мага (learning.json → peek)" }
   ]
 }

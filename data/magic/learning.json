@@ -14,7 +14,7 @@
     "list": [
       { "point": "mentor", "blocks": ["FLAME", "EMBER", "WIND", "HEAT", "WALL", "POWER", "WARD"], "text": "Наставница показывает огонь, ветер, жар, стену и щит — и как вложить в явление больше силы." },
       { "point": "tarmaker", "blocks": ["WOOD", "EARTH", "COMPRESS", "SOIL", "TERRA"], "text": "Дегтярь учит работать с деревом и землёй, брать силу у почвы и сжимать." },
-      { "point": "smith", "blocks": ["SHARP", "CHARGE", "STATIC", "BOLT", "FORCE"], "text": "Кузнец учит заострять и заряжать: металл и мокрое проводят ток, а молния — это та же сила, только чистая." },
+      { "point": "smith", "blocks": ["SHARP", "CHARGE", "STATIC", "BOLT", "FORCE", "WEAPON"], "text": "Кузнец учит заострять и заряжать: металл и мокрое проводят ток, а молния — это та же сила, только чистая." },
       { "point": "elder", "blocks": ["THING", "HOLD", "GROWTH", "VITA", "HASTE", "SLOW", "SUMMON"], "text": "Староста (жизнь, рост, время и призыв): «Магия — не только то, что создаёшь. Возьми то, что вокруг, — и удержи»." }
     ]
   },
@@ -24,8 +24,8 @@
     "list": [
       { "point": "waterfall", "blocks": ["PULL", "SPRING", "CHILL", "FROST"], "text": "У водопада на камне выбиты руны притяжения, родника и холода." },
       { "point": "ruins_gate", "blocks": ["WIDE", "SUN", "GLOW", "SPIN"], "ready": ["ice_wall"], "text": "На воротах руин — руны ширины, света и вихря и свиток ледяной стены." },
-      { "point": "p6_marsh", "blocks": ["SHADOW", "GLOOM", "DECEIVE"], "ready": ["stone_causeway"], "text": "В тайнике среди тумана — руны тени и обмана и свиток каменной гати." },
-      { "point": "rune_shrine", "blocks": ["DELAY", "IF_WET", "SPACE", "TELEPORT", "TIME", "MIND", "CHARM"], "ready": ["storm_ball"], "text": "Святилище: руны отсрочки и условия, высшие руны пространства, времени и разума — и свиток грозового шара, сильнее всего, что вы знаете." }
+      { "point": "p6_marsh", "blocks": ["SHADOW", "GLOOM", "DECEIVE", "POISON", "DOUBLE"], "ready": ["stone_causeway"], "text": "В тайнике среди тумана — руны тени и обмана и свиток каменной гати." },
+      { "point": "rune_shrine", "blocks": ["DELAY", "IF_WET", "SPACE", "TELEPORT", "TIME", "MIND", "CHARM", "STOP", "DISPEL", "RAISE"], "ready": ["storm_ball"], "text": "Святилище: руны отсрочки и условия, высшие руны пространства, времени и разума — и свиток грозового шара, сильнее всего, что вы знаете." }
     ]
   },
 

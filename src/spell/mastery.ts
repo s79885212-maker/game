@@ -259,5 +259,6 @@ export function practice(state: MageState, chain: string, c: PracticeCase, book:
 
 /** Каст с мастерством этого заклинания и контролем мага — то, чем пользуется игра. */
 export function castAsMage(chain: string, state: MageState, book: BlockBook, rules: MasteryRules, options: Omit<CastOptions, 'mastery' | 'control'> = {}): SpellCast {
-  return castSpell(chain, book, { ...options, mastery: spellMastery(state, chain, book, rules).mastery, control: mageStats(state, rules).control });
+  const stats = mageStats(state, rules);
+  return castSpell(chain, book, { ...options, mastery: spellMastery(state, chain, book, rules).mastery, control: stats.control, level: stats.level });
 }

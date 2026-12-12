@@ -157,6 +157,8 @@ export function paperSpell(chain: string, book: BlockBook, env: { near?: string[
   add(`ослабление −${minus} ступ.`, minus * pen.perNegativeLevel);
   add('новое заклинание', pen.unmastered);
   add('контроль мага', pen.weakMage * (1 - control));
+  // Высшие блоки: на бумаге маг — новичок (уровень 0), штраф за все недостающие уровни.
+  if (spell.placed.some((p) => p.block.high)) add(`высший блок: уровень 0 < ${pen.high.minLevel}`, pen.high.minLevel * pen.high.perLevelBelow);
   if (e && e.block.source === 'pure' && env.absent?.includes(e.block.aspect)) add('чистая энергия, аспекта нет', pen.pureAbsent);
   if (spell.mana > rules.mana.default) add(`мана ${spell.mana} > ${rules.mana.default}`, ((spell.mana - rules.mana.default) / rules.mana.default) * pen.perExtraManaStep);
   const world = run.things.filter((t) => t.origin === 'world').reduce((s, t) => s + Object.values(t.pending).reduce((a, v) => a + Math.abs(v), 0), 0);

@@ -13,7 +13,7 @@
       { "prop": "hardness", "min": 1, "tag": "solid" },
       { "prop": "flammability", "min": 1, "tag": "flammable" }
     ],
-    "states": { "burning": ["hot", "burning"], "mending": ["living"], "quickened": [], "sluggish": [], "veiled": ["obscured"], "warded": [], "animated": [], "charming": [] },
+    "states": { "burning": ["hot", "burning"], "mending": ["living"], "quickened": [], "sluggish": [], "veiled": ["obscured"], "warded": [], "animated": [], "charming": [], "stopping": [], "venomous": [], "illusory": [], "dispelling": [], "raising": [] },
     "motion": { "thrown": ["force"], "pulled": ["force"], "held": [], "spun": ["force"], "blinked": [] },
     "materials": {
       "water": ["liquid"], "steam": ["gas"], "air": ["gas"], "dense_air": ["gas", "force"],
@@ -65,7 +65,9 @@
       { "thingState": "sluggish", "state": "slowed" },
       { "thingState": "veiled", "state": "obscured" },
       { "thingState": "warded", "state": "shielded" },
-      { "thingState": "charming", "state": "charmed" }
+      { "thingState": "charming", "state": "charmed" },
+      { "thingState": "stopping", "state": "timestopped" },
+      { "thingState": "venomous", "state": "poisoned" }
     ]
   },
 
@@ -85,6 +87,37 @@
     "_": "Подчинение (явление «Подчинить»): цель получает состояние state (combat.json → states, turned: true — дерётся за мага), только если её здоровье сейчас не больше силы явления × hpPerPower. Иначе — сопротивляется: сильного сначала ранить.",
     "state": "charmed",
     "hpPerPower": 3
+  },
+
+  "timeStop": {
+    "_": "Остановка времени (явление «Остановить»): состояние state (combat.json → states, paused: true — замирает целиком, его время не идёт). Длится сила × secondsPerPower с, не больше maxSeconds. На себя — замирают все в radius м вокруг мага (сам маг — нет), на цель — она одна.",
+    "state": "timestopped",
+    "secondsPerPower": 0.3,
+    "maxSeconds": 6,
+    "radius": 9
+  },
+
+  "illusion": {
+    "_": "Двойник-иллюзия (явление «Двойник»): существо-приманка с одним ударом здоровья, само не бьёт. Живёт lifetime × lifeMul, бегает со скоростью speed. name — подпись.",
+    "name": "Двойник мага", "hp": 1, "speed": 5, "lifeMul": 0.6
+  },
+
+  "dispel": {
+    "_": "Антимагия (явление «Развеять»). states — какие состояния считаются магией и снимаются (combat.json → states); заклинание, которое цель готовит, срывается. На себя — снимает их с мага и ставит ward на wardSeconds (spells: 0 — вражеские заклинания не берут).",
+    "states": ["charmed", "timestopped", "hasted", "shielded", "obscured", "antimagic"],
+    "ward": "antimagic",
+    "wardSeconds": 5
+  },
+
+  "raise": {
+    "_": "Временное воскрешение (явление «Воскресить», высший блок): поднимает павшего не дальше radius м от точки попадания (на себя — от мага), павшего не раньше memory с назад. Дух павшего: здоровье — hpShare от его полного, удар — его удар (у мага без удара — touchDamage), живёт сила × secondsPerPower с (не больше maxSeconds), потом снова падает.",
+    "radius": 6, "memory": 90, "hpShare": 0.6, "touchDamage": 6, "secondsPerPower": 1.5, "maxSeconds": 30
+  },
+
+  "enchant": {
+    "_": "Зачарование оружия (направление «На оружие», этап О3): метки и состояния вещества ложатся на клинок. Удар сильнее на сила × damagePerPower (слабее, чем само заклинание — vision §21), держится lifetime × durationMul с.",
+    "damagePerPower": 0.35,
+    "durationMul": 1.2
   },
 
   "lifetime": {

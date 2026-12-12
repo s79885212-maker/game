@@ -3,11 +3,11 @@
 
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
-import { makeHumanoid, makeMannequin } from './models.js';
+import { makeHumanoid, makeMannequin, partsGeometry, UNIT_GEOMETRY } from './models.js';
 import { applyPose, createPose, equip, setSword } from './equipment.js';
 import { placeLabel } from './labels.js';
 import { addState } from './world/status.js';
-import { createAllies } from './world/allies.js';
+import { createAllies, specFromFallen } from './world/allies.js';
 
 // Поверхности под манекенами: те же метки, что у рун. Новая поверхность — одна строка.
 const SURFACES = [
@@ -55,7 +55,7 @@ const STATE_SECONDS = 6;
 const STATE_NAMES = {
   burning: '🔥 горит', obscured: 'в пару', molten: 'раскалён', stuck: '❄ вмёрз', slippery: 'скользко',
   stunned: '⚡ оглушён', blinded: 'ослеплён', rooted: 'опутан', knocked_down: 'сбит с ног',
-  slowed: 'замедлен', hasted: 'ускорен', shielded: '🛡 щит', charmed: '✦ за вас',
+  slowed: 'замедлен', hasted: 'ускорен', shielded: '🛡 щит', charmed: '✦ за вас', timestopped: '⏸ время стоит', poisoned: '☠ отравлен', antimagic: '⊘ антимагия',
 };
 /** Дальше этого (м) подписи врагов скрыты. */
 const ENEMY_LABEL_DISTANCE = 45;
@@ -121,7 +121,7 @@ function showStats(renderer, scene, camera, container, world) {
   };
 }
 
-export function createScene(container, labelsEl, { onSelect, onStrike, onCast, onCombat, tagLabel = (t) => t, crosshair, world = null, defense = null, warrior = null, summonLimit = 3 }) {
+export function createScene(container, labelsEl, { onSelect, onStrike, onCast, onCombat, tagLabel = (t) => t, crosshair, world = null, defense = null, warrior = null, summonRules = { limit: 3 } }) {
   // Качество — из data/render.json (в долине); серому полигону хватает значений по умолчанию.
   const quality = world?.render ?? {
     maxPixelRatio: 1.5,
@@ -307,13 +307,32 @@ export function createScene(container, labelsEl, { onSelect, onStrike, onCast, o
   // Ходит и выбирает цель ИИ союзника (в координатах сцены), урон и реакции — здесь, как у меча.
   // Враги долины видят существ как приманку: позиции уходят в бой в координатах области (decoys).
   const [offX, offZ] = world ? world.toArea(0, 0) : [0, 0];
-  const allies = createAllies(summonLimit, world ? (ax, az, bx, bz) => world.canStep({ x: ax, z: az }, { x: bx, z: bz }) : null);
+  const allies = createAllies(summonRules.limit, world ? (ax, az, bx, bz) => world.canStep({ x: ax, z: az }, { x: bx, z: bz }) : null);
   const summonOf = new Map(); // id существа → сущность сцены
   const allyTargets = []; // цели для ИИ — переиспользуется каждый кадр
   const decoys = []; // приманки для врагов — переиспользуется каждый кадр
   let summonReact = null; // реакции меток (kit.react) — приходят с кастом
+  /** Павшие существа (для воскрешения): спека, где и когда пали. Враги — в бою (core.deadAt). */
+  const fallenSummons = [];
 
-  function makeSummonModel(s, color) {
+  function makeSummonModel(s, color, parts = null) {
+    // Двойник — полупрозрачная копия мага.
+    if (s.illusion) {
+      const h = makeHumanoid(0x4d7cff);
+      h.group.traverse((o) => {
+        if (!o.material) return;
+        o.material.transparent = true;
+        o.material.opacity = 0.55;
+      });
+      return { group: h.group, mat: h.mat, golem: true };
+    }
+    // Дух павшего — его же фигура, призрачная.
+    if (parts) {
+      const group = new THREE.Group();
+      const mat = new THREE.MeshStandardMaterial({ color, emissive: color, emissiveIntensity: 0.5, transparent: true, opacity: 0.6, roughness: 0.6 });
+      group.add(new THREE.Mesh(partsGeometry(parts, (shape) => UNIT_GEOMETRY[shape]()), mat));
+      return { group, mat, golem: true };
+    }
     const group = new THREE.Group();
     const mat = new THREE.MeshStandardMaterial({ color, emissive: color, emissiveIntensity: 0.35, roughness: 0.6 });
     const add = (geo, x, y, z) => {
@@ -342,15 +361,16 @@ export function createScene(container, labelsEl, { onSelect, onStrike, onCast, o
   }
 
   /** Заклинание с «Призвать» попало в точку at — там появляется существо. */
-  function addSummon(s, at, color) {
+  function addSummon(s, at, color, parts = null) {
     const { ally, events } = allies.summon(s, at.x, at.z, now());
     handleAllies(events);
-    const { group, mat, golem } = makeSummonModel(s, color);
+    const { group, mat, golem } = makeSummonModel(s, color, parts);
     group.position.copy(at);
     scene.add(group);
     const e = {
       kind: 'summon', name: s.name, group, mat, golem, ally,
       states: new Map(), tags: s.tags, lastEmber: 0, baseColor: mat.color.clone(),
+      raised: !!parts,
       surfaceName: `призвано · ${Math.round(s.lasts)} с`,
       surfaceTags: `${s.name} · ${s.tags.map(tagLabel).join(', ')} · удар ${s.damage}`,
       decoy: { id: ally.id, x: 0, z: 0 },
@@ -406,7 +426,12 @@ export function createScene(container, labelsEl, { onSelect, onStrike, onCast, o
         setHp(f, f.hp - amount);
       } else if (ev.type === 'gone') {
         particles(above(e.group.position, 0.8), e.baseColor, { n: 50, speed: 2.5, up: 2, spread: 1, life: 1.2 });
-        floatText(above(e.group.position, 2.6), ev.why === 'killed' ? 'повержено' : 'рассеялось', '#8b93a7', true);
+        floatText(above(e.group.position, 2.6), ev.why === 'killed' ? (ev.ally.spec.illusion ? 'иллюзия развеяна' : 'повержено') : 'рассеялось', '#8b93a7', true);
+        // Павшее существо можно поднять «Воскресить» (иллюзию и уже поднятого — нет).
+        if (ev.why === 'killed' && !ev.ally.spec.illusion && !e.raised) {
+          fallenSummons.push({ spec: ev.ally.spec, x: e.group.position.x, z: e.group.position.z, at: now(), color: e.baseColor.clone() });
+          if (fallenSummons.length > 8) fallenSummons.shift();
+        }
         removeSummon(e);
       }
     }
@@ -1257,6 +1282,94 @@ export function createScene(container, labelsEl, { onSelect, onStrike, onCast, o
     for (const id of result.backfires.map((b) => b.id)) playBackfire(id, primary);
     if (result.empty) return report;
 
+    // «Развеять» (SceneCast.dispel): на себя — снять с мага чужую магию и поставить антимагию; на цель —
+    // снять с неё магические состояния и сорвать заклинание, которое она готовит.
+    if (result.dispel) {
+      const d = result.dispel;
+      if (primary === player) {
+        for (const s of d.states) player.states.delete(s);
+        setState(player, d.ward, d.wardSeconds);
+        particles(chest(player.group.position), 0xffffff, { n: 50, speed: 3 });
+        floatText(above(player.group.position, 3), `антимагия · ${d.wardSeconds} с`, '#e7e9ee', true);
+        return report;
+      }
+      for (const e of hitList) {
+        let removed;
+        let interrupted = false;
+        if (e.core) ({ removed, interrupted } = combat.enemies.dispel(e.core, d.states, now()));
+        else removed = d.states.filter((s) => e.states.delete(s));
+        particles(chest(e.group.position), 0xffffff, { n: 40, speed: 3 });
+        const what = removed.map((s) => STATE_NAMES[s] ?? s).join(', ');
+        floatText(above(e.group.position, 3.2), interrupted ? 'заклинание сорвано!' : removed.length ? `развеяно: ${what}` : 'магии нет', '#e7e9ee', true);
+        report.hits.push({ name: e.name, surface: e.surfaceName, amount: 0, world: [], conditionMet: true });
+      }
+      return report;
+    }
+
+    // «Воскресить» (SceneCast.raise, высший блок): ближайший павший у точки попадания (на себя — у мага) встаёт
+    // духом и дерётся за мага seconds, потом снова падает. Павшие — враги долины и свои существа.
+    if (result.raise) {
+      const r = result.raise;
+      const at = primary === player ? player.group.position.clone() : (to ?? center).clone();
+      const t = now();
+      let best = null;
+      let bd = r.radius;
+      for (const f of enemies) {
+        const c = f.core;
+        if (c.mode !== 'dead' || t - c.deadAt > r.memory) continue;
+        const p = world.toLocal([c.x, c.z]);
+        const dd = Math.hypot(p.x - at.x, p.z - at.z);
+        if (dd < bd) [best, bd] = [{ enemy: c, pos: p }, dd];
+      }
+      for (const s of fallenSummons) {
+        const dd = Math.hypot(s.x - at.x, s.z - at.z);
+        if (t - s.at <= r.memory && dd < bd) [best, bd] = [{ summon: s, pos: new THREE.Vector3(s.x, 0, s.z) }, dd];
+      }
+      if (!best) {
+        floatText(above(at, 2.4), `рядом нет павших (${r.radius} м)`, '#8b93a7', true);
+        return report;
+      }
+      best.pos.y = world ? world.groundAt(best.pos.x, best.pos.z) : 0;
+      summonReact = findReactions;
+      let e;
+      if (best.enemy) {
+        const spec = specFromFallen(best.enemy.type, r, summonRules);
+        e = addSummon(spec, best.pos, new THREE.Color(result.visual.color), best.enemy.type.parts);
+      } else {
+        const s = best.summon;
+        fallenSummons.splice(fallenSummons.indexOf(s), 1);
+        const spec = { ...s.spec, name: `Дух: ${s.spec.name}`, hp: Math.max(1, Math.round(s.spec.hp * r.hpShare)), lasts: r.seconds };
+        e = addSummon(spec, best.pos, s.color);
+      }
+      e.raised = true;
+      floatText(above(best.pos, 3.2), `встал на ${r.seconds} с`, '#c9a7ff', true);
+      report.summoned = e.name;
+      return report;
+    }
+
+    // «Остановить» на себя (SceneCast.timeStop, radius > 0): волна от мага — все вокруг замирают, сам маг — нет.
+    if (result.timeStop?.radius > 0 && primary === player) {
+      const ts = result.timeStop;
+      const wave = new THREE.Mesh(new THREE.RingGeometry(0.9, 1, 64), glowMat(new THREE.Color(result.visual.color), 0.6));
+      wave.material.side = THREE.DoubleSide;
+      wave.rotation.x = -Math.PI / 2;
+      temp(wave, 0.8, (k, m) => {
+        m.position.copy(above(player.group.position, 0.15));
+        m.scale.setScalar(Math.max(0.01, k * ts.radius));
+        m.material.opacity = 0.6 * (1 - k);
+      });
+      let stopped = 0;
+      for (const f of foes) {
+        if (!canHit(f) || f.group.position.distanceTo(player.group.position) > ts.radius) continue;
+        setState(f, ts.state, ts.seconds);
+        tint(f, 0x9aa8ff, 0.8);
+        stopped++;
+      }
+      floatText(above(player.group.position, 3), `время остановлено · ${ts.seconds} с`, '#9aa8ff', true);
+      report.stopped = stopped;
+      return report;
+    }
+
     // «Призвать» (SceneCast.summon): в точке попадания появляется существо и дерётся за мага.
     // На себя — рядом с магом. Цель и место заклинание не трогает: оживлённое — уже не снаряд.
     if (result.summon) {
@@ -1377,7 +1490,8 @@ export function createScene(container, labelsEl, { onSelect, onStrike, onCast, o
           }
           floatText(above(e.group.position, 3.4), 'подчинён!', '#c9a7ff', true);
         }
-        if (a.state) setState(e, a.state);
+        // Остановка времени на цель — на столько секунд, сколько дала сила заклинания.
+        if (a.state) setState(e, a.state, result.timeStop && a.state === result.timeStop.state ? result.timeStop.seconds : undefined);
         if (a.push && e.core) combat.enemies.push(e.core, ...areaOf(player.group.position), a.push);
       }
 

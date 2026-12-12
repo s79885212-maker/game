@@ -13,6 +13,8 @@
     "weakMage": 0.1,
     "_environment": "Чистая энергия там, где её аспекта нет совсем (огонь под дождём), — неподходящее окружение.",
     "pureAbsent": 0.1,
+    "_high": "Высшие блоки (high: true в blocks.json — Остановить, Воскресить): маг ниже уровня minLevel держит их хуже — штраф perLevelBelow за каждый недостающий уровень.",
+    "high": { "minLevel": 3, "perLevelBelow": 0.08 },
     "_world": "Сильное влияние на мир: мана сверх default (за каждые default сверху) и каждое явление на то, что в мире.",
     "perExtraManaStep": 0.05,
     "perWorldPhenomenon": 0.04,

@@ -6,7 +6,9 @@
 
 import type { SpellCast } from './cast.ts';
 import type { BlockBook } from './types.ts';
-import { charmFromSpell, hitTarget, impactFromSpell } from './world.ts';
+import { charmFromSpell, dispelFromSpell, hitTarget, impactFromSpell, raiseFromSpell, timeStopFromSpell } from './world.ts';
+import { enchantFromSpell } from './enchant.ts';
+import type { Enchant } from './enchant.ts';
 import { summonFromSpell } from './summon.ts';
 import type { Summon } from './summon.ts';
 import type { MagicWorldRules, Reaction, WorldImpact } from './world.ts';
@@ -40,7 +42,7 @@ export function checkVisual(v: MagicVisualRules, book: BlockBook): string[] {
 }
 
 /** Куда летит: по направлению заклинания (CHOSEN — выбранная цель, FORWARD — по взгляду, SELF — на себя). */
-export type SceneAim = { targetSide: 'enemy' | 'self' | 'any'; aim: 'forward' | 'enemy' | undefined };
+export type SceneAim = { targetSide: 'enemy' | 'self' | 'any'; aim: 'forward' | 'enemy' | 'weapon' | undefined };
 
 export interface SceneCast {
   /** Цепочка как записана ядром — для журнала и HUD. */
@@ -67,6 +69,14 @@ export interface SceneCast {
   summon: Summon | null;
   /** Подчинение: state ставится цели, только если её здоровье ≤ maxHp (иначе сопротивляется). */
   charm: { state: string; maxHp: number } | null;
+  /** Остановка времени: state на seconds; radius > 0 — на себя, замирают все вокруг мага. */
+  timeStop: { state: string; seconds: number; radius: number } | null;
+  /** Антимагия: снять states с цели (на себя — с мага и поставить ward). */
+  dispel: { states: string[]; self: boolean; ward: string; wardSeconds: number } | null;
+  /** Временное воскрешение: поднять павшего у точки попадания на seconds. */
+  raise: { seconds: number; radius: number; memory: number; hpShare: number; touchDamage: number } | null;
+  /** Зачарование оружия (направление «На оружие»). */
+  enchant: Enchant | null;
   /** Готовый след для мира долины — valley.js берёт его вместо старого impactFromCast. */
   impact: WorldImpact | null;
   form: null;
@@ -88,7 +98,7 @@ export function toSceneCast(c: SpellCast, book: BlockBook, w: MagicWorldRules, v
   const dir = c.run.spell.steps.find((s) => s.kind === 'direction');
   const aimId = dir && dir.kind === 'direction' && dir.direction.block.stage === 'direction' ? dir.direction.block.aim : null;
   const aim: SceneAim =
-    aimId === 'self' ? { targetSide: 'self', aim: undefined } : aimId === 'chosen' ? { targetSide: 'enemy', aim: 'enemy' } : { targetSide: 'any', aim: 'forward' };
+    aimId === 'weapon' ? { targetSide: 'self', aim: 'weapon' } : aimId === 'self' ? { targetSide: 'self', aim: undefined } : aimId === 'chosen' ? { targetSide: 'enemy', aim: 'enemy' } : { targetSide: 'any', aim: 'forward' };
   const healing = things.some((t) => t.states.includes('mending'));
   const cond = c.condition?.blocks[0];
   return {
@@ -113,6 +123,10 @@ export function toSceneCast(c: SpellCast, book: BlockBook, w: MagicWorldRules, v
     teleport: things.some((t) => t.motion === 'blinked'),
     summon: summonFromSpell(c, book, w),
     charm: charmFromSpell(c, w),
+    timeStop: timeStopFromSpell(c, w),
+    dispel: dispelFromSpell(c, w),
+    raise: raiseFromSpell(c, w),
+    enchant: enchantFromSpell(c, book, w),
     form: null,
     cooldown: 0,
     aim,
@@ -122,8 +136,11 @@ export function toSceneCast(c: SpellCast, book: BlockBook, w: MagicWorldRules, v
 
 /** Какие «виды действий» у заклинания — для сцены (лечит союзника, бьёт врага, сковывает). */
 export function sceneKinds(s: SceneCast): string[] {
-  // Призыв — своё действие: существо само выбирает, кого бить.
+  // Призыв — своё действие: существо само выбирает, кого бить. Зачарование, воскрешение, антимагия на себя — тоже.
   if (s.summon) return ['summon'];
+  if (s.enchant) return ['enchant'];
+  if (s.raise) return ['raise'];
+  if (s.dispel) return s.dispel.self ? ['support'] : ['control'];
   if (s.spell.run.things.some((t) => t.states.includes('mending'))) return ['support'];
   // Ускорить, защитить, обмануть на себя — тоже поддержка (враг-маг кастует это на себя).
   if (s.aim.targetSide === 'self' && s.spell.run.things.some((t) => ['quickened', 'warded', 'veiled'].some((x) => t.states.includes(x)))) return ['support'];

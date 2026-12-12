@@ -53,9 +53,9 @@ export function createHero(area: Area, params: HeroParams, defs: StateDefs, star
       if (hero.alive) hero.hp = Math.min(hero.maxHp, hero.hp + amount);
     },
 
-    addState(tag: string, now: number) {
+    addState(tag: string, now: number, seconds?: number) {
       if (!hero.alive) return;
-      addState(hero.states, tag, now, defs);
+      addState(hero.states, tag, now, defs, seconds);
       statusOf(hero.states, now, defs, hero.status);
     },
 

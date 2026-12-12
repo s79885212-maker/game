@@ -31,6 +31,16 @@ export interface MagicWorldRules {
   lifetime: { base: number; manaExp: number };
   /** Подчинение: какое состояние и до какого здоровья цели. */
   charm: { state: string; hpPerPower: number };
+  /** Остановка времени: состояние, секунды от силы, радиус вокруг мага. */
+  timeStop: { state: string; secondsPerPower: number; maxSeconds: number; radius: number };
+  /** Двойник-иллюзия: подпись, здоровье, скорость, доля времени жизни. */
+  illusion: { name: string; hp: number; speed: number; lifeMul: number };
+  /** Антимагия: какие состояния магические, защита на себя. */
+  dispel: { states: string[]; ward: string; wardSeconds: number };
+  /** Временное воскрешение павшего. */
+  raise: { radius: number; memory: number; hpShare: number; touchDamage: number; secondsPerPower: number; maxSeconds: number };
+  /** Зачарование оружия (src/spell/enchant.ts). */
+  enchant: { damagePerPower: number; durationMul: number };
   /** Призванное существо (src/spell/summon.ts). */
   summon: SummonRules;
 }
@@ -105,6 +115,13 @@ export function createMagicWorldRules(raw: any, book: BlockBook, known: { tags: 
   problems.push(...checkSummonRules(raw?.summon, book));
   if (!cstates.has(raw?.charm?.state)) problems.push('charm.state: состояние из combat.json → states');
   if (!(raw?.charm?.hpPerPower > 0)) problems.push('charm.hpPerPower: > 0');
+  if (!cstates.has(raw?.timeStop?.state)) problems.push('timeStop.state: состояние из combat.json → states');
+  for (const k of ['secondsPerPower', 'maxSeconds', 'radius']) if (!(raw?.timeStop?.[k] > 0)) problems.push(`timeStop.${k}: > 0`);
+  for (const k of ['hp', 'speed', 'lifeMul']) if (!(raw?.illusion?.[k] > 0)) problems.push(`illusion.${k}: > 0`);
+  for (const s of [...(raw?.dispel?.states ?? []), raw?.dispel?.ward]) if (!cstates.has(s)) problems.push(`dispel: состояния «${s}» нет в combat.json → states`);
+  if (!(raw?.dispel?.wardSeconds > 0)) problems.push('dispel.wardSeconds: > 0');
+  for (const k of ['radius', 'memory', 'hpShare', 'touchDamage', 'secondsPerPower', 'maxSeconds']) if (!(raw?.raise?.[k] > 0)) problems.push(`raise.${k}: > 0`);
+  for (const k of ['damagePerPower', 'durationMul']) if (!(raw?.enchant?.[k] > 0)) problems.push(`enchant.${k}: > 0`);
   if (problems.length) throw new Error(`Ошибки в data/magic/world.json:\n- ${problems.join('\n- ')}`);
   return raw as MagicWorldRules;
 }
@@ -118,6 +135,46 @@ export function charmFromSpell(c: SpellCast, w: MagicWorldRules): { state: strin
   const ps = c.phenomena.filter((p) => p.id === 'CHARM');
   const power = ps.length ? Math.max(...ps.map((p) => p.power)) : c.power;
   return { state: w.charm.state, maxHp: Math.round(power * w.charm.hpPerPower) };
+}
+
+/**
+ * Остановка времени (явление «Остановить»): состояние, на сколько секунд (сила × secondsPerPower, не больше
+ * maxSeconds) и радиус: на себя — все вокруг мага, иначе 0 — только цель. null — в заклинании нет остановки.
+ */
+export function timeStopFromSpell(c: SpellCast, w: MagicWorldRules): { state: string; seconds: number; radius: number } | null {
+  const things = c.run.things.filter((t) => t.states.includes('stopping'));
+  if (c.fizzled || !things.length) return null;
+  const ps = c.phenomena.filter((p) => p.id === 'STOP');
+  const power = ps.length ? Math.max(...ps.map((p) => p.power)) : c.power;
+  const seconds = Math.round(Math.min(w.timeStop.maxSeconds, power * w.timeStop.secondsPerPower) * 10) / 10;
+  return { state: w.timeStop.state, seconds, radius: things.some((t) => t.aim === 'self') ? w.timeStop.radius : 0 };
+}
+
+/** Сила явления id (самое сильное из таких) или сила всего заклинания. */
+const powerOf = (c: SpellCast, id: string) => {
+  const ps = c.phenomena.filter((p) => p.id === id);
+  return ps.length ? Math.max(...ps.map((p) => p.power)) : c.power;
+};
+
+/**
+ * Антимагия (явление «Развеять»): какие состояния снять; self — на себя (снять с мага и поставить ward).
+ * null — в заклинании нет «Развеять».
+ */
+export function dispelFromSpell(c: SpellCast, w: MagicWorldRules): { states: string[]; self: boolean; ward: string; wardSeconds: number } | null {
+  const things = c.run.things.filter((t) => t.states.includes('dispelling'));
+  if (c.fizzled || !things.length) return null;
+  return { states: w.dispel.states, self: things.some((t) => t.aim === 'self'), ward: w.dispel.ward, wardSeconds: w.dispel.wardSeconds };
+}
+
+/**
+ * Временное воскрешение (явление «Воскресить»): на сколько секунд встаёт павший (сила × secondsPerPower, не больше
+ * maxSeconds), как далеко от точки попадания искать и как давно он мог пасть. null — нет «Воскресить».
+ */
+export function raiseFromSpell(c: SpellCast, w: MagicWorldRules): { seconds: number; radius: number; memory: number; hpShare: number; touchDamage: number } | null {
+  if (c.fizzled || !c.run.things.some((t) => t.states.includes('raising'))) return null;
+  const r = w.raise;
+  const seconds = Math.round(Math.min(r.maxSeconds, powerOf(c, 'RAISE') * r.secondsPerPower) * 10) / 10;
+  return { seconds, radius: r.radius, memory: r.memory, hpShare: r.hpShare, touchDamage: r.touchDamage };
 }
 
 /** Метки одной вещи: свойства (у вещи мира — только сдвиги), состояния, движение, вещество. */
