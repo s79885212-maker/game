@@ -2,7 +2,7 @@
 //
 // Реакции — data/reactions.json: две метки встретились (жар + горючее) — реакция с прибавкой к урону
 // и метками-состояниями на цели. Удар оружием — набор меток клинка (data/weapons.json), реагирует с целью
-// по той же таблице. Зачарования клинка заклинанием пока нет: оно вернётся на этапе О3 (оружие + магия).
+// по той же таблице. Зачарование клинка заклинанием — enchant.ts, мана воина в ударе — inner.ts.
 
 /** Реакция двух меток (data/reactions.json). */
 export interface TagReaction {
@@ -38,6 +38,8 @@ export interface Weapon {
   guard: number;
   /** Вид оружия (weapons.json → kinds): приёмы и мастерство. */
   kind: string;
+  /** Оружие само предмет мага (data/magic/items.json): пока в руках, предмет действует (посох). */
+  focus?: string;
 }
 
 /** Готовый приём вида оружия (vision §20): не собирается, растёт мастерство владения. */
@@ -64,6 +66,8 @@ export interface WeaponKind {
   id: string;
   name: string;
   group: 'one_handed' | 'two_handed' | 'ranged' | 'unarmed';
+  /** Сколько рук занимает: обе заняты и нет предмета мага — колдовать труднее (этап О3). */
+  hands: 1 | 2;
   /** Как выглядит в песочнице: blade, bow, shield. */
   model: string;
   moves: Move[];
@@ -149,6 +153,7 @@ export function createKinds(raw: any, states?: Iterable<string>): WeaponKind[] {
   const problems: string[] = [];
   for (const k of list) {
     if (!GROUPS.includes(k.group)) problems.push(`вид ${k.id}: group — одно из ${GROUPS.join(', ')}`);
+    if (k.hands !== 1 && k.hands !== 2) problems.push(`вид ${k.id}: hands — 1 или 2 (сколько рук занимает)`);
     if (!k.moves?.length) problems.push(`вид ${k.id}: нет приёмов`);
     const ids = new Set<string>();
     for (const m of k.moves ?? []) {

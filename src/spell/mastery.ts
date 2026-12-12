@@ -64,6 +64,8 @@ export interface PracticeCase {
   teacher?: string;
   /** Пустота: колдует в воздух, без задачи — опыта нет. */
   empty?: boolean;
+  /** Множитель учёбы от стиля героя (этап К1, growth.ts → learnBoost без таланта: талант здесь свой). */
+  boost?: { mul: number; text: string };
 }
 
 export interface PracticeReport {
@@ -167,6 +169,7 @@ export function mageStats(state: MageState, rules: MasteryRules) {
   return {
     level,
     xp: state.xp,
+    talent: state.talent,
     next: m.levelXp[level + 1] ?? null,
     pool: m.pool.base + m.pool.perLevel * level,
     control: Math.min(m.control.max, m.control.base + m.control.perLevel * level),
@@ -224,6 +227,10 @@ export function practice(state: MageState, chain: string, c: PracticeCase, book:
     if (!c.empty && good >= g.comboNeeds) {
       raw *= g.comboMul;
       why.push(`всё сразу: ${good} хороших условия ×${g.comboMul}`);
+    }
+    if (c.boost && c.boost.mul !== 1) {
+      raw *= c.boost.mul;
+      why.push(c.boost.text || `стиль ×${r1(c.boost.mul * 100) / 100}`);
     }
     raw *= state.talent;
     if (state.talent !== 1) why.push(`талант ×${state.talent}`);

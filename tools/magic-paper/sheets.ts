@@ -92,6 +92,7 @@ ${table(['мана', 'сила'], manaRows)}
 <li>новое заклинание — −${pct(pen.unmastered)}; контроль мага — −${pct(pen.weakMage * (1 - p.control))};</li>
 <li>чистая энергия, а её аспекта вокруг нет — −${pct(pen.pureAbsent)};</li>
 <li>высший блок (Остановить, Воскресить) — −${pct(pen.high.minLevel * pen.high.perLevelBelow)} (на бумаге маг — новичок);</li>
+<li>оружие в обеих руках (двуручное, лук) без посоха или жезла — −${pct(pen.hands.busy)};</li>
 <li>мана сверх ${r.mana.default} — −${pct(pen.perExtraManaStep)} за каждые ${r.mana.default};</li>
 <li>каждая ступень явления на «то, что в мире» — −${pct(pen.perWorldPhenomenon)};</li>
 <li>странности: ${esc(odd)}.</li></ul>

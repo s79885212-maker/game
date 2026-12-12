@@ -123,6 +123,8 @@ export interface StabilityRules {
   perWorldPhenomenon: number;
   /** Высшие блоки: штраф за каждый уровень мага ниже minLevel. */
   high: { minLevel: number; perLevelBelow: number };
+  /** Руки (этап О3): обе заняты оружием и в руке нет предмета мага — штраф busy. */
+  hands: { busy: number };
   oddities: Record<string, number>;
 }
 

@@ -213,6 +213,7 @@ export function makeSword(weapon) {
   // Вид оружия (weapons.json → kinds → model): лук и щит — свои фигуры, остальное — клинок.
   if (weapon.model === 'bow') return makeBow(weapon);
   if (weapon.model === 'shield') return makeShield(weapon);
+  if (weapon.model === 'staff') return makeStaff(weapon);
   const group = new THREE.Group();
   const len = weapon.length;
   const bladeMat = new THREE.MeshStandardMaterial({
@@ -236,6 +237,26 @@ export function makeSword(weapon) {
   group.add(blade, tipMesh);
   const tip = pivot(group, 0, 0.13 + len, 0);
   const mid = pivot(group, 0, 0.13 + len * 0.55, 0);
+  return { group, bladeMat, tip, mid, length: len };
+}
+
+/** Посох (предмет мага и оружие): длинное древко и светящееся навершие. tip и mid — для искр, как у клинка. */
+function makeStaff(weapon) {
+  const group = new THREE.Group();
+  const len = weapon.length;
+  const wood = new THREE.MeshStandardMaterial({ color: weapon.color, roughness: 0.85 });
+  // bladeMat — то, что светится при зачаровании (сцена меняет его излучение): у посоха это навершие.
+  const bladeMat = new THREE.MeshStandardMaterial({
+    color: weapon.glow ?? weapon.color,
+    roughness: 0.3,
+    emissive: new THREE.Color(weapon.glow ?? '#000000'),
+    emissiveIntensity: weapon.glow ? 0.7 : 0,
+  });
+  // Держат за середину: древко идёт и вниз, и вверх от кулака.
+  group.add(mesh(new THREE.CylinderGeometry(0.022, 0.026, len, 8), wood, 0, len * 0.25, 0));
+  group.add(mesh(new THREE.SphereGeometry(0.055, 12, 10), bladeMat, 0, len * 0.75 + 0.04, 0));
+  const tip = pivot(group, 0, len * 0.75 + 0.04, 0);
+  const mid = pivot(group, 0, len * 0.5, 0);
   return { group, bladeMat, tip, mid, length: len };
 }
 

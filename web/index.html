@@ -30,6 +30,9 @@
       </div>
       <div class="weapon-list" id="weapons"></div>
       <div class="weapon-info" id="weaponInfo"></div>
+      <div class="items-head" title="Предметы мага (data/magic/items.json): стабильность, контроль, мана, склонность к аспекту. Жезл — в свободную руку; посох — оружие-фокус (8).">Предметы мага</div>
+      <div class="weapon-list" id="items"></div>
+      <div class="growth-info" id="growthInfo" title="Классов нет: стиль складывается из того, чем пользуетесь (data/growth.json). В своём стиле учитесь быстрее, всему сразу — медленнее. Тело растёт от боя оружием и защиты: выносливость больше, мана воина сильнее."></div>
     </section>
 
     <section class="log">
@@ -76,7 +79,7 @@
     <div class="vitals" id="vitals" aria-label="Здоровье, мана и выносливость мага">
       <div class="bar hp" title="Здоровье (data/combat.json → hero)"><div id="hpBar"></div><span id="hpText"></span></div>
       <div class="bar en" title="Мана: заклинание тратит столько, сколько стоит; запас — от уровня мага (magic/mastery.json → mage.pool)"><div id="enBar"></div><span id="enText"></span></div>
-      <div class="bar st" title="Выносливость: удары, рывок (C), блок (X); броня (B) — data/warrior.json"><div id="stBar"></div><span id="stText"></span></div>
+      <div class="bar st" title="Выносливость: удары, рывок (C), блок (X); броня (B), мана воина (M) — data/warrior.json; запас растёт с уровнем тела (data/growth.json)"><div id="stBar"></div><span id="stText"></span></div>
       <div class="cds"><span id="armorText"></span> <span id="cooldowns"></span></div>
     </div>
     <div class="death" id="death" hidden>

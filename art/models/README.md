@@ -3,6 +3,20 @@
 Сюда кладутся модели видов объектов из `data/props.json` (сосна, дом, сундук…). Файлы `.fbx` и `.obj`
 идут через Git LFS (`.gitattributes`) — перед первым коммитом арта: `git lfs install`.
 
+## Модели из кода (npm run models)
+
+Простые предметы окружения строит код — `tools/models.ts` по рецептам `data/models.json` (размеры, цвета палитры,
+seed; форма деталей — `tools/models/recipes.ts`). Поправили число — `npm run models`, и рядом появились заново:
+
+- `props/<вид>.glb` — для веб-песочницы (поле `webModel`), Blender, Meshy;
+- `props/<вид>.obj` + `.mtl` — для Unity без пакетов (поле `model`), один материал на цвет палитры.
+
+Сейчас так сделаны: `props/barrel` (бочка дёгтя), `props/lantern` (фонарь на столбе), `props/path` (плитка
+каменной дорожки 1 × 1,4 м — ставится рядами `along` в `area.json`), `props/bench` (скамейка), `props/mannequin`
+(манекен на подставке) и `chars/mannequin_tpose` — тот же манекен в T-позе со скелетом (Hips, Spine, Chest, Neck,
+Head, Left/Right Arm, ForeArm, Hand, UpLeg, Leg, Foot; каждый кусок жёстко привязан к своей кости). Его можно
+загрузить в Mixamo (`.obj` — для авто-скелета Mixamo, `.glb` — уже со своим скелетом) или в Blender и анимировать.
+
 ## Как подключить модель к виду
 
 1. Положите файл сюда, можно в подпапку: `art/models/nature/pine.fbx`. Текстуры и `.mtl` — рядом с ним.
@@ -11,6 +25,8 @@
    { "id": "pine", "model": "nature/pine.fbx", "modelYaw": 0, "parts": [ ... ] }
    ```
    `modelYaw` — поворот в градусах против часовой сверху, если модель «смотрит» не на юг (+z). Необязателен.
+   Для веб-песочницы — `"webModel": "nature/pine.glb"` (только `.glb`): песочница ставит её по тем же правилам,
+   что и Unity (`web/prop-models.js`), и рисует фигуры, если файл не загрузился (например, Git LFS его не скачал).
 3. `npm test && npm run terrain`, затем в Unity — **OpenFW → Переимпортировать долину**.
 
 ## Что делает импорт

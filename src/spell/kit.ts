@@ -1,6 +1,7 @@
 // Новая магия для мира: всё, что нужно головоломкам, бою и песочнице, в одном месте (этап М9).
 //
-// Связывает ядро (castSpell), перевод в мир (impactFromSpell, toSceneCast), реакции по меткам и оружие.
+// Связывает ядро (castSpell), перевод в мир (impactFromSpell, toSceneCast), реакции по меткам и оружие,
+// предметы мага и руки (gear.ts, этап О3), стиль и рост героя (growth.ts, этапы К1–К2).
 // Так проверка пешком (tools/walk.ts), тесты и песочница считают одно и то же одинаково.
 // Без Node API: данные даёт вызывающий (load.ts — с диска, browser.ts — по HTTP).
 
@@ -10,13 +11,17 @@ import { sceneKinds, toSceneCast } from './scene.ts';
 import type { MagicVisualRules, SceneCast } from './scene.ts';
 import type { BlockBook } from './types.ts';
 import type { MasteryRules } from './mastery.ts';
-import { impactFromSpell } from './world.ts';
+import { impactFromSpell, propTags } from './world.ts';
 import type { MagicWorldRules, WorldImpact } from './world.ts';
 import { createKinds, createReactions, createWeapons, findReactions, strike, useMove } from './weapon.ts';
 import type { ArmsBonus, MoveUse, StrikeResult, TagReaction, Weapon, WeaponKind } from './weapon.ts';
 import { validateArmsMastery } from './weapon-mastery.ts';
 import type { ArmsMasteryRules } from './weapon-mastery.ts';
 import type { PoolRules } from './caster.ts';
+import { createItemRules, gearFor } from './gear.ts';
+import type { Gear, ItemRules } from './gear.ts';
+import { createGrowthRules } from './growth.ts';
+import type { GrowthRules } from './growth.ts';
 
 export interface MagicKit {
   book: BlockBook;
@@ -29,6 +34,17 @@ export interface MagicKit {
   kinds: WeaponKind[];
   /** Правила мастерства оружия (weapons.json → mastery) — для createArmsMastery. */
   armsMastery: ArmsMasteryRules;
+  /** Предметы мага (data/magic/items.json, этап О3). */
+  items: ItemRules;
+  /** Стиль, тело, общий уровень (data/growth.json, этапы К1–К2). */
+  growth: GrowthRules;
+  /**
+   * Что действует при оружии weaponId (null — руки пусты) и надетых предметах: занятые руки, предметы,
+   * мана предметов. Результат — в CastOptions.gear и в запас маны (pool).
+   */
+  gear(weaponId: string | null, items: string[]): Gear;
+  /** Метки по свойствам ступенями (броня — warrior.json → armor → props). */
+  propTags(props: Record<string, number>): string[];
   /** Название метки для текстов (data/tags.json → names). */
   tagName(tag: string): string;
   /** Реакции двух наборов меток. */
@@ -48,8 +64,8 @@ export interface MagicKit {
   forEnemy(text: string): { result: SceneCast; target: { side: string; aim?: string }; kinds: string[] } | string;
   /** Оружие для мира: удар по меткам цели. */
   weapon(id: string): KitWeapon | null;
-  /** Запас маны мага уровня level (враги-маги — 0). */
-  pool(level?: number): PoolRules;
+  /** Запас маны мага уровня level (враги-маги — 0); extra — мана предметов (Gear.mana). */
+  pool(level?: number, extra?: number): PoolRules;
 }
 
 /** Оружие для мира: обычный удар hit, вид оружия, приём по номеру или id с бонусом мастерства. */
@@ -67,6 +83,10 @@ export interface KitRaw {
   tags: any;
   /** id состояний combat.json → states — проверить state у приёмов. */
   states?: string[];
+  /** data/magic/items.json. */
+  items: any;
+  /** data/growth.json. */
+  growth: any;
 }
 
 export function createMagicKit(
@@ -81,6 +101,8 @@ export function createMagicKit(
   const armsMastery: ArmsMasteryRules = raw.weapons.mastery;
   const armsProblems = validateArmsMastery(armsMastery);
   if (armsProblems.length) throw new Error(`Ошибки в data/weapons.json → mastery:\n- ${armsProblems.join('\n- ')}`);
+  const items = createItemRules(raw.items, Object.keys(parts.book.world.aspects), weapons);
+  const growth = createGrowthRules(raw.growth, kinds.map((k) => k.id));
   const byId = new Map(reactions.map((r) => [r.id, r]));
   const reactionById = (id: string) => byId.get(id);
   const scene = (c: SpellCast) => toSceneCast(c, parts.book, parts.world, parts.visual, reactionById);
@@ -90,6 +112,14 @@ export function createMagicKit(
     weapons,
     kinds,
     armsMastery,
+    items,
+    growth,
+    gear(weaponId, list) {
+      const w = weaponId ? weapons.find((x) => x.id === weaponId) : undefined;
+      const k = w ? kinds.find((x) => x.id === w.kind) : undefined;
+      return gearFor(items, w && k ? { name: w.name, hands: k.hands, focus: w.focus } : null, list);
+    },
+    propTags: (props) => propTags(props, parts.world),
     tagName: (t) => names[t] ?? t,
     react: (a, b) => findReactions(a, b, reactions),
     reactionById,
@@ -122,9 +152,9 @@ export function createMagicKit(
         },
       };
     },
-    pool(level = 0) {
+    pool(level = 0, extra = 0) {
       const p = parts.mastery.mage.pool;
-      return { max: p.base + p.perLevel * level, regen: p.regen, regenDelay: p.regenDelay };
+      return { max: p.base + p.perLevel * level + extra, regen: p.regen, regenDelay: p.regenDelay };
     },
   };
 }

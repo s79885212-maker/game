@@ -21,15 +21,28 @@
   "physicalTags": ["solid", "heavy"],
 
   "armor": {
-    "_": "Броня сама снижает урон (vision §20): physical — множитель физического урона (удары и заклинания с physicalTags). Тяжёлая броня защищает лучше, но замедляет (move) и мешает выносливости расти (staminaRegen). Как броня реагирует на магию (металл греется, проводит ток) — этап О3.",
+    "_": "Броня сама снижает урон (vision §20): physical — множитель физического урона (удары и заклинания с physicalTags). Тяжёлая броня защищает лучше, но замедляет (move) и мешает выносливости расти (staminaRegen). props — свойства брони ступенями −2…+2, как у веществ (materials.json → props): из них метки (magic/world.json → tags.props), и броня реагирует на магию по reactions.json вместе с метками героя (этап О3, vision §22): металл проводит ток (charge ≥ 1 → проводимость: молния бьёт сильнее) и греется (жар + проводимость → расплав: жжёт носящего).",
     "default": "leather",
     "list": [
-      { "id": "none",    "name": "Без брони",   "physical": 1,    "move": 1,    "staminaRegen": 1 },
-      { "id": "leather", "name": "Кожаная",     "physical": 0.85, "move": 1,    "staminaRegen": 1 },
-      { "id": "chain",   "name": "Кольчуга",    "physical": 0.7,  "move": 0.92, "staminaRegen": 0.85 },
-      { "id": "plate",   "name": "Латы",        "physical": 0.5,  "move": 0.8,  "staminaRegen": 0.65 }
+      { "id": "none",    "name": "Без брони",   "physical": 1,    "move": 1,    "staminaRegen": 1,    "props": {} },
+      { "id": "leather", "name": "Кожаная",     "physical": 0.85, "move": 1,    "staminaRegen": 1,    "props": {} },
+      { "id": "chain",   "name": "Кольчуга",    "physical": 0.7,  "move": 0.92, "staminaRegen": 0.85, "props": { "charge": 1, "hardness": 1 } },
+      { "id": "plate",   "name": "Латы",        "physical": 0.5,  "move": 0.8,  "staminaRegen": 0.65, "props": { "charge": 1, "hardness": 2, "weight": 1 } }
     ]
   },
 
-  "keys": { "dodge": "KeyC", "block": "KeyX", "armor": "KeyB", "moves": ["KeyF", "KeyZ", "KeyH"], "_moves": "приёмы вида оружия по порядку (weapons.json → kinds → moves)" }
+  "inner": {
+    "_": "Мана воина (этап О4, vision §19): усиление по кнопке keys.inner, без гримуара. Пока включено, тратит drain маны в секунду (кончилась — гаснет само), и воин сильнее; сила = power.base + power.perLevel × уровень тела (growth.json → body). Тело: скорость ×(1 + body.move × сила), здоровье +body.hp × сила в секунду (и в бою, без паузы), выносливость растёт ×(1 + body.staminaRegen × сила), физический урон ×(1 − body.physical × сила), но не меньше body.physicalFloor. Удар: тратит ещё strike.mana маны; урон оружия ×(1 + strike.damage × сила), прибавки эффектов оружия (реакции меток клинка и зачарование) ×(1 + strike.effects × сила). Выключено — ни расхода, ни усиления. Правила — src/world/defense.ts (innerDrain, innerBody) и src/spell/inner.ts.",
+    "power": { "base": 1, "perLevel": 0.15 },
+    "drain": 4,
+    "strike": { "mana": 2, "damage": 0.12, "effects": 0.4 },
+    "body": { "move": 0.2, "hp": 3, "staminaRegen": 0.5, "physical": 0.08, "physicalFloor": 0.75 },
+    "look": {
+      "_": "Ярость — вид усиления в песочнице (web/rage.js): пока горит, от воина постоянно исходит жар. color — аура, core — угли и кольцо у ног; embers — сколько углей (один набор частиц), emberSize — их размер, м; rise — скорость подъёма, м/с; radius и height — размер ауры, м; aura — её яркость (0…1); pulse — частота пульсации, рад/с; fade — как быстро разгорается и гаснет; maxGlow — предел яркости от силы усиления.",
+      "color": "#ff3b1f", "core": "#ffb347", "embers": 60, "emberSize": 0.09, "rise": 1.8,
+      "radius": 0.75, "height": 2.2, "aura": 0.45, "pulse": 7, "fade": 6, "maxGlow": 1.6
+    }
+  },
+
+  "keys": { "dodge": "KeyC", "block": "KeyX", "armor": "KeyB", "inner": "KeyM", "moves": ["KeyF", "KeyZ", "KeyH"], "_moves": "приёмы вида оружия по порядку (weapons.json → kinds → moves)", "_inner": "усиление воина вкл/выкл (inner)" }
 }

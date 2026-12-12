@@ -2,12 +2,13 @@
 // Вся логика магии — в ядре (src/spell/, в браузере — /spell/*.js), здесь только интерфейс.
 // Сборка заклинаний — web/grimoire.js.
 
-import { createArmsMastery, createCaster, describeWeapon, enchantMove, fetchMagic, sceneCondition, sceneKinds } from './spell/browser.js';
+import { createArmsMastery, createCaster, describeItem, describeWeapon, empowerMove, enchantMove, fetchMagic, sceneCondition, sceneKinds } from './spell/browser.js';
+import { addBodyXp, bodyStats, defenseXp, heroStats, learnBoost, newGrowth, recordStyle, styleFor, styleProfile } from './spell/browser.js';
 import { createGrimoire } from './grimoire.js';
 import { createScene } from './scene.js';
 import { loadValley } from './valley.js';
 import { enemySpellFrom } from './world/combat.js';
-import { createDefense, validateWarrior } from './world/defense.js';
+import { createDefense, innerBody, innerDrain, innerPower, validateWarrior } from './world/defense.js';
 
 const $ = (id) => document.getElementById(id);
 
@@ -32,6 +33,36 @@ let defense = null;
 /** Мастерство по виду оружия (weapons.json → mastery, src/spell/weapon-mastery.ts), хранится в localStorage. */
 const ARMS_KEY = 'openfw.armsMastery';
 let arms = null;
+/** Предметы мага на герое (data/magic/items.json, этап О3) и что из них действует с оружием в руке (kit.gear). */
+const ITEMS_KEY = 'openfw.sandbox.items';
+let items = [];
+let gear = null;
+/**
+ * Усиление воина (этап О4, warrior.json → inner): включается кнопкой, пока включено — мана тратится каждую
+ * секунду, а воин быстрее, лечится и восстанавливает выносливость, удары сильнее. Кончилась мана — гаснет.
+ */
+let innerOn = false;
+/** Когда последний раз считали расход маны усиления (renderVitals, 10 раз в секунду). */
+let innerTick = 0;
+/** Включить или выключить усиление воина; why — почему (для сообщения), пусто — без сообщения. */
+function setInner(on, why = '') {
+  if (innerOn === on) return;
+  innerOn = on;
+  if (why) toast('Усиление воина', why, on ? 'good' : '');
+  refreshBody();
+}
+/** Стиль, тело и общий уровень (data/growth.json, этапы К1–К2), хранится в localStorage. */
+const GROWTH_KEY = 'openfw.growth';
+let growth = null;
+/** Уровень тела и что мана воина даёт телу — пересчитываются, когда тело растёт (не каждый кадр). */
+let body = { level: 0, stamina: 100, power: 1, boost: null };
+const store = (key, value) => {
+  try {
+    localStorage.setItem(key, JSON.stringify(value));
+  } catch {
+    /* без сохранения */
+  }
+};
 function saveArms() {
   try {
     localStorage.setItem(ARMS_KEY, JSON.stringify(arms));
@@ -39,6 +70,8 @@ function saveArms() {
     /* без сохранения */
   }
 }
+/** 1.25 → «1,25». */
+const num2 = (x) => String(Math.round(x * 100) / 100).replace('.', ',');
 /** «KeyF» → «F». */
 const keyLabel = (code) => code.replace(/^Key|^Digit/, '');
 const reactionName = (id) => kit.reactionById(id)?.name ?? id;
@@ -160,7 +193,11 @@ async function doCast(chainText = grimoire.chain, { ready = false } = {}) {
     const target = hit?.name ?? report.summoned ?? (report.weapon ? 'клинок' : undefined) ?? (report.stopped ? 'остановка времени' : undefined) ?? report.ground?.surface ?? '';
     const place = scene.world ? (scene.groundInfo().surface.name) : (hit?.surface ?? 'полигон');
     const before = grimoire.mastery(chainText);
-    const pr = grimoire.practice(chainText, { place, target: target || 'воздух', empty: !target || sc.empty });
+    // Стиль (К1): маг в своём стиле учится быстрее; талант мастерство заклинаний учитывает само.
+    const mageStyle = styleFor(kit.growth, { spell: true }).id;
+    const boost = learnBoost(growth, kit.growth, mageStyle);
+    const pr = grimoire.practice(chainText, { place, target: target || 'воздух', empty: !target || sc.empty, boost });
+    if (pr.gained > 0) learned(mageStyle, kit.growth.styles.points.spell, 0);
     if (pr.level > before.level) toast(`Мастерство: ${grimoire.mastery(chainText).name}`, grimoire.mastery(chainText).look, 'good');
     // Опыты (vision §13): что получилось, чем колдовал, какие реакции с миром — открывают блоки сами.
     grimoire.experiment({
@@ -168,8 +205,8 @@ async function doCast(chainText = grimoire.chain, { ready = false } = {}) {
       used: spell.phenomena.map((p) => p.id),
       reactions: world,
     });
-    // Маг вырос — запас маны больше (mageStats → pool).
-    caster.setMax(grimoire.stats().pool, performance.now() / 1000);
+    // Маг вырос — запас маны больше (mageStats → pool + мана предметов).
+    refreshGear();
     if (pr.spam) toast('Ржавеет', 'Одно и то же в одном месте — заклинание теряет мастерство. Смените место или цель.');
     log.push({
       t: new Date().toISOString(),
@@ -194,8 +231,8 @@ async function doCast(chainText = grimoire.chain, { ready = false } = {}) {
 }
 
 // ---------- оружие ----------
-// Удар — метки клинка реагируют с целью (data/weapons.json, src/spell/weapon.ts). Зачарования клинка
-// заклинанием пока нет: оно вернётся на этапе О3 (оружие + магия).
+// Удар — метки клинка реагируют с целью (data/weapons.json, src/spell/weapon.ts). Зачарование клинка —
+// src/spell/enchant.ts, мана воина в ударе — src/spell/inner.ts, руки и предметы мага — src/spell/gear.ts.
 function renderWeapons() {
   const box = $('weapons');
   box.innerHTML = '';
@@ -223,8 +260,89 @@ function setWeapon(w) {
     /* без сохранения */
   }
   renderWeapons();
-  renderWeaponInfo();
+  refreshGear();
   $('hudWeapon').textContent = `⚔ ${weapon.name}`;
+}
+
+// ---------- предметы мага и руки (этап О3) ----------
+/**
+ * Что действует с оружием в руке (kit.gear): занятые руки, предметы, их мана. Гримуар пересчитывает
+ * стабильность и силу, запас маны — мага плюс предметы. Зовётся при смене оружия, предметов и росте мага.
+ */
+function refreshGear() {
+  if (!kit || !grimoire || !caster) return;
+  gear = kit.gear(weapon?.id ?? null, items);
+  grimoire.setGear(gear);
+  caster.setMax(grimoire.stats().pool + gear.mana, performance.now() / 1000);
+  renderItems();
+  renderWeaponInfo();
+}
+
+/** Кнопки предметов: надет — подсвечен; надет, но не действует (рук не хватает) — пунктиром с причиной. */
+function renderItems() {
+  const box = $('items');
+  box.innerHTML = '';
+  const aspect = (id) => magic.book.world.aspects[id]?.name ?? id;
+  // Посох — оружие-фокус (weapons.json → focus): его берут как оружие, а не надевают.
+  const focusIds = new Set(kit.weapons.map((w) => w.focus).filter(Boolean));
+  for (const it of kit.items.items) {
+    if (focusIds.has(it.id)) continue;
+    const on = gear?.items.includes(it);
+    const off = gear?.off.find((o) => o.item === it);
+    const b = document.createElement('button');
+    b.className = 'weapon' + (on ? ' on' : off ? ' on off' : '');
+    b.style.setProperty('--blade', '#c3a6ff');
+    b.textContent = it.name;
+    b.title = `${describeItem(it, aspect)}\n${it.text}${off ? `\nНе действует: ${off.why}` : ''}`;
+    b.onclick = () => {
+      items = items.includes(it.id) ? items.filter((x) => x !== it.id) : [...items, it.id];
+      store(ITEMS_KEY, items);
+      refreshGear();
+      const now = gear.off.find((o) => o.item === it);
+      if (now) toast(it.name, `Не действует: ${now.why}`);
+      b.blur();
+    };
+    box.appendChild(b);
+  }
+}
+
+// ---------- стиль, тело и общий уровень (этапы К1–К2) ----------
+/**
+ * Действие чему-то научило: очки стилю style (К1) и опыт телу bodyXp (уже с талантом и стилем, К2).
+ * Тело выросло — выносливость больше, мана воина сильнее.
+ */
+function learned(style, points, bodyXp) {
+  recordStyle(growth, kit.growth, style, points);
+  if (bodyXp > 0) {
+    const r = addBodyXp(growth, kit.growth, bodyXp);
+    if (r.levelUp) toast(`Тело: ${r.level} ур.`, 'Выносливость больше, мана воина сильнее', 'good');
+  }
+  store(GROWTH_KEY, growth);
+  refreshBody();
+}
+
+/** Уровень тела → запас выносливости (defense.setMax) и сила маны воина; и строка «стиль · тело · герой». */
+function refreshBody() {
+  const s = bodyStats(growth, kit.growth, warrior.stamina.max);
+  const power = innerPower(warrior, s.level);
+  body = { level: s.level, stamina: s.stamina, power, boost: innerBody(warrior, power) };
+  // Ярость вокруг воина — пока горит усиление; сильнее тело — ярче.
+  scene.setRage(innerOn ? power : 0);
+  defense.setMax(s.stamina, performance.now() / 1000);
+  const profile = styleProfile(growth, kit.growth);
+  const hero = heroStats(grimoire.stats().xp, growth, kit.growth);
+  const shares = profile.ready ? profile.list.filter((x) => x.share >= 0.05).map((x) => `${x.name} ${Math.round(x.share * 100)}%`).join(', ') : '';
+  const talent = grimoire.stats().talent;
+  $('growthInfo').innerHTML =
+    `Стиль: <b class="g-style">${esc(profile.title)}</b>${shares ? ` (${esc(shares)})` : ''}<br>` +
+    `Герой <b>${hero.level}</b> ур. · тело <b>${s.level}</b> ур. (выносливость ${s.stamina}) · талант ×${String(talent).replace('.', ',')}<br>` +
+    `Усиление воина (${keyLabel(warrior.keys.inner)}): ${innerOn ? `<b>вкл</b> · −${warrior.inner.drain} маны/с` : 'выкл'} · сила ${String(Math.round(power * 100) / 100).replace('.', ',')}`;
+}
+
+/** Опыт мастерства оружия и телу — с талантом и стилем вида оружия. */
+function armsBoost(kindId) {
+  const style = styleFor(kit.growth, { kind: kindId });
+  return { style: style?.id ?? null, boost: learnBoost(growth, kit.growth, style?.id ?? null, grimoire.stats().talent) };
 }
 
 /** Оружие, его вид, мастерство вида и приёмы с клавишами (числа — с бонусом мастерства). */
@@ -241,6 +359,17 @@ function renderWeaponInfo() {
   mastery.textContent = `${kind.name}: мастерство ${level} · опыт ${Math.floor(arms.xp(kind.id))}${next === null ? ' (предел)' : ` · до следующего ${Math.ceil(next)}`}`;
   mastery.title = 'Мастерство — одно на вид оружия. Бой с врагами учит больше, полигон меньше, воздух — нисколько; разные цели и приёмы — больше, чем одно и то же. Ржавчины нет.';
   box.append(head, mastery);
+  // Руки (этап О3): обе заняты оружием без предмета мага — колдовать труднее.
+  if (gear) {
+    const hands = document.createElement('div');
+    hands.className = 'w-hands' + (gear.busyHands ? ' busy' : '');
+    hands.textContent = gear.busyHands
+      ? `Руки заняты (${kind.name.toLowerCase()}): стабильность заклинаний −${Math.round(magic.book.stability.penalties.hands.busy * 100)}%`
+      : weapon.focus
+        ? 'Посох — предмет мага: колдовать легче'
+        : 'Свободная рука: колдовать свободно';
+    box.appendChild(hands);
+  }
   kind.moves.forEach((m, i) => {
     const use = weapon.move(i, arms.bonus(kind.id));
     const row = document.createElement('div');
@@ -256,8 +385,15 @@ async function doStrike(slot = 0) {
   if (!weapon || casting || scene.busy) return;
   let use = weapon.move(slot, arms.bonus(weapon.kind));
   if (!use) return;
+  const plain = use.damage;
   // Зачарование клинка (направление «На оружие»): метки и состояния вещества, удар сильнее.
   if (enchant && scene.enchantLeft > 0) use = enchantMove(use, enchant, kit.reactions);
+  // Усиление воина (О4) включено: удар и эффекты оружия сильнее за ману; маны мало — удар обычный.
+  const t0 = performance.now() / 1000;
+  if (innerOn) {
+    const strong = empowerMove(use, warrior.inner.strike, body.power, plain);
+    if (caster.energy(t0) >= strong.mana) use = strong;
+  }
   const blocked = scene.heroBlocked();
   if (blocked) {
     toast(blocked, 'Сейчас бить нельзя');
@@ -265,18 +401,22 @@ async function doStrike(slot = 0) {
   }
   if (defense.blocking()) return;
   // Удар стоит выносливости (weapons.json → stamina).
-  const tired = defense.spend(use.stamina, performance.now() / 1000);
+  const tired = defense.spend(use.stamina, t0);
   if (!tired.ok) {
     toast('Нет сил', tired.why);
     return;
   }
+  if (use.mana) caster.spend({ cost: use.mana }, t0);
   const report = await scene.playStrike(use);
   if (!report) return;
   pulse();
   // Мастерство вида: опыт за попадания (по воздуху — ноль), разные задачи — больше.
   const kind = weapon.kindDef;
-  const rec = arms.record(kind.id, report.hits.map((h) => ({ target: h.target, what: h.what, move: use.move.id })));
+  // Талант и стиль (К1–К2) ускоряют мастерство; часть опыта идёт в тело.
+  const ab = armsBoost(kind.id);
+  const rec = arms.record(kind.id, report.hits.map((h) => ({ target: h.target, what: h.what, move: use.move.id })), ab.boost);
   saveArms();
+  if (rec.gained > 0 && ab.style) learned(ab.style, kit.growth.styles.points.strike, rec.gained * kit.growth.body.share);
   if (rec.levelUp) toast(`${kind.name}: мастерство ${rec.level}`, 'Приёмы сильнее, дешевле и быстрее', 'good');
   renderWeaponInfo();
   const world = [...new Set(report.hits.flatMap((h) => h.reactions))];
@@ -372,7 +512,7 @@ function setupPlace(place, world) {
   $('stage').classList.add('valley'); // в долине тосты уходят под строку «Под ногами»
   // В долине пробел — прыжок (решено 10 дек 2026), заклинание — Enter или ПКМ.
   document.querySelector('.hud-keys').textContent =
-    'ЛКМ — удар · ПКМ / Enter — заклинание · Q E R T G — слоты · Tab — круг · Пробел — прыжок · WASD — идти · 1–7 — оружие · Shift — выйти';
+    'ЛКМ — удар · ПКМ / Enter — заклинание · Q E R T G — слоты · Tab — круг · Пробел — прыжок · WASD — идти · 1–8 — оружие · Shift — выйти';
 
   const travel = $('travel');
   travel.hidden = false;
@@ -422,6 +562,16 @@ function renderVitals() {
   if (!scene) return;
   const now = performance.now() / 1000;
   const hero = scene.combat?.hero;
+  // Усиление воина (О4): мана тратится каждую секунду; кончилась или маг повержен — гаснет. Пока горит —
+  // тело сильнее (defense.setBoost: скорость, выносливость, физический урон) и здоровье возвращается.
+  const dt = innerTick ? Math.min(0.5, now - innerTick) : 0;
+  innerTick = now;
+  if (innerOn && hero && !hero.alive) setInner(false);
+  const drain = innerDrain(warrior, innerOn, caster.energy(now), dt);
+  if (drain.spend) caster.spend({ cost: drain.spend }, now);
+  if (innerOn && !drain.on) setInner(false, drain.why);
+  defense.setBoost(innerOn ? body.boost : null, now);
+  if (innerOn && hero) hero.heal(body.boost.hp * dt);
   if (hero) {
     const hp = Math.round(hero.hp);
     if (hp !== vitalsShown.hp) {
@@ -442,7 +592,8 @@ function renderVitals() {
     $('stBar').style.width = `${(defense.stamina(now) / defense.max) * 100}%`;
     $('stText').textContent = `${st} / ${defense.max}`;
   }
-  const armor = `🛡 ${defense.armor.name}${defense.blocking() ? ' · блок' : ''}`;
+  // Мана воина (О4) держит тело, пока в запасе есть немного маны: выносливость растёт быстрее, физический урон меньше.
+  const armor = `🛡 ${defense.armor.name}${defense.blocking() ? ' · блок' : ''}${innerOn ? ' · ✦ усиление' : ''}`;
   if (armor !== vitalsShown.armor) $('armorText').textContent = vitalsShown.armor = armor;
   const cds = caster
     .cooldowns(now)
@@ -475,7 +626,13 @@ function onCombat(ev) {
       el.classList.add('clickable');
       el.onclick = () => grimoire.setChain(chain);
     }
-  } else if (ev.type === 'heroHit' && ev.amount > 0) {
+  } else if (ev.type === 'heroHit' && ev.defense !== 'hit' && defenseXp(kit.growth, ev.defense) > 0) {
+    // Защита встретила удар врага (рывок, блок, парирование) — тело учится (К2), очки стилю защиты (К1).
+    const style = styleFor(kit.growth, { defense: true }).id;
+    const xp = defenseXp(kit.growth, ev.defense) * learnBoost(growth, kit.growth, style, grimoire.stats().talent).mul;
+    learned(style, kit.growth.styles.points.defense, xp);
+  }
+  if (ev.type === 'heroHit' && ev.amount > 0) {
     const stage = $('stage');
     stage.classList.remove('hurt');
     void stage.offsetWidth; // перезапустить вспышку
@@ -488,6 +645,7 @@ function respawn() {
   if (!p) return;
   caster.reset();
   defense.reset();
+  setInner(false);
   $('death').hidden = true;
   toast('Маг снова в строю', p.name, 'good');
 }
@@ -500,9 +658,18 @@ async function main() {
     warrior = await (await fetch('./data/warrior.json', { cache: 'no-store' })).json();
     const tags = await (await fetch('./data/tags.json', { cache: 'no-store' })).json();
     const states = await (await fetch('./data/combat.json', { cache: 'no-store' })).json();
-    const problems = validateWarrior(warrior, new Set(Object.keys(states.states)), new Set(Object.keys(tags.names)));
+    const problems = validateWarrior(warrior, new Set(Object.keys(states.states)), new Set(Object.keys(tags.names)), new Set(Object.keys(magic.book.world.props)));
     if (problems.length) throw new Error(`data/warrior.json:\n${problems.join('\n')}`);
-    defense = createDefense(warrior);
+    // Броня реагирует на магию по свойствам (О3): метки — из её props, как у веществ.
+    defense = createDefense(warrior, { tagsOf: kit.propTags });
+    try {
+      items = JSON.parse(localStorage.getItem(ITEMS_KEY) ?? '[]');
+      growth = JSON.parse(localStorage.getItem(GROWTH_KEY) ?? 'null');
+    } catch {
+      /* начать заново */
+    }
+    if (!Array.isArray(items)) items = [];
+    if (!growth?.styles) growth = newGrowth();
     let savedArms = null;
     try {
       savedArms = JSON.parse(localStorage.getItem(ARMS_KEY) ?? 'null');
@@ -567,6 +734,7 @@ async function main() {
     names: magic.names,
   });
   caster = createCaster(kit.pool(grimoire.stats().level));
+  refreshBody();
   setupPlace(place, world);
 
   // Заклинание из ссылки (#FLAME-ORB-THROW-CHOSEN) — в гримуар.
@@ -589,6 +757,7 @@ async function main() {
     scene.reset();
     caster.reset();
     defense.reset();
+    setInner(false);
     $('death').hidden = true;
   };
   $('respawnBtn').onclick = respawn;
@@ -617,9 +786,9 @@ async function main() {
   // Вид: обзор, от 3-го лица, от 1-го лица.
   const VIEWS = ['overview', 'third', 'first'];
   const HELP = {
-    overview: 'Клик по манекену — цель · по земле — точка · WASD — идти · F Z H — приёмы · C — рывок · X — блок · B — броня · 1–7 — оружие · V — вид · Shift — полный экран',
-    third: 'WASD — идти · тянуть мышью — осмотреться · цель — по прицелу · F Z H — приёмы · C — рывок · X — блок · B — броня · V — вид · Shift — полный экран',
-    first: 'WASD — идти · тянуть мышью — осмотреться · цель — по прицелу · F Z H — приёмы · C — рывок · X — блок · B — броня · V — вид · Shift — полный экран',
+    overview: 'Клик по манекену — цель · по земле — точка · WASD — идти · F Z H — приёмы · C — рывок · X — блок · B — броня · M — мана воина · 1–8 — оружие · V — вид · Shift — полный экран',
+    third: 'WASD — идти · тянуть мышью — осмотреться · цель — по прицелу · F Z H — приёмы · C — рывок · X — блок · B — броня · M — мана воина · V — вид · Shift — полный экран',
+    first: 'WASD — идти · тянуть мышью — осмотреться · цель — по прицелу · F Z H — приёмы · C — рывок · X — блок · B — броня · M — мана воина · V — вид · Shift — полный экран',
   };
   const setView = (mode) => {
     scene.setView(mode);
@@ -670,13 +839,24 @@ async function main() {
       // Сменить броню по кругу (warrior.json → armor.list).
       const list = warrior.armor.list;
       const next = list[(list.findIndex((a) => a.id === defense.armor.id) + 1) % list.length];
-      defense.setArmor(next.id);
+      defense.setArmor(next.id, performance.now() / 1000);
       try {
         localStorage.setItem('openfw.sandbox.armor', next.id);
       } catch {
         /* без сохранения */
       }
-      toast('Броня', `${next.name}: физический урон ×${next.physical}, скорость ×${next.move}, выносливость растёт ×${next.staminaRegen}`);
+      const armorTags = defense.armorTags();
+      toast('Броня', `${next.name}: физический урон ×${next.physical}, скорость ×${next.move}, выносливость растёт ×${next.staminaRegen}${armorTags.length ? ` · ${armorTags.map(kit.tagName).join(', ')}` : ''}`);
+    } else if (e.code === warrior.keys.inner && !e.repeat) {
+      // Мана воина вкл/выкл (warrior.json → inner): выкл — хардкор, совсем без магии.
+      // Усиление воина вкл/выкл (warrior.json → inner): пока горит — мана тратится каждую секунду.
+      const b = body.boost;
+      setInner(
+        !innerOn,
+        innerOn
+          ? 'Погасло: мана больше не тратится'
+          : `−${warrior.inner.drain} маны/с · скорость ×${num2(b.move)} · здоровье +${num2(b.hp)}/с · выносливость ×${num2(b.staminaRegen)} · удары сильнее`,
+      );
     } else if (e.key === 'Shift' && !e.repeat) {
       toggleFullscreen();
     } else if (/^Digit[1-9]$/.test(e.code) && kit.weapons[Number(e.code.slice(5)) - 1]) {

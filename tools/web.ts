@@ -9,6 +9,8 @@ export const ROOT = join(import.meta.dirname, '..');
 export const WORLD_DIR = join(ROOT, 'src', 'world');
 export const WEB_DIR = join(ROOT, 'web');
 export const DATA_DIR = join(ROOT, 'data');
+/** 3D-модели (art/models) — отдаются как /art/models/… для поля webModel в data/props.json. */
+export const ART_DIR = join(ROOT, 'art');
 
 /** Папки с TypeScript, которые отдаются в браузер: URL-префикс → папка и модули только для Node. */
 export const BROWSER_SOURCES: Record<string, { dir: string; nodeOnly: Set<string> }> = {
@@ -42,4 +44,5 @@ export const MIME: Record<string, string> = {
   '.json': 'application/json; charset=utf-8',
   '.svg': 'image/svg+xml',
   '.png': 'image/png',
+  '.glb': 'model/gltf-binary',
 };

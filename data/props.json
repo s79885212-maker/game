@@ -9,7 +9,7 @@
   "heroRadius": 0.4,
 
   "_becomes": "becomes — во что объект превращается в состоянии из data/effects.json (дерево сгорело → пень; \"\" — объекта нет, путь свободен). Когда состояние кончается, объект возвращается. hp — прочность: удары и вредящие заклинания её снимают, на нуле — состояние effects.json → broken (заросли прорублены).",
-  "_model": "model — 3D-модель вместо фигур в движке: путь внутри art/models (.fbx или .obj), подгоняется под высоту фигур. modelYaw — поворот модели в градусах против часовой сверху. Фигуры остаются: по ним высота, песочница и запасной вид. Подробно — art/models/README.md.",
+  "_model": "model — 3D-модель вместо фигур в движке: путь внутри art/models (.fbx или .obj), подгоняется под высоту фигур. webModel — то же для веб-песочницы (.glb). modelYaw — поворот модели в градусах против часовой сверху (для обеих). Фигуры остаются: по ним высота, запасной вид, если модели нет. Модели из кода — npm run models (data/models.json). Подробно — art/models/README.md.",
   "_parts": "Фигуры: cylinder, cone, sphere, rock (угловатый камень), box, roof (четырёхскатная крыша под box). size — [ширина по x, высота, глубина по z] в метрах; y — высота низа фигуры над землёй; x, z — сдвиг; glow — свечение 0..1. Объект смотрит лицом на юг (+z), rot в area.json — поворот в градусах против часовой стрелки.",
   "kinds": [
     { "id": "pine", "name": "Сосна", "tags": ["flammable", "organic"], "radius": 0.3, "scale": [0.8, 1.4], "becomes": { "scorched": "stump" },
@@ -56,6 +56,7 @@
         { "shape": "cone", "size": [0.6, 2.2, 0.6], "color": "#9fe6f5", "glow": 0.5 },
         { "shape": "cone", "size": [0.4, 1.4, 0.4], "x": 0.4, "z": 0.2, "color": "#b8f0fa", "glow": 0.5 } ] },
     { "id": "barrel", "name": "Бочка дёгтя", "tags": ["flammable", "liquid"], "radius": 0.4, "scale": [0.9, 1.1],
+      "model": "props/barrel.obj", "webModel": "props/barrel.glb",
       "parts": [
         { "shape": "cylinder", "size": [0.8, 1.0, 0.8], "color": "#3a2a1a" } ] },
 
@@ -133,7 +134,34 @@
     { "id": "waterfall", "name": "Водопад", "tags": ["wet", "liquid"], "radius": 0, "scale": [1, 1],
       "parts": [
         { "shape": "box", "size": [4, 24.5, 0.6], "color": "#cfe6f5", "glow": 0.25 },
-        { "shape": "sphere", "size": [6, 1.4, 4], "y": -0.5, "color": "#e8f3fa", "glow": 0.2 } ] }
+        { "shape": "sphere", "size": [6, 1.4, 4], "y": -0.5, "color": "#e8f3fa", "glow": 0.2 } ] },
+
+    { "id": "lantern", "name": "Фонарь", "tags": ["hot", "conductive"], "radius": 0.3, "scale": [1, 1],
+      "model": "props/lantern.obj", "webModel": "props/lantern.glb",
+      "parts": [
+        { "shape": "box", "size": [0.32, 0.14, 0.32], "z": -0.18, "color": "#8a8780" },
+        { "shape": "box", "size": [0.12, 2.32, 0.12], "z": -0.18, "color": "#5e4029" },
+        { "shape": "box", "size": [0.065, 0.065, 0.48], "y": 2.13, "z": 0.03, "color": "#5e4029" },
+        { "shape": "box", "size": [0.2, 0.3, 0.2], "y": 1.78, "z": 0.24, "color": "#ffd76a", "glow": 0.8 } ] },
+    { "id": "bench", "name": "Скамейка", "tags": ["flammable", "solid"], "radius": 0.5, "scale": [1, 1],
+      "model": "props/bench.obj", "webModel": "props/bench.glb",
+      "parts": [
+        { "shape": "box", "size": [1.5, 0.04, 0.4], "y": 0.41, "color": "#8a6a3a" },
+        { "shape": "box", "size": [1.5, 0.26, 0.04], "y": 0.6, "z": -0.18, "color": "#6b4a2b" },
+        { "shape": "box", "size": [1.3, 0.41, 0.3], "color": "#5e4029" },
+        { "shape": "box", "size": [0.07, 0.86, 0.07], "x": -0.62, "z": -0.15, "color": "#5e4029" },
+        { "shape": "box", "size": [0.07, 0.86, 0.07], "x": 0.62, "z": -0.15, "color": "#5e4029" } ] },
+    { "id": "path_stone", "name": "Каменная дорожка", "tags": ["solid", "heavy"], "radius": 0, "scale": [1, 1],
+      "model": "props/path.obj", "webModel": "props/path.glb",
+      "parts": [
+        { "shape": "box", "size": [1.0, 0.08, 1.4], "color": "#c9bda2" } ] },
+    { "id": "mannequin", "name": "Манекен", "tags": ["solid"], "radius": 0.3, "scale": [1, 1],
+      "model": "props/mannequin.obj", "webModel": "props/mannequin.glb",
+      "parts": [
+        { "shape": "cylinder", "size": [0.54, 0.05, 0.54], "color": "#6b4a2b" },
+        { "shape": "box", "size": [0.3, 0.88, 0.16], "y": 0.05, "color": "#ddd2b8" },
+        { "shape": "box", "size": [0.36, 0.55, 0.22], "y": 0.93, "color": "#ddd2b8" },
+        { "shape": "sphere", "size": [0.2, 0.3, 0.22], "y": 1.5, "color": "#ddd2b8" } ] }
   ],
 
   "_scatter": "Россыпь по поверхностям (id из area.json surfaces). Карта бьётся на клетки cell×cell м, в каждой — не больше одного объекта, в случайном месте клетки. items — вероятность каждого вида на клетку (сумма ≤ 1, остаток — пусто).",

@@ -177,6 +177,14 @@ export function raiseFromSpell(c: SpellCast, w: MagicWorldRules): { seconds: num
   return { seconds, radius: r.radius, memory: r.memory, hpShare: r.hpShare, touchDamage: r.touchDamage };
 }
 
+/**
+ * Метки по одним свойствам (world.json → tags.props): так реагирует то, что не создано магией, но описано
+ * свойствами, — например, броня (warrior.json → armor → props, этап О3): металл проводит ток и греется.
+ */
+export function propTags(props: Props, w: MagicWorldRules): string[] {
+  return w.tags.props.filter((r) => fits(r, props)).map((r) => r.tag);
+}
+
 /** Метки одной вещи: свойства (у вещи мира — только сдвиги), состояния, движение, вещество. */
 export function thingTags(t: Thing, w: MagicWorldRules): string[] {
   const props = t.origin === 'world' ? t.pending : t.props;

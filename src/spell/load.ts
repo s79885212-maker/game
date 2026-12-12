@@ -70,6 +70,8 @@ export function loadMagicKit(dir: string = DEFAULT_MAGIC_DIR): MagicKit {
       weapons: readJson(data, 'weapons.json'),
       tags: readJson(data, 'tags.json'),
       states: Object.keys(readJson(data, 'combat.json').states),
+      items: readJson(dir, 'items.json'),
+      growth: readJson(data, 'growth.json'),
     },
   );
 }
