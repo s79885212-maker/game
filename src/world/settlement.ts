@@ -134,7 +134,7 @@ export function settlementTransform(s: Settlement): (p: Vec2) => Vec2 {
 const round3 = (v: number) => Math.round(v * 1000) / 1000;
 
 /** Углы прямоугольника участка (локально): левый передний, правый передний, правый задний, левый задний. */
-function lotCorners(lot: Lot): Vec2[] {
+export function lotCorners(lot: Lot): Vec2[] {
   const [w, d] = lot.size;
   const a = (lot.rot ?? 0) * DEG;
   const c = Math.cos(a);

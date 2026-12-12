@@ -17,6 +17,7 @@
 
 import * as THREE from 'three';
 import { validateArea } from './world/area.js';
+import { expandSettlements } from './world/settlement.js';
 import { generateTerrain, heightAt, surfaceAt, waterAt } from './world/terrain.js';
 import { indexProps, kindHeight, maxSolidRadius, placeProps, solidAt, validateProps } from './world/props.js';
 import { makeWalker } from './world/walk.js';
@@ -76,8 +77,10 @@ function buildTerrain(area, params) {
  * enemySpell(chain) — заклинание врага-мага (ядро: cast → enemySpellFrom), pool() — его запас энергии (createCaster).
  */
 export async function loadValley(base, { react, reactionIds, enemySpell, pool, defense, guard }) {
-  const [area, params, propsParams, tags, render, effects, combat] = await Promise.all([
+  const [rawArea, settlements, params, propsParams, tags, render, effects, combat] = await Promise.all([
     fetchJson(base, 'area.json'),
+    // Поселения (город Рунгард): зоны, улицы, стены и участки — в мировые координаты, как в npm run terrain.
+    fetchJson(base, 'settlements.json').catch(() => null),
     fetchJson(base, 'terrain.json'),
     fetchJson(base, 'props.json'),
     fetchJson(base, 'tags.json'),
@@ -85,6 +88,7 @@ export async function loadValley(base, { react, reactionIds, enemySpell, pool, d
     fetchJson(base, 'effects.json'),
     fetchJson(base, 'combat.json'),
   ]);
+  const area = expandSettlements(rawArea, settlements);
   const known = Object.keys(tags.names);
   const problems = validateArea(area, known);
   if (problems.length) throw new Error('В data/area.json есть ошибки:\n- ' + problems.join('\n- '));
@@ -211,10 +215,13 @@ function createValley(area, params, t, propsParams, render, effects, react, comb
       for (let x0 = 0; x0 < res - 1; x0 += size) {
         const x1 = Math.min(x0 + size, res - 1);
         const z1 = Math.min(z0 + size, res - 1);
-        const levels = lod
-          .map((level, k) => ({ from: k ? lod[k - 1].until : 0, data: chunkData(x0, z0, x1, z1, level.step, opts) }))
-          .filter((l) => l.data);
-        if (!levels.length) continue;
+        // Сразу считаем только самый грубый уровень (он дешёвый и говорит, есть ли в квадрате что
+        // рисовать). Подробные — при первой нужде и остаются в памяти: на карте 2048 м все уровни
+        // всех квадратов заранее — это сотни мегабайт и долгая загрузка, а маг видит малую часть.
+        const coarse = chunkData(x0, z0, x1, z1, lod[lod.length - 1].step, opts);
+        if (!coarse) continue;
+        const box = { x0, z0, x1, z1 };
+        const levels = lod.map((level, k) => ({ from: k ? lod[k - 1].until : 0, step: level.step, box, data: k === lod.length - 1 ? coarse : undefined }));
         const mid = Math.round((x0 + x1) / 2) + Math.round((z0 + z1) / 2) * res;
         const center = new THREE.Vector3(((x0 + x1) / 2) * cell - ax, t.heights[mid] - ay, ((z0 + z1) / 2) * cell - az);
         chunks.push({ center, levels });
@@ -230,12 +237,20 @@ function createValley(area, params, t, propsParams, render, effects, react, comb
     function update(cameraPos) {
       if (builtAt && builtAt.distanceTo(cameraPos) < render.terrain.rebuild) return;
       builtAt = cameraPos.clone();
-      const picked = chunks.map(({ center, levels }) => {
+      // Квадраты дальше тумана не рисуются вовсе (за туманом их всё равно не видно).
+      const cutoff = render.fog.far + size * cell;
+      const picked = [];
+      for (const { center, levels } of chunks) {
         const d = center.distanceTo(cameraPos);
+        if (d > cutoff) continue;
         let best = levels[0];
         for (const l of levels) if (d >= l.from) best = l;
-        return best.data;
-      });
+        if (best.data === undefined) {
+          const { x0, z0, x1, z1 } = best.box;
+          best.data = chunkData(x0, z0, x1, z1, best.step, opts);
+        }
+        if (best.data) picked.push(best.data);
+      }
       const verts = picked.reduce((s, c) => s + c.pos.length / 3, 0);
       const tris = picked.reduce((s, c) => s + c.idx.length, 0);
       const pos = new Float32Array(verts * 3);

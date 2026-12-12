@@ -1,0 +1,179 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="2244" height="1572" viewBox="0 0 2244 1572" font-family="DejaVu Sans, Arial, sans-serif">
+<rect width="2244" height="1572" fill="#f6f3ea"/>
+<path d="M755.9,423.0L947.9,285.0L1427.9,285.0L1685.9,387.0L1787.9,645.0L1787.9,969.0L1655.9,1269.0L1103.9,1269.0L839.9,1143.0L755.9,879.0Z" fill="#efe4cf" stroke="#c9bfa8" stroke-width="1"/>
+<path d="M821.9,465.0L971.9,351.0L1157.9,351.0L1157.9,591.0L1019.9,621.0L821.9,627.0Z" fill="#efe4cf" stroke="#c9bfa8" stroke-width="1"/>
+<path d="M1223.9,339.0L1415.9,339.0L1451.9,441.0L1451.9,525.0L1265.9,537.0L1223.9,519.0Z" fill="#efe4cf" stroke="#c9bfa8" stroke-width="1"/>
+<path d="M1253.9,543.0L1457.9,543.0L1457.9,705.0L1253.9,705.0Z" fill="#efe4cf" stroke="#c9bfa8" stroke-width="1"/>
+<path d="M1475.9,405.0L1649.9,423.0L1733.9,657.0L1655.9,687.0L1475.9,687.0Z" fill="#dcebcf" stroke="#c9bfa8" stroke-width="1"/>
+<path d="M1217.9,714.0L1373.9,714.0L1373.9,840.0L1217.9,840.0Z" fill="#d9d4cb" stroke="#c9bfa8" stroke-width="1"/>
+<path d="M821.9,699.0L1145.9,717.0L1205.9,843.0L1175.9,945.0L845.9,945.0Z" fill="#dcebcf" stroke="#c9bfa8" stroke-width="1"/>
+<path d="M1217.9,849.0L1481.9,849.0L1481.9,1215.0L1217.9,1215.0Z" fill="#efe4cf" stroke="#c9bfa8" stroke-width="1"/>
+<path d="M1487.9,705.0L1739.9,705.0L1739.9,963.0L1619.9,1215.0L1487.9,1215.0Z" fill="#efe4cf" stroke="#c9bfa8" stroke-width="1"/>
+<path d="M845.9,951.0L1205.9,951.0L1205.9,1215.0L1109.9,1215.0L881.9,1101.0Z" fill="#efe4cf" stroke="#c9bfa8" stroke-width="1"/>
+<circle cx="1055.9" cy="132.0" r="72.0" fill="#efe4cf" stroke="#c9bfa8"/>
+<path d="M509.9,705.0L707.9,705.0L707.9,873.0L509.9,873.0Z" fill="#dcebcf" stroke="#c9bfa8" stroke-width="1"/>
+<path d="M1205.9,306.0L1211.9,447.0L1241.9,714.0" fill="none" stroke="#a9a398" stroke-width="18.0" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M1319.9,840.0L1349.9,1047.0L1370.9,1248.0" fill="none" stroke="#a9a398" stroke-width="18.0" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M1373.9,783.0L1565.9,795.0L1766.9,807.0" fill="none" stroke="#a9a398" stroke-width="18.0" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M779.9,657.0L1160.9,687.0L1217.9,747.0" fill="none" stroke="#a9a398" stroke-width="18.0" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M989.9,555.0L992.9,672.0L995.9,1125.0" fill="none" stroke="#a9a398" stroke-width="12.0" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M1466.9,789.0L1466.9,441.0" fill="none" stroke="#a9a398" stroke-width="12.0" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M1565.9,795.0L1565.9,1161.0" fill="none" stroke="#a9a398" stroke-width="12.0" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M1343.9,1017.0L995.9,1029.0" fill="none" stroke="#a9a398" stroke-width="12.0" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M923.9,549.0L1055.9,549.0L1055.9,429.0L923.9,429.0Z" fill="#b0413e" fill-opacity="0.18" stroke="#b0413e" stroke-width="2" stroke-dasharray="6 4"/>
+<text x="989.9" y="489.0" font-size="13" text-anchor="middle" dominant-baseline="middle" fill="#222">Замок лорда</text>
+<path d="M854.9,513.0L854.9,561.0L896.9,561.0L896.9,513.0Z" fill="#b0413e" fill-opacity="0.18" stroke="#b0413e" stroke-width="2" stroke-dasharray="6 4"/>
+<text x="875.9" y="537.0" font-size="12" text-anchor="middle" dominant-baseline="middle" fill="#222">Тюрьма</text>
+<path d="M1277.9,426.0L1385.9,426.0L1385.9,360.0L1277.9,360.0Z" fill="#6b5b95" fill-opacity="0.18" stroke="#6b5b95" stroke-width="2" stroke-dasharray="6 4"/>
+<text x="1331.9" y="393.0" font-size="13" text-anchor="middle" dominant-baseline="middle" fill="#222">Казармы стражи</text>
+<path d="M1277.9,507.0L1349.9,507.0L1349.9,459.0L1277.9,459.0Z" fill="#6b5b95" fill-opacity="0.18" stroke="#6b5b95" stroke-width="2" stroke-dasharray="6 4"/>
+<text x="1313.9" y="483.0" font-size="13" text-anchor="middle" dominant-baseline="middle" fill="#222">Конюшни</text>
+<path d="M1394.9,495.0L1436.9,495.0L1436.9,459.0L1394.9,459.0Z" fill="#6b5b95" fill-opacity="0.18" stroke="#6b5b95" stroke-width="2" stroke-dasharray="6 4"/>
+<text x="1415.9" y="477.0" font-size="10" text-anchor="middle" dominant-baseline="middle" fill="#222">Оружейная</text>
+<path d="M1349.9,648.0L1445.9,648.0L1445.9,570.0L1349.9,570.0Z" fill="#3f7cac" fill-opacity="0.18" stroke="#3f7cac" stroke-width="2" stroke-dasharray="6 4"/>
+<text x="1397.9" y="609.0" font-size="13" text-anchor="middle" dominant-baseline="middle" fill="#222">Рунная академия</text>
+<path d="M1277.9,615.0L1325.9,615.0L1325.9,579.0L1277.9,579.0Z" fill="#3f7cac" fill-opacity="0.18" stroke="#3f7cac" stroke-width="2" stroke-dasharray="6 4"/>
+<text x="1301.9" y="597.0" font-size="10" text-anchor="middle" dominant-baseline="middle" fill="#222">Библиотека</text>
+<path d="M1253.9,660.0L1301.9,660.0L1301.9,630.0L1253.9,630.0Z" fill="#b0413e" fill-opacity="0.18" stroke="#b0413e" stroke-width="2" stroke-dasharray="6 4"/>
+<text x="1277.9" y="645.0" font-size="8" text-anchor="middle" dominant-baseline="middle" fill="#222">Банк и меняла</text>
+<path d="M1283.9,696.0L1319.9,696.0L1319.9,666.0L1283.9,666.0Z" fill="#e0a030" fill-opacity="0.18" stroke="#e0a030" stroke-width="2" stroke-dasharray="6 4"/>
+<text x="1301.9" y="681.0" font-size="8" text-anchor="middle" dominant-baseline="middle" fill="#222">Лавка оружейника</text>
+<path d="M1325.9,696.0L1361.9,696.0L1361.9,666.0L1325.9,666.0Z" fill="#e0a030" fill-opacity="0.18" stroke="#e0a030" stroke-width="2" stroke-dasharray="6 4"/>
+<text x="1343.9" y="681.0" font-size="8" text-anchor="middle" dominant-baseline="middle" fill="#222">Лавка бронника</text>
+<path d="M1373.9,696.0L1409.9,696.0L1409.9,666.0L1373.9,666.0Z" fill="#e0a030" fill-opacity="0.18" stroke="#e0a030" stroke-width="2" stroke-dasharray="6 4"/>
+<text x="1391.9" y="681.0" font-size="8" text-anchor="middle" dominant-baseline="middle" fill="#222">Лавка свитков</text>
+<path d="M1475.9,480.0L1475.9,570.0L1595.9,570.0L1595.9,480.0Z" fill="#3f7cac" fill-opacity="0.18" stroke="#3f7cac" stroke-width="2" stroke-dasharray="6 4"/>
+<text x="1535.9" y="525.0" font-size="13" text-anchor="middle" dominant-baseline="middle" fill="#222">Храм</text>
+<path d="M1559.9,660.0L1631.9,660.0L1631.9,606.0L1559.9,606.0Z" fill="#3f7cac" fill-opacity="0.18" stroke="#3f7cac" stroke-width="2" stroke-dasharray="6 4"/>
+<text x="1595.9" y="633.0" font-size="13" text-anchor="middle" dominant-baseline="middle" fill="#222">Лечебница</text>
+<path d="M1274.9,864.0L1232.9,864.0L1232.9,894.0L1274.9,894.0Z" fill="#e0a030" fill-opacity="0.75" stroke="#e0a030" stroke-width="2"/>
+<text x="1253.9" y="879.0" font-size="8" text-anchor="middle" dominant-baseline="middle" fill="#222">Таверна «Рунный котёл»</text>
+<path d="M1121.9,765.0L1121.9,825.0L1205.9,825.0L1205.9,765.0Z" fill="#b0413e" fill-opacity="0.18" stroke="#b0413e" stroke-width="2" stroke-dasharray="6 4"/>
+<text x="1163.9" y="795.0" font-size="13" text-anchor="middle" dominant-baseline="middle" fill="#222">Ратуша</text>
+<path d="M1391.9,756.0L1427.9,756.0L1427.9,726.0L1391.9,726.0Z" fill="#e0a030" fill-opacity="0.18" stroke="#e0a030" stroke-width="2" stroke-dasharray="6 4"/>
+<text x="1409.9" y="741.0" font-size="8" text-anchor="middle" dominant-baseline="middle" fill="#222">Лавка травника</text>
+<path d="M1427.9,858.0L1391.9,858.0L1391.9,888.0L1427.9,888.0Z" fill="#e0a030" fill-opacity="0.18" stroke="#e0a030" stroke-width="2" stroke-dasharray="6 4"/>
+<text x="1409.9" y="873.0" font-size="8" text-anchor="middle" dominant-baseline="middle" fill="#222">Лавка зельевара</text>
+<path d="M1469.9,858.0L1433.9,858.0L1433.9,888.0L1469.9,888.0Z" fill="#e0a030" fill-opacity="0.18" stroke="#e0a030" stroke-width="2" stroke-dasharray="6 4"/>
+<text x="1451.9" y="873.0" font-size="8" text-anchor="middle" dominant-baseline="middle" fill="#222">Лавка ювелира</text>
+<path d="M1481.9,1113.0L1409.9,1113.0L1409.9,1161.0L1481.9,1161.0Z" fill="#e0a030" fill-opacity="0.18" stroke="#e0a030" stroke-width="2" stroke-dasharray="6 4"/>
+<text x="1445.9" y="1137.0" font-size="13" text-anchor="middle" dominant-baseline="middle" fill="#222">Постоялый двор</text>
+<path d="M1406.9,1002.0L1406.9,1062.0L1484.9,1062.0L1484.9,1002.0Z" fill="#e0a030" fill-opacity="0.18" stroke="#e0a030" stroke-width="2" stroke-dasharray="6 4"/>
+<text x="1445.9" y="1032.0" font-size="13" text-anchor="middle" dominant-baseline="middle" fill="#222">Караван-сарай</text>
+<path d="M1241.9,1083.0L1241.9,1131.0L1277.9,1131.0L1277.9,1083.0Z" fill="#8a6a45" fill-opacity="0.18" stroke="#8a6a45" stroke-width="2" stroke-dasharray="6 4"/>
+<text x="1259.9" y="1107.0" font-size="10" text-anchor="middle" dominant-baseline="middle" fill="#222">Баня</text>
+<path d="M1247.9,942.0L1247.9,972.0L1271.9,972.0L1271.9,942.0Z" fill="#5e9c55" fill-opacity="0.75" stroke="#5e9c55" stroke-width="2"/>
+<text x="1259.9" y="957.0" font-size="8" text-anchor="middle" dominant-baseline="middle" fill="#222">Жилой дом</text>
+<path d="M1694.9,849.0L1664.9,849.0L1664.9,885.0L1694.9,885.0Z" fill="#8a6a45" fill-opacity="0.75" stroke="#8a6a45" stroke-width="2"/>
+<text x="1679.9" y="867.0" font-size="8" text-anchor="middle" dominant-baseline="middle" fill="#222">Кузница у Речных ворот</text>
+<path d="M1598.9,939.0L1598.9,975.0L1640.9,975.0L1640.9,939.0Z" fill="#8a6a45" fill-opacity="0.18" stroke="#8a6a45" stroke-width="2" stroke-dasharray="6 4"/>
+<text x="1619.9" y="957.0" font-size="10" text-anchor="middle" dominant-baseline="middle" fill="#222">Плотницкая</text>
+<path d="M1598.9,1023.0L1598.9,1059.0L1640.9,1059.0L1640.9,1023.0Z" fill="#8a6a45" fill-opacity="0.18" stroke="#8a6a45" stroke-width="2" stroke-dasharray="6 4"/>
+<text x="1619.9" y="1041.0" font-size="10" text-anchor="middle" dominant-baseline="middle" fill="#222">Кожевенная</text>
+<path d="M1598.9,1104.0L1598.9,1134.0L1628.9,1134.0L1628.9,1104.0Z" fill="#8a6a45" fill-opacity="0.18" stroke="#8a6a45" stroke-width="2" stroke-dasharray="6 4"/>
+<text x="1613.9" y="1119.0" font-size="8" text-anchor="middle" dominant-baseline="middle" fill="#222">Мастерская алхимика</text>
+<path d="M1640.9,762.0L1700.9,762.0L1700.9,720.0L1640.9,720.0Z" fill="#e0a030" fill-opacity="0.18" stroke="#e0a030" stroke-width="2" stroke-dasharray="6 4"/>
+<text x="1670.9" y="741.0" font-size="12" text-anchor="middle" dominant-baseline="middle" fill="#222">Склад</text>
+<path d="M1523.9,942.0L1523.9,912.0L1499.9,912.0L1499.9,942.0Z" fill="#5e9c55" fill-opacity="0.75" stroke="#5e9c55" stroke-width="2"/>
+<text x="1511.9" y="927.0" font-size="8" text-anchor="middle" dominant-baseline="middle" fill="#222">Жилой дом</text>
+<path d="M1523.9,1017.0L1523.9,987.0L1499.9,987.0L1499.9,1017.0Z" fill="#5e9c55" fill-opacity="0.75" stroke="#5e9c55" stroke-width="2"/>
+<text x="1511.9" y="1002.0" font-size="8" text-anchor="middle" dominant-baseline="middle" fill="#222">Жилой дом</text>
+<path d="M1523.9,1092.0L1523.9,1062.0L1499.9,1062.0L1499.9,1092.0Z" fill="#5e9c55" fill-opacity="0.75" stroke="#5e9c55" stroke-width="2"/>
+<text x="1511.9" y="1077.0" font-size="8" text-anchor="middle" dominant-baseline="middle" fill="#222">Жилой дом</text>
+<path d="M881.9,795.0L929.9,795.0L929.9,759.0L881.9,759.0Z" fill="#5e9c55" fill-opacity="0.75" stroke="#5e9c55" stroke-width="2"/>
+<text x="905.9" y="777.0" font-size="10" text-anchor="middle" dominant-baseline="middle" fill="#222">Особняк</text>
+<path d="M1046.9,795.0L1094.9,795.0L1094.9,759.0L1046.9,759.0Z" fill="#5e9c55" fill-opacity="0.75" stroke="#5e9c55" stroke-width="2"/>
+<text x="1070.9" y="777.0" font-size="10" text-anchor="middle" dominant-baseline="middle" fill="#222">Особняк</text>
+<path d="M881.9,900.0L929.9,900.0L929.9,864.0L881.9,864.0Z" fill="#5e9c55" fill-opacity="0.18" stroke="#5e9c55" stroke-width="2" stroke-dasharray="6 4"/>
+<text x="905.9" y="882.0" font-size="10" text-anchor="middle" dominant-baseline="middle" fill="#222">Особняк</text>
+<path d="M1049.9,909.0L1109.9,909.0L1109.9,861.0L1049.9,861.0Z" fill="#5e9c55" fill-opacity="0.18" stroke="#5e9c55" stroke-width="2" stroke-dasharray="6 4"/>
+<text x="1079.9" y="885.0" font-size="13" text-anchor="middle" dominant-baseline="middle" fill="#222">Дом гильдии</text>
+<path d="M971.9,1002.0L971.9,972.0L947.9,972.0L947.9,1002.0Z" fill="#5e9c55" fill-opacity="0.75" stroke="#5e9c55" stroke-width="2"/>
+<text x="959.9" y="987.0" font-size="8" text-anchor="middle" dominant-baseline="middle" fill="#222">Жилой дом</text>
+<path d="M971.9,1077.0L971.9,1047.0L947.9,1047.0L947.9,1077.0Z" fill="#5e9c55" fill-opacity="0.75" stroke="#5e9c55" stroke-width="2"/>
+<text x="959.9" y="1062.0" font-size="8" text-anchor="middle" dominant-baseline="middle" fill="#222">Жилой дом</text>
+<path d="M1019.9,972.0L1019.9,1002.0L1043.9,1002.0L1043.9,972.0Z" fill="#5e9c55" fill-opacity="0.75" stroke="#5e9c55" stroke-width="2"/>
+<text x="1031.9" y="987.0" font-size="8" text-anchor="middle" dominant-baseline="middle" fill="#222">Жилой дом</text>
+<path d="M1019.9,1047.0L1019.9,1077.0L1043.9,1077.0L1043.9,1047.0Z" fill="#5e9c55" fill-opacity="0.75" stroke="#5e9c55" stroke-width="2"/>
+<text x="1031.9" y="1062.0" font-size="8" text-anchor="middle" dominant-baseline="middle" fill="#222">Жилой дом</text>
+<path d="M1019.9,1116.0L1019.9,1146.0L1043.9,1146.0L1043.9,1116.0Z" fill="#5e9c55" fill-opacity="0.18" stroke="#5e9c55" stroke-width="2" stroke-dasharray="6 4"/>
+<text x="1031.9" y="1131.0" font-size="8" text-anchor="middle" dominant-baseline="middle" fill="#222">Жилой дом</text>
+<path d="M893.9,1008.0L893.9,978.0L869.9,978.0L869.9,1008.0Z" fill="#5e9c55" fill-opacity="0.18" stroke="#5e9c55" stroke-width="2" stroke-dasharray="6 4"/>
+<text x="881.9" y="993.0" font-size="8" text-anchor="middle" dominant-baseline="middle" fill="#222">Жилой дом</text>
+<path d="M1103.9,978.0L1103.9,1008.0L1127.9,1008.0L1127.9,978.0Z" fill="#5e9c55" fill-opacity="0.18" stroke="#5e9c55" stroke-width="2" stroke-dasharray="6 4"/>
+<text x="1115.9" y="993.0" font-size="8" text-anchor="middle" dominant-baseline="middle" fill="#222">Жилой дом</text>
+<path d="M1115.9,1116.0L1145.9,1116.0L1145.9,1086.0L1115.9,1086.0Z" fill="#5e9c55" fill-opacity="0.75" stroke="#5e9c55" stroke-width="2"/>
+<text x="1130.9" y="1101.0" font-size="8" text-anchor="middle" dominant-baseline="middle" fill="#222">Двор огородника</text>
+<path d="M1094.9,1182.0L1136.9,1182.0L1136.9,1152.0L1094.9,1152.0Z" fill="#3f7cac" fill-opacity="0.18" stroke="#3f7cac" stroke-width="2" stroke-dasharray="6 4"/>
+<text x="1115.9" y="1167.0" font-size="8" text-anchor="middle" dominant-baseline="middle" fill="#222">Школа</text>
+<path d="M1820.9,642.0L1820.9,552.0L1772.9,552.0L1772.9,642.0Z" fill="#e0a030" fill-opacity="0.18" stroke="#e0a030" stroke-width="2" stroke-dasharray="6 4"/>
+<text x="1796.9" y="597.0" font-size="13" text-anchor="middle" dominant-baseline="middle" fill="#222">Пристань</text>
+<path d="M1853.9,1191.0L1853.9,1143.0L1805.9,1143.0L1805.9,1191.0Z" fill="#8a6a45" fill-opacity="0.18" stroke="#8a6a45" stroke-width="2" stroke-dasharray="6 4"/>
+<text x="1829.9" y="1167.0" font-size="13" text-anchor="middle" dominant-baseline="middle" fill="#222">Водяная мельница</text>
+<path d="M635.9,567.0L635.9,447.0L545.9,447.0L545.9,567.0Z" fill="#3f7cac" fill-opacity="0.18" stroke="#3f7cac" stroke-width="2" stroke-dasharray="6 4"/>
+<text x="590.9" y="507.0" font-size="13" text-anchor="middle" dominant-baseline="middle" fill="#222">Кладбище</text>
+<path d="M965.9,1512.0L1145.9,1512.0L1145.9,1392.0L965.9,1392.0Z" fill="#d36f9a" fill-opacity="0.18" stroke="#d36f9a" stroke-width="2" stroke-dasharray="6 4"/>
+<text x="1055.9" y="1452.0" font-size="13" text-anchor="middle" dominant-baseline="middle" fill="#222">Ристалище</text>
+<path d="M1475.9,1467.0L1595.9,1467.0L1595.9,1377.0L1475.9,1377.0Z" fill="#e0a030" fill-opacity="0.18" stroke="#e0a030" stroke-width="2" stroke-dasharray="6 4"/>
+<text x="1535.9" y="1422.0" font-size="13" text-anchor="middle" dominant-baseline="middle" fill="#222">Ярмарочное поле</text>
+<path d="M635.9,771.0L665.9,771.0L665.9,747.0L635.9,747.0Z" fill="#5e9c55" fill-opacity="0.18" stroke="#5e9c55" stroke-width="2" stroke-dasharray="6 4"/>
+<text x="650.9" y="759.0" font-size="8" text-anchor="middle" dominant-baseline="middle" fill="#222">Жилой дом</text>
+<path d="M560.9,771.0L590.9,771.0L590.9,747.0L560.9,747.0Z" fill="#5e9c55" fill-opacity="0.18" stroke="#5e9c55" stroke-width="2" stroke-dasharray="6 4"/>
+<text x="575.9" y="759.0" font-size="8" text-anchor="middle" dominant-baseline="middle" fill="#222">Жилой дом</text>
+<path d="M665.9,819.0L635.9,819.0L635.9,843.0L665.9,843.0Z" fill="#5e9c55" fill-opacity="0.18" stroke="#5e9c55" stroke-width="2" stroke-dasharray="6 4"/>
+<text x="650.9" y="831.0" font-size="8" text-anchor="middle" dominant-baseline="middle" fill="#222">Жилой дом</text>
+<path d="M590.9,819.0L560.9,819.0L560.9,843.0L590.9,843.0Z" fill="#5e9c55" fill-opacity="0.18" stroke="#5e9c55" stroke-width="2" stroke-dasharray="6 4"/>
+<text x="575.9" y="831.0" font-size="8" text-anchor="middle" dominant-baseline="middle" fill="#222">Жилой дом</text>
+<path d="M299.3,801.6L330.4,783.6L312.4,752.4L281.3,770.4Z" fill="#5e9c55" fill-opacity="0.75" stroke="#5e9c55" stroke-width="2"/>
+<text x="305.9" y="777.0" font-size="10" text-anchor="middle" dominant-baseline="middle" fill="#222">Хутор Ольховый</text>
+<path d="M250.2,866.5L286.5,845.5L271.5,819.5L235.2,840.5Z" fill="#5e9c55" fill-opacity="0.18" stroke="#5e9c55" stroke-width="2" stroke-dasharray="6 4"/>
+<text x="260.9" y="843.0" font-size="8" text-anchor="middle" dominant-baseline="middle" fill="#222">Амбар</text>
+<path d="M372.8,1237.8L406.6,1250.1L418.9,1216.2L385.1,1203.9Z" fill="#5e9c55" fill-opacity="0.75" stroke="#5e9c55" stroke-width="2"/>
+<text x="395.9" y="1227.0" font-size="10" text-anchor="middle" dominant-baseline="middle" fill="#222">Хутор Межевой</text>
+<path d="M95.5,1037.9L101.7,1002.4L66.3,996.1L60.0,1031.6Z" fill="#5e9c55" fill-opacity="0.75" stroke="#5e9c55" stroke-width="2"/>
+<text x="80.9" y="1017.0" font-size="10" text-anchor="middle" dominant-baseline="middle" fill="#222">Хутор Дальний</text>
+<path d="M800.9,637.5L800.9,447.0L965.9,327.0L1186.4,327.0" fill="none" stroke="#5b5346" stroke-width="7" stroke-linejoin="round"/>
+<path d="M1225.4,327.0L1415.9,327.0L1655.9,417.0L1745.9,657.0L1745.9,787.5" fill="none" stroke="#5b5346" stroke-width="7" stroke-linejoin="round"/>
+<path d="M1745.9,826.5L1745.9,957.0L1625.9,1227.0L1390.4,1227.0" fill="none" stroke="#5b5346" stroke-width="7" stroke-linejoin="round"/>
+<path d="M1351.4,1227.0L1115.9,1227.0L875.9,1107.0L800.9,867.0L800.9,676.5" fill="none" stroke="#5b5346" stroke-width="7" stroke-linejoin="round"/>
+<circle cx="1205.9" cy="327.0" r="7" fill="#8a2f2a"/>
+<text x="1205.9" y="315.0" font-size="13" font-weight="bold" text-anchor="middle" fill="#8a2f2a">Северные ворота</text>
+<circle cx="1745.9" cy="807.0" r="7" fill="#8a2f2a"/>
+<text x="1745.9" y="795.0" font-size="13" font-weight="bold" text-anchor="middle" fill="#8a2f2a">Речные ворота</text>
+<circle cx="1370.9" cy="1227.0" r="7" fill="#8a2f2a"/>
+<text x="1370.9" y="1215.0" font-size="13" font-weight="bold" text-anchor="middle" fill="#8a2f2a">Южные ворота</text>
+<circle cx="800.9" cy="657.0" r="7" fill="#8a2f2a"/>
+<text x="800.9" y="645.0" font-size="13" font-weight="bold" text-anchor="middle" fill="#8a2f2a">Западные ворота</text>
+<text x="991.9" y="501.0" font-size="15" font-style="italic" text-anchor="middle" fill="#6d6352" opacity="0.85">Замковый холм</text>
+<text x="1338.9" y="450.0" font-size="15" font-style="italic" text-anchor="middle" fill="#6d6352" opacity="0.85">Гарнизон</text>
+<text x="1355.9" y="624.0" font-size="15" font-style="italic" text-anchor="middle" fill="#6d6352" opacity="0.85">Верхний город</text>
+<text x="1598.3" y="571.8" font-size="15" font-style="italic" text-anchor="middle" fill="#6d6352" opacity="0.85">Храмовый квартал</text>
+<text x="1295.9" y="777.0" font-size="15" font-style="italic" text-anchor="middle" fill="#6d6352" opacity="0.85">Рыночная площадь</text>
+<text x="1039.1" y="829.8" font-size="15" font-style="italic" text-anchor="middle" fill="#6d6352" opacity="0.85">Квартал знати</text>
+<text x="1349.9" y="1032.0" font-size="15" font-style="italic" text-anchor="middle" fill="#6d6352" opacity="0.85">Гостиный двор</text>
+<text x="1615.1" y="960.6" font-size="15" font-style="italic" text-anchor="middle" fill="#6d6352" opacity="0.85">Ремесленный квартал</text>
+<text x="1049.9" y="1086.6" font-size="15" font-style="italic" text-anchor="middle" fill="#6d6352" opacity="0.85">Слобода</text>
+<text x="1055.9" y="132.0" font-size="15" font-style="italic" text-anchor="middle" fill="#6d6352" opacity="0.85">Учебный плац</text>
+<text x="608.9" y="789.0" font-size="15" font-style="italic" text-anchor="middle" fill="#6d6352" opacity="0.85">Новая слобода (на вырост)</text>
+<text x="1930" y="34" font-size="22" font-weight="bold" fill="#222">Рунгард</text>
+<text x="1930" y="56" font-size="12" fill="#555">север сверху, река Рунь — справа, за стеной</text>
+<rect x="1930" y="74" width="18" height="14" fill="#b0413e" fill-opacity="0.75"/>
+<text x="1956" y="86" font-size="14" fill="#222">Власть</text>
+<rect x="1930" y="98" width="18" height="14" fill="#6b5b95" fill-opacity="0.75"/>
+<text x="1956" y="110" font-size="14" fill="#222">Стража</text>
+<rect x="1930" y="122" width="18" height="14" fill="#3f7cac" fill-opacity="0.75"/>
+<text x="1956" y="134" font-size="14" fill="#222">Вера и знание</text>
+<rect x="1930" y="146" width="18" height="14" fill="#e0a030" fill-opacity="0.75"/>
+<text x="1956" y="158" font-size="14" fill="#222">Торговля</text>
+<rect x="1930" y="170" width="18" height="14" fill="#8a6a45" fill-opacity="0.75"/>
+<text x="1956" y="182" font-size="14" fill="#222">Ремесло</text>
+<rect x="1930" y="194" width="18" height="14" fill="#5e9c55" fill-opacity="0.75"/>
+<text x="1956" y="206" font-size="14" fill="#222">Жильё</text>
+<rect x="1930" y="218" width="18" height="14" fill="#d36f9a" fill-opacity="0.75"/>
+<text x="1956" y="230" font-size="14" fill="#222">Досуг</text>
+<rect x="1930" y="250" width="18" height="14" fill="#888" fill-opacity="0.75"/><text x="1956" y="262" font-size="14">дом стоит</text>
+<rect x="1930" y="274" width="18" height="14" fill="#888" fill-opacity="0.18" stroke="#888" stroke-dasharray="4 3"/><text x="1956" y="286" font-size="14">место под постройку</text>
+<text x="1930" y="316" font-size="13" fill="#333">Участков: 56</text>
+<text x="1930" y="336" font-size="13" fill="#333">построено: 16, свободно: 40</text>
+<path d="M1930,360h100" stroke="#222" stroke-width="2"/><text x="2038" y="364" font-size="12">33 м</text>
+</svg>
