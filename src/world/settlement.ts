@@ -317,7 +317,11 @@ export function expandSettlements(area: Area, data: SettlementsData | null | und
         const along: Vec2 = [Math.cos(a), -Math.sin(a)];
         placed.push({ kind: w.gateKind, pos: turnPos(g.pos), rot: (g.rot ?? 0) + turn });
         for (const sgn of [-1, 1]) {
-          placed.push({ kind: w.tower, pos: turnPos([g.pos[0] + along[0] * off * sgn, g.pos[1] + along[1] * off * sgn]), rot: (g.rot ?? 0) + turn });
+          const at: Vec2 = [g.pos[0] + along[0] * off * sgn, g.pos[1] + along[1] * off * sgn];
+          // Конец отрезка стены у ворот уже дал башню — вторую на то же место не ставим.
+          if (towers.some((q) => Math.hypot(q[0] - at[0], q[1] - at[1]) < 1.5)) continue;
+          towers.push(at);
+          placed.push({ kind: w.tower, pos: turnPos(at), rot: (g.rot ?? 0) + turn });
         }
       }
     }

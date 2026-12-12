@@ -37,17 +37,20 @@ export interface SolutionCheck {
 
 export interface PuzzleCheck {
   puzzle: AreaPoint;
-  /** Путь from → to без решения, м; Infinity — не пройти. */
+  /** Путь from → to без решения, м; Infinity — не пройти (или только длиннее предела puzzleDetour × прямая). */
   closedLength: number;
   /** По прямой from → to, м. */
   straight: number;
   solutions: SolutionCheck[];
 }
 
-/** Длина пути от from к to при мире overlay (или без магии). */
-function passLength(area: Area, t: Terrain, p: TerrainParams, props: Prop[], pp: PropsParams, from: Vec2, to: Vec2, overlay?: WorldMagic | FrozenOverlay): number {
+/**
+ * Длина пути от from к to при мире overlay (или без магии). Ищем не дальше maxDist: длиннее — всё равно «закрыто»,
+ * а обходить всю большую карту ради ответа «нет» незачем.
+ */
+function passLength(area: Area, t: Terrain, p: TerrainParams, props: Prop[], pp: PropsParams, from: Vec2, to: Vec2, maxDist: number, overlay?: WorldMagic | FrozenOverlay): number {
   const g = walkGrid(area, makeWalker(area, t, p, props, pp, overlay), p.walkCheck.step);
-  const r = reach(g, [...cellsNear(g, from, 1.5)], { goals: cellsNear(g, to, 1.5) });
+  const r = reach(g, [...cellsNear(g, from, 1.5)], { goals: cellsNear(g, to, 1.5), maxDist });
   return r.reached < 0 ? Infinity : r.dist[r.reached];
 }
 
@@ -68,7 +71,9 @@ export function checkPuzzles(
     const { from, to } = pt.passage;
     const straight = Math.hypot(to[0] - from[0], to[1] - from[1]);
     const limit = straight * puzzleDetour;
-    const closedLength = passLength(area, t, p, props, pp, from, to);
+    // Предел поиска с запасом в пару клеток: всё, что длиннее, для проверки равно «не пройти».
+    const bound = limit + 4 * p.walkCheck.step;
+    const closedLength = passLength(area, t, p, props, pp, from, to, bound);
     const dir: Vec2 = [pt.pos[0] - from[0], pt.pos[1] - from[1]];
 
     const solutions = (pt.solutions ?? []).map((sol): SolutionCheck => {
@@ -82,7 +87,7 @@ export function checkPuzzles(
         if (m.passVersion === lastPass || (!force && T - lastCheck < 1)) return null;
         lastPass = m.passVersion;
         lastCheck = T;
-        return passLength(area, t, p, props, pp, from, to, m);
+        return passLength(area, t, p, props, pp, from, to, bound, m);
       };
       const res = { ...base };
       let T = 0;

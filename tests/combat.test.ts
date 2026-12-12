@@ -21,6 +21,8 @@ const data = loadCombat();
 const t = generateTerrain(area, params);
 const props = placeProps(area, t, pp);
 const react = kit.react;
+/** Далеко от всех лагерей — старт героя. */
+const START = area.points.find((p) => p.id === 'start')!.pos;
 
 /** Заклинание → заклинание врага (так же делает песочница). */
 const enemySpell = (chain: string) => {
@@ -172,7 +174,7 @@ test('бой: далеко от дома волки бросают погоню 
   run(combat, 0, 1, () => standAt(walker, wolf.x, wolf.z, 10));
   wolf.hp = 20;
   // Герой исчез далеко (телепорт) — стая идёт домой.
-  run(combat, 1, 40, () => [64, 350]);
+  run(combat, 1, 40, () => START);
   for (const w of camp(combat, 'wolves')) {
     assert.equal(w.mode, 'idle', `${w.id} дома`);
     assert.equal(w.hp, w.maxHp);
@@ -273,7 +275,7 @@ test('бой: лагерь оживает через respawn, только ес�
   assert.ok(wolves.every((w) => w.mode === 'dead'));
   run(combat, 0.2, c.respawn + 1, () => near);
   assert.ok(wolves.every((w) => w.mode === 'dead'), 'герой рядом — не оживают');
-  const ev = run(combat, c.respawn + 1, c.respawn + 8, () => [64, 350]);
+  const ev = run(combat, c.respawn + 1, c.respawn + 8, () => START);
   assert.ok(ev.some((e) => e.type === 'respawn'));
   assert.ok(wolves.every((w) => w.mode === 'idle' && w.hp === w.maxHp));
 });

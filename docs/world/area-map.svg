@@ -1,224 +1,553 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="1234" height="965" viewBox="0 0 1234 965" font-family="Segoe UI, system-ui, sans-serif">
+<svg xmlns="http://www.w3.org/2000/svg" width="4530" height="4180" viewBox="0 0 4530 4180" font-family="Segoe UI, system-ui, sans-serif">
 <defs>
   <pattern id="pat-forest" width="12" height="12" patternUnits="userSpaceOnUse"><rect width="12" height="12" fill="#3f7a3c"/><circle cx="3" cy="3" r="2.6" fill="#2c5e2b"/><circle cx="9" cy="9" r="2.6" fill="#2c5e2b"/></pattern>
   <pattern id="pat-marsh" width="14" height="10" patternUnits="userSpaceOnUse"><rect width="14" height="10" fill="#6b8a5a"/><path d="M2 7h5M9 3h4" stroke="#3d7fc0" stroke-width="1.5"/></pattern>
-  <clipPath id="clip-map"><rect x="44" y="44" width="800" height="800"/></clipPath>
+  <clipPath id="clip-map"><rect x="44" y="44" width="4096" height="4096"/></clipPath>
   <pattern id="pat-rock" width="8" height="8" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="8" height="8" fill="#8d8b86"/><path d="M0 0v8" stroke="#6f6d68" stroke-width="2"/></pattern>
 </defs>
 <rect width="100%" height="100%" fill="#f6f4ee"/>
 <g clip-path="url(#clip-map)">
-<rect x="44" y="44" width="800" height="800" fill="#86b35f"/>
-<polygon points="44,44 264,44 264,294 244,524 44,564" fill="#86b35f" stroke="#00000030" stroke-width="1"/>
-<polygon points="124,344 214,320 240,414 184,474 124,454" fill="url(#pat-forest)" stroke="#00000030" stroke-width="1"/>
-<polygon points="200,260 264,244 344,266 344,276 318,324 284,360 266,400 264,440 236,436 214,344" fill="#86b35f" stroke="#00000030" stroke-width="1"/>
-<polygon points="264,44 844,44 844,214 704,244 624,264 524,268 444,260 344,276 264,254" fill="#86b35f" stroke="#00000030" stroke-width="1"/>
-<polygon points="544,324 644,288 844,294 844,684 704,680 624,644 568,554 540,434" fill="url(#pat-forest)" stroke="#00000030" stroke-width="1"/>
-<polygon points="384,128 554,128 554,220 384,220" fill="#c2b59b" stroke="#00000030" stroke-width="1"/>
-<circle cx="488" cy="188" r="14" fill="#7fd0e6" stroke="#00000030" stroke-width="1"/>
-<polygon points="554,256 628,246 632,270 560,280" fill="#6f7f99" stroke="#00000030" stroke-width="1"/>
-<circle cx="274" cy="608" r="84" fill="#b39a6e" stroke="#00000030" stroke-width="1"/>
-<circle cx="336" cy="672" r="48" fill="#b39a6e" stroke="#00000030" stroke-width="1"/>
-<circle cx="340" cy="404" r="60" fill="#86b35f" stroke="#00000030" stroke-width="1"/>
-<circle cx="472" cy="292" r="20" fill="#3d7fc0" stroke="#00000030" stroke-width="1"/>
-<circle cx="416" cy="468" r="52" fill="#3d7fc0" stroke="#00000030" stroke-width="1"/>
-<polygon points="460,488 500,472 516,516 476,536" fill="#dcc88f" stroke="#00000030" stroke-width="1"/>
-<circle cx="680" cy="488" r="44" fill="#b39a6e" stroke="#00000030" stroke-width="1"/>
-<polygon points="580,636 632,628 640,668 588,680" fill="#3a2f22" stroke="#00000030" stroke-width="1"/>
-<polygon points="548,700 644,688 720,712 728,768 644,776 560,764" fill="url(#pat-marsh)" stroke="#00000030" stroke-width="1"/>
-<circle cx="688" cy="748" r="14" fill="#3d7fc0" stroke="#00000030" stroke-width="1"/>
-<circle cx="688" cy="748" r="4.4" fill="url(#pat-marsh)" stroke="#00000030" stroke-width="1"/>
-<polyline points="168,748 224,684 244,644" fill="none" stroke="#6b5434" stroke-width="11" stroke-linecap="round" stroke-linejoin="round" opacity="0.55"/>
-<polyline points="168,748 224,684 244,644" fill="none" stroke="#ead7a8" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"/>
-<polyline points="344,628 424,632 480,628 524,640 584,652" fill="none" stroke="#6b5434" stroke-width="9" stroke-linecap="round" stroke-linejoin="round" opacity="0.55"/>
-<polyline points="344,628 424,632 480,628 524,640 584,652" fill="none" stroke="#ead7a8" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/>
-<polyline points="600,632 588,564 576,472 640,484" fill="none" stroke="#6b5434" stroke-width="7" stroke-linecap="round" stroke-linejoin="round" opacity="0.55"/>
-<polyline points="600,632 588,564 576,472 640,484" fill="none" stroke="#ead7a8" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
-<polyline points="280,528 324,456 368,436" fill="none" stroke="#6b5434" stroke-width="7" stroke-linecap="round" stroke-linejoin="round" opacity="0.55"/>
-<polyline points="280,528 324,456 368,436" fill="none" stroke="#ead7a8" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
-<polyline points="244,532 208,436 236,344 280,304 244,280 300,248 344,220 388,176" fill="none" stroke="#6b5434" stroke-width="7" stroke-linecap="round" stroke-linejoin="round" opacity="0.55"/>
-<polyline points="244,532 208,436 236,344 280,304 244,280 300,248 344,220 388,176" fill="none" stroke="#ead7a8" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="7 5"/>
-<polyline points="540,104 524,164 496,220 476,256" fill="none" stroke="#3d7fc0" stroke-width="10" stroke-linecap="round" stroke-linejoin="round"/>
-<polyline points="472,292 452,360 424,420" fill="none" stroke="#3d7fc0" stroke-width="24" stroke-linecap="round" stroke-linejoin="round"/>
-<polyline points="432,516 456,572 480,628 520,684 560,724 576,788 572,844" fill="none" stroke="#3d7fc0" stroke-width="24" stroke-linecap="round" stroke-linejoin="round"/>
-<circle cx="448" cy="548" r="13.200000000000001" fill="#9cc7ea" stroke="#fff" stroke-width="1.5" stroke-dasharray="3 3"/>
-<polyline points="264,254 344,276 444,260 524,268 624,264 704,244 844,214" fill="none" stroke="#4a3b2a" stroke-width="12" stroke-dasharray="2 5" opacity="0.6"/>
-<polyline points="264,254 344,276 444,260 524,268 624,264 704,244 844,214" fill="none" stroke="#4a3b2a" stroke-width="3" stroke-linejoin="round"/>
-<polyline points="344,276 318,324 284,360 266,400 264,440" fill="none" stroke="#4a3b2a" stroke-width="12" stroke-dasharray="2 5" opacity="0.6"/>
-<polyline points="344,276 318,324 284,360 266,400 264,440" fill="none" stroke="#4a3b2a" stroke-width="3" stroke-linejoin="round"/>
-<path d="M44,44h800v800h-800Z M104,104v680h680v-680Z" fill="url(#pat-rock)" fill-rule="evenodd"/>
-<rect x="104" y="104" width="680" height="680" fill="none" stroke="#4a3b2a" stroke-width="1.5" stroke-dasharray="6 4"/>
+<rect x="44" y="44" width="4096" height="4096" fill="#86b35f"/>
+<polygon points="44,44 1444,44 1444,704 1164,904 804,1084 444,1164 44,1204" fill="#86b35f" stroke="#00000030" stroke-width="1"/>
+<polygon points="355,451.8 438,469.8 525.6,438.4 610.6,382.6 702.4,390 791.4,370 885.8,377.8 954.4,479.6 1064.2,514.2 1158.4,565.6 1127.2,685 1124.8,840.8 991.8,843 891.6,856.6 796.2,885.4 700.8,884 591.8,900.8 474.4,922.4 356.4,891.4 325.4,775.6 355.4,664 387.8,552.2" fill="url(#pat-forest)" stroke="#00000030" stroke-width="1"/>
+<polygon points="2263,44 2357.8,73.8 2451.6,63.2 2545.4,84.6 2639.2,44 2733,44 2826.8,44 2920.6,44 3014.4,83.4 3108.2,88.6 3202,50.4 3295.8,60.6 3389.6,44 3483.4,44 3577.2,59 3671,46 3764.8,88.4 3858.6,85.6 3952.4,44 4046.2,44 4140,44 4140,137.4 4089,230.6 4104.6,324 4118.8,417.4 4128.2,510.6 4140,604 4140,697.4 4138,790.6 4129,884 4089.2,977.4 4111,1070.6 4140,1164 4140,1257.4 4140,1350.6 4140,1451 4070.6,1365.2 3971.6,1360 3887.4,1318 3792.2,1303.6 3681.2,1328 3614,1244 3528,1206.6 3448,1152.6 3366.8,1081 3260.4,1100.2 3161,1091.2 3047.6,1050.2 2925.6,1027.4 2845.6,919 2748,880 2646.8,876.8 2563.4,847.8 2457.2,816.4 2363.8,754.8 2312.8,649.2 2286.8,546.8 2339.2,440.4 2345.6,338.8 2283.2,244 2272.8,144.2" fill="url(#pat-forest)" stroke="#00000030" stroke-width="1"/>
+<polygon points="3498,616 3428,672 3384,764 3374,826 3370,836 3332,856 3278,896 3238,924 3170,966 3110,1052 3092,1128 3086,1156 3070,1164 3018,1196 2984,1228 2906,1268 2870,1346 2842,1370 2800,1422 2782,1454 2732,1480 2700,1524 2670,1532 2588,1558 2506,1630 2472,1696 2432,1744 2400,1806 2392,1824 2344,1832 2262,1872 2194,1930 2134,1980 2274,2148 2334,2098 2386,2056 2422,2038 2508,2010 2584,1926 2616,1864 2656,1816 2682,1762 2690,1752 2740,1742 2830,1702 2876,1648 2928,1618 2976,1554 3006,1518 3058,1462 3064,1420 3100,1416 3150,1372 3200,1342 3270,1276 3304,1186 3312,1136 3316,1130 3356,1110 3410,1072 3454,1038 3524,992 3582,900 3594,828 3600,810 3630,792" fill="#86b35f" stroke="#00000030" stroke-width="1"/>
+<polygon points="3204,1484 4140,1324 4140,2684 3684,2804 3364,2644 3224,2124" fill="#86b35f" stroke="#00000030" stroke-width="1"/>
+<polygon points="3474.2,1634.6 3579.6,1649 3670.6,1626.6 3764.6,1621.8 3853.6,1588.8 3970.8,1532.6 3966,1660.6 3964,1757.8 3954.2,1855.4 3912.8,1953.8 3950.8,2050 3968.2,2146.6 3969.8,2248.2 3885.6,2311 3785.4,2299 3688.4,2298.8 3609,2333.2 3591.8,2245.8 3523.2,2174.4 3456.4,2102 3433.4,2005.8 3432.2,1911.6 3482.2,1826 3511.8,1738.2" fill="url(#pat-forest)" stroke="#00000030" stroke-width="1"/>
+<polygon points="1204.4,3038.4 1338.6,3068.4 1432.2,3045 1532.2,3071.2 1630.8,3085.4 1719.4,3024 1811.8,2991.6 1906,2974 2002.6,2936.2 2116.2,3010.6 2229,3027.2 2333.6,3029.8 2401.8,3111.4 2540.2,3123.6 2639,3199.8 2648.4,3332.4 2696.6,3435.4 2746,3546.6 2829,3624.2 2942,3665.2 2970.4,3757.8 3021,3846.6 3040.8,3941.8 3007,4048.4 3032.6,4131.6 2954,4106.6 2864,4107.8 2774,4140 2684,4140 2594,4140 2504,4140 2414,4082.8 2324,4116 2234,4140 2144,4136.2 2054,4140 1964,4140 1874,4115.6 1784,4123.4 1694,4092.4 1604,4120 1514,4140 1424,4140 1334,4140 1238.6,4140 1256.4,4026.4 1197,3936.2 1168.6,3835.8 1114,3743.8 1019,3645.8 1099.8,3547.6 1147.6,3460.2 1185.2,3370 1246.6,3286.6 1213.4,3176.2" fill="url(#pat-forest)" stroke="#00000030" stroke-width="1"/>
+<polygon points="44,2964 804,2984 844,3244 764,3564 884,4140 44,4140" fill="#86b35f" stroke="#00000030" stroke-width="1"/>
+<polygon points="904,2044 1424,2024 1444,2244 1424,2804 1164,2924 904,2884" fill="#86b35f" stroke="#00000030" stroke-width="1"/>
+<polygon points="2275.8,2213.8 2361.2,2204.8 2455.2,2160.4 2552.6,2163.2 2650.4,2173.6 2747.6,2175.6 2840.8,2197 2946.6,2207 3061,2202.2 3169.6,2238.4 3218.6,2337 3213.6,2442 3193.8,2550 3231.6,2639.4 3155.2,2673.2 3091.8,2740.6 3037.4,2821.6 2949,2859.2 2844.8,2862 2743.6,2854.8 2641.2,2832.2 2543,2863.2 2442,2888.6 2371.8,2813.2 2294.6,2746 2263,2644.4 2281.2,2534 2273.6,2424 2293,2314" fill="#86b35f" stroke="#00000030" stroke-width="1"/>
+<polygon points="2884,2880 3134,2868 3148,2948 2880,2964" fill="#dcc88f" stroke="#00000030" stroke-width="1"/>
+<polygon points="2710.2,3088.2 2779.6,2995.4 2879.2,2931.2 3002,2904.8 3123.2,2931.2 3206.4,3016.2 3314.8,3052.4 3349,3153 3433.8,3243.6 3414.8,3377.6 3340.8,3489 3238.8,3545.6 3138.6,3586 3027,3562.8 2903.6,3589.2 2809.6,3521.4 2708.6,3455.4 2663.2,3364.2 2678,3263.2 2702.2,3178" fill="#3d7fc0" stroke="#00000030" stroke-width="1"/>
+<circle cx="3580" cy="680" r="28" fill="#3d7fc0" stroke="#00000030" stroke-width="1"/>
+<circle cx="644" cy="2724" r="32" fill="#c2b59b" stroke="#00000030" stroke-width="1"/>
+<circle cx="2044" cy="3324" r="36" fill="#86b35f" stroke="#00000030" stroke-width="1"/>
+<circle cx="704" cy="844" r="40" fill="#86b35f" stroke="#00000030" stroke-width="1"/>
+<circle cx="3284" cy="1564" r="44" fill="#6f7f99" stroke="#00000030" stroke-width="1"/>
+<polygon points="1392,1704 1361.2,1788.2 1298,1868.2 1194.4,1855.2 1141.2,1778 1112.6,1704 1158.8,1642.6 1203.6,1580.8 1299,1536.4 1366.2,1616" fill="url(#pat-forest)" stroke="#00000030" stroke-width="1"/>
+<polygon points="2778.6,2004 2787.6,2078 2729,2139.4 2643.2,2126.4 2571.4,2084.6 2581,2004 2611.2,1952.2 2647.2,1894 2719.2,1898.8 2799,1921.8" fill="url(#pat-forest)" stroke="#00000030" stroke-width="1"/>
+<polygon points="828,1964 792.8,2071.6 705.4,2141.6 644,2089 608.8,2083 519.2,2054.2 499.8,1964 482.6,1847.4 578.2,1776.6 644,1813.6 697,1805 748,1888.8" fill="url(#pat-forest)" stroke="#00000030" stroke-width="1"/>
+<polygon points="3595,2944 3533.6,3008.6 3477.8,3047 3398.2,3083.4 3325.4,3029.4 3274.2,2944 3305.2,2844.2 3406.6,2830 3483.8,2822.6 3536.2,2877.6" fill="url(#pat-forest)" stroke="#00000030" stroke-width="1"/>
+<polygon points="2513.4,1424 2515.6,1490.4 2457.2,1529.4 2384.8,1546.6 2340.2,1484.8 2341.6,1424 2349.2,1369.8 2399.4,1344 2454.2,1327.2 2525,1350.6" fill="url(#pat-forest)" stroke="#00000030" stroke-width="1"/>
+<polygon points="543.6,2364 541.6,2433.8 482,2477.8 395.8,2509.6 325.6,2448.6 330.2,2364 349.2,2296.4 415,2277.8 477.8,2263 558.2,2282.4" fill="url(#pat-forest)" stroke="#00000030" stroke-width="1"/>
+<polygon points="2018.6,1684 2000.6,1733.8 1952.4,1742.4 1914.4,1746.2 1868.4,1733.2 1855.6,1684 1851.4,1622.2 1905.6,1594.2 1955,1617.2 1991.6,1640.8" fill="url(#pat-forest)" stroke="#00000030" stroke-width="1"/>
+<polygon points="3148.4,644 3185.2,702.8 3158.6,756.2 3128.2,814.6 3070.6,848.2 3004,783.8 2952.4,802.6 2915.8,765.6 2867.8,743 2803.4,709 2799.6,644 2831.8,588 2861,540.2 2936.8,551 2954.8,493 3004,459.2 3062.8,463.6 3135.4,463.4 3155.2,534.2 3146.2,597.6" fill="url(#pat-forest)" stroke="#00000030" stroke-width="1"/>
+<polygon points="920.2,1267 988.8,1269.6 1076.2,1278.6 1169.8,1246 1255,1269.6 1336.4,1316.4 1418.4,1330.8 1410.6,1417.4 1450,1493.2 1525.2,1568.4 1454.4,1651.8 1411.4,1744.6 1329.2,1815 1243.2,1758 1157,1758.2 1071.8,1750.2 984.2,1763.6 889.4,1711.6 860.6,1615.2 825.4,1523.8 851.4,1430.8 925.6,1351.2" fill="#86b35f" stroke="#00000030" stroke-width="1"/>
+<polygon points="3606.8,2807.2 3713.4,2826.6 3820,2808.8 3928,2811 4032.2,2765 4140,2727.4 4140,2855.8 4140,2947.4 4123,3039.2 4095.4,3131 4138,3222.6 4140,3314.4 4140,3406.2 4140,3497.8 4133,3589.6 4125.8,3681.4 4120.4,3773 4108.6,3864.8 4140,3956.6 4140,4048.2 4140,4140 4044,4140 3948,4100.6 3852,4099.4 3756,4137.4 3660,4132.8 3539.2,4140 3534,4039.6 3579.4,3941.4 3581.4,3842 3611.8,3743.4 3600.4,3643.4 3546.4,3542.4 3562,3443.4 3562.8,3351.8 3578.8,3260.8 3636.2,3171 3616.4,3079 3604,2987 3597.4,2895.4" fill="#86b35f" stroke="#00000030" stroke-width="1"/>
+<polygon points="945.6,2065.6 992,2067.6 1040,2069 1092.4,2068 1088.2,2121.4 1083.2,2170.6 1082.8,2218.6 1036.4,2211.8 988,2214 937,2214.6 939.2,2162.6 939.2,2113.2" fill="#c9b35e" stroke="#00000030" stroke-width="1"/>
+<polygon points="1108,2056 1156.2,2054.4 1204.2,2059.2 1254.4,2061.8 1248.8,2113.2 1244.4,2162.6 1247.4,2211.4 1200,2208 1151.8,2210 1100,2207.6 1106.2,2154.6 1107.6,2105.4" fill="#c9b35e" stroke="#00000030" stroke-width="1"/>
+<polygon points="1268.6,2052.6 1316,2055.4 1363.8,2059.8 1407.8,2063.8 1412.4,2109.4 1412.4,2158.8 1410,2210 1359.8,2208.4 1312.2,2199 1266.8,2197.4 1266,2150.6 1268.6,2101.4" fill="#c9b35e" stroke="#00000030" stroke-width="1"/>
+<polygon points="950.8,2242.8 996.2,2238.8 1044.2,2241.2 1092.8,2247.2 1093,2297.4 1085,2346.6 1085.8,2393.8 1040,2393.6 992,2390.2 940.4,2391.2 941.6,2338.6 949.6,2289.4" fill="#c9b35e" stroke="#00000030" stroke-width="1"/>
+<polygon points="1271.2,2231.2 1320.2,2232.6 1368.2,2234.4 1418.6,2237.6 1412,2289.2 1408.8,2338.6 1410.6,2386.6 1364.2,2383.2 1315.8,2385.6 1264.6,2383 1268.8,2330.6 1270.8,2281.4" fill="#c9b35e" stroke="#00000030" stroke-width="1"/>
+<polygon points="955.2,2419.4 1000.2,2415.4 1048.2,2418 1097.4,2422.8 1097.4,2473.4 1088.8,2522.6 1088.8,2568.6 1044,2569.8 996,2566 944.2,2567.4 945.6,2514.6 952.6,2465.4" fill="#c9b35e" stroke="#00000030" stroke-width="1"/>
+<polygon points="1117.4,2409.6 1164,2412.4 1211.8,2417.8 1260,2416 1262.8,2465.4 1258.6,2514.8 1257.8,2565.8 1208,2559.6 1160.2,2553.4 1112.2,2555.8 1114.8,2506.8 1111.4,2457.2" fill="#c9b35e" stroke="#00000030" stroke-width="1"/>
+<polygon points="1276.2,2404.2 1323.8,2411.8 1371.8,2413 1421.4,2410.8 1419.6,2461.4 1421.6,2510.8 1417.8,2561.8 1368.2,2554.4 1320,2553.2 1274.2,2550 1274,2502.6 1269,2453.2" fill="#c9b35e" stroke="#00000030" stroke-width="1"/>
+<polygon points="957,2588.8 1008,2594.6 1056,2595.6 1101,2602.8 1098,2649.2 1102.8,2698.8 1100.2,2748.2 1051.8,2749.6 1003.8,2746 958,2738.2 959.6,2690.8 962.2,2641.4" fill="#c9b35e" stroke="#00000030" stroke-width="1"/>
+<polygon points="1122,2582 1172.2,2583.8 1220.2,2586.6 1264.2,2595.4 1263.2,2641.2 1263.4,2690.6 1263.4,2739.4 1215.8,2742.2 1167.8,2737.6 1120.8,2731.2 1121.6,2682.6 1128,2633.4" fill="#c9b35e" stroke="#00000030" stroke-width="1"/>
+<polygon points="968,2755.8 1016,2757.6 1063.8,2766 1109,2766.8 1112,2813.4 1110.4,2862.6 1110.4,2914.4 1059.8,2913.2 1012.2,2903.4 965.8,2902.4 967.4,2854.8 968.6,2805.4" fill="#c9b35e" stroke="#00000030" stroke-width="1"/>
+<polygon points="1444,44 1664,44 1664,414 1644,644 1444,704" fill="#86b35f" stroke="#00000030" stroke-width="1"/>
+<polygon points="1524,464 1614,440 1640,534 1584,594 1524,574" fill="url(#pat-forest)" stroke="#00000030" stroke-width="1"/>
+<polygon points="1600,380 1664,364 1744,386 1744,396 1718,444 1684,480 1666,520 1664,560 1636,556 1614,464" fill="#86b35f" stroke="#00000030" stroke-width="1"/>
+<polygon points="1664,44 2244,44 2244,334 2104,364 2024,384 1924,388 1844,380 1744,396 1664,374" fill="#86b35f" stroke="#00000030" stroke-width="1"/>
+<polygon points="1944,444 2044,408 2244,414 2324,644 2544,884 2464,1084 2224,984 2104,800 2024,764 1968,674 1940,554" fill="url(#pat-forest)" stroke="#00000030" stroke-width="1"/>
+<polygon points="1784,248 1954,248 1954,340 1784,340" fill="#c2b59b" stroke="#00000030" stroke-width="1"/>
+<circle cx="1888" cy="308" r="14" fill="#7fd0e6" stroke="#00000030" stroke-width="1"/>
+<polygon points="1954,376 2028,366 2032,390 1960,400" fill="#6f7f99" stroke="#00000030" stroke-width="1"/>
+<circle cx="1674" cy="728" r="84" fill="#b39a6e" stroke="#00000030" stroke-width="1"/>
+<circle cx="1736" cy="792" r="48" fill="#b39a6e" stroke="#00000030" stroke-width="1"/>
+<circle cx="1740" cy="524" r="60" fill="#86b35f" stroke="#00000030" stroke-width="1"/>
+<circle cx="1872" cy="412" r="20" fill="#3d7fc0" stroke="#00000030" stroke-width="1"/>
+<circle cx="1816" cy="588" r="52" fill="#3d7fc0" stroke="#00000030" stroke-width="1"/>
+<polygon points="1860,608 1900,592 1916,636 1876,656" fill="#dcc88f" stroke="#00000030" stroke-width="1"/>
+<circle cx="2080" cy="608" r="44" fill="#b39a6e" stroke="#00000030" stroke-width="1"/>
+<polygon points="1980,756 2032,748 2040,788 1988,800" fill="#3a2f22" stroke="#00000030" stroke-width="1"/>
+<polygon points="1948,820 2044,808 2120,832 2128,888 2044,896 1960,884" fill="url(#pat-marsh)" stroke="#00000030" stroke-width="1"/>
+<circle cx="2088" cy="868" r="14" fill="#3d7fc0" stroke="#00000030" stroke-width="1"/>
+<circle cx="2088" cy="868" r="4.4" fill="url(#pat-marsh)" stroke="#00000030" stroke-width="1"/>
+<polygon points="1444,2128 1572,2036 1892,2036 2064,2104 2132,2276 2132,2492 2044,2692 1676,2692 1500,2608 1444,2432" fill="#b39a6e" stroke="#00000030" stroke-width="1"/>
+<polygon points="1488,2156 1588,2080 1712,2080 1712,2240 1620,2260 1488,2264" fill="#b39a6e" stroke="#00000030" stroke-width="1"/>
+<polygon points="1756,2072 1884,2072 1908,2140 1908,2196 1784,2204 1756,2192" fill="#b39a6e" stroke="#00000030" stroke-width="1"/>
+<polygon points="1776,2208 1912,2208 1912,2316 1776,2316" fill="#b39a6e" stroke="#00000030" stroke-width="1"/>
+<polygon points="1924,2116 2040,2128 2096,2284 2044,2304 1924,2304" fill="#86b35f" stroke="#00000030" stroke-width="1"/>
+<polygon points="1752,2322 1856,2322 1856,2406 1752,2406" fill="#9d968a" stroke="#00000030" stroke-width="1"/>
+<polygon points="1488,2312 1704,2324 1744,2408 1724,2476 1504,2476" fill="#86b35f" stroke="#00000030" stroke-width="1"/>
+<polygon points="1752,2412 1928,2412 1928,2656 1752,2656" fill="#b39a6e" stroke="#00000030" stroke-width="1"/>
+<polygon points="1932,2316 2100,2316 2100,2488 2020,2656 1932,2656" fill="#b39a6e" stroke="#00000030" stroke-width="1"/>
+<polygon points="1504,2480 1744,2480 1744,2656 1680,2656 1528,2580" fill="#b39a6e" stroke="#00000030" stroke-width="1"/>
+<circle cx="1644" cy="1934" r="48" fill="#b39a6e" stroke="#00000030" stroke-width="1"/>
+<polygon points="1280,2316 1412,2316 1412,2428 1280,2428" fill="#86b35f" stroke="#00000030" stroke-width="1"/>
+<polygon points="1556,2212 1644,2212 1644,2132 1556,2132" fill="#b39a6e" stroke="#00000030" stroke-width="1"/>
+<polygon points="1510,2188 1510,2220 1538,2220 1538,2188" fill="#b39a6e" stroke="#00000030" stroke-width="1"/>
+<polygon points="1792,2130 1864,2130 1864,2086 1792,2086" fill="#b39a6e" stroke="#00000030" stroke-width="1"/>
+<polygon points="1792,2184 1840,2184 1840,2152 1792,2152" fill="#b39a6e" stroke="#00000030" stroke-width="1"/>
+<polygon points="1870,2176 1898,2176 1898,2152 1870,2152" fill="#b39a6e" stroke="#00000030" stroke-width="1"/>
+<polygon points="1840,2278 1904,2278 1904,2226 1840,2226" fill="#b39a6e" stroke="#00000030" stroke-width="1"/>
+<polygon points="1792,2256 1824,2256 1824,2232 1792,2232" fill="#b39a6e" stroke="#00000030" stroke-width="1"/>
+<polygon points="1776,2286 1808,2286 1808,2266 1776,2266" fill="#b39a6e" stroke="#00000030" stroke-width="1"/>
+<polygon points="1796,2310 1820,2310 1820,2290 1796,2290" fill="#b39a6e" stroke="#00000030" stroke-width="1"/>
+<polygon points="1824,2310 1848,2310 1848,2290 1824,2290" fill="#b39a6e" stroke="#00000030" stroke-width="1"/>
+<polygon points="1856,2310 1880,2310 1880,2290 1856,2290" fill="#b39a6e" stroke="#00000030" stroke-width="1"/>
+<polygon points="1924,2166 1924,2226 2004,2226 2004,2166" fill="#b39a6e" stroke="#00000030" stroke-width="1"/>
+<polygon points="1980,2286 2028,2286 2028,2250 1980,2250" fill="#b39a6e" stroke="#00000030" stroke-width="1"/>
+<polygon points="1688,2356 1688,2396 1744,2396 1744,2356" fill="#b39a6e" stroke="#00000030" stroke-width="1"/>
+<polygon points="1868,2350 1892,2350 1892,2330 1868,2330" fill="#b39a6e" stroke="#00000030" stroke-width="1"/>
+<polygon points="1892,2418 1868,2418 1868,2438 1892,2438" fill="#b39a6e" stroke="#00000030" stroke-width="1"/>
+<polygon points="1920,2418 1896,2418 1896,2438 1920,2438" fill="#b39a6e" stroke="#00000030" stroke-width="1"/>
+<polygon points="1928,2588 1880,2588 1880,2620 1928,2620" fill="#b39a6e" stroke="#00000030" stroke-width="1"/>
+<polygon points="1878,2514 1878,2554 1930,2554 1930,2514" fill="#b39a6e" stroke="#00000030" stroke-width="1"/>
+<polygon points="1768,2568 1768,2600 1792,2600 1792,2568" fill="#b39a6e" stroke="#00000030" stroke-width="1"/>
+<polygon points="2006,2472 2006,2496 2034,2496 2034,2472" fill="#b39a6e" stroke="#00000030" stroke-width="1"/>
+<polygon points="2006,2528 2006,2552 2034,2552 2034,2528" fill="#b39a6e" stroke="#00000030" stroke-width="1"/>
+<polygon points="2006,2582 2006,2602 2026,2602 2026,2582" fill="#b39a6e" stroke="#00000030" stroke-width="1"/>
+<polygon points="2034,2354 2074,2354 2074,2326 2034,2326" fill="#b39a6e" stroke="#00000030" stroke-width="1"/>
+<polygon points="1528,2446 1560,2446 1560,2422 1528,2422" fill="#b39a6e" stroke="#00000030" stroke-width="1"/>
+<polygon points="1640,2452 1680,2452 1680,2420 1640,2420" fill="#b39a6e" stroke="#00000030" stroke-width="1"/>
+<polygon points="1620,2590 1620,2610 1636,2610 1636,2590" fill="#b39a6e" stroke="#00000030" stroke-width="1"/>
+<polygon points="1536,2518 1536,2498 1520,2498 1520,2518" fill="#b39a6e" stroke="#00000030" stroke-width="1"/>
+<polygon points="1676,2498 1676,2518 1692,2518 1692,2498" fill="#b39a6e" stroke="#00000030" stroke-width="1"/>
+<polygon points="1670,2634 1698,2634 1698,2614 1670,2614" fill="#b39a6e" stroke="#00000030" stroke-width="1"/>
+<polygon points="2154,2274 2154,2214 2122,2214 2122,2274" fill="#b39a6e" stroke="#00000030" stroke-width="1"/>
+<polygon points="2176,2640 2176,2608 2144,2608 2144,2640" fill="#b39a6e" stroke="#00000030" stroke-width="1"/>
+<polygon points="1364,2224 1364,2144 1304,2144 1304,2224" fill="#b39a6e" stroke="#00000030" stroke-width="1"/>
+<polygon points="1584,2854 1704,2854 1704,2774 1584,2774" fill="#b39a6e" stroke="#00000030" stroke-width="1"/>
+<polygon points="1924,2824 2004,2824 2004,2764 1924,2764" fill="#b39a6e" stroke="#00000030" stroke-width="1"/>
+<polygon points="1364,2360 1384,2360 1384,2344 1364,2344" fill="#b39a6e" stroke="#00000030" stroke-width="1"/>
+<polygon points="1314,2360 1334,2360 1334,2344 1314,2344" fill="#b39a6e" stroke="#00000030" stroke-width="1"/>
+<polygon points="1384,2392 1364,2392 1364,2408 1384,2408" fill="#b39a6e" stroke="#00000030" stroke-width="1"/>
+<polygon points="1334,2392 1314,2392 1314,2408 1334,2408" fill="#b39a6e" stroke="#00000030" stroke-width="1"/>
+<polygon points="1106.876,2423.66 1131.124,2409.66 1121.124,2392.34 1096.876,2406.34" fill="#b39a6e" stroke="#00000030" stroke-width="1"/>
+<polyline points="1744,2052 1740,1964 1720,1804 1688,1564 1654,1324 1624,1084 1600,924 1624,804 1644,764" fill="none" stroke="#6b5434" stroke-width="11" stroke-linecap="round" stroke-linejoin="round" opacity="0.55"/>
+<polyline points="1744,2052 1740,1964 1720,1804 1688,1564 1654,1324 1624,1084 1600,924 1624,804 1644,764" fill="none" stroke="#ead7a8" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"/>
+<polyline points="1744,748 1824,752 1880,748 1924,760 1984,772" fill="none" stroke="#6b5434" stroke-width="9" stroke-linecap="round" stroke-linejoin="round" opacity="0.55"/>
+<polyline points="1744,748 1824,752 1880,748 1924,760 1984,772" fill="none" stroke="#ead7a8" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/>
+<polyline points="2000,752 1988,684 1976,592 2040,604" fill="none" stroke="#6b5434" stroke-width="7" stroke-linecap="round" stroke-linejoin="round" opacity="0.55"/>
+<polyline points="2000,752 1988,684 1976,592 2040,604" fill="none" stroke="#ead7a8" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
+<polyline points="1680,648 1724,576 1768,556" fill="none" stroke="#6b5434" stroke-width="7" stroke-linecap="round" stroke-linejoin="round" opacity="0.55"/>
+<polyline points="1680,648 1724,576 1768,556" fill="none" stroke="#ead7a8" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
+<polyline points="1644,652 1608,556 1636,464 1680,424 1644,400 1700,368 1744,340 1788,296" fill="none" stroke="#6b5434" stroke-width="7" stroke-linecap="round" stroke-linejoin="round" opacity="0.55"/>
+<polyline points="1644,652 1608,556 1636,464 1680,424 1644,400 1700,368 1744,340 1788,296" fill="none" stroke="#ead7a8" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="7 5"/>
+<polyline points="1854,2676 1854,2764 1764,2864 1564,2964 1324,3104 1124,3264 964,3404 924,3424" fill="none" stroke="#6b5434" stroke-width="11" stroke-linecap="round" stroke-linejoin="round" opacity="0.55"/>
+<polyline points="1854,2676 1854,2764 1764,2864 1564,2964 1324,3104 1124,3264 964,3404 924,3424" fill="none" stroke="#ead7a8" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"/>
+<polyline points="1462,2284 1324,2294 1164,2324 984,2364 844,2444 724,2604 656,2696" fill="none" stroke="#6b5434" stroke-width="9" stroke-linecap="round" stroke-linejoin="round" opacity="0.55"/>
+<polyline points="1462,2284 1324,2294 1164,2324 984,2364 844,2444 724,2604 656,2696" fill="none" stroke="#ead7a8" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/>
+<polyline points="2116,2384 2248,2388" fill="none" stroke="#6b5434" stroke-width="15" stroke-linecap="round" stroke-linejoin="round" opacity="0.55"/>
+<polyline points="2116,2384 2248,2388" fill="none" stroke="#ead7a8" stroke-width="12" stroke-linecap="round" stroke-linejoin="round"/>
+<polyline points="2248,2388 2484,2444 2684,2568 2884,2724 3004,2864 3008,2900" fill="none" stroke="#6b5434" stroke-width="11" stroke-linecap="round" stroke-linejoin="round" opacity="0.55"/>
+<polyline points="2248,2388 2484,2444 2684,2568 2884,2724 3004,2864 3008,2900" fill="none" stroke="#ead7a8" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"/>
+<polyline points="2484,2444 2644,2204 2844,1964 3044,1764 3244,1588" fill="none" stroke="#6b5434" stroke-width="9" stroke-linecap="round" stroke-linejoin="round" opacity="0.55"/>
+<polyline points="2484,2444 2644,2204 2844,1964 3044,1764 3244,1588" fill="none" stroke="#ead7a8" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/>
+<polyline points="1654,1324 1444,1244 1164,1084 924,944 736,860" fill="none" stroke="#6b5434" stroke-width="7" stroke-linecap="round" stroke-linejoin="round" opacity="0.55"/>
+<polyline points="1654,1324 1444,1244 1164,1084 924,944 736,860" fill="none" stroke="#ead7a8" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
+<polyline points="1764,2864 1844,3004 1944,3164 2024,3288" fill="none" stroke="#6b5434" stroke-width="7" stroke-linecap="round" stroke-linejoin="round" opacity="0.55"/>
+<polyline points="1764,2864 1844,3004 1944,3164 2024,3288" fill="none" stroke="#ead7a8" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
+<polyline points="1744,2050 1748,2144 1768,2322" fill="none" stroke="#6b5434" stroke-width="15" stroke-linecap="round" stroke-linejoin="round" opacity="0.55"/>
+<polyline points="1744,2050 1748,2144 1768,2322" fill="none" stroke="#ead7a8" stroke-width="12" stroke-linecap="round" stroke-linejoin="round"/>
+<polyline points="1820,2406 1840,2544 1854,2678" fill="none" stroke="#6b5434" stroke-width="15" stroke-linecap="round" stroke-linejoin="round" opacity="0.55"/>
+<polyline points="1820,2406 1840,2544 1854,2678" fill="none" stroke="#ead7a8" stroke-width="12" stroke-linecap="round" stroke-linejoin="round"/>
+<polyline points="1856,2368 1984,2376 2118,2384" fill="none" stroke="#6b5434" stroke-width="15" stroke-linecap="round" stroke-linejoin="round" opacity="0.55"/>
+<polyline points="1856,2368 1984,2376 2118,2384" fill="none" stroke="#ead7a8" stroke-width="12" stroke-linecap="round" stroke-linejoin="round"/>
+<polyline points="1460,2284 1714,2304 1752,2344" fill="none" stroke="#6b5434" stroke-width="15" stroke-linecap="round" stroke-linejoin="round" opacity="0.55"/>
+<polyline points="1460,2284 1714,2304 1752,2344" fill="none" stroke="#ead7a8" stroke-width="12" stroke-linecap="round" stroke-linejoin="round"/>
+<polyline points="1600,2216 1602,2294 1604,2596" fill="none" stroke="#6b5434" stroke-width="11" stroke-linecap="round" stroke-linejoin="round" opacity="0.55"/>
+<polyline points="1600,2216 1602,2294 1604,2596" fill="none" stroke="#ead7a8" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"/>
+<polyline points="1918,2372 1918,2140" fill="none" stroke="#6b5434" stroke-width="11" stroke-linecap="round" stroke-linejoin="round" opacity="0.55"/>
+<polyline points="1918,2372 1918,2140" fill="none" stroke="#ead7a8" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"/>
+<polyline points="1984,2376 1984,2620" fill="none" stroke="#6b5434" stroke-width="11" stroke-linecap="round" stroke-linejoin="round" opacity="0.55"/>
+<polyline points="1984,2376 1984,2620" fill="none" stroke="#ead7a8" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"/>
+<polyline points="1836,2524 1604,2532" fill="none" stroke="#6b5434" stroke-width="11" stroke-linecap="round" stroke-linejoin="round" opacity="0.55"/>
+<polyline points="1836,2524 1604,2532" fill="none" stroke="#ead7a8" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"/>
+<polyline points="1940,224 1924,284 1896,340 1876,376" fill="none" stroke="#3d7fc0" stroke-width="10" stroke-linecap="round" stroke-linejoin="round"/>
+<polyline points="1872,412 1852,480 1824,540" fill="none" stroke="#3d7fc0" stroke-width="24" stroke-linecap="round" stroke-linejoin="round"/>
+<polyline points="1832,636 1856,692 1880,748 1920,804 1960,844 1976,908 2014.8,1039.6 1994,1124 2016.6,1191 2021.4,1264 2064,1324 2070,1388.6 2106.6,1443.2 2140.6,1498.4 2144,1564 2170,1621.2 2164.4,1685 2163.6,1747.8 2194,1804 2183.8,1864.6 2205.4,1923.8 2205,1983.8 2204,2044 2201.4,2110.8 2192,2177.2 2188,2244 2184,2314 2180,2384 2185.4,2444 2195.4,2503.6 2196,2564 2217.4,2623.4 2232.8,2684.6 2254,2744 2269,2817.2 2319,2869.2 2364,2924 2433,2943 2485.6,2984.2 2524,3044 2581.6,3086 2639.2,3128.2 2714,3134" fill="none" stroke="#3d7fc0" stroke-width="24" stroke-linecap="round" stroke-linejoin="round"/>
+<circle cx="1848" cy="668" r="13.200000000000001" fill="#9cc7ea" stroke="#fff" stroke-width="1.5" stroke-dasharray="3 3"/>
+<polyline points="3564,704 3514.4,740.4 3489.2,796.2 3477.6,862.6 3447.2,914.2 3393,947 3344,984 3296.4,1017.8 3243.8,1047.2 3211,1093.8 3197.6,1157.4 3178.2,1215.6 3135.4,1253.6 3084,1284 3042.2,1322.2 2984.6,1344.6 2964,1404 2924,1444 2888.6,1488.6 2855.2,1535.2 2804,1564 2764.8,1612.8 2704.6,1637 2639.2,1655.2 2593.4,1696.2 2563.8,1756 2524,1804 2491.4,1865.6 2450,1916.4 2382.2,1934.4 2324,1964 2264,2014 2204,2064" fill="none" stroke="#3d7fc0" stroke-width="16" stroke-linecap="round" stroke-linejoin="round"/>
+<circle cx="2944" cy="1424" r="8.8" fill="#9cc7ea" stroke="#fff" stroke-width="1.5" stroke-dasharray="3 3"/>
+<polyline points="3134,3514 3184,3684 3224,3824 3234,3944 3234,4140" fill="none" stroke="#3d7fc0" stroke-width="24" stroke-linecap="round" stroke-linejoin="round"/>
+<polyline points="1664,374 1744,396 1844,380 1924,388 2024,384 2104,364 2244,334" fill="none" stroke="#4a3b2a" stroke-width="12" stroke-dasharray="2 5" opacity="0.6"/>
+<polyline points="1664,374 1744,396 1844,380 1924,388 2024,384 2104,364 2244,334" fill="none" stroke="#4a3b2a" stroke-width="3" stroke-linejoin="round"/>
+<polyline points="1744,396 1718,444 1684,480 1666,520 1664,560" fill="none" stroke="#4a3b2a" stroke-width="12" stroke-dasharray="2 5" opacity="0.6"/>
+<polyline points="1744,396 1718,444 1684,480 1666,520 1664,560" fill="none" stroke="#4a3b2a" stroke-width="3" stroke-linejoin="round"/>
+<polyline points="2244,334 2244,44" fill="none" stroke="#4a3b2a" stroke-width="12" stroke-dasharray="2 5" opacity="0.6"/>
+<polyline points="2244,334 2244,44" fill="none" stroke="#4a3b2a" stroke-width="3" stroke-linejoin="round"/>
+<path d="M44,44h4096v4096h-4096Z M224,224v3736h3736v-3736Z" fill="url(#pat-rock)" fill-rule="evenodd"/>
+<rect x="224" y="224" width="3736" height="3736" fill="none" stroke="#4a3b2a" stroke-width="1.5" stroke-dasharray="6 4"/>
 </g>
-<line x1="44" y1="44" x2="44" y2="844" stroke="#00000018"/>
-<line x1="44" y1="44" x2="844" y2="44" stroke="#00000018"/>
+<line x1="44" y1="44" x2="44" y2="4140" stroke="#00000018"/>
+<line x1="44" y1="44" x2="4140" y2="44" stroke="#00000018"/>
 <text x="44" y="36" font-size="11" text-anchor="middle" fill="#6b6f78">0</text>
 <text x="38" y="48" font-size="11" text-anchor="end" fill="#6b6f78">0</text>
-<line x1="144" y1="44" x2="144" y2="844" stroke="#00000018"/>
-<line x1="44" y1="144" x2="844" y2="144" stroke="#00000018"/>
+<line x1="144" y1="44" x2="144" y2="4140" stroke="#00000018"/>
+<line x1="44" y1="144" x2="4140" y2="144" stroke="#00000018"/>
 <text x="144" y="36" font-size="11" text-anchor="middle" fill="#6b6f78">50</text>
 <text x="38" y="148" font-size="11" text-anchor="end" fill="#6b6f78">50</text>
-<line x1="244" y1="44" x2="244" y2="844" stroke="#00000018"/>
-<line x1="44" y1="244" x2="844" y2="244" stroke="#00000018"/>
+<line x1="244" y1="44" x2="244" y2="4140" stroke="#00000018"/>
+<line x1="44" y1="244" x2="4140" y2="244" stroke="#00000018"/>
 <text x="244" y="36" font-size="11" text-anchor="middle" fill="#6b6f78">100</text>
 <text x="38" y="248" font-size="11" text-anchor="end" fill="#6b6f78">100</text>
-<line x1="344" y1="44" x2="344" y2="844" stroke="#00000018"/>
-<line x1="44" y1="344" x2="844" y2="344" stroke="#00000018"/>
+<line x1="344" y1="44" x2="344" y2="4140" stroke="#00000018"/>
+<line x1="44" y1="344" x2="4140" y2="344" stroke="#00000018"/>
 <text x="344" y="36" font-size="11" text-anchor="middle" fill="#6b6f78">150</text>
 <text x="38" y="348" font-size="11" text-anchor="end" fill="#6b6f78">150</text>
-<line x1="444" y1="44" x2="444" y2="844" stroke="#00000018"/>
-<line x1="44" y1="444" x2="844" y2="444" stroke="#00000018"/>
+<line x1="444" y1="44" x2="444" y2="4140" stroke="#00000018"/>
+<line x1="44" y1="444" x2="4140" y2="444" stroke="#00000018"/>
 <text x="444" y="36" font-size="11" text-anchor="middle" fill="#6b6f78">200</text>
 <text x="38" y="448" font-size="11" text-anchor="end" fill="#6b6f78">200</text>
-<line x1="544" y1="44" x2="544" y2="844" stroke="#00000018"/>
-<line x1="44" y1="544" x2="844" y2="544" stroke="#00000018"/>
+<line x1="544" y1="44" x2="544" y2="4140" stroke="#00000018"/>
+<line x1="44" y1="544" x2="4140" y2="544" stroke="#00000018"/>
 <text x="544" y="36" font-size="11" text-anchor="middle" fill="#6b6f78">250</text>
 <text x="38" y="548" font-size="11" text-anchor="end" fill="#6b6f78">250</text>
-<line x1="644" y1="44" x2="644" y2="844" stroke="#00000018"/>
-<line x1="44" y1="644" x2="844" y2="644" stroke="#00000018"/>
+<line x1="644" y1="44" x2="644" y2="4140" stroke="#00000018"/>
+<line x1="44" y1="644" x2="4140" y2="644" stroke="#00000018"/>
 <text x="644" y="36" font-size="11" text-anchor="middle" fill="#6b6f78">300</text>
 <text x="38" y="648" font-size="11" text-anchor="end" fill="#6b6f78">300</text>
-<line x1="744" y1="44" x2="744" y2="844" stroke="#00000018"/>
-<line x1="44" y1="744" x2="844" y2="744" stroke="#00000018"/>
+<line x1="744" y1="44" x2="744" y2="4140" stroke="#00000018"/>
+<line x1="44" y1="744" x2="4140" y2="744" stroke="#00000018"/>
 <text x="744" y="36" font-size="11" text-anchor="middle" fill="#6b6f78">350</text>
 <text x="38" y="748" font-size="11" text-anchor="end" fill="#6b6f78">350</text>
-<line x1="844" y1="44" x2="844" y2="844" stroke="#00000018"/>
-<line x1="44" y1="844" x2="844" y2="844" stroke="#00000018"/>
+<line x1="844" y1="44" x2="844" y2="4140" stroke="#00000018"/>
+<line x1="44" y1="844" x2="4140" y2="844" stroke="#00000018"/>
 <text x="844" y="36" font-size="11" text-anchor="middle" fill="#6b6f78">400</text>
 <text x="38" y="848" font-size="11" text-anchor="end" fill="#6b6f78">400</text>
-<polyline points="172,744 248,576 336,672 480,628 648,644" fill="none" stroke="#ff7a2a" stroke-width="2.5" stroke-dasharray="2 6" stroke-linecap="round" opacity="0.9"/>
-<polyline points="300,624 344,396 384,272 592,268 488,202 508,160 488,186" fill="none" stroke="#9b5cff" stroke-width="2.5" stroke-dasharray="2 6" stroke-linecap="round" opacity="0.9"/>
-<text x="172" y="292" font-size="13" font-weight="600" text-anchor="middle" font-style="italic" fill="#26301f" stroke="#ffffffd9" stroke-width="3" paint-order="stroke" stroke-linejoin="round">Западные холмы</text>
-<text x="172" y="307" font-size="11" font-weight="500" text-anchor="middle" font-style="italic" fill="#4b5340" stroke="#ffffffd9" stroke-width="3" paint-order="stroke" stroke-linejoin="round">14–28 м</text>
-<text x="177.2" y="399.2" font-size="13" font-weight="600" text-anchor="middle" font-style="italic" fill="#26301f" stroke="#ffffffd9" stroke-width="3" paint-order="stroke" stroke-linejoin="round">Западная роща</text>
-<text x="177.2" y="414.2" font-size="11" font-weight="500" text-anchor="middle" font-style="italic" fill="#4b5340" stroke="#ffffffd9" stroke-width="3" paint-order="stroke" stroke-linejoin="round">16–26 м</text>
-<text x="273.4" y="333" font-size="13" font-weight="600" text-anchor="middle" font-style="italic" fill="#26301f" stroke="#ffffffd9" stroke-width="3" paint-order="stroke" stroke-linejoin="round">Терраса серпантина</text>
-<text x="273.4" y="348" font-size="11" font-weight="500" text-anchor="middle" font-style="italic" fill="#4b5340" stroke="#ffffffd9" stroke-width="3" paint-order="stroke" stroke-linejoin="round">28–30 м</text>
-<text x="664" y="162" font-size="13" font-weight="600" text-anchor="middle" font-style="italic" fill="#26301f" stroke="#ffffffd9" stroke-width="3" paint-order="stroke" stroke-linejoin="round">Плато руин</text>
-<text x="664" y="177" font-size="11" font-weight="500" text-anchor="middle" font-style="italic" fill="#4b5340" stroke="#ffffffd9" stroke-width="3" paint-order="stroke" stroke-linejoin="round">38–42 м</text>
-<text x="696" y="362" font-size="13" font-weight="600" text-anchor="middle" font-style="italic" fill="#26301f" stroke="#ffffffd9" stroke-width="3" paint-order="stroke" stroke-linejoin="round">Восточный лес</text>
-<text x="696" y="377" font-size="11" font-weight="500" text-anchor="middle" font-style="italic" fill="#4b5340" stroke="#ffffffd9" stroke-width="3" paint-order="stroke" stroke-linejoin="round">15–26 м</text>
-<text x="428" y="202" font-size="13" font-weight="600" text-anchor="middle" font-style="italic" fill="#26301f" stroke="#ffffffd9" stroke-width="3" paint-order="stroke" stroke-linejoin="round">Руины</text>
-<text x="428" y="217" font-size="11" font-weight="500" text-anchor="middle" font-style="italic" fill="#4b5340" stroke="#ffffffd9" stroke-width="3" paint-order="stroke" stroke-linejoin="round">41 м</text>
-<text x="274" y="606" font-size="13" font-weight="600" text-anchor="middle" font-style="italic" fill="#26301f" stroke="#ffffffd9" stroke-width="3" paint-order="stroke" stroke-linejoin="round">Деревня</text>
-<text x="274" y="621" font-size="11" font-weight="500" text-anchor="middle" font-style="italic" fill="#4b5340" stroke="#ffffffd9" stroke-width="3" paint-order="stroke" stroke-linejoin="round">16 м</text>
-<text x="336" y="702" font-size="13" font-weight="600" text-anchor="middle" font-style="italic" fill="#26301f" stroke="#ffffffd9" stroke-width="3" paint-order="stroke" stroke-linejoin="round">Тренировочная площадка</text>
-<text x="336" y="717" font-size="11" font-weight="500" text-anchor="middle" font-style="italic" fill="#4b5340" stroke="#ffffffd9" stroke-width="3" paint-order="stroke" stroke-linejoin="round">16 м</text>
-<text x="336" y="434" font-size="13" font-weight="600" text-anchor="middle" font-style="italic" fill="#26301f" stroke="#ffffffd9" stroke-width="3" paint-order="stroke" stroke-linejoin="round">Волчий луг</text>
-<text x="336" y="449" font-size="11" font-weight="500" text-anchor="middle" font-style="italic" fill="#4b5340" stroke="#ffffffd9" stroke-width="3" paint-order="stroke" stroke-linejoin="round">14 м</text>
-<text x="416" y="466" font-size="13" font-weight="600" text-anchor="middle" font-style="italic" fill="#26301f" stroke="#ffffffd9" stroke-width="3" paint-order="stroke" stroke-linejoin="round">Заводь</text>
-<text x="416" y="481" font-size="11" font-weight="500" text-anchor="middle" font-style="italic" fill="#4b5340" stroke="#ffffffd9" stroke-width="3" paint-order="stroke" stroke-linejoin="round">7 м</text>
-<text x="488" y="501" font-size="13" font-weight="600" text-anchor="middle" font-style="italic" fill="#26301f" stroke="#ffffffd9" stroke-width="3" paint-order="stroke" stroke-linejoin="round">Отмель</text>
-<text x="488" y="516" font-size="11" font-weight="500" text-anchor="middle" font-style="italic" fill="#4b5340" stroke="#ffffffd9" stroke-width="3" paint-order="stroke" stroke-linejoin="round">10.5 м</text>
-<text x="680" y="550" font-size="13" font-weight="600" text-anchor="middle" font-style="italic" fill="#26301f" stroke="#ffffffd9" stroke-width="3" paint-order="stroke" stroke-linejoin="round">Лагерь разбойников</text>
-<text x="680" y="565" font-size="11" font-weight="500" text-anchor="middle" font-style="italic" fill="#4b5340" stroke="#ffffffd9" stroke-width="3" paint-order="stroke" stroke-linejoin="round">20 м</text>
-<text x="610" y="698" font-size="13" font-weight="600" text-anchor="middle" font-style="italic" fill="#26301f" stroke="#ffffffd9" stroke-width="3" paint-order="stroke" stroke-linejoin="round">Дегтярня</text>
-<text x="610" y="713" font-size="11" font-weight="500" text-anchor="middle" font-style="italic" fill="#4b5340" stroke="#ffffffd9" stroke-width="3" paint-order="stroke" stroke-linejoin="round">15 м</text>
-<text x="604" y="734" font-size="13" font-weight="600" text-anchor="middle" font-style="italic" fill="#26301f" stroke="#ffffffd9" stroke-width="3" paint-order="stroke" stroke-linejoin="round">Болото</text>
-<text x="604" y="749" font-size="11" font-weight="500" text-anchor="middle" font-style="italic" fill="#4b5340" stroke="#ffffffd9" stroke-width="3" paint-order="stroke" stroke-linejoin="round">10 м</text>
-<text x="444" y="78" font-size="12" font-weight="500" text-anchor="middle" font-style="italic" fill="#3b342b" stroke="#ffffffd9" stroke-width="3" paint-order="stroke" stroke-linejoin="round">Горы — граница области, 48–65 м</text>
-<path d="M164,751 L172,735 L180,751 Z" fill="#2e9e4f" stroke="#fff" stroke-width="2"/>
-<text x="182" y="748" font-size="12" font-weight="500" text-anchor="start" fill="#1d2330" stroke="#ffffffd9" stroke-width="3" paint-order="stroke" stroke-linejoin="round">Старт</text>
-<circle cx="248" cy="576" r="6.5" fill="#2f6fd6" stroke="#fff" stroke-width="2"/>
-<text x="258" y="580" font-size="12" font-weight="500" text-anchor="start" fill="#1d2330" stroke="#ffffffd9" stroke-width="3" paint-order="stroke" stroke-linejoin="round">Наставница</text>
-<circle cx="300" cy="624" r="6.5" fill="#2f6fd6" stroke="#fff" stroke-width="2"/>
-<text x="310" y="628" font-size="12" font-weight="500" text-anchor="start" fill="#1d2330" stroke="#ffffffd9" stroke-width="3" paint-order="stroke" stroke-linejoin="round">Староста</text>
-<circle cx="232" cy="640" r="6.5" fill="#2f6fd6" stroke="#fff" stroke-width="2"/>
-<text x="242" y="644" font-size="12" font-weight="500" text-anchor="start" fill="#1d2330" stroke="#ffffffd9" stroke-width="3" paint-order="stroke" stroke-linejoin="round">Кузнец</text>
-<circle cx="648" cy="644" r="6.5" fill="#2f6fd6" stroke="#fff" stroke-width="2"/>
-<text x="658" y="648" font-size="12" font-weight="500" text-anchor="start" fill="#1d2330" stroke="#ffffffd9" stroke-width="3" paint-order="stroke" stroke-linejoin="round">Дегтярь</text>
-<circle cx="336" cy="672" r="6" fill="#ffffff" stroke="#1d2330" stroke-width="2"/>
-<text x="346" y="676" font-size="12" font-weight="500" text-anchor="start" fill="#1d2330" stroke="#ffffffd9" stroke-width="3" paint-order="stroke" stroke-linejoin="round">Тренировочная площадка</text>
-<rect x="338" y="390" width="12" height="12" transform="rotate(45 344 396)" fill="#d6423a" stroke="#fff" stroke-width="2"/>
-<text x="354" y="400" font-size="12" font-weight="500" text-anchor="start" fill="#1d2330" stroke="#ffffffd9" stroke-width="3" paint-order="stroke" stroke-linejoin="round">Волки</text>
-<rect x="674" y="482" width="12" height="12" transform="rotate(45 680 488)" fill="#d6423a" stroke="#fff" stroke-width="2"/>
-<text x="690" y="492" font-size="12" font-weight="500" text-anchor="start" fill="#1d2330" stroke="#ffffffd9" stroke-width="3" paint-order="stroke" stroke-linejoin="round">Разбойники</text>
-<rect x="502" y="154" width="12" height="12" transform="rotate(45 508 160)" fill="#d6423a" stroke="#fff" stroke-width="2"/>
-<text x="518" y="164" font-size="12" font-weight="500" text-anchor="start" fill="#1d2330" stroke="#ffffffd9" stroke-width="3" paint-order="stroke" stroke-linejoin="round">Чужой маг</text>
-<rect x="650" y="730" width="12" height="12" transform="rotate(45 656 736)" fill="#d6423a" stroke="#fff" stroke-width="2"/>
-<text x="666" y="740" font-size="12" font-weight="500" text-anchor="start" fill="#1d2330" stroke="#ffffffd9" stroke-width="3" paint-order="stroke" stroke-linejoin="round">Болотники</text>
-<circle cx="476" cy="264" r="6" fill="#ffffff" stroke="#1d2330" stroke-width="2"/>
-<text x="486" y="268" font-size="12" font-weight="500" text-anchor="start" fill="#1d2330" stroke="#ffffffd9" stroke-width="3" paint-order="stroke" stroke-linejoin="round">Водопад</text>
-<circle cx="388" cy="176" r="6" fill="#ffffff" stroke="#1d2330" stroke-width="2"/>
-<text x="398" y="180" font-size="12" font-weight="500" text-anchor="start" fill="#1d2330" stroke="#ffffffd9" stroke-width="3" paint-order="stroke" stroke-linejoin="round">Ворота руин</text>
-<circle cx="488" cy="186" r="6" fill="#ffffff" stroke="#1d2330" stroke-width="2"/>
-<text x="498" y="190" font-size="12" font-weight="500" text-anchor="start" fill="#1d2330" stroke="#ffffffd9" stroke-width="3" paint-order="stroke" stroke-linejoin="round">Святилище руны</text>
-<rect x="471" y="619" width="18" height="18" rx="3" fill="#f2b705" stroke="#1d2330" stroke-width="1.5"/><text x="480" y="632.5" font-size="12" font-weight="700" text-anchor="middle" fill="#1d2330">1</text>
-<rect x="375" y="263" width="18" height="18" rx="3" fill="#f2b705" stroke="#1d2330" stroke-width="1.5"/><text x="384" y="276.5" font-size="12" font-weight="700" text-anchor="middle" fill="#1d2330">2</text>
-<rect x="617" y="473" width="18" height="18" rx="3" fill="#f2b705" stroke="#1d2330" stroke-width="1.5"/><text x="626" y="486.5" font-size="12" font-weight="700" text-anchor="middle" fill="#1d2330">3</text>
-<rect x="583" y="259" width="18" height="18" rx="3" fill="#f2b705" stroke="#1d2330" stroke-width="1.5"/><text x="592" y="272.5" font-size="12" font-weight="700" text-anchor="middle" fill="#1d2330">4</text>
-<rect x="479" y="193" width="18" height="18" rx="3" fill="#f2b705" stroke="#1d2330" stroke-width="1.5"/><text x="488" y="206.5" font-size="12" font-weight="700" text-anchor="middle" fill="#1d2330">5</text>
-<rect x="679" y="739" width="18" height="18" rx="3" fill="#f2b705" stroke="#1d2330" stroke-width="1.5"/><text x="688" y="752.5" font-size="12" font-weight="700" text-anchor="middle" fill="#1d2330">6</text>
-<line x1="624" y1="870" x2="824" y2="870" stroke="#1d2330" stroke-width="3"/>
-<text x="724" y="864" font-size="11" text-anchor="middle" fill="#1d2330">100 м</text>
-<text x="44" y="874" font-size="12" fill="#1d2330">↑ Север · координаты в метрах: x — восток, z — юг</text>
-<text x="874" y="44" font-size="20" font-weight="700" fill="#1d2330">Долина Речной Руны</text>
-<text x="874" y="64" font-size="12" font-weight="400" fill="#6b6f78">Схема области 400×400 м · черновик</text>
-<text x="874" y="90" font-size="14" font-weight="700" fill="#1d2330">Поверхности и метки магии</text>
-<rect x="874" y="97" width="16" height="14" rx="2" fill="#86b35f" stroke="#00000040"/>
-<text x="898" y="108" font-size="12" fill="#1d2330"><tspan font-weight="600">Луг</tspan><tspan fill="#6b6f78"> — горючесть, органика</tspan></text>
-<rect x="874" y="116" width="16" height="14" rx="2" fill="url(#pat-forest)" stroke="#00000040"/>
-<text x="898" y="127" font-size="12" fill="#1d2330"><tspan font-weight="600">Лес</tspan><tspan fill="#6b6f78"> — горючесть, органика</tspan></text>
-<rect x="874" y="135" width="16" height="14" rx="2" fill="#b39a6e" stroke="#00000040"/>
-<text x="898" y="146" font-size="12" fill="#1d2330"><tspan font-weight="600">Утоптанная земля</tspan><tspan fill="#6b6f78"> — твёрдость, сухость</tspan></text>
-<rect x="874" y="154" width="16" height="14" rx="2" fill="url(#pat-rock)" stroke="#00000040"/>
-<text x="898" y="165" font-size="12" fill="#1d2330"><tspan font-weight="600">Скала</tspan><tspan fill="#6b6f78"> — твёрдость, тяжесть</tspan></text>
-<rect x="874" y="173" width="16" height="14" rx="2" fill="#c2b59b" stroke="#00000040"/>
-<text x="898" y="184" font-size="12" fill="#1d2330"><tspan font-weight="600">Камни руин</tspan><tspan fill="#6b6f78"> — твёрдость, тяжесть</tspan></text>
-<rect x="874" y="192" width="16" height="14" rx="2" fill="#3d7fc0" stroke="#00000040"/>
-<text x="898" y="203" font-size="12" fill="#1d2330"><tspan font-weight="600">Вода</tspan><tspan fill="#6b6f78"> — влага, жидкость, проводимость</tspan></text>
-<rect x="874" y="211" width="16" height="14" rx="2" fill="url(#pat-marsh)" stroke="#00000040"/>
-<text x="898" y="222" font-size="12" fill="#1d2330"><tspan font-weight="600">Болото</tspan><tspan fill="#6b6f78"> — влага, органика, проводимость</tspan></text>
-<rect x="874" y="230" width="16" height="14" rx="2" fill="#dcc88f" stroke="#00000040"/>
-<text x="898" y="241" font-size="12" fill="#1d2330"><tspan font-weight="600">Песок</tspan><tspan fill="#6b6f78"> — сыпучесть, сухость</tspan></text>
-<rect x="874" y="249" width="16" height="14" rx="2" fill="#6f7f99" stroke="#00000040"/>
-<text x="898" y="260" font-size="12" fill="#1d2330"><tspan font-weight="600">Рудная жила</tspan><tspan fill="#6b6f78"> — проводимость, тяжесть</tspan></text>
-<rect x="874" y="268" width="16" height="14" rx="2" fill="#3a2f22" stroke="#00000040"/>
-<text x="898" y="279" font-size="12" fill="#1d2330"><tspan font-weight="600">Дёготь</tspan><tspan fill="#6b6f78"> — горючесть, жидкость</tspan></text>
-<rect x="874" y="287" width="16" height="14" rx="2" fill="#7fd0e6" stroke="#00000040"/>
-<text x="898" y="298" font-size="12" fill="#1d2330"><tspan font-weight="600">Кристаллы</tspan><tspan fill="#6b6f78"> — фокус, хрупкость</tspan></text>
-<text x="874" y="325" font-size="14" font-weight="700" fill="#1d2330">Обозначения</text>
-<path d="M874,348 L882,332 L890,348 Z" fill="#2e9e4f" stroke="#fff" stroke-width="2"/>
-<text x="898" y="345" font-size="12" fill="#1d2330">Старт</text>
-<circle cx="882" cy="363" r="6.5" fill="#2f6fd6" stroke="#fff" stroke-width="2"/>
-<text x="898" y="367" font-size="12" fill="#1d2330">NPC</text>
-<rect x="876" y="379" width="12" height="12" transform="rotate(45 882 385)" fill="#d6423a" stroke="#fff" stroke-width="2"/>
-<text x="898" y="389" font-size="12" fill="#1d2330">Враги</text>
-<rect x="873" y="398" width="18" height="18" rx="3" fill="#f2b705" stroke="#1d2330" stroke-width="1.5"/><text x="882" y="411.5" font-size="12" font-weight="700" text-anchor="middle" fill="#1d2330">1</text>
-<text x="898" y="411" font-size="12" fill="#1d2330">Головоломка</text>
-<circle cx="882" cy="429" r="6" fill="#ffffff" stroke="#1d2330" stroke-width="2"/>
-<text x="898" y="433" font-size="12" fill="#1d2330">Ориентир</text>
-<line x1="874" y1="451" x2="904" y2="451" stroke="#3d7fc0" stroke-width="8"/>
-<text x="914" y="455" font-size="12" fill="#1d2330">Река (12 м) и ручей; кружок — брод</text>
-<line x1="874" y1="471" x2="904" y2="471" stroke="#4a3b2a" stroke-width="3"/>
-<text x="914" y="475" font-size="12" fill="#1d2330">Обрыв плато, ~24 м</text>
-<line x1="874" y1="491" x2="904" y2="491" stroke="#ead7a8" stroke-width="6"/>
-<text x="914" y="495" font-size="12" fill="#1d2330">Тропа; пунктир — серпантин</text>
-<line x1="874" y1="511" x2="904" y2="511" stroke="#ff7a2a" stroke-width="2.5" stroke-dasharray="2 6" stroke-linecap="round"/>
-<text x="914" y="515" font-size="12" fill="#1d2330">Квест «Первые руны»</text>
-<line x1="874" y1="531" x2="904" y2="531" stroke="#9b5cff" stroke-width="2.5" stroke-dasharray="2 6" stroke-linecap="round"/>
-<text x="914" y="535" font-size="12" fill="#1d2330">Квест «Огни на руинах»</text>
-<text x="874" y="563" font-size="14" font-weight="700" fill="#1d2330">Головоломки (у каждой 3+ решения)</text>
-<text x="874" y="583" font-size="12" font-weight="600" fill="#1d2330">1. Сгоревший мост</text>
-<text x="874" y="599" font-size="11" font-weight="400" fill="#4b5160">   • Ледяной мост по воде</text>
-<text x="874" y="613" font-size="11" font-weight="400" fill="#4b5160">   • Вырастить мост из корней</text>
-<text x="874" y="627" font-size="11" font-weight="400" fill="#4b5160">   • Перейти вброд у отмели — длинный обход</text>
-<text x="874" y="645" font-size="12" font-weight="600" fill="#1d2330">2. Обрыв под руинами</text>
-<text x="874" y="661" font-size="11" font-weight="400" fill="#4b5160">   • Обрушить скалу в каменные ступени</text>
-<text x="874" y="675" font-size="11" font-weight="400" fill="#4b5160">   • Вырастить лозу по стене и залезть</text>
-<text x="874" y="689" font-size="11" font-weight="400" fill="#4b5160">   • Серпантин: в обход обрыва террасы через западные холмы — долго (~250 м)</text>
-<text x="874" y="707" font-size="12" font-weight="600" fill="#1d2330">3. Колючие заросли</text>
-<text x="874" y="723" font-size="11" font-weight="400" fill="#4b5160">   • Сжечь (огонь может перекинуться на лес!)</text>
-<text x="874" y="737" font-size="11" font-weight="400" fill="#4b5160">   • Пробить острым камнем с силой</text>
-<text x="874" y="751" font-size="11" font-weight="400" fill="#4b5160">   • Прорубить мечом — медленно</text>
-<text x="874" y="769" font-size="12" font-weight="600" fill="#1d2330">4. Дверь на рудной жиле</text>
-<text x="874" y="785" font-size="11" font-weight="400" fill="#4b5160">   • Разряд в жилу</text>
-<text x="874" y="799" font-size="11" font-weight="400" fill="#4b5160">   • Заряженный водяной шар в жилу</text>
-<text x="874" y="813" font-size="11" font-weight="400" fill="#4b5160">   • Грозовой клинок от кузнеца</text>
-<text x="874" y="831" font-size="12" font-weight="600" fill="#1d2330">5. Печать в кристальном зале</text>
-<text x="874" y="847" font-size="11" font-weight="400" fill="#4b5160">   • Расколоть кристалл (печать откроется, награда хуже)</text>
-<text x="874" y="861" font-size="11" font-weight="400" fill="#4b5160">   • Ледяной шар в кристалл</text>
-<text x="874" y="875" font-size="11" font-weight="400" fill="#4b5160">   • Найти щель в колоннаде со стороны ручья — обход</text>
-<text x="874" y="893" font-size="12" font-weight="600" fill="#1d2330">6. Тайник на болоте</text>
-<text x="874" y="909" font-size="11" font-weight="400" fill="#4b5160">   • Заморозить топь в тропу</text>
-<text x="874" y="923" font-size="11" font-weight="400" fill="#4b5160">   • Мостик из корней</text>
-<text x="874" y="937" font-size="11" font-weight="400" fill="#4b5160">   • Обрушить камень в топь — гать</text>
+<line x1="944" y1="44" x2="944" y2="4140" stroke="#00000018"/>
+<line x1="44" y1="944" x2="4140" y2="944" stroke="#00000018"/>
+<text x="944" y="36" font-size="11" text-anchor="middle" fill="#6b6f78">450</text>
+<text x="38" y="948" font-size="11" text-anchor="end" fill="#6b6f78">450</text>
+<line x1="1044" y1="44" x2="1044" y2="4140" stroke="#00000018"/>
+<line x1="44" y1="1044" x2="4140" y2="1044" stroke="#00000018"/>
+<text x="1044" y="36" font-size="11" text-anchor="middle" fill="#6b6f78">500</text>
+<text x="38" y="1048" font-size="11" text-anchor="end" fill="#6b6f78">500</text>
+<line x1="1144" y1="44" x2="1144" y2="4140" stroke="#00000018"/>
+<line x1="44" y1="1144" x2="4140" y2="1144" stroke="#00000018"/>
+<text x="1144" y="36" font-size="11" text-anchor="middle" fill="#6b6f78">550</text>
+<text x="38" y="1148" font-size="11" text-anchor="end" fill="#6b6f78">550</text>
+<line x1="1244" y1="44" x2="1244" y2="4140" stroke="#00000018"/>
+<line x1="44" y1="1244" x2="4140" y2="1244" stroke="#00000018"/>
+<text x="1244" y="36" font-size="11" text-anchor="middle" fill="#6b6f78">600</text>
+<text x="38" y="1248" font-size="11" text-anchor="end" fill="#6b6f78">600</text>
+<line x1="1344" y1="44" x2="1344" y2="4140" stroke="#00000018"/>
+<line x1="44" y1="1344" x2="4140" y2="1344" stroke="#00000018"/>
+<text x="1344" y="36" font-size="11" text-anchor="middle" fill="#6b6f78">650</text>
+<text x="38" y="1348" font-size="11" text-anchor="end" fill="#6b6f78">650</text>
+<line x1="1444" y1="44" x2="1444" y2="4140" stroke="#00000018"/>
+<line x1="44" y1="1444" x2="4140" y2="1444" stroke="#00000018"/>
+<text x="1444" y="36" font-size="11" text-anchor="middle" fill="#6b6f78">700</text>
+<text x="38" y="1448" font-size="11" text-anchor="end" fill="#6b6f78">700</text>
+<line x1="1544" y1="44" x2="1544" y2="4140" stroke="#00000018"/>
+<line x1="44" y1="1544" x2="4140" y2="1544" stroke="#00000018"/>
+<text x="1544" y="36" font-size="11" text-anchor="middle" fill="#6b6f78">750</text>
+<text x="38" y="1548" font-size="11" text-anchor="end" fill="#6b6f78">750</text>
+<line x1="1644" y1="44" x2="1644" y2="4140" stroke="#00000018"/>
+<line x1="44" y1="1644" x2="4140" y2="1644" stroke="#00000018"/>
+<text x="1644" y="36" font-size="11" text-anchor="middle" fill="#6b6f78">800</text>
+<text x="38" y="1648" font-size="11" text-anchor="end" fill="#6b6f78">800</text>
+<line x1="1744" y1="44" x2="1744" y2="4140" stroke="#00000018"/>
+<line x1="44" y1="1744" x2="4140" y2="1744" stroke="#00000018"/>
+<text x="1744" y="36" font-size="11" text-anchor="middle" fill="#6b6f78">850</text>
+<text x="38" y="1748" font-size="11" text-anchor="end" fill="#6b6f78">850</text>
+<line x1="1844" y1="44" x2="1844" y2="4140" stroke="#00000018"/>
+<line x1="44" y1="1844" x2="4140" y2="1844" stroke="#00000018"/>
+<text x="1844" y="36" font-size="11" text-anchor="middle" fill="#6b6f78">900</text>
+<text x="38" y="1848" font-size="11" text-anchor="end" fill="#6b6f78">900</text>
+<line x1="1944" y1="44" x2="1944" y2="4140" stroke="#00000018"/>
+<line x1="44" y1="1944" x2="4140" y2="1944" stroke="#00000018"/>
+<text x="1944" y="36" font-size="11" text-anchor="middle" fill="#6b6f78">950</text>
+<text x="38" y="1948" font-size="11" text-anchor="end" fill="#6b6f78">950</text>
+<line x1="2044" y1="44" x2="2044" y2="4140" stroke="#00000018"/>
+<line x1="44" y1="2044" x2="4140" y2="2044" stroke="#00000018"/>
+<text x="2044" y="36" font-size="11" text-anchor="middle" fill="#6b6f78">1000</text>
+<text x="38" y="2048" font-size="11" text-anchor="end" fill="#6b6f78">1000</text>
+<line x1="2144" y1="44" x2="2144" y2="4140" stroke="#00000018"/>
+<line x1="44" y1="2144" x2="4140" y2="2144" stroke="#00000018"/>
+<text x="2144" y="36" font-size="11" text-anchor="middle" fill="#6b6f78">1050</text>
+<text x="38" y="2148" font-size="11" text-anchor="end" fill="#6b6f78">1050</text>
+<line x1="2244" y1="44" x2="2244" y2="4140" stroke="#00000018"/>
+<line x1="44" y1="2244" x2="4140" y2="2244" stroke="#00000018"/>
+<text x="2244" y="36" font-size="11" text-anchor="middle" fill="#6b6f78">1100</text>
+<text x="38" y="2248" font-size="11" text-anchor="end" fill="#6b6f78">1100</text>
+<line x1="2344" y1="44" x2="2344" y2="4140" stroke="#00000018"/>
+<line x1="44" y1="2344" x2="4140" y2="2344" stroke="#00000018"/>
+<text x="2344" y="36" font-size="11" text-anchor="middle" fill="#6b6f78">1150</text>
+<text x="38" y="2348" font-size="11" text-anchor="end" fill="#6b6f78">1150</text>
+<line x1="2444" y1="44" x2="2444" y2="4140" stroke="#00000018"/>
+<line x1="44" y1="2444" x2="4140" y2="2444" stroke="#00000018"/>
+<text x="2444" y="36" font-size="11" text-anchor="middle" fill="#6b6f78">1200</text>
+<text x="38" y="2448" font-size="11" text-anchor="end" fill="#6b6f78">1200</text>
+<line x1="2544" y1="44" x2="2544" y2="4140" stroke="#00000018"/>
+<line x1="44" y1="2544" x2="4140" y2="2544" stroke="#00000018"/>
+<text x="2544" y="36" font-size="11" text-anchor="middle" fill="#6b6f78">1250</text>
+<text x="38" y="2548" font-size="11" text-anchor="end" fill="#6b6f78">1250</text>
+<line x1="2644" y1="44" x2="2644" y2="4140" stroke="#00000018"/>
+<line x1="44" y1="2644" x2="4140" y2="2644" stroke="#00000018"/>
+<text x="2644" y="36" font-size="11" text-anchor="middle" fill="#6b6f78">1300</text>
+<text x="38" y="2648" font-size="11" text-anchor="end" fill="#6b6f78">1300</text>
+<line x1="2744" y1="44" x2="2744" y2="4140" stroke="#00000018"/>
+<line x1="44" y1="2744" x2="4140" y2="2744" stroke="#00000018"/>
+<text x="2744" y="36" font-size="11" text-anchor="middle" fill="#6b6f78">1350</text>
+<text x="38" y="2748" font-size="11" text-anchor="end" fill="#6b6f78">1350</text>
+<line x1="2844" y1="44" x2="2844" y2="4140" stroke="#00000018"/>
+<line x1="44" y1="2844" x2="4140" y2="2844" stroke="#00000018"/>
+<text x="2844" y="36" font-size="11" text-anchor="middle" fill="#6b6f78">1400</text>
+<text x="38" y="2848" font-size="11" text-anchor="end" fill="#6b6f78">1400</text>
+<line x1="2944" y1="44" x2="2944" y2="4140" stroke="#00000018"/>
+<line x1="44" y1="2944" x2="4140" y2="2944" stroke="#00000018"/>
+<text x="2944" y="36" font-size="11" text-anchor="middle" fill="#6b6f78">1450</text>
+<text x="38" y="2948" font-size="11" text-anchor="end" fill="#6b6f78">1450</text>
+<line x1="3044" y1="44" x2="3044" y2="4140" stroke="#00000018"/>
+<line x1="44" y1="3044" x2="4140" y2="3044" stroke="#00000018"/>
+<text x="3044" y="36" font-size="11" text-anchor="middle" fill="#6b6f78">1500</text>
+<text x="38" y="3048" font-size="11" text-anchor="end" fill="#6b6f78">1500</text>
+<line x1="3144" y1="44" x2="3144" y2="4140" stroke="#00000018"/>
+<line x1="44" y1="3144" x2="4140" y2="3144" stroke="#00000018"/>
+<text x="3144" y="36" font-size="11" text-anchor="middle" fill="#6b6f78">1550</text>
+<text x="38" y="3148" font-size="11" text-anchor="end" fill="#6b6f78">1550</text>
+<line x1="3244" y1="44" x2="3244" y2="4140" stroke="#00000018"/>
+<line x1="44" y1="3244" x2="4140" y2="3244" stroke="#00000018"/>
+<text x="3244" y="36" font-size="11" text-anchor="middle" fill="#6b6f78">1600</text>
+<text x="38" y="3248" font-size="11" text-anchor="end" fill="#6b6f78">1600</text>
+<line x1="3344" y1="44" x2="3344" y2="4140" stroke="#00000018"/>
+<line x1="44" y1="3344" x2="4140" y2="3344" stroke="#00000018"/>
+<text x="3344" y="36" font-size="11" text-anchor="middle" fill="#6b6f78">1650</text>
+<text x="38" y="3348" font-size="11" text-anchor="end" fill="#6b6f78">1650</text>
+<line x1="3444" y1="44" x2="3444" y2="4140" stroke="#00000018"/>
+<line x1="44" y1="3444" x2="4140" y2="3444" stroke="#00000018"/>
+<text x="3444" y="36" font-size="11" text-anchor="middle" fill="#6b6f78">1700</text>
+<text x="38" y="3448" font-size="11" text-anchor="end" fill="#6b6f78">1700</text>
+<line x1="3544" y1="44" x2="3544" y2="4140" stroke="#00000018"/>
+<line x1="44" y1="3544" x2="4140" y2="3544" stroke="#00000018"/>
+<text x="3544" y="36" font-size="11" text-anchor="middle" fill="#6b6f78">1750</text>
+<text x="38" y="3548" font-size="11" text-anchor="end" fill="#6b6f78">1750</text>
+<line x1="3644" y1="44" x2="3644" y2="4140" stroke="#00000018"/>
+<line x1="44" y1="3644" x2="4140" y2="3644" stroke="#00000018"/>
+<text x="3644" y="36" font-size="11" text-anchor="middle" fill="#6b6f78">1800</text>
+<text x="38" y="3648" font-size="11" text-anchor="end" fill="#6b6f78">1800</text>
+<line x1="3744" y1="44" x2="3744" y2="4140" stroke="#00000018"/>
+<line x1="44" y1="3744" x2="4140" y2="3744" stroke="#00000018"/>
+<text x="3744" y="36" font-size="11" text-anchor="middle" fill="#6b6f78">1850</text>
+<text x="38" y="3748" font-size="11" text-anchor="end" fill="#6b6f78">1850</text>
+<line x1="3844" y1="44" x2="3844" y2="4140" stroke="#00000018"/>
+<line x1="44" y1="3844" x2="4140" y2="3844" stroke="#00000018"/>
+<text x="3844" y="36" font-size="11" text-anchor="middle" fill="#6b6f78">1900</text>
+<text x="38" y="3848" font-size="11" text-anchor="end" fill="#6b6f78">1900</text>
+<line x1="3944" y1="44" x2="3944" y2="4140" stroke="#00000018"/>
+<line x1="44" y1="3944" x2="4140" y2="3944" stroke="#00000018"/>
+<text x="3944" y="36" font-size="11" text-anchor="middle" fill="#6b6f78">1950</text>
+<text x="38" y="3948" font-size="11" text-anchor="end" fill="#6b6f78">1950</text>
+<line x1="4044" y1="44" x2="4044" y2="4140" stroke="#00000018"/>
+<line x1="44" y1="4044" x2="4140" y2="4044" stroke="#00000018"/>
+<text x="4044" y="36" font-size="11" text-anchor="middle" fill="#6b6f78">2000</text>
+<text x="38" y="4048" font-size="11" text-anchor="end" fill="#6b6f78">2000</text>
+<polyline points="1612,1016 1648,696 1736,792 1880,748 2048,764" fill="none" stroke="#ff7a2a" stroke-width="2.5" stroke-dasharray="2 6" stroke-linecap="round" opacity="0.9"/>
+<polyline points="1700,744 1744,516 1784,392 1992,388 1888,322 1908,280 1888,306" fill="none" stroke="#9b5cff" stroke-width="2.5" stroke-dasharray="2 6" stroke-linecap="round" opacity="0.9"/>
+<text x="704" y="562" font-size="13" font-weight="600" text-anchor="middle" font-style="italic" fill="#26301f" stroke="#ffffffd9" stroke-width="3" paint-order="stroke" stroke-linejoin="round">Северо-западное нагорье</text>
+<text x="704" y="577" font-size="11" font-weight="500" text-anchor="middle" font-style="italic" fill="#4b5340" stroke="#ffffffd9" stroke-width="3" paint-order="stroke" stroke-linejoin="round">16–30 м</text>
+<text x="709.5181818181817" y="640.7727272727271" font-size="13" font-weight="600" text-anchor="middle" font-style="italic" fill="#26301f" stroke="#ffffffd9" stroke-width="3" paint-order="stroke" stroke-linejoin="round">Сосновый бор</text>
+<text x="709.5181818181817" y="655.7727272727271" font-size="11" font-weight="500" text-anchor="middle" font-style="italic" fill="#4b5340" stroke="#ffffffd9" stroke-width="3" paint-order="stroke" stroke-linejoin="round">17–28 м</text>
+<text x="3164" y="502" font-size="13" font-weight="600" text-anchor="middle" font-style="italic" fill="#26301f" stroke="#ffffffd9" stroke-width="3" paint-order="stroke" stroke-linejoin="round">Северо-восточная пуща</text>
+<text x="3164" y="517" font-size="11" font-weight="500" text-anchor="middle" font-style="italic" fill="#4b5340" stroke="#ffffffd9" stroke-width="3" paint-order="stroke" stroke-linejoin="round">13–19 м</text>
+<text x="2937.7272727272725" y="1393.1818181818182" font-size="13" font-weight="600" text-anchor="middle" font-style="italic" fill="#26301f" stroke="#ffffffd9" stroke-width="3" paint-order="stroke" stroke-linejoin="round">Долина Тёмной</text>
+<text x="2937.7272727272725" y="1408.1818181818182" font-size="11" font-weight="500" text-anchor="middle" font-style="italic" fill="#4b5340" stroke="#ffffffd9" stroke-width="3" paint-order="stroke" stroke-linejoin="round">12–15 м</text>
+<text x="3644" y="2002" font-size="13" font-weight="600" text-anchor="middle" font-style="italic" fill="#26301f" stroke="#ffffffd9" stroke-width="3" paint-order="stroke" stroke-linejoin="round">Восточная гряда</text>
+<text x="3644" y="2017" font-size="11" font-weight="500" text-anchor="middle" font-style="italic" fill="#4b5340" stroke="#ffffffd9" stroke-width="3" paint-order="stroke" stroke-linejoin="round">17–32 м</text>
+<text x="3724.941666666666" y="1938.4833333333333" font-size="13" font-weight="600" text-anchor="middle" font-style="italic" fill="#26301f" stroke="#ffffffd9" stroke-width="3" paint-order="stroke" stroke-linejoin="round">Ельник на гряде</text>
+<text x="3724.941666666666" y="1953.4833333333333" font-size="11" font-weight="500" text-anchor="middle" font-style="italic" fill="#4b5340" stroke="#ffffffd9" stroke-width="3" paint-order="stroke" stroke-linejoin="round">18–30 м</text>
+<text x="1764" y="3642" font-size="13" font-weight="600" text-anchor="middle" font-style="italic" fill="#26301f" stroke="#ffffffd9" stroke-width="3" paint-order="stroke" stroke-linejoin="round">Южный лес</text>
+<text x="1764" y="3657" font-size="11" font-weight="500" text-anchor="middle" font-style="italic" fill="#4b5340" stroke="#ffffffd9" stroke-width="3" paint-order="stroke" stroke-linejoin="round">14–22 м</text>
+<text x="484" y="3562" font-size="13" font-weight="600" text-anchor="middle" font-style="italic" fill="#26301f" stroke="#ffffffd9" stroke-width="3" paint-order="stroke" stroke-linejoin="round">Южный перевал</text>
+<text x="484" y="3577" font-size="11" font-weight="500" text-anchor="middle" font-style="italic" fill="#4b5340" stroke="#ffffffd9" stroke-width="3" paint-order="stroke" stroke-linejoin="round">16–30 м</text>
+<text x="1084" y="2442" font-size="13" font-weight="600" text-anchor="middle" font-style="italic" fill="#26301f" stroke="#ffffffd9" stroke-width="3" paint-order="stroke" stroke-linejoin="round">Западные поля</text>
+<text x="1084" y="2457" font-size="11" font-weight="500" text-anchor="middle" font-style="italic" fill="#4b5340" stroke="#ffffffd9" stroke-width="3" paint-order="stroke" stroke-linejoin="round">13–15 м</text>
+<text x="2729.089655172414" y="2507.4965517241376" font-size="13" font-weight="600" text-anchor="middle" font-style="italic" fill="#26301f" stroke="#ffffffd9" stroke-width="3" paint-order="stroke" stroke-linejoin="round">Заречные луга</text>
+<text x="2729.089655172414" y="2522.4965517241376" font-size="11" font-weight="500" text-anchor="middle" font-style="italic" fill="#4b5340" stroke="#ffffffd9" stroke-width="3" paint-order="stroke" stroke-linejoin="round">12–16 м</text>
+<text x="3011.5" y="2913" font-size="13" font-weight="600" text-anchor="middle" font-style="italic" fill="#26301f" stroke="#ffffffd9" stroke-width="3" paint-order="stroke" stroke-linejoin="round">Рыбацкий берег</text>
+<text x="3011.5" y="2928" font-size="11" font-weight="500" text-anchor="middle" font-style="italic" fill="#4b5340" stroke="#ffffffd9" stroke-width="3" paint-order="stroke" stroke-linejoin="round">10.8 м</text>
+<text x="3044" y="3282" font-size="13" font-weight="600" text-anchor="middle" font-style="italic" fill="#26301f" stroke="#ffffffd9" stroke-width="3" paint-order="stroke" stroke-linejoin="round">Озеро Светлое</text>
+<text x="3044" y="3297" font-size="11" font-weight="500" text-anchor="middle" font-style="italic" fill="#4b5340" stroke="#ffffffd9" stroke-width="3" paint-order="stroke" stroke-linejoin="round">4 м</text>
+<text x="3580" y="678" font-size="13" font-weight="600" text-anchor="middle" font-style="italic" fill="#26301f" stroke="#ffffffd9" stroke-width="3" paint-order="stroke" stroke-linejoin="round">Исток Тёмной</text>
+<text x="3580" y="693" font-size="11" font-weight="500" text-anchor="middle" font-style="italic" fill="#4b5340" stroke="#ffffffd9" stroke-width="3" paint-order="stroke" stroke-linejoin="round">7 м</text>
+<text x="644" y="2722" font-size="13" font-weight="600" text-anchor="middle" font-style="italic" fill="#26301f" stroke="#ffffffd9" stroke-width="3" paint-order="stroke" stroke-linejoin="round">Холм сторожевой башни</text>
+<text x="644" y="2737" font-size="11" font-weight="500" text-anchor="middle" font-style="italic" fill="#4b5340" stroke="#ffffffd9" stroke-width="3" paint-order="stroke" stroke-linejoin="round">24 м</text>
+<text x="2044" y="3322" font-size="13" font-weight="600" text-anchor="middle" font-style="italic" fill="#26301f" stroke="#ffffffd9" stroke-width="3" paint-order="stroke" stroke-linejoin="round">Древний курган</text>
+<text x="2044" y="3337" font-size="11" font-weight="500" text-anchor="middle" font-style="italic" fill="#4b5340" stroke="#ffffffd9" stroke-width="3" paint-order="stroke" stroke-linejoin="round">21 м</text>
+<text x="704" y="842" font-size="13" font-weight="600" text-anchor="middle" font-style="italic" fill="#26301f" stroke="#ffffffd9" stroke-width="3" paint-order="stroke" stroke-linejoin="round">Поляна охотника</text>
+<text x="704" y="857" font-size="11" font-weight="500" text-anchor="middle" font-style="italic" fill="#4b5340" stroke="#ffffffd9" stroke-width="3" paint-order="stroke" stroke-linejoin="round">22 м</text>
+<text x="3284" y="1562" font-size="13" font-weight="600" text-anchor="middle" font-style="italic" fill="#26301f" stroke="#ffffffd9" stroke-width="3" paint-order="stroke" stroke-linejoin="round">Двор рудника</text>
+<text x="3284" y="1577" font-size="11" font-weight="500" text-anchor="middle" font-style="italic" fill="#4b5340" stroke="#ffffffd9" stroke-width="3" paint-order="stroke" stroke-linejoin="round">21 м</text>
+<text x="1161.5545454545454" y="1513.0454545454543" font-size="13" font-weight="600" text-anchor="middle" font-style="italic" fill="#26301f" stroke="#ffffffd9" stroke-width="3" paint-order="stroke" stroke-linejoin="round">Каменистые холмы</text>
+<text x="1161.5545454545454" y="1528.0454545454543" font-size="11" font-weight="500" text-anchor="middle" font-style="italic" fill="#4b5340" stroke="#ffffffd9" stroke-width="3" paint-order="stroke" stroke-linejoin="round">16–30 м</text>
+<text x="3865.369999999999" y="3470.619999999999" font-size="13" font-weight="600" text-anchor="middle" font-style="italic" fill="#26301f" stroke="#ffffffd9" stroke-width="3" paint-order="stroke" stroke-linejoin="round">Холмы за озером</text>
+<text x="3865.369999999999" y="3485.619999999999" font-size="11" font-weight="500" text-anchor="middle" font-style="italic" fill="#4b5340" stroke="#ffffffd9" stroke-width="3" paint-order="stroke" stroke-linejoin="round">16–32 м</text>
+<text x="1572" y="368" font-size="13" font-weight="600" text-anchor="middle" font-style="italic" fill="#26301f" stroke="#ffffffd9" stroke-width="3" paint-order="stroke" stroke-linejoin="round">Западные холмы</text>
+<text x="1572" y="383" font-size="11" font-weight="500" text-anchor="middle" font-style="italic" fill="#4b5340" stroke="#ffffffd9" stroke-width="3" paint-order="stroke" stroke-linejoin="round">14–28 м</text>
+<text x="1577.2" y="519.2" font-size="13" font-weight="600" text-anchor="middle" font-style="italic" fill="#26301f" stroke="#ffffffd9" stroke-width="3" paint-order="stroke" stroke-linejoin="round">Западная роща</text>
+<text x="1577.2" y="534.2" font-size="11" font-weight="500" text-anchor="middle" font-style="italic" fill="#4b5340" stroke="#ffffffd9" stroke-width="3" paint-order="stroke" stroke-linejoin="round">16–26 м</text>
+<text x="1673.4" y="453" font-size="13" font-weight="600" text-anchor="middle" font-style="italic" fill="#26301f" stroke="#ffffffd9" stroke-width="3" paint-order="stroke" stroke-linejoin="round">Терраса серпантина</text>
+<text x="1673.4" y="468" font-size="11" font-weight="500" text-anchor="middle" font-style="italic" fill="#4b5340" stroke="#ffffffd9" stroke-width="3" paint-order="stroke" stroke-linejoin="round">28–30 м</text>
+<text x="2064" y="282" font-size="13" font-weight="600" text-anchor="middle" font-style="italic" fill="#26301f" stroke="#ffffffd9" stroke-width="3" paint-order="stroke" stroke-linejoin="round">Плато руин</text>
+<text x="2064" y="297" font-size="11" font-weight="500" text-anchor="middle" font-style="italic" fill="#4b5340" stroke="#ffffffd9" stroke-width="3" paint-order="stroke" stroke-linejoin="round">38–42 м</text>
+<text x="2096" y="482" font-size="13" font-weight="600" text-anchor="middle" font-style="italic" fill="#26301f" stroke="#ffffffd9" stroke-width="3" paint-order="stroke" stroke-linejoin="round">Восточный лес</text>
+<text x="2096" y="497" font-size="11" font-weight="500" text-anchor="middle" font-style="italic" fill="#4b5340" stroke="#ffffffd9" stroke-width="3" paint-order="stroke" stroke-linejoin="round">15–26 м</text>
+<text x="1828" y="322" font-size="13" font-weight="600" text-anchor="middle" font-style="italic" fill="#26301f" stroke="#ffffffd9" stroke-width="3" paint-order="stroke" stroke-linejoin="round">Руины</text>
+<text x="1828" y="337" font-size="11" font-weight="500" text-anchor="middle" font-style="italic" fill="#4b5340" stroke="#ffffffd9" stroke-width="3" paint-order="stroke" stroke-linejoin="round">41 м</text>
+<text x="1674" y="726" font-size="13" font-weight="600" text-anchor="middle" font-style="italic" fill="#26301f" stroke="#ffffffd9" stroke-width="3" paint-order="stroke" stroke-linejoin="round">Деревня</text>
+<text x="1674" y="741" font-size="11" font-weight="500" text-anchor="middle" font-style="italic" fill="#4b5340" stroke="#ffffffd9" stroke-width="3" paint-order="stroke" stroke-linejoin="round">16 м</text>
+<text x="1736" y="822" font-size="13" font-weight="600" text-anchor="middle" font-style="italic" fill="#26301f" stroke="#ffffffd9" stroke-width="3" paint-order="stroke" stroke-linejoin="round">Тренировочная площадка</text>
+<text x="1736" y="837" font-size="11" font-weight="500" text-anchor="middle" font-style="italic" fill="#4b5340" stroke="#ffffffd9" stroke-width="3" paint-order="stroke" stroke-linejoin="round">16 м</text>
+<text x="1736" y="554" font-size="13" font-weight="600" text-anchor="middle" font-style="italic" fill="#26301f" stroke="#ffffffd9" stroke-width="3" paint-order="stroke" stroke-linejoin="round">Волчий луг</text>
+<text x="1736" y="569" font-size="11" font-weight="500" text-anchor="middle" font-style="italic" fill="#4b5340" stroke="#ffffffd9" stroke-width="3" paint-order="stroke" stroke-linejoin="round">14 м</text>
+<text x="1816" y="586" font-size="13" font-weight="600" text-anchor="middle" font-style="italic" fill="#26301f" stroke="#ffffffd9" stroke-width="3" paint-order="stroke" stroke-linejoin="round">Заводь</text>
+<text x="1816" y="601" font-size="11" font-weight="500" text-anchor="middle" font-style="italic" fill="#4b5340" stroke="#ffffffd9" stroke-width="3" paint-order="stroke" stroke-linejoin="round">7 м</text>
+<text x="1888" y="621" font-size="13" font-weight="600" text-anchor="middle" font-style="italic" fill="#26301f" stroke="#ffffffd9" stroke-width="3" paint-order="stroke" stroke-linejoin="round">Отмель</text>
+<text x="1888" y="636" font-size="11" font-weight="500" text-anchor="middle" font-style="italic" fill="#4b5340" stroke="#ffffffd9" stroke-width="3" paint-order="stroke" stroke-linejoin="round">10.5 м</text>
+<text x="2080" y="670" font-size="13" font-weight="600" text-anchor="middle" font-style="italic" fill="#26301f" stroke="#ffffffd9" stroke-width="3" paint-order="stroke" stroke-linejoin="round">Лагерь разбойников</text>
+<text x="2080" y="685" font-size="11" font-weight="500" text-anchor="middle" font-style="italic" fill="#4b5340" stroke="#ffffffd9" stroke-width="3" paint-order="stroke" stroke-linejoin="round">20 м</text>
+<text x="2010" y="818" font-size="13" font-weight="600" text-anchor="middle" font-style="italic" fill="#26301f" stroke="#ffffffd9" stroke-width="3" paint-order="stroke" stroke-linejoin="round">Дегтярня</text>
+<text x="2010" y="833" font-size="11" font-weight="500" text-anchor="middle" font-style="italic" fill="#4b5340" stroke="#ffffffd9" stroke-width="3" paint-order="stroke" stroke-linejoin="round">15 м</text>
+<text x="2004" y="854" font-size="13" font-weight="600" text-anchor="middle" font-style="italic" fill="#26301f" stroke="#ffffffd9" stroke-width="3" paint-order="stroke" stroke-linejoin="round">Болото</text>
+<text x="2004" y="869" font-size="11" font-weight="500" text-anchor="middle" font-style="italic" fill="#4b5340" stroke="#ffffffd9" stroke-width="3" paint-order="stroke" stroke-linejoin="round">10 м</text>
+<text x="1804" y="2346" font-size="13" font-weight="600" text-anchor="middle" font-style="italic" fill="#26301f" stroke="#ffffffd9" stroke-width="3" paint-order="stroke" stroke-linejoin="round">Рунгард</text>
+<text x="1804" y="2361" font-size="11" font-weight="500" text-anchor="middle" font-style="italic" fill="#4b5340" stroke="#ffffffd9" stroke-width="3" paint-order="stroke" stroke-linejoin="round">16 м</text>
+<text x="1601.3333333333333" y="2178" font-size="13" font-weight="600" text-anchor="middle" font-style="italic" fill="#26301f" stroke="#ffffffd9" stroke-width="3" paint-order="stroke" stroke-linejoin="round">Замковый холм</text>
+<text x="1601.3333333333333" y="2193" font-size="11" font-weight="500" text-anchor="middle" font-style="italic" fill="#4b5340" stroke="#ffffffd9" stroke-width="3" paint-order="stroke" stroke-linejoin="round">21 м</text>
+<text x="1804" y="2362" font-size="13" font-weight="600" text-anchor="middle" font-style="italic" fill="#26301f" stroke="#ffffffd9" stroke-width="3" paint-order="stroke" stroke-linejoin="round">Рыночная площадь</text>
+<text x="1804" y="2377" font-size="11" font-weight="500" text-anchor="middle" font-style="italic" fill="#4b5340" stroke="#ffffffd9" stroke-width="3" paint-order="stroke" stroke-linejoin="round">16 м</text>
+<text x="1644" y="1932" font-size="13" font-weight="600" text-anchor="middle" font-style="italic" fill="#26301f" stroke="#ffffffd9" stroke-width="3" paint-order="stroke" stroke-linejoin="round">Учебный плац</text>
+<text x="1644" y="1947" font-size="11" font-weight="500" text-anchor="middle" font-style="italic" fill="#4b5340" stroke="#ffffffd9" stroke-width="3" paint-order="stroke" stroke-linejoin="round">16 м</text>
+<text x="2092" y="138" font-size="12" font-weight="500" text-anchor="middle" font-style="italic" fill="#3b342b" stroke="#ffffffd9" stroke-width="3" paint-order="stroke" stroke-linejoin="round">Горы — граница области, 70–140 м</text>
+<path d="M1604,1023 L1612,1007 L1620,1023 Z" fill="#2e9e4f" stroke="#fff" stroke-width="2"/>
+<text x="1622" y="1020" font-size="12" font-weight="500" text-anchor="start" fill="#1d2330" stroke="#ffffffd9" stroke-width="3" paint-order="stroke" stroke-linejoin="round">Старт</text>
+<circle cx="1648" cy="696" r="6.5" fill="#2f6fd6" stroke="#fff" stroke-width="2"/>
+<text x="1658" y="700" font-size="12" font-weight="500" text-anchor="start" fill="#1d2330" stroke="#ffffffd9" stroke-width="3" paint-order="stroke" stroke-linejoin="round">Наставница</text>
+<circle cx="1632" cy="760" r="6.5" fill="#2f6fd6" stroke="#fff" stroke-width="2"/>
+<text x="1642" y="764" font-size="12" font-weight="500" text-anchor="start" fill="#1d2330" stroke="#ffffffd9" stroke-width="3" paint-order="stroke" stroke-linejoin="round">Кузнец</text>
+<circle cx="1736" cy="792" r="6" fill="#ffffff" stroke="#1d2330" stroke-width="2"/>
+<text x="1746" y="796" font-size="12" font-weight="500" text-anchor="start" fill="#1d2330" stroke="#ffffffd9" stroke-width="3" paint-order="stroke" stroke-linejoin="round">Тренировочная площадка</text>
+<circle cx="924" cy="3424" r="6" fill="#ffffff" stroke="#1d2330" stroke-width="2"/>
+<text x="934" y="3428" font-size="12" font-weight="500" text-anchor="start" fill="#1d2330" stroke="#ffffffd9" stroke-width="3" paint-order="stroke" stroke-linejoin="round">Южный перевал</text>
+<circle cx="1700" cy="744" r="6.5" fill="#2f6fd6" stroke="#fff" stroke-width="2"/>
+<text x="1710" y="748" font-size="12" font-weight="500" text-anchor="start" fill="#1d2330" stroke="#ffffffd9" stroke-width="3" paint-order="stroke" stroke-linejoin="round">Староста</text>
+<circle cx="2048" cy="764" r="6.5" fill="#2f6fd6" stroke="#fff" stroke-width="2"/>
+<text x="2058" y="768" font-size="12" font-weight="500" text-anchor="start" fill="#1d2330" stroke="#ffffffd9" stroke-width="3" paint-order="stroke" stroke-linejoin="round">Дегтярь</text>
+<rect x="1738" y="510" width="12" height="12" transform="rotate(45 1744 516)" fill="#d6423a" stroke="#fff" stroke-width="2"/>
+<text x="1754" y="520" font-size="12" font-weight="500" text-anchor="start" fill="#1d2330" stroke="#ffffffd9" stroke-width="3" paint-order="stroke" stroke-linejoin="round">Волки</text>
+<rect x="2074" y="602" width="12" height="12" transform="rotate(45 2080 608)" fill="#d6423a" stroke="#fff" stroke-width="2"/>
+<text x="2090" y="612" font-size="12" font-weight="500" text-anchor="start" fill="#1d2330" stroke="#ffffffd9" stroke-width="3" paint-order="stroke" stroke-linejoin="round">Разбойники</text>
+<rect x="1902" y="274" width="12" height="12" transform="rotate(45 1908 280)" fill="#d6423a" stroke="#fff" stroke-width="2"/>
+<text x="1918" y="284" font-size="12" font-weight="500" text-anchor="start" fill="#1d2330" stroke="#ffffffd9" stroke-width="3" paint-order="stroke" stroke-linejoin="round">Чужой маг</text>
+<rect x="2050" y="850" width="12" height="12" transform="rotate(45 2056 856)" fill="#d6423a" stroke="#fff" stroke-width="2"/>
+<text x="2066" y="860" font-size="12" font-weight="500" text-anchor="start" fill="#1d2330" stroke="#ffffffd9" stroke-width="3" paint-order="stroke" stroke-linejoin="round">Болотники</text>
+<circle cx="1876" cy="384" r="6" fill="#ffffff" stroke="#1d2330" stroke-width="2"/>
+<text x="1886" y="388" font-size="12" font-weight="500" text-anchor="start" fill="#1d2330" stroke="#ffffffd9" stroke-width="3" paint-order="stroke" stroke-linejoin="round">Водопад</text>
+<circle cx="1788" cy="296" r="6" fill="#ffffff" stroke="#1d2330" stroke-width="2"/>
+<text x="1798" y="300" font-size="12" font-weight="500" text-anchor="start" fill="#1d2330" stroke="#ffffffd9" stroke-width="3" paint-order="stroke" stroke-linejoin="round">Ворота руин</text>
+<circle cx="1888" cy="306" r="6" fill="#ffffff" stroke="#1d2330" stroke-width="2"/>
+<text x="1898" y="310" font-size="12" font-weight="500" text-anchor="start" fill="#1d2330" stroke="#ffffffd9" stroke-width="3" paint-order="stroke" stroke-linejoin="round">Святилище руны</text>
+<rect x="1871" y="739" width="18" height="18" rx="3" fill="#f2b705" stroke="#1d2330" stroke-width="1.5"/><text x="1880" y="752.5" font-size="12" font-weight="700" text-anchor="middle" fill="#1d2330">1</text>
+<rect x="1775" y="383" width="18" height="18" rx="3" fill="#f2b705" stroke="#1d2330" stroke-width="1.5"/><text x="1784" y="396.5" font-size="12" font-weight="700" text-anchor="middle" fill="#1d2330">2</text>
+<rect x="2017" y="593" width="18" height="18" rx="3" fill="#f2b705" stroke="#1d2330" stroke-width="1.5"/><text x="2026" y="606.5" font-size="12" font-weight="700" text-anchor="middle" fill="#1d2330">3</text>
+<rect x="1983" y="379" width="18" height="18" rx="3" fill="#f2b705" stroke="#1d2330" stroke-width="1.5"/><text x="1992" y="392.5" font-size="12" font-weight="700" text-anchor="middle" fill="#1d2330">4</text>
+<rect x="1879" y="313" width="18" height="18" rx="3" fill="#f2b705" stroke="#1d2330" stroke-width="1.5"/><text x="1888" y="326.5" font-size="12" font-weight="700" text-anchor="middle" fill="#1d2330">5</text>
+<rect x="2079" y="859" width="18" height="18" rx="3" fill="#f2b705" stroke="#1d2330" stroke-width="1.5"/><text x="2088" y="872.5" font-size="12" font-weight="700" text-anchor="middle" fill="#1d2330">6</text>
+<circle cx="644" cy="2748" r="6" fill="#ffffff" stroke="#1d2330" stroke-width="2"/>
+<text x="654" y="2752" font-size="12" font-weight="500" text-anchor="start" fill="#1d2330" stroke="#ffffffd9" stroke-width="3" paint-order="stroke" stroke-linejoin="round">Сторожевая башня (руины)</text>
+<circle cx="716" cy="864" r="6.5" fill="#2f6fd6" stroke="#fff" stroke-width="2"/>
+<text x="726" y="868" font-size="12" font-weight="500" text-anchor="start" fill="#1d2330" stroke="#ffffffd9" stroke-width="3" paint-order="stroke" stroke-linejoin="round">Охотник</text>
+<circle cx="3284" cy="1548" r="6" fill="#ffffff" stroke="#1d2330" stroke-width="2"/>
+<text x="3294" y="1552" font-size="12" font-weight="500" text-anchor="start" fill="#1d2330" stroke="#ffffffd9" stroke-width="3" paint-order="stroke" stroke-linejoin="round">Заброшенный рудник</text>
+<circle cx="2044" cy="3348" r="6" fill="#ffffff" stroke="#1d2330" stroke-width="2"/>
+<text x="2054" y="3352" font-size="12" font-weight="500" text-anchor="start" fill="#1d2330" stroke="#ffffffd9" stroke-width="3" paint-order="stroke" stroke-linejoin="round">Древний курган</text>
+<circle cx="3016" cy="2904" r="6" fill="#ffffff" stroke="#1d2330" stroke-width="2"/>
+<text x="3026" y="2908" font-size="12" font-weight="500" text-anchor="start" fill="#1d2330" stroke="#ffffffd9" stroke-width="3" paint-order="stroke" stroke-linejoin="round">Рыбацкие мостки</text>
+<circle cx="3540" cy="732" r="6" fill="#ffffff" stroke="#1d2330" stroke-width="2"/>
+<text x="3550" y="736" font-size="12" font-weight="500" text-anchor="start" fill="#1d2330" stroke="#ffffffd9" stroke-width="3" paint-order="stroke" stroke-linejoin="round">Исток Тёмной</text>
+<rect x="1798" y="3478" width="12" height="12" transform="rotate(45 1804 3484)" fill="#d6423a" stroke="#fff" stroke-width="2"/>
+<text x="1814" y="3488" font-size="12" font-weight="500" text-anchor="start" fill="#1d2330" stroke="#ffffffd9" stroke-width="3" paint-order="stroke" stroke-linejoin="round">Волки Южного леса</text>
+<circle cx="2060" cy="2404" r="6.5" fill="#2f6fd6" stroke="#fff" stroke-width="2"/>
+<text x="2070" y="2408" font-size="12" font-weight="500" text-anchor="start" fill="#1d2330" stroke="#ffffffd9" stroke-width="3" paint-order="stroke" stroke-linejoin="round">Городской кузнец</text>
+<circle cx="1776" cy="2414" r="6.5" fill="#2f6fd6" stroke="#fff" stroke-width="2"/>
+<text x="1786" y="2418" font-size="12" font-weight="500" text-anchor="start" fill="#1d2330" stroke="#ffffffd9" stroke-width="3" paint-order="stroke" stroke-linejoin="round">Трактирщица</text>
+<circle cx="1772" cy="2084" r="6.5" fill="#2f6fd6" stroke="#fff" stroke-width="2"/>
+<text x="1782" y="2088" font-size="12" font-weight="500" text-anchor="start" fill="#1d2330" stroke="#ffffffd9" stroke-width="3" paint-order="stroke" stroke-linejoin="round">Капитан стражи</text>
+<circle cx="1804" cy="2376" r="6" fill="#ffffff" stroke="#1d2330" stroke-width="2"/>
+<text x="1814" y="2380" font-size="12" font-weight="500" text-anchor="start" fill="#1d2330" stroke="#ffffffd9" stroke-width="3" paint-order="stroke" stroke-linejoin="round">Рыночная площадь</text>
+<circle cx="1644" cy="1934" r="6" fill="#ffffff" stroke="#1d2330" stroke-width="2"/>
+<text x="1654" y="1938" font-size="12" font-weight="500" text-anchor="start" fill="#1d2330" stroke="#ffffffd9" stroke-width="3" paint-order="stroke" stroke-linejoin="round">Учебный плац</text>
+<line x1="3920" y1="4166" x2="4120" y2="4166" stroke="#1d2330" stroke-width="3"/>
+<text x="4020" y="4160" font-size="11" text-anchor="middle" fill="#1d2330">100 м</text>
+<text x="44" y="4170" font-size="12" fill="#1d2330">↑ Север · координаты в метрах: x — восток, z — юг</text>
+<text x="4170" y="44" font-size="20" font-weight="700" fill="#1d2330">Долина Речной Руны</text>
+<text x="4170" y="64" font-size="12" font-weight="400" fill="#6b6f78">Схема области 2048×2048 м · черновик</text>
+<text x="4170" y="90" font-size="14" font-weight="700" fill="#1d2330">Поверхности и метки магии</text>
+<rect x="4170" y="97" width="16" height="14" rx="2" fill="#86b35f" stroke="#00000040"/>
+<text x="4194" y="108" font-size="12" fill="#1d2330"><tspan font-weight="600">Луг</tspan><tspan fill="#6b6f78"> — горючесть, органика</tspan></text>
+<rect x="4170" y="116" width="16" height="14" rx="2" fill="url(#pat-forest)" stroke="#00000040"/>
+<text x="4194" y="127" font-size="12" fill="#1d2330"><tspan font-weight="600">Лес</tspan><tspan fill="#6b6f78"> — горючесть, органика</tspan></text>
+<rect x="4170" y="135" width="16" height="14" rx="2" fill="#b39a6e" stroke="#00000040"/>
+<text x="4194" y="146" font-size="12" fill="#1d2330"><tspan font-weight="600">Утоптанная земля</tspan><tspan fill="#6b6f78"> — твёрдость, сухость</tspan></text>
+<rect x="4170" y="154" width="16" height="14" rx="2" fill="url(#pat-rock)" stroke="#00000040"/>
+<text x="4194" y="165" font-size="12" fill="#1d2330"><tspan font-weight="600">Скала</tspan><tspan fill="#6b6f78"> — твёрдость, тяжесть</tspan></text>
+<rect x="4170" y="173" width="16" height="14" rx="2" fill="#c2b59b" stroke="#00000040"/>
+<text x="4194" y="184" font-size="12" fill="#1d2330"><tspan font-weight="600">Камни руин</tspan><tspan fill="#6b6f78"> — твёрдость, тяжесть</tspan></text>
+<rect x="4170" y="192" width="16" height="14" rx="2" fill="#3d7fc0" stroke="#00000040"/>
+<text x="4194" y="203" font-size="12" fill="#1d2330"><tspan font-weight="600">Вода</tspan><tspan fill="#6b6f78"> — влага, жидкость, проводимость</tspan></text>
+<rect x="4170" y="211" width="16" height="14" rx="2" fill="url(#pat-marsh)" stroke="#00000040"/>
+<text x="4194" y="222" font-size="12" fill="#1d2330"><tspan font-weight="600">Болото</tspan><tspan fill="#6b6f78"> — влага, органика, проводимость</tspan></text>
+<rect x="4170" y="230" width="16" height="14" rx="2" fill="#dcc88f" stroke="#00000040"/>
+<text x="4194" y="241" font-size="12" fill="#1d2330"><tspan font-weight="600">Песок</tspan><tspan fill="#6b6f78"> — сыпучесть, сухость</tspan></text>
+<rect x="4170" y="249" width="16" height="14" rx="2" fill="#6f7f99" stroke="#00000040"/>
+<text x="4194" y="260" font-size="12" fill="#1d2330"><tspan font-weight="600">Рудная жила</tspan><tspan fill="#6b6f78"> — проводимость, тяжесть</tspan></text>
+<rect x="4170" y="268" width="16" height="14" rx="2" fill="#3a2f22" stroke="#00000040"/>
+<text x="4194" y="279" font-size="12" fill="#1d2330"><tspan font-weight="600">Дёготь</tspan><tspan fill="#6b6f78"> — горючесть, жидкость</tspan></text>
+<rect x="4170" y="287" width="16" height="14" rx="2" fill="#7fd0e6" stroke="#00000040"/>
+<text x="4194" y="298" font-size="12" fill="#1d2330"><tspan font-weight="600">Кристаллы</tspan><tspan fill="#6b6f78"> — фокус, хрупкость</tspan></text>
+<rect x="4170" y="306" width="16" height="14" rx="2" fill="#9d968a" stroke="#00000040"/>
+<text x="4194" y="317" font-size="12" fill="#1d2330"><tspan font-weight="600">Мостовая</tspan><tspan fill="#6b6f78"> — твёрдость, тяжесть, сухость</tspan></text>
+<rect x="4170" y="325" width="16" height="14" rx="2" fill="#c9b35e" stroke="#00000040"/>
+<text x="4194" y="336" font-size="12" fill="#1d2330"><tspan font-weight="600">Пашня</tspan><tspan fill="#6b6f78"> — органика, горючесть, сухость</tspan></text>
+<text x="4170" y="363" font-size="14" font-weight="700" fill="#1d2330">Обозначения</text>
+<path d="M4170,386 L4178,370 L4186,386 Z" fill="#2e9e4f" stroke="#fff" stroke-width="2"/>
+<text x="4194" y="383" font-size="12" fill="#1d2330">Старт</text>
+<circle cx="4178" cy="401" r="6.5" fill="#2f6fd6" stroke="#fff" stroke-width="2"/>
+<text x="4194" y="405" font-size="12" fill="#1d2330">NPC</text>
+<rect x="4172" y="417" width="12" height="12" transform="rotate(45 4178 423)" fill="#d6423a" stroke="#fff" stroke-width="2"/>
+<text x="4194" y="427" font-size="12" fill="#1d2330">Враги</text>
+<rect x="4169" y="436" width="18" height="18" rx="3" fill="#f2b705" stroke="#1d2330" stroke-width="1.5"/><text x="4178" y="449.5" font-size="12" font-weight="700" text-anchor="middle" fill="#1d2330">1</text>
+<text x="4194" y="449" font-size="12" fill="#1d2330">Головоломка</text>
+<circle cx="4178" cy="467" r="6" fill="#ffffff" stroke="#1d2330" stroke-width="2"/>
+<text x="4194" y="471" font-size="12" fill="#1d2330">Ориентир</text>
+<line x1="4170" y1="489" x2="4200" y2="489" stroke="#3d7fc0" stroke-width="8"/>
+<text x="4210" y="493" font-size="12" fill="#1d2330">Река (12 м) и ручей; кружок — брод</text>
+<line x1="4170" y1="509" x2="4200" y2="509" stroke="#4a3b2a" stroke-width="3"/>
+<text x="4210" y="513" font-size="12" fill="#1d2330">Обрыв плато, ~24 м</text>
+<line x1="4170" y1="529" x2="4200" y2="529" stroke="#ead7a8" stroke-width="6"/>
+<text x="4210" y="533" font-size="12" fill="#1d2330">Тропа; пунктир — серпантин</text>
+<line x1="4170" y1="549" x2="4200" y2="549" stroke="#ff7a2a" stroke-width="2.5" stroke-dasharray="2 6" stroke-linecap="round"/>
+<text x="4210" y="553" font-size="12" fill="#1d2330">Квест «Первые руны»</text>
+<line x1="4170" y1="569" x2="4200" y2="569" stroke="#9b5cff" stroke-width="2.5" stroke-dasharray="2 6" stroke-linecap="round"/>
+<text x="4210" y="573" font-size="12" fill="#1d2330">Квест «Огни на руинах»</text>
+<text x="4170" y="601" font-size="14" font-weight="700" fill="#1d2330">Головоломки (у каждой 3+ решения)</text>
+<text x="4170" y="621" font-size="12" font-weight="600" fill="#1d2330">1. Сгоревший мост</text>
+<text x="4170" y="637" font-size="11" font-weight="400" fill="#4b5160">   • Ледяной мост по воде</text>
+<text x="4170" y="651" font-size="11" font-weight="400" fill="#4b5160">   • Вырастить мост из корней</text>
+<text x="4170" y="665" font-size="11" font-weight="400" fill="#4b5160">   • Перейти вброд у отмели — длинный обход</text>
+<text x="4170" y="683" font-size="12" font-weight="600" fill="#1d2330">2. Обрыв под руинами</text>
+<text x="4170" y="699" font-size="11" font-weight="400" fill="#4b5160">   • Обрушить скалу в каменные ступени</text>
+<text x="4170" y="713" font-size="11" font-weight="400" fill="#4b5160">   • Вырастить лозу по стене и залезть</text>
+<text x="4170" y="727" font-size="11" font-weight="400" fill="#4b5160">   • Серпантин: в обход обрыва террасы через западные холмы — долго (~250 м)</text>
+<text x="4170" y="745" font-size="12" font-weight="600" fill="#1d2330">3. Колючие заросли</text>
+<text x="4170" y="761" font-size="11" font-weight="400" fill="#4b5160">   • Сжечь (огонь может перекинуться на лес!)</text>
+<text x="4170" y="775" font-size="11" font-weight="400" fill="#4b5160">   • Пробить острым камнем с силой</text>
+<text x="4170" y="789" font-size="11" font-weight="400" fill="#4b5160">   • Прорубить мечом — медленно</text>
+<text x="4170" y="807" font-size="12" font-weight="600" fill="#1d2330">4. Дверь на рудной жиле</text>
+<text x="4170" y="823" font-size="11" font-weight="400" fill="#4b5160">   • Разряд в жилу</text>
+<text x="4170" y="837" font-size="11" font-weight="400" fill="#4b5160">   • Заряженный водяной шар в жилу</text>
+<text x="4170" y="851" font-size="11" font-weight="400" fill="#4b5160">   • Грозовой клинок от кузнеца</text>
+<text x="4170" y="869" font-size="12" font-weight="600" fill="#1d2330">5. Печать в кристальном зале</text>
+<text x="4170" y="885" font-size="11" font-weight="400" fill="#4b5160">   • Расколоть кристалл (печать откроется, награда хуже)</text>
+<text x="4170" y="899" font-size="11" font-weight="400" fill="#4b5160">   • Ледяной шар в кристалл</text>
+<text x="4170" y="913" font-size="11" font-weight="400" fill="#4b5160">   • Найти щель в колоннаде со стороны ручья — обход</text>
+<text x="4170" y="931" font-size="12" font-weight="600" fill="#1d2330">6. Тайник на болоте</text>
+<text x="4170" y="947" font-size="11" font-weight="400" fill="#4b5160">   • Заморозить топь в тропу</text>
+<text x="4170" y="961" font-size="11" font-weight="400" fill="#4b5160">   • Мостик из корней</text>
+<text x="4170" y="975" font-size="11" font-weight="400" fill="#4b5160">   • Обрушить камень в топь — гать</text>
 </svg>

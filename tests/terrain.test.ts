@@ -66,9 +66,9 @@ test('рельеф: деревня и площадки для боя ровны�
 });
 
 test('рельеф: вода в реке, заводи и ручье на плато; на старте сухо', () => {
-  assert.equal(waterAt(t, 186, 212), area.waterLevel);
-  assert.equal(waterAt(t, 204, 158), area.waterLevel);
-  assert.equal(waterAt(t, 240, 60), area.rivers.find((r) => r.id === 'upper_river')!.waterLevel);
+  assert.equal(waterAt(t, 886, 272), area.waterLevel);
+  assert.equal(waterAt(t, 904, 218), area.waterLevel);
+  assert.equal(waterAt(t, 940, 120), area.rivers.find((r) => r.id === 'upper_river')!.waterLevel);
   assert.equal(waterAt(t, ...point('start')), null);
   // Брод мельче основного русла.
   const ford = area.rivers.find((r) => r.shallows)!.shallows![0];
@@ -76,12 +76,12 @@ test('рельеф: вода в реке, заводи и ручье на пла
 });
 
 test('рельеф: поверхности и метки там, где задумано', () => {
-  assert.equal(surfaceId(115, 282), 'earth');
-  assert.equal(surfaceId(186, 212), 'water');
-  assert.equal(surfaceId(275, 109), 'ore');
-  assert.equal(surfaceId(222, 72), 'crystal');
+  assert.equal(surfaceId(815, 342), 'earth');
+  assert.equal(surfaceId(886, 272), 'water');
+  assert.equal(surfaceId(975, 169), 'ore');
+  assert.equal(surfaceId(922, 132), 'crystal');
   assert.equal(surfaceId(3, 3), 'rock');
-  assert.equal(surfaceId(320, 180), 'forest');
-  assert.ok(tagsAt(t, area, 186, 212).includes('wet'));
-  assert.ok(tagsAt(t, area, 320, 180).includes('flammable'));
+  assert.equal(surfaceId(1020, 240), 'forest');
+  assert.ok(tagsAt(t, area, 886, 272).includes('wet'));
+  assert.ok(tagsAt(t, area, 1020, 240).includes('flammable'));
 });

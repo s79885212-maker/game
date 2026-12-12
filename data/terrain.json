@@ -1,18 +1,18 @@
 {
   "_note": "Параметры генератора рельефа (этап 2). Что где лежит — в data/area.json; здесь — КАК строить: разрешение, шум, плавность переходов, обрывы, берега. Поменяли число — npm run terrain, результат в build/terrain/.",
 
-  "resolution": 513,
-  "_resolution": "Точек по стороне. 513 = 2^9+1 — подходит для Unity Terrain и Godot; шаг ≈ 0,78 м на области 400 м.",
+  "resolution": 1025,
+  "_resolution": "Точек по стороне. 1025 = 2^10+1 — подходит для Unity Terrain и Godot; шаг 2 м на области 2048 м.",
   "seed": 7,
-  "maxHeight": 80,
-  "_maxHeight": "Высота, которой соответствует белый цвет в 16-bit карте высот. В движке: Terrain Height = 80.",
+  "maxHeight": 160,
+  "_maxHeight": "Высота, которой соответствует белый цвет в 16-bit карте высот. В движке: Terrain Height = 160.",
 
   "_noise": "Шум рельефа по типам. scale — размер холма в метрах, octaves — сколько слоёв мелких деталей. contrast растягивает шум, чтобы холмы доходили до краёв диапазона height.",
   "noise": {
     "gentle":  { "scale": 120, "octaves": 3 },
     "hills":   { "scale": 90,  "octaves": 4 },
     "plateau": { "scale": 80,  "octaves": 2 },
-    "border":  { "scale": 45,  "octaves": 4 },
+    "border":  { "scale": 70,  "octaves": 4 },
     "contrast": 1.6
   },
 

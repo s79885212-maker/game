@@ -1,0 +1,1344 @@
+{
+ "_note": "Поселения. Каждое — в своих локальных координатах (м) от точки at: x — на восток, z — на юг; rot поворачивает весь план. npm run terrain переводит их в зоны, тропы, объекты и точки области (src/world/settlement.ts) и выгружает участки в build/terrain/settlements.json для Unity. Зачем город такой — docs/world/city-plan.md.",
+ "_uses": "Каталог назначений участков: что там будет стоять, группа для легенды и обычный размер [ширина по фасаду, глубина] в метрах.",
+ "uses": [
+  {
+   "id": "castle",
+   "name": "Замок лорда",
+   "group": "Власть",
+   "size": [44, 40],
+   "note": "Донжон, двор, казна. Главная постройка на холме."
+  },
+  {
+   "id": "town_hall",
+   "name": "Ратуша",
+   "group": "Власть",
+   "size": [20, 28],
+   "note": "Бургомистр, доска заданий, архив."
+  },
+  {
+   "id": "prison",
+   "name": "Тюрьма",
+   "group": "Власть",
+   "size": [16, 14]
+  },
+  {
+   "id": "treasury",
+   "name": "Банк и меняла",
+   "group": "Власть",
+   "size": [16, 12]
+  },
+  {
+   "id": "barracks",
+   "name": "Казармы стражи",
+   "group": "Стража",
+   "size": [36, 22]
+  },
+  {
+   "id": "stables",
+   "name": "Конюшни",
+   "group": "Стража",
+   "size": [24, 16]
+  },
+  {
+   "id": "armory",
+   "name": "Оружейная",
+   "group": "Стража",
+   "size": [14, 12]
+  },
+  {
+   "id": "temple",
+   "name": "Храм",
+   "group": "Вера и знание",
+   "size": [30, 40],
+   "note": "Благословения, снятие проклятий."
+  },
+  {
+   "id": "healer",
+   "name": "Лечебница",
+   "group": "Вера и знание",
+   "size": [24, 18],
+   "note": "Лечение ран и ядов, зелья."
+  },
+  {
+   "id": "academy",
+   "name": "Рунная академия",
+   "group": "Вера и знание",
+   "size": [32, 26],
+   "note": "Учителя рун и блоков магии (data/magic/learning.json)."
+  },
+  {
+   "id": "library",
+   "name": "Библиотека",
+   "group": "Вера и знание",
+   "size": [16, 12],
+   "note": "Свитки, история края."
+  },
+  {
+   "id": "school",
+   "name": "Школа",
+   "group": "Вера и знание",
+   "size": [14, 10]
+  },
+  {
+   "id": "cemetery",
+   "name": "Кладбище",
+   "group": "Вера и знание",
+   "size": [40, 30]
+  },
+  {
+   "id": "shop",
+   "name": "Лавка",
+   "group": "Торговля",
+   "size": [12, 10],
+   "note": "Под лавку любого товара: оружие, броня, травы, свитки."
+  },
+  {
+   "id": "tavern",
+   "name": "Таверна",
+   "group": "Торговля",
+   "size": [14, 10]
+  },
+  {
+   "id": "inn",
+   "name": "Постоялый двор",
+   "group": "Торговля",
+   "size": [24, 16],
+   "note": "Ночлег, сохранение."
+  },
+  {
+   "id": "caravanserai",
+   "name": "Караван-сарай",
+   "group": "Торговля",
+   "size": [20, 26],
+   "note": "Торговцы с тракта, повозки."
+  },
+  {
+   "id": "warehouse",
+   "name": "Склад",
+   "group": "Торговля",
+   "size": [20, 14]
+  },
+  {
+   "id": "dock",
+   "name": "Пристань",
+   "group": "Торговля",
+   "size": [30, 16],
+   "note": "Лодки по Руни к озеру."
+  },
+  {
+   "id": "fairground",
+   "name": "Ярмарочное поле",
+   "group": "Торговля",
+   "size": [40, 30]
+  },
+  {
+   "id": "smithy",
+   "name": "Кузница",
+   "group": "Ремесло",
+   "size": [10, 12]
+  },
+  {
+   "id": "workshop",
+   "name": "Мастерская",
+   "group": "Ремесло",
+   "size": [12, 14],
+   "note": "Плотник, кожевник, ювелир, алхимик."
+  },
+  {
+   "id": "mill",
+   "name": "Водяная мельница",
+   "group": "Ремесло",
+   "size": [16, 16]
+  },
+  {
+   "id": "bathhouse",
+   "name": "Баня",
+   "group": "Ремесло",
+   "size": [16, 12]
+  },
+  {
+   "id": "house",
+   "name": "Жилой дом",
+   "group": "Жильё",
+   "size": [10, 8]
+  },
+  {
+   "id": "manor",
+   "name": "Особняк",
+   "group": "Жильё",
+   "size": [16, 12]
+  },
+  {
+   "id": "guild_hall",
+   "name": "Дом гильдии",
+   "group": "Жильё",
+   "size": [20, 16],
+   "note": "Гильдия магов, воров или наёмников — решим по сюжету."
+  },
+  {
+   "id": "farm",
+   "name": "Хутор",
+   "group": "Жильё",
+   "size": [12, 12]
+  },
+  {
+   "id": "barn",
+   "name": "Амбар",
+   "group": "Жильё",
+   "size": [14, 10]
+  },
+  {
+   "id": "arena",
+   "name": "Ристалище",
+   "group": "Досуг",
+   "size": [60, 40],
+   "note": "Турниры, бои на ставку."
+  }
+ ],
+ "_marker": "Чем отмечать свободный участок: колышки по углам и табличка у входа (виды props.json).",
+ "marker": {
+  "stake": "lot_stake",
+  "sign": "lot_sign"
+ },
+ "_lotSurface": "Поверхность свободного участка — утоптанная земля под будущую стройку.",
+ "lotSurface": "earth",
+ "_settlements": "zones/roads/placed/points — как в area.json, но локально. walls — стены рядами объектов, башни на углах и у ворот. lots — участки: built — стоит дом (building), reserved — место под будущее здание.",
+ "settlements": [
+  {
+   "id": "rungard",
+   "name": "Рунгард",
+   "at": [880, 1160],
+   "rot": 0,
+   "note": "Главный город края: на западном берегу Руни, на перекрёстке четырёх дорог. План и зачем он такой — docs/world/city-plan.md.",
+   "zones": [
+    {
+     "id": "city_ground",
+     "name": "Рунгард",
+     "surface": "earth",
+     "relief": "flat",
+     "height": [16, 16],
+     "blend": 12,
+     "clear": true,
+     "labelAt": [0, -8],
+     "polygon": [
+      [-180, -118],
+      [-116, -164],
+      [44, -164],
+      [130, -130],
+      [164, -44],
+      [164, 64],
+      [120, 164],
+      [-64, 164],
+      [-152, 122],
+      [-180, 34]
+     ]
+    },
+    {
+     "id": "castle_hill",
+     "name": "Замковый холм",
+     "surface": "earth",
+     "relief": "flat",
+     "height": [21, 21],
+     "blend": 14,
+     "clear": true,
+     "polygon": [
+      [-158, -104],
+      [-108, -142],
+      [-46, -142],
+      [-46, -62],
+      [-92, -52],
+      [-158, -50]
+     ]
+    },
+    {
+     "id": "garrison",
+     "name": "Гарнизон",
+     "surface": "earth",
+     "relief": "keep",
+     "clear": true,
+     "polygon": [
+      [-24, -146],
+      [40, -146],
+      [52, -112],
+      [52, -84],
+      [-10, -80],
+      [-24, -86]
+     ]
+    },
+    {
+     "id": "upper_town",
+     "name": "Верхний город",
+     "surface": "earth",
+     "relief": "keep",
+     "clear": true,
+     "polygon": [
+      [-14, -78],
+      [54, -78],
+      [54, -24],
+      [-14, -24]
+     ]
+    },
+    {
+     "id": "temple_quarter",
+     "name": "Храмовый квартал",
+     "surface": "meadow",
+     "relief": "keep",
+     "clear": true,
+     "polygon": [
+      [60, -124],
+      [118, -118],
+      [146, -40],
+      [120, -30],
+      [60, -30]
+     ]
+    },
+    {
+     "id": "market",
+     "name": "Рыночная площадь",
+     "surface": "cobble",
+     "relief": "flat",
+     "height": [16, 16],
+     "blend": 4,
+     "clear": true,
+     "polygon": [
+      [-26, -21],
+      [26, -21],
+      [26, 21],
+      [-26, 21]
+     ]
+    },
+    {
+     "id": "noble_quarter",
+     "name": "Квартал знати",
+     "surface": "meadow",
+     "relief": "keep",
+     "clear": true,
+     "polygon": [
+      [-158, -26],
+      [-50, -20],
+      [-30, 22],
+      [-40, 56],
+      [-150, 56]
+     ]
+    },
+    {
+     "id": "south_market",
+     "name": "Гостиный двор",
+     "surface": "earth",
+     "relief": "keep",
+     "clear": true,
+     "polygon": [
+      [-26, 24],
+      [62, 24],
+      [62, 146],
+      [-26, 146]
+     ]
+    },
+    {
+     "id": "craft_quarter",
+     "name": "Ремесленный квартал",
+     "surface": "earth",
+     "relief": "keep",
+     "clear": true,
+     "polygon": [
+      [64, -24],
+      [148, -24],
+      [148, 62],
+      [108, 146],
+      [64, 146]
+     ]
+    },
+    {
+     "id": "residential",
+     "name": "Слобода",
+     "surface": "earth",
+     "relief": "keep",
+     "clear": true,
+     "polygon": [
+      [-150, 58],
+      [-30, 58],
+      [-30, 146],
+      [-62, 146],
+      [-138, 108]
+     ]
+    },
+    {
+     "id": "drill_field",
+     "name": "Учебный плац",
+     "surface": "earth",
+     "relief": "flat",
+     "height": [16, 16],
+     "clear": true,
+     "circle": {
+      "center": [-80, -215],
+      "radius": 24
+     }
+    },
+    {
+     "id": "suburb",
+     "name": "Новая слобода (на вырост)",
+     "surface": "meadow",
+     "relief": "keep",
+     "clear": true,
+     "polygon": [
+      [-262, -24],
+      [-196, -24],
+      [-196, 32],
+      [-262, 32]
+     ]
+    }
+   ],
+   "roads": [
+    {
+     "id": "north_street",
+     "name": "Северная улица",
+     "width": 6,
+     "surface": "cobble",
+     "points": [
+      [-30, -157],
+      [-28, -110],
+      [-18, -21]
+     ]
+    },
+    {
+     "id": "south_street",
+     "name": "Южная улица",
+     "width": 6,
+     "surface": "cobble",
+     "points": [
+      [8, 21],
+      [18, 90],
+      [25, 157]
+     ]
+    },
+    {
+     "id": "east_street",
+     "name": "Речная улица",
+     "width": 6,
+     "surface": "cobble",
+     "points": [
+      [26, 2],
+      [90, 6],
+      [157, 10]
+     ]
+    },
+    {
+     "id": "west_street",
+     "name": "Западная улица",
+     "width": 6,
+     "surface": "cobble",
+     "points": [
+      [-172, -40],
+      [-45, -30],
+      [-26, -10]
+     ]
+    },
+    {
+     "id": "castle_lane",
+     "name": "Замковый переулок",
+     "width": 4,
+     "surface": "cobble",
+     "points": [
+      [-102, -74],
+      [-101, -35],
+      [-100, 116]
+     ]
+    },
+    {
+     "id": "temple_lane",
+     "name": "Храмовый переулок",
+     "width": 4,
+     "surface": "cobble",
+     "points": [
+      [57, 4],
+      [57, -112]
+     ]
+    },
+    {
+     "id": "craft_lane",
+     "name": "Мастеровой переулок",
+     "width": 4,
+     "surface": "cobble",
+     "points": [
+      [90, 6],
+      [90, 128]
+     ]
+    },
+    {
+     "id": "south_lane",
+     "name": "Банный переулок",
+     "width": 4,
+     "surface": "cobble",
+     "points": [
+      [16, 80],
+      [-100, 84]
+     ]
+    }
+   ],
+   "walls": [
+    {
+     "id": "city_wall",
+     "name": "Городская стена",
+     "kind": "city_wall",
+     "spacing": 3,
+     "tower": "wall_tower",
+     "gateKind": "city_gate",
+     "runs": [
+      [
+       [-165.0, -46.5],
+       [-165, -110],
+       [-110, -150],
+       [-36.5, -150.0]
+      ],
+      [
+       [-23.5, -150.0],
+       [40, -150],
+       [120, -120],
+       [150, -40],
+       [150.0, 3.5]
+      ],
+      [
+       [150.0, 16.5],
+       [150, 60],
+       [110, 150],
+       [31.5, 150.0]
+      ],
+      [
+       [18.5, 150.0],
+       [-60, 150],
+       [-140, 110],
+       [-165, 30],
+       [-165.0, -33.5]
+      ]
+     ],
+     "gates": [
+      {
+       "id": "north_gate",
+       "name": "Северные ворота",
+       "pos": [-30, -150],
+       "rot": 0,
+       "width": 8
+      },
+      {
+       "id": "east_gate",
+       "name": "Речные ворота",
+       "pos": [150, 10],
+       "rot": 90,
+       "width": 8
+      },
+      {
+       "id": "south_gate",
+       "name": "Южные ворота",
+       "pos": [25, 150],
+       "rot": 0,
+       "width": 8
+      },
+      {
+       "id": "west_gate",
+       "name": "Западные ворота",
+       "pos": [-165, -40],
+       "rot": 90,
+       "width": 8
+      }
+     ]
+    }
+   ],
+   "lots": [
+    {
+     "id": "castle",
+     "use": "castle",
+     "center": [-102, -96],
+     "size": [44, 40],
+     "rot": 0,
+     "status": "reserved",
+     "district": "castle_hill",
+     "note": "Самое высокое место города, виден с тракта. Вход с юга по Замковому переулку."
+    },
+    {
+     "id": "prison",
+     "use": "prison",
+     "center": [-140, -80],
+     "size": [16, 14],
+     "rot": -90,
+     "status": "reserved",
+     "district": "castle_hill"
+    },
+    {
+     "id": "barracks",
+     "use": "barracks",
+     "center": [12, -128],
+     "size": [36, 22],
+     "rot": 0,
+     "status": "reserved",
+     "district": "garrison"
+    },
+    {
+     "id": "stables",
+     "use": "stables",
+     "center": [6, -98],
+     "size": [24, 16],
+     "rot": 0,
+     "status": "reserved",
+     "district": "garrison"
+    },
+    {
+     "id": "armory",
+     "use": "armory",
+     "center": [40, -100],
+     "size": [14, 12],
+     "rot": 0,
+     "status": "reserved",
+     "district": "garrison"
+    },
+    {
+     "id": "academy",
+     "use": "academy",
+     "center": [34, -56],
+     "size": [32, 26],
+     "rot": 0,
+     "status": "reserved",
+     "district": "upper_town",
+     "note": "Следующая ступень после наставницы в деревне: новые руны и блоки."
+    },
+    {
+     "id": "library",
+     "use": "library",
+     "center": [2, -60],
+     "size": [16, 12],
+     "rot": 0,
+     "status": "reserved",
+     "district": "upper_town"
+    },
+    {
+     "id": "treasury",
+     "use": "treasury",
+     "center": [-6, -44],
+     "size": [16, 10],
+     "rot": 0,
+     "status": "reserved",
+     "district": "upper_town"
+    },
+    {
+     "id": "shop_n1",
+     "use": "shop",
+     "center": [2, -32],
+     "size": [12, 10],
+     "rot": 0,
+     "status": "reserved",
+     "district": "upper_town",
+     "name": "Лавка оружейника"
+    },
+    {
+     "id": "shop_n2",
+     "use": "shop",
+     "center": [16, -32],
+     "size": [12, 10],
+     "rot": 0,
+     "status": "reserved",
+     "district": "upper_town",
+     "name": "Лавка бронника"
+    },
+    {
+     "id": "shop_n3",
+     "use": "shop",
+     "center": [32, -32],
+     "size": [12, 10],
+     "rot": 0,
+     "status": "reserved",
+     "district": "upper_town",
+     "name": "Лавка свитков"
+    },
+    {
+     "id": "temple",
+     "use": "temple",
+     "center": [80, -84],
+     "size": [30, 40],
+     "rot": -90,
+     "status": "reserved",
+     "district": "temple_quarter"
+    },
+    {
+     "id": "healer",
+     "use": "healer",
+     "center": [100, -48],
+     "size": [24, 18],
+     "rot": 0,
+     "status": "reserved",
+     "district": "temple_quarter"
+    },
+    {
+     "id": "tavern",
+     "use": "tavern",
+     "center": [-14, 34],
+     "size": [14, 10],
+     "rot": 180,
+     "status": "built",
+     "building": "tavern",
+     "district": "south_market",
+     "name": "Таверна «Рунный котёл»"
+    },
+    {
+     "id": "town_hall",
+     "use": "town_hall",
+     "center": [-44, 6],
+     "size": [20, 28],
+     "rot": -90,
+     "status": "reserved",
+     "district": "noble_quarter"
+    },
+    {
+     "id": "shop_e1",
+     "use": "shop",
+     "center": [38, -12],
+     "size": [12, 10],
+     "rot": 0,
+     "status": "reserved",
+     "district": "upper_town",
+     "name": "Лавка травника"
+    },
+    {
+     "id": "shop_s1",
+     "use": "shop",
+     "center": [38, 32],
+     "size": [12, 10],
+     "rot": 180,
+     "status": "reserved",
+     "district": "south_market",
+     "name": "Лавка зельевара"
+    },
+    {
+     "id": "shop_s2",
+     "use": "shop",
+     "center": [52, 32],
+     "size": [12, 10],
+     "rot": 180,
+     "status": "reserved",
+     "district": "south_market",
+     "name": "Лавка ювелира"
+    },
+    {
+     "id": "inn",
+     "use": "inn",
+     "center": [50, 120],
+     "size": [24, 16],
+     "rot": 180,
+     "status": "reserved",
+     "district": "south_market"
+    },
+    {
+     "id": "caravanserai",
+     "use": "caravanserai",
+     "center": [50, 85],
+     "size": [20, 26],
+     "rot": -90,
+     "status": "reserved",
+     "district": "south_market"
+    },
+    {
+     "id": "bathhouse",
+     "use": "bathhouse",
+     "center": [-12, 110],
+     "size": [16, 12],
+     "rot": -90,
+     "status": "reserved",
+     "district": "south_market"
+    },
+    {
+     "id": "house_s1",
+     "use": "house",
+     "center": [-12, 60],
+     "size": [10, 8],
+     "rot": -90,
+     "status": "built",
+     "building": "cottage",
+     "district": "south_market"
+    },
+    {
+     "id": "smithy",
+     "use": "smithy",
+     "center": [128, 30],
+     "size": [10, 12],
+     "rot": 180,
+     "status": "built",
+     "building": "smithy",
+     "district": "craft_quarter",
+     "name": "Кузница у Речных ворот"
+    },
+    {
+     "id": "workshop_1",
+     "use": "workshop",
+     "center": [108, 60],
+     "size": [12, 14],
+     "rot": -90,
+     "status": "reserved",
+     "district": "craft_quarter",
+     "name": "Плотницкая"
+    },
+    {
+     "id": "workshop_2",
+     "use": "workshop",
+     "center": [108, 88],
+     "size": [12, 14],
+     "rot": -90,
+     "status": "reserved",
+     "district": "craft_quarter",
+     "name": "Кожевенная"
+    },
+    {
+     "id": "workshop_3",
+     "use": "workshop",
+     "center": [106, 114],
+     "size": [10, 10],
+     "rot": -90,
+     "status": "reserved",
+     "district": "craft_quarter",
+     "name": "Мастерская алхимика"
+    },
+    {
+     "id": "warehouse",
+     "use": "warehouse",
+     "center": [125, -12],
+     "size": [20, 14],
+     "rot": 0,
+     "status": "reserved",
+     "district": "craft_quarter"
+    },
+    {
+     "id": "house_c1",
+     "use": "house",
+     "center": [72, 50],
+     "size": [10, 8],
+     "rot": 90,
+     "status": "built",
+     "building": "cottage",
+     "district": "craft_quarter"
+    },
+    {
+     "id": "house_c2",
+     "use": "house",
+     "center": [72, 75],
+     "size": [10, 8],
+     "rot": 90,
+     "status": "built",
+     "building": "cottage",
+     "district": "craft_quarter"
+    },
+    {
+     "id": "house_c3",
+     "use": "house",
+     "center": [72, 100],
+     "size": [10, 8],
+     "rot": 90,
+     "status": "built",
+     "building": "cottage",
+     "district": "craft_quarter"
+    },
+    {
+     "id": "manor_1",
+     "use": "manor",
+     "center": [-130, 0],
+     "size": [16, 12],
+     "rot": 0,
+     "status": "built",
+     "building": "manor",
+     "district": "noble_quarter"
+    },
+    {
+     "id": "manor_2",
+     "use": "manor",
+     "center": [-75, 0],
+     "size": [16, 12],
+     "rot": 0,
+     "status": "built",
+     "building": "manor",
+     "district": "noble_quarter"
+    },
+    {
+     "id": "manor_3",
+     "use": "manor",
+     "center": [-130, 35],
+     "size": [16, 12],
+     "rot": 0,
+     "status": "reserved",
+     "district": "noble_quarter"
+    },
+    {
+     "id": "guild_hall",
+     "use": "guild_hall",
+     "center": [-72, 36],
+     "size": [20, 16],
+     "rot": 0,
+     "status": "reserved",
+     "district": "noble_quarter"
+    },
+    {
+     "id": "house_r1",
+     "use": "house",
+     "center": [-112, 70],
+     "size": [10, 8],
+     "rot": 90,
+     "status": "built",
+     "building": "cottage",
+     "district": "residential"
+    },
+    {
+     "id": "house_r2",
+     "use": "house",
+     "center": [-112, 95],
+     "size": [10, 8],
+     "rot": 90,
+     "status": "built",
+     "building": "cottage",
+     "district": "residential"
+    },
+    {
+     "id": "house_r3",
+     "use": "house",
+     "center": [-88, 70],
+     "size": [10, 8],
+     "rot": -90,
+     "status": "built",
+     "building": "cottage",
+     "district": "residential"
+    },
+    {
+     "id": "house_r4",
+     "use": "house",
+     "center": [-88, 95],
+     "size": [10, 8],
+     "rot": -90,
+     "status": "built",
+     "building": "cottage",
+     "district": "residential"
+    },
+    {
+     "id": "house_r5",
+     "use": "house",
+     "center": [-88, 118],
+     "size": [10, 8],
+     "rot": -90,
+     "status": "reserved",
+     "district": "residential"
+    },
+    {
+     "id": "house_r6",
+     "use": "house",
+     "center": [-138, 72],
+     "size": [10, 8],
+     "rot": 90,
+     "status": "reserved",
+     "district": "residential"
+    },
+    {
+     "id": "house_r7",
+     "use": "house",
+     "center": [-60, 72],
+     "size": [10, 8],
+     "rot": -90,
+     "status": "reserved",
+     "district": "residential"
+    },
+    {
+     "id": "farmhouse_r",
+     "use": "farm",
+     "center": [-55, 108],
+     "size": [10, 10],
+     "rot": 0,
+     "status": "built",
+     "building": "farmhouse",
+     "district": "residential",
+     "name": "Двор огородника"
+    },
+    {
+     "id": "school",
+     "use": "school",
+     "center": [-60, 130],
+     "size": [14, 10],
+     "rot": 0,
+     "status": "reserved",
+     "district": "residential"
+    },
+    {
+     "id": "docks",
+     "use": "dock",
+     "center": [167, -60],
+     "size": [30, 16],
+     "rot": 90,
+     "status": "reserved",
+     "note": "Между Речными воротами и Рунью."
+    },
+    {
+     "id": "mill",
+     "use": "mill",
+     "center": [178, 130],
+     "size": [16, 16],
+     "rot": 90,
+     "status": "reserved",
+     "note": "На берегу Руни ниже города."
+    },
+    {
+     "id": "cemetery",
+     "use": "cemetery",
+     "center": [-235, -90],
+     "size": [40, 30],
+     "rot": 90,
+     "status": "reserved"
+    },
+    {
+     "id": "arena",
+     "use": "arena",
+     "center": [-80, 225],
+     "size": [60, 40],
+     "rot": 0,
+     "status": "reserved",
+     "note": "Между Южным трактом и полями."
+    },
+    {
+     "id": "fairground",
+     "use": "fairground",
+     "center": [80, 215],
+     "size": [40, 30],
+     "rot": 0,
+     "status": "reserved",
+     "note": "У Южных ворот, на сезонные ярмарки."
+    },
+    {
+     "id": "suburb_1",
+     "use": "house",
+     "center": [-215, -6],
+     "size": [10, 8],
+     "rot": 0,
+     "status": "reserved",
+     "district": "suburb"
+    },
+    {
+     "id": "suburb_2",
+     "use": "house",
+     "center": [-240, -6],
+     "size": [10, 8],
+     "rot": 0,
+     "status": "reserved",
+     "district": "suburb"
+    },
+    {
+     "id": "suburb_3",
+     "use": "house",
+     "center": [-215, 18],
+     "size": [10, 8],
+     "rot": 180,
+     "status": "reserved",
+     "district": "suburb"
+    },
+    {
+     "id": "suburb_4",
+     "use": "house",
+     "center": [-240, 18],
+     "size": [10, 8],
+     "rot": 180,
+     "status": "reserved",
+     "district": "suburb"
+    },
+    {
+     "id": "farm_1",
+     "use": "farm",
+     "center": [-330, 0],
+     "size": [12, 12],
+     "rot": 30,
+     "status": "built",
+     "building": "farmhouse",
+     "name": "Хутор Ольховый"
+    },
+    {
+     "id": "barn_1",
+     "use": "barn",
+     "center": [-345, 22],
+     "size": [14, 10],
+     "rot": 30,
+     "status": "reserved"
+    },
+    {
+     "id": "farm_2",
+     "use": "farm",
+     "center": [-300, 150],
+     "size": [12, 12],
+     "rot": -20,
+     "status": "built",
+     "building": "farmhouse",
+     "name": "Хутор Межевой"
+    },
+    {
+     "id": "farm_3",
+     "use": "farm",
+     "center": [-405, 80],
+     "size": [12, 12],
+     "rot": 80,
+     "status": "built",
+     "building": "farmhouse",
+     "name": "Хутор Дальний"
+    }
+   ],
+   "placed": [
+    {
+     "kind": "well",
+     "pos": [0, 0]
+    },
+    {
+     "kind": "market_stall",
+     "pos": [-18, -13],
+     "rot": 0
+    },
+    {
+     "kind": "market_stall",
+     "pos": [-6, -14],
+     "rot": 0
+    },
+    {
+     "kind": "market_stall",
+     "pos": [6, -14],
+     "rot": 0
+    },
+    {
+     "kind": "market_stall",
+     "pos": [18, -13],
+     "rot": 0
+    },
+    {
+     "kind": "market_stall",
+     "pos": [-18, 13],
+     "rot": 180
+    },
+    {
+     "kind": "market_stall",
+     "pos": [-6, 14],
+     "rot": 180
+    },
+    {
+     "kind": "market_stall",
+     "pos": [6, 14],
+     "rot": 180
+    },
+    {
+     "kind": "market_stall",
+     "pos": [18, 13],
+     "rot": 180
+    },
+    {
+     "kind": "lantern",
+     "pos": [-24, -19],
+     "rot": 0
+    },
+    {
+     "kind": "lantern",
+     "pos": [24, -19],
+     "rot": 0
+    },
+    {
+     "kind": "lantern",
+     "pos": [-24, 19],
+     "rot": 0
+    },
+    {
+     "kind": "lantern",
+     "pos": [24, 19],
+     "rot": 0
+    },
+    {
+     "kind": "bench",
+     "pos": [-22, 0],
+     "rot": -90
+    },
+    {
+     "kind": "bench",
+     "pos": [22, 0],
+     "rot": 90
+    },
+    {
+     "kind": "lantern",
+     "pos": [-33.9, -142.82],
+     "rot": -88
+    },
+    {
+     "kind": "lantern",
+     "pos": [-32.71, -114.85],
+     "rot": -88
+    },
+    {
+     "kind": "lantern",
+     "pos": [-29.91, -86.68],
+     "rot": -84
+    },
+    {
+     "kind": "lantern",
+     "pos": [-26.78, -58.86],
+     "rot": -84
+    },
+    {
+     "kind": "lantern",
+     "pos": [-23.66, -31.03],
+     "rot": -84
+    },
+    {
+     "kind": "lantern",
+     "pos": [5.55, 35.5],
+     "rot": -82
+    },
+    {
+     "kind": "lantern",
+     "pos": [9.57, 63.21],
+     "rot": -82
+    },
+    {
+     "kind": "lantern",
+     "pos": [13.55, 90.75],
+     "rot": -84
+    },
+    {
+     "kind": "lantern",
+     "pos": [16.46, 118.59],
+     "rot": -84
+    },
+    {
+     "kind": "lantern",
+     "pos": [19.37, 146.44],
+     "rot": -84
+    },
+    {
+     "kind": "lantern",
+     "pos": [39.69, 7.36],
+     "rot": -4
+    },
+    {
+     "kind": "lantern",
+     "pos": [67.64, 9.11],
+     "rot": -4
+    },
+    {
+     "kind": "lantern",
+     "pos": [95.6, 10.84],
+     "rot": -3
+    },
+    {
+     "kind": "lantern",
+     "pos": [123.55, 12.51],
+     "rot": -3
+    },
+    {
+     "kind": "lantern",
+     "pos": [151.5, 14.18],
+     "rot": -3
+    },
+    {
+     "kind": "lantern",
+     "pos": [-158.4, -34.41],
+     "rot": -5
+    },
+    {
+     "kind": "lantern",
+     "pos": [-130.48, -32.22],
+     "rot": -5
+    },
+    {
+     "kind": "lantern",
+     "pos": [-102.57, -30.02],
+     "rot": -5
+    },
+    {
+     "kind": "lantern",
+     "pos": [-74.66, -27.82],
+     "rot": -5
+    },
+    {
+     "kind": "lantern",
+     "pos": [-46.74, -25.62],
+     "rot": -5
+    },
+    {
+     "kind": "lantern",
+     "pos": [-29.94, -7.61],
+     "rot": -46
+    },
+    {
+     "kind": "barrel",
+     "pos": [120, 22]
+    },
+    {
+     "kind": "barrel",
+     "pos": [121, 20.8],
+     "rot": 40
+    },
+    {
+     "kind": "barrel",
+     "pos": [64, 108]
+    },
+    {
+     "kind": "bench",
+     "pos": [40, 104],
+     "rot": 180
+    },
+    {
+     "kind": "mannequin",
+     "pos": [-98, -219],
+     "rot": 90
+    },
+    {
+     "kind": "mannequin",
+     "pos": [-98, -215],
+     "rot": 90
+    },
+    {
+     "kind": "mannequin",
+     "pos": [-98, -211],
+     "rot": 90
+    },
+    {
+     "kind": "bench",
+     "pos": [-66, -230],
+     "rot": -30
+    },
+    {
+     "kind": "bench",
+     "pos": [-61, -227],
+     "rot": -45
+    }
+   ],
+   "points": [
+    {
+     "id": "city_smith",
+     "kind": "npc",
+     "name": "Городской кузнец",
+     "pos": [128, 20],
+     "note": "Кузница у Речных ворот: оружие и броня получше деревенских."
+    },
+    {
+     "id": "innkeeper",
+     "kind": "npc",
+     "name": "Трактирщица",
+     "pos": [-14, 25],
+     "note": "Таверна «Рунный котёл» у рынка: слухи и наём."
+    },
+    {
+     "id": "captain",
+     "kind": "npc",
+     "name": "Капитан стражи",
+     "pos": [-16, -140],
+     "note": "У северных ворот. Задел под поручения стражи."
+    },
+    {
+     "id": "market_square",
+     "kind": "landmark",
+     "name": "Рыночная площадь",
+     "pos": [0, 6],
+     "note": "Сердце Рунгарда: колодец и лавки."
+    },
+    {
+     "id": "drill_field",
+     "kind": "landmark",
+     "name": "Учебный плац",
+     "pos": [-80, -215],
+     "note": "Плац стражи с манекенами у северных ворот."
+    }
+   ]
+  }
+ ]
+}

@@ -146,6 +146,53 @@ interface ZoneShape {
   blend: number;
   slopeEdges: Segment[];
   cliffEdges: Segment[];
+  /** Рёбра, разложенные по клеткам: ищем только ближние (дальше blend вес всё равно 1). */
+  slopeIndex: EdgeIndex;
+  cliffIndex: EdgeIndex;
+}
+
+/**
+ * Рёбра многоугольника по клеткам сетки со стороной cell ≥ радиуса поиска: чтобы найти все рёбра ближе
+ * radius, хватает своей клетки и восьми соседних. У длинных рваных контуров (лес, озеро) так в десятки
+ * раз меньше рёбер на точку, а ответ тот же: дальние рёбра дали бы вес 1, как и «рёбер рядом нет».
+ */
+interface EdgeIndex {
+  cell: number;
+  x0: number;
+  z0: number;
+  nx: number;
+  nz: number;
+  buckets: Segment[][];
+}
+
+function edgeIndex(edges: Segment[], radius: number): EdgeIndex {
+  const cell = Math.max(radius, 8);
+  if (!edges.length) return { cell, x0: 0, z0: 0, nx: 0, nz: 0, buckets: [] };
+  const [x0, z0, x1, z1] = boxOf(edges.flat());
+  const nx = Math.floor((x1 - x0) / cell) + 1;
+  const nz = Math.floor((z1 - z0) / cell) + 1;
+  const buckets: Segment[][] = Array.from({ length: nx * nz }, () => []);
+  for (const e of edges) {
+    const [ex0, ez0, ex1, ez1] = boxOf(e);
+    for (let iz = Math.floor((ez0 - z0) / cell); iz <= Math.floor((ez1 - z0) / cell); iz++) {
+      for (let ix = Math.floor((ex0 - x0) / cell); ix <= Math.floor((ex1 - x0) / cell); ix++) buckets[ix + iz * nx].push(e);
+    }
+  }
+  return { cell, x0, z0, nx, nz, buckets };
+}
+
+/** Расстояние до ближайшего ребра, если оно ближе index.cell; иначе Infinity. */
+function nearEdgeDistance(index: EdgeIndex, x: number, z: number): number {
+  let d = Infinity;
+  if (!index.nx) return d;
+  const cx = Math.floor((x - index.x0) / index.cell);
+  const cz = Math.floor((z - index.z0) / index.cell);
+  for (let iz = Math.max(0, cz - 1); iz <= Math.min(index.nz - 1, cz + 1); iz++) {
+    for (let ix = Math.max(0, cx - 1); ix <= Math.min(index.nx - 1, cx + 1); ix++) {
+      for (const [a, b] of index.buckets[ix + iz * index.nx]) d = Math.min(d, segmentDistance(x, z, a, b));
+    }
+  }
+  return d;
 }
 
 /**
@@ -163,7 +210,7 @@ function prepareZone(zone: Zone, area: Area, p: TerrainParams): ZoneShape {
     if (zone.relief === 'plateau' && nearCliff(edge[0]) && nearCliff(edge[1])) cliffEdges.push(edge);
     else slopeEdges.push(edge);
   }
-  return { zone, box: zoneBox(zone), blend, slopeEdges, cliffEdges };
+  return { zone, box: zoneBox(zone), blend, slopeEdges, cliffEdges, slopeIndex: edgeIndex(slopeEdges, blend), cliffIndex: edgeIndex(cliffEdges, p.cliff.blend) };
 }
 
 /** Насколько точка «внутри» зоны: 0 — снаружи или на краю, 1 — полностью во власти зоны. */
@@ -175,14 +222,8 @@ function zoneWeight(s: ZoneShape, x: number, z: number, p: TerrainParams): numbe
     return inside <= 0 ? 0 : smooth01(inside / s.blend);
   }
   if (!inZone([x, z], zone)) return 0;
-  let dSlope = Infinity;
-  for (const [a, b] of s.slopeEdges) dSlope = Math.min(dSlope, segmentDistance(x, z, a, b));
-  let w = smooth01(dSlope / s.blend);
-  if (s.cliffEdges.length) {
-    let dCliff = Infinity;
-    for (const [a, b] of s.cliffEdges) dCliff = Math.min(dCliff, segmentDistance(x, z, a, b));
-    w = Math.min(w, smooth01(dCliff / p.cliff.blend));
-  }
+  let w = smooth01(nearEdgeDistance(s.slopeIndex, x, z) / s.blend);
+  if (s.cliffEdges.length) w = Math.min(w, smooth01(nearEdgeDistance(s.cliffIndex, x, z) / p.cliff.blend));
   return w;
 }
 

@@ -146,9 +146,55 @@ export const MIN_PUZZLE_SOLUTIONS = 3;
 
 // ---------- геометрия ----------
 
+/**
+ * Рёбра многоугольника по горизонтальным полосам: луч из точки пересекают только рёбра её полосы.
+ * Для рваных контуров (лес, озеро — сотни вершин) это в десятки раз быстрее, ответ тот же.
+ */
+interface PolygonBands {
+  z0: number;
+  h: number;
+  bands: number[][];
+}
+const bandCache = new WeakMap<Vec2[], PolygonBands>();
+
+function polygonBands(poly: Vec2[]): PolygonBands {
+  let b = bandCache.get(poly);
+  if (b) return b;
+  let z0 = Infinity;
+  let z1 = -Infinity;
+  for (const [, z] of poly) {
+    z0 = Math.min(z0, z);
+    z1 = Math.max(z1, z);
+  }
+  const count = Math.max(1, Math.min(256, poly.length));
+  const h = Math.max((z1 - z0) / count, 1e-6);
+  const bands: number[][] = Array.from({ length: count }, () => []);
+  for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) {
+    const lo = Math.min(poly[i][1], poly[j][1]);
+    const hi = Math.max(poly[i][1], poly[j][1]);
+    const a = Math.max(0, Math.floor((lo - z0) / h));
+    const c = Math.min(count - 1, Math.floor((hi - z0) / h));
+    for (let k = a; k <= c; k++) bands[k].push(i);
+  }
+  b = { z0, h, bands };
+  bandCache.set(poly, b);
+  return b;
+}
+
 /** Точка внутри многоугольника (правило чётности пересечений). */
 export function pointInPolygon([x, z]: Vec2, poly: Vec2[]): boolean {
   let inside = false;
+  if (poly.length > 16) {
+    const { z0, h, bands } = polygonBands(poly);
+    const k = Math.floor((z - z0) / h);
+    if (k < 0 || k >= bands.length) return false;
+    for (const i of bands[k]) {
+      const [xi, zi] = poly[i];
+      const [xj, zj] = poly[i === 0 ? poly.length - 1 : i - 1];
+      if (zi > z !== zj > z && x < ((xj - xi) * (z - zi)) / (zj - zi) + xi) inside = !inside;
+    }
+    return inside;
+  }
   for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) {
     const [xi, zi] = poly[i];
     const [xj, zj] = poly[j];
