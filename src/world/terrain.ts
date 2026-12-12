@@ -330,7 +330,16 @@ function distanceTo(from: (i: number) => boolean, level: Float32Array, res: numb
  * по этому склону, дно у кромки поднимаем до пологого. Иначе герой спустится к воде и не выберется.
  * У обрывов не трогаем — там стена нужна (водопад падает с обрыва в чашу).
  */
-function limitShores(area: Area, heights: Float32Array, water: Float32Array, res: number, cell: number, p: TerrainParams, coord: (i: number) => Vec2) {
+function limitShores(
+  area: Area,
+  heights: Float32Array,
+  water: Float32Array,
+  res: number,
+  cell: number,
+  p: TerrainParams,
+  coord: (i: number) => Vec2,
+  deck: Uint8Array,
+) {
   const tan = Math.tan((p.river.bankSlope * Math.PI) / 180);
   const wet = (i: number) => !Number.isNaN(water[i]) && water[i] > heights[i];
   const out = distanceTo(wet, water, res, cell); // от суши до воды
@@ -343,6 +352,7 @@ function limitShores(area: Area, heights: Float32Array, water: Float32Array, res
   // Кромка воды лежит посередине между последним сухим и первым мокрым узлом — расстояния считаем от неё.
   const edge = cell / 2;
   for (let i = 0; i < res * res; i++) {
+    if (deck[i]) continue; // настил моста — не берег
     if (wet(i)) {
       const floor = water[i] - (inside.dist[i] - edge) * tan;
       if (heights[i] < floor && !nearCliff(i)) heights[i] = floor;
@@ -351,6 +361,29 @@ function limitShores(area: Area, heights: Float32Array, water: Float32Array, res
       if (heights[i] > ceil && !nearCliff(i)) heights[i] = ceil;
     }
   }
+}
+
+/**
+ * Клетки под настилами мостов: полоса дороги с road.bridge шириной width/2 + 1 м — там, где она идёт над руслом
+ * (ближе половины ширины реки + bank). Остальная дорога — как обычно.
+ */
+function bridgeDecks(area: Area, res: number, cell: number, bank: number): Uint8Array {
+  const deck = new Uint8Array(res * res);
+  const bridges = area.roads.filter((r) => r.bridge);
+  if (!bridges.length) return deck;
+  for (const road of bridges) {
+    const half = road.width / 2 + 1;
+    const [bx0, bz0, bx1, bz1] = boxOf(road.points, half);
+    for (let iz = Math.max(0, Math.floor(bz0 / cell)); iz <= Math.min(res - 1, Math.ceil(bz1 / cell)); iz++) {
+      for (let ix = Math.max(0, Math.floor(bx0 / cell)); ix <= Math.min(res - 1, Math.ceil(bx1 / cell)); ix++) {
+        const x = ix * cell;
+        const z = iz * cell;
+        if (polylineDistance(x, z, road.points) >= half) continue;
+        if (area.rivers.some((r) => polylineDistance(x, z, r.points) < r.width / 2 + bank)) deck[ix + iz * res] = 1;
+      }
+    }
+  }
+  return deck;
 }
 
 export function generateTerrain(area: Area, p: TerrainParams): Terrain {
@@ -387,7 +420,8 @@ export function generateTerrain(area: Area, p: TerrainParams): Terrain {
   // 4б. Тропы врезаются в склоны (до рек: русло потом прорежет дорогу у моста).
   for (const road of area.roads) gradeRoad(heights, res, cell, road, p);
 
-  // 5. Русла рек и вода.
+  // 5. Русла рек и вода. Под мостами (road.bridge) русло не режется: настил остаётся на высоте дороги.
+  const deck = bridgeDecks(area, res, cell, p.river.bank + 2);
   const bankTan = Math.tan((p.river.bankSlope * Math.PI) / 180);
   for (const river of area.rivers) {
     const level = river.waterLevel ?? area.waterLevel;
@@ -401,6 +435,7 @@ export function generateTerrain(area: Area, p: TerrainParams): Terrain {
     const iz1 = Math.min(res - 1, Math.ceil(bz1 / cell));
     for (let iz = iz0; iz <= iz1; iz++) for (let ix = ix0; ix <= ix1; ix++) {
       const i = ix + iz * res;
+      if (deck[i]) continue;
       const [x, z] = coord(i);
       const d = polylineDistance(x, z, river.points);
       if (d >= reach) continue;
@@ -432,7 +467,7 @@ export function generateTerrain(area: Area, p: TerrainParams): Terrain {
       }
     }
   }
-  limitShores(area, heights, water, res, cell, p, coord);
+  limitShores(area, heights, water, res, cell, p, coord, deck);
   // Вода не может стоять ниже дна.
   for (let i = 0; i < n; i++) if (!Number.isNaN(water[i]) && water[i] <= heights[i]) water[i] = NaN;
 
@@ -444,6 +479,7 @@ export function generateTerrain(area: Area, p: TerrainParams): Terrain {
   const js = p.surfaces.jitterScale;
   const t: Terrain = { size, res, cell, heights, water, surface };
   const zoneBoxes = area.zones.map((zone) => zoneBox(zone));
+  const roadSurface = area.roads.map((road) => (road.surface !== undefined ? ids.get(road.surface) : undefined) ?? earth!);
   const roadBoxes = area.roads.map((road) => boxOf(road.points, road.width / 2));
   for (let i = 0; i < n; i++) {
     const [x, z] = coord(i);
@@ -463,7 +499,7 @@ export function generateTerrain(area: Area, p: TerrainParams): Terrain {
     if (earth !== undefined) {
       for (let k = 0; k < area.roads.length; k++) {
         const road = area.roads[k];
-        if (inBox(roadBoxes[k], x, z) && polylineDistance(x, z, road.points) < road.width / 2) s = earth;
+        if (inBox(roadBoxes[k], x, z) && polylineDistance(x, z, road.points) < road.width / 2) s = roadSurface[k];
       }
     }
     if (waterSurf !== undefined) {

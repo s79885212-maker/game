@@ -25,6 +25,8 @@ export interface Zone {
   labelAt?: Vec2;
   /** Своя ширина перехода от края внутрь, м (иначе terrain.json → blend по relief): маленькой зоне — короткий. */
   blend?: number;
+  /** Россыпь (деревья, камни) сюда не ставится: улицы, площади, участки города (как props.json → clear.zones). */
+  clear?: boolean;
 }
 
 export interface River {
@@ -50,6 +52,13 @@ export interface Road {
   name: string;
   width: number;
   points: Vec2[];
+  /** Чем покрыта (id из surfaces); по умолчанию — утоптанная земля earth. Улицы города — мостовая. */
+  surface?: string;
+  /**
+   * Мост: там, где дорога пересекает реку, русло под полотном не прорезается — получается насыпь-настил
+   * на высоте дороги, а вода обтекает её с двух сторон. Сверху ставится модель моста (placed).
+   */
+  bridge?: boolean;
 }
 
 export interface Solution {
@@ -239,8 +248,11 @@ export function validateArea(area: Area, knownTags: Iterable<string>): string[] 
     if (c.points.length < 2) problems.push(`Обрыв «${c.id}»: меньше 2 точек`);
     checkPoints(`Обрыв «${c.id}»`, c.points);
   }
+  unique('Тропы', area.roads.map((r) => r.id));
   for (const r of area.roads) {
     if (r.points.length < 2) problems.push(`Тропа «${r.id}»: меньше 2 точек`);
+    if (!(r.width > 0)) problems.push(`Тропа «${r.id}»: width должна быть больше нуля`);
+    if (r.surface !== undefined) needSurface(`Тропа «${r.id}»`, r.surface);
     checkPoints(`Тропа «${r.id}»`, r.points);
   }
 

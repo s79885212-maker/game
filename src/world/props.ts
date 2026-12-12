@@ -281,7 +281,7 @@ export function placeProps(area: Area, t: Terrain, p: PropsParams): Prop[] {
   }
 
   const surfaceIndex = new Map(area.surfaces.map((s, i) => [s.id, i]));
-  const clearZones = area.zones.filter((z) => p.clear.zones.includes(z.id));
+  const clearZones = area.zones.filter((z) => z.clear || p.clear.zones.includes(z.id));
   const { roadMargin, pointRadius, maxSlope, waterMargin } = p.clear;
   const dry = (x: number, z: number) =>
     waterAt(t, x, z) === null &&

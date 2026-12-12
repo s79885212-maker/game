@@ -1,7 +1,7 @@
 // Загрузка схемы области с диска (только Node: инструменты и тесты).
 // В браузере читайте /data/area.json через fetch и проверяйте той же validateArea.
 
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { Area } from './area.ts';
 import type { WarriorParams } from './defense.ts';
@@ -10,6 +10,8 @@ import type { PropsParams } from './props.ts';
 import type { EffectsParams } from './effects.ts';
 import type { CombatData } from './combat.ts';
 import type { LookParams } from './look.ts';
+import type { SettlementsData } from './settlement.ts';
+import { expandSettlements } from './settlement.ts';
 
 export const DATA_DIR = join(import.meta.dirname, '..', '..', 'data');
 
@@ -22,8 +24,19 @@ function readJson(file: string): any {
   }
 }
 
+/** Область вместе с поселениями (data/settlements.json): город — обычные зоны, улицы, дома и точки. */
 export function loadArea(): Area {
+  return expandSettlements(loadAreaRaw(), loadSettlements());
+}
+
+/** Только data/area.json, без поселений. */
+export function loadAreaRaw(): Area {
   return readJson('area.json') as Area;
+}
+
+/** Поселения: город, деревни (data/settlements.json); нет файла — null. */
+export function loadSettlements(): SettlementsData | null {
+  return existsSync(join(DATA_DIR, 'settlements.json')) ? (readJson('settlements.json') as SettlementsData) : null;
 }
 
 export function loadTerrainParams(): TerrainParams {
