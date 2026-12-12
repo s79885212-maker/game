@@ -1,0 +1,359 @@
+{
+ "houses": {
+  "cottage": {
+   "parts": {
+    "draws": 49,
+    "tris": 25352,
+    "kb": 358
+   },
+   "lod0": {
+    "draws": 1,
+    "tris": 25352,
+    "kb": 999
+   },
+   "lod1": {
+    "draws": 1,
+    "tris": 7529,
+    "kb": 414
+   },
+   "lod2": {
+    "draws": 1,
+    "tris": 28,
+    "kb": 4
+   }
+  },
+  "tavern": {
+   "parts": {
+    "draws": 106,
+    "tris": 77742,
+    "kb": 822
+   },
+   "lod0": {
+    "draws": 1,
+    "tris": 77742,
+    "kb": 3596
+   },
+   "lod1": {
+    "draws": 1,
+    "tris": 22911,
+    "kb": 1218
+   },
+   "lod2": {
+    "draws": 1,
+    "tris": 28,
+    "kb": 4
+   }
+  },
+  "smithy": {
+   "parts": {
+    "draws": 50,
+    "tris": 25240,
+    "kb": 457
+   },
+   "lod0": {
+    "draws": 1,
+    "tris": 25240,
+    "kb": 1078
+   },
+   "lod1": {
+    "draws": 1,
+    "tris": 7483,
+    "kb": 456
+   },
+   "lod2": {
+    "draws": 1,
+    "tris": 74,
+    "kb": 7
+   }
+  },
+  "manor": {
+   "parts": {
+    "draws": 92,
+    "tris": 69768,
+    "kb": 537
+   },
+   "lod0": {
+    "draws": 1,
+    "tris": 69768,
+    "kb": 3319
+   },
+   "lod1": {
+    "draws": 1,
+    "tris": 20706,
+    "kb": 1187
+   },
+   "lod2": {
+    "draws": 1,
+    "tris": 36,
+    "kb": 5
+   }
+  },
+  "farmhouse": {
+   "parts": {
+    "draws": 87,
+    "tris": 57452,
+    "kb": 572
+   },
+   "lod0": {
+    "draws": 1,
+    "tris": 57452,
+    "kb": 2293
+   },
+   "lod1": {
+    "draws": 1,
+    "tris": 17021,
+    "kb": 928
+   },
+   "lod2": {
+    "draws": 1,
+    "tris": 28,
+    "kb": 4
+   }
+  }
+ },
+ "thresholds": {
+  "lod1_from_m": 25.0,
+  "lod2_from_m": 60.0
+ },
+ "town": [
+  {
+   "house": "tavern",
+   "x": -60.7,
+   "z": -12
+  },
+  {
+   "house": "cottage",
+   "x": -44.4,
+   "z": -12
+  },
+  {
+   "house": "farmhouse",
+   "x": -29.7,
+   "z": -12
+  },
+  {
+   "house": "farmhouse",
+   "x": -13.6,
+   "z": -12
+  },
+  {
+   "house": "farmhouse",
+   "x": 2.2,
+   "z": -12
+  },
+  {
+   "house": "cottage",
+   "x": 18.9,
+   "z": -12
+  },
+  {
+   "house": "cottage",
+   "x": 35.7,
+   "z": -12
+  },
+  {
+   "house": "farmhouse",
+   "x": 51.0,
+   "z": -12
+  },
+  {
+   "house": "farmhouse",
+   "x": -60.3,
+   "z": 12
+  },
+  {
+   "house": "tavern",
+   "x": -45.5,
+   "z": 12
+  },
+  {
+   "house": "farmhouse",
+   "x": -27.5,
+   "z": 12
+  },
+  {
+   "house": "farmhouse",
+   "x": -10.2,
+   "z": 12
+  },
+  {
+   "house": "cottage",
+   "x": 4.3,
+   "z": 12
+  },
+  {
+   "house": "cottage",
+   "x": 21.9,
+   "z": 12
+  },
+  {
+   "house": "tavern",
+   "x": 36.2,
+   "z": 12
+  },
+  {
+   "house": "tavern",
+   "x": 51.2,
+   "z": 12
+  },
+  {
+   "house": "farmhouse",
+   "x": -59.8,
+   "z": 48
+  },
+  {
+   "house": "tavern",
+   "x": -44.8,
+   "z": 48
+  },
+  {
+   "house": "farmhouse",
+   "x": -29.6,
+   "z": 48
+  },
+  {
+   "house": "smithy",
+   "x": -11.4,
+   "z": 48
+  },
+  {
+   "house": "cottage",
+   "x": 2.4,
+   "z": 48
+  },
+  {
+   "house": "farmhouse",
+   "x": 20.3,
+   "z": 48
+  },
+  {
+   "house": "farmhouse",
+   "x": 34.8,
+   "z": 48
+  },
+  {
+   "house": "smithy",
+   "x": 51.7,
+   "z": 48
+  },
+  {
+   "house": "manor",
+   "x": -60.1,
+   "z": 72
+  },
+  {
+   "house": "tavern",
+   "x": -44.6,
+   "z": 72
+  },
+  {
+   "house": "tavern",
+   "x": -26.8,
+   "z": 72
+  },
+  {
+   "house": "smithy",
+   "x": -13.7,
+   "z": 72
+  },
+  {
+   "house": "smithy",
+   "x": 4.1,
+   "z": 72
+  },
+  {
+   "house": "smithy",
+   "x": 20.9,
+   "z": 72
+  }
+ ],
+ "views": {
+  "на улице, в середине города": {
+   "camera": [
+    0,
+    6
+   ],
+   "near_mid_far": [
+    5,
+    14,
+    11
+   ],
+   "results": {
+    "было: дом из отдельных деталей": {
+     "draws": 2335,
+     "tris": 1524246
+    },
+    "дом одной сеткой (LOD0)": {
+     "draws": 30,
+     "tris": 1524246
+    },
+    "одна сетка + LOD1/LOD2": {
+     "draws": 30,
+     "tris": 432018
+    },
+    "+ инстансинг одинаковых домов": {
+     "draws": 10,
+     "tris": 432018
+    }
+   }
+  },
+  "на краю города": {
+   "camera": [
+    -75,
+    30
+   ],
+   "near_mid_far": [
+    2,
+    8,
+    20
+   ],
+   "results": {
+    "было: дом из отдельных деталей": {
+     "draws": 2335,
+     "tris": 1524246
+    },
+    "дом одной сеткой (LOD0)": {
+     "draws": 30,
+     "tris": 1524246
+    },
+    "одна сетка + LOD1/LOD2": {
+     "draws": 30,
+     "tris": 269615
+    },
+    "+ инстансинг одинаковых домов": {
+     "draws": 9,
+     "tris": 269615
+    }
+   }
+  },
+  "с холма, весь город вдали": {
+   "camera": [
+    0,
+    150
+   ],
+   "near_mid_far": [
+    0,
+    0,
+    30
+   ],
+   "results": {
+    "было: дом из отдельных деталей": {
+     "draws": 2335,
+     "tris": 1524246
+    },
+    "дом одной сеткой (LOD0)": {
+     "draws": 30,
+     "tris": 1524246
+    },
+    "одна сетка + LOD1/LOD2": {
+     "draws": 30,
+     "tris": 1078
+    },
+    "+ инстансинг одинаковых домов": {
+     "draws": 5,
+     "tris": 1078
+    }
+   }
+  }
+ }
+}

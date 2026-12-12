@@ -1,0 +1,3847 @@
+[
+ {
+  "id": "cottage",
+  "name": "Домик селянина",
+  "spec": {
+   "id": "cottage",
+   "name": "Домик селянина",
+   "size": [
+    3,
+    2
+   ],
+   "floors": [
+    {
+     "walls": "timber",
+     "south": [
+      "window",
+      "door",
+      "window"
+     ],
+     "north": [
+      "wall",
+      "window",
+      "wall"
+     ],
+     "east": [
+      "window",
+      "wall"
+     ],
+     "west": [
+      "wall",
+      "window"
+     ],
+     "shutters": "open_red",
+     "flowers": [
+      "south"
+     ]
+    }
+   ],
+   "roof": {
+    "type": "gable",
+    "material": "thatch"
+   },
+   "extras": [
+    {
+     "part": "chimney",
+     "at": [
+      1.0,
+      1.4
+     ]
+    }
+   ]
+  },
+  "parts": [
+   {
+    "part": "found_tile",
+    "pos": [
+     -2.0,
+     0,
+     1.0
+    ],
+    "rot": 0
+   },
+   {
+    "part": "found_tile",
+    "pos": [
+     2.0,
+     0,
+     1.0
+    ],
+    "rot": 0
+   },
+   {
+    "part": "found_tile",
+    "pos": [
+     -2.0,
+     0,
+     -1.0
+    ],
+    "rot": 0
+   },
+   {
+    "part": "found_tile",
+    "pos": [
+     0.0,
+     0,
+     1.0
+    ],
+    "rot": 0
+   },
+   {
+    "part": "found_tile",
+    "pos": [
+     2.0,
+     0,
+     -1.0
+    ],
+    "rot": 0
+   },
+   {
+    "part": "found_tile",
+    "pos": [
+     0.0,
+     0,
+     -1.0
+    ],
+    "rot": 0
+   },
+   {
+    "part": "found_edge",
+    "pos": [
+     -2.0,
+     0,
+     2.0
+    ],
+    "rot": 0
+   },
+   {
+    "part": "found_edge",
+    "pos": [
+     0.0,
+     0,
+     2.0
+    ],
+    "rot": 0
+   },
+   {
+    "part": "found_edge",
+    "pos": [
+     2.0,
+     0,
+     2.0
+    ],
+    "rot": 0
+   },
+   {
+    "part": "found_edge",
+    "pos": [
+     3.0,
+     0,
+     1.0
+    ],
+    "rot": 90
+   },
+   {
+    "part": "found_edge",
+    "pos": [
+     3.0,
+     0,
+     -1.0
+    ],
+    "rot": 90
+   },
+   {
+    "part": "found_edge",
+    "pos": [
+     2.0,
+     0,
+     -2.0
+    ],
+    "rot": 180
+   },
+   {
+    "part": "found_edge",
+    "pos": [
+     0.0,
+     0,
+     -2.0
+    ],
+    "rot": 180
+   },
+   {
+    "part": "found_edge",
+    "pos": [
+     -2.0,
+     0,
+     -2.0
+    ],
+    "rot": 180
+   },
+   {
+    "part": "found_edge",
+    "pos": [
+     -3.0,
+     0,
+     -1.0
+    ],
+    "rot": 270
+   },
+   {
+    "part": "found_edge",
+    "pos": [
+     -3.0,
+     0,
+     1.0
+    ],
+    "rot": 270
+   },
+   {
+    "part": "found_corner",
+    "pos": [
+     3.0,
+     0,
+     2.0
+    ],
+    "rot": 0
+   },
+   {
+    "part": "found_corner",
+    "pos": [
+     3.0,
+     0,
+     -2.0
+    ],
+    "rot": 90
+   },
+   {
+    "part": "found_corner",
+    "pos": [
+     -3.0,
+     0,
+     -2.0
+    ],
+    "rot": 180
+   },
+   {
+    "part": "found_corner",
+    "pos": [
+     -3.0,
+     0,
+     2.0
+    ],
+    "rot": 270
+   },
+   {
+    "part": "timber_wall_window",
+    "pos": [
+     -2.0,
+     0.4,
+     2.0
+    ],
+    "rot": 0
+   },
+   {
+    "part": "shutters_open_red",
+    "pos": [
+     -2.0,
+     0.4,
+     2.0
+    ],
+    "rot": 0
+   },
+   {
+    "part": "flower_box",
+    "pos": [
+     -2.0,
+     0.4,
+     2.0
+    ],
+    "rot": 0
+   },
+   {
+    "part": "timber_wall_door",
+    "pos": [
+     0.0,
+     0.4,
+     2.0
+    ],
+    "rot": 0
+   },
+   {
+    "part": "door",
+    "pos": [
+     -0.5,
+     0.44,
+     1.88
+    ],
+    "rot": 0
+   },
+   {
+    "part": "found_steps",
+    "pos": [
+     0.0,
+     0,
+     2.0
+    ],
+    "rot": 0
+   },
+   {
+    "part": "timber_wall_window",
+    "pos": [
+     2.0,
+     0.4,
+     2.0
+    ],
+    "rot": 0
+   },
+   {
+    "part": "shutters_open_red",
+    "pos": [
+     2.0,
+     0.4,
+     2.0
+    ],
+    "rot": 0
+   },
+   {
+    "part": "flower_box",
+    "pos": [
+     2.0,
+     0.4,
+     2.0
+    ],
+    "rot": 0
+   },
+   {
+    "part": "timber_wall_window",
+    "pos": [
+     3.0,
+     0.4,
+     1.0
+    ],
+    "rot": 90
+   },
+   {
+    "part": "shutters_open_red",
+    "pos": [
+     3.0,
+     0.4,
+     1.0
+    ],
+    "rot": 90
+   },
+   {
+    "part": "timber_wall",
+    "pos": [
+     3.0,
+     0.4,
+     -1.0
+    ],
+    "rot": 90
+   },
+   {
+    "part": "timber_wall",
+    "pos": [
+     2.0,
+     0.4,
+     -2.0
+    ],
+    "rot": 180
+   },
+   {
+    "part": "timber_wall_window",
+    "pos": [
+     0.0,
+     0.4,
+     -2.0
+    ],
+    "rot": 180
+   },
+   {
+    "part": "shutters_open_red",
+    "pos": [
+     0.0,
+     0.4,
+     -2.0
+    ],
+    "rot": 180
+   },
+   {
+    "part": "timber_wall",
+    "pos": [
+     -2.0,
+     0.4,
+     -2.0
+    ],
+    "rot": 180
+   },
+   {
+    "part": "timber_wall",
+    "pos": [
+     -3.0,
+     0.4,
+     -1.0
+    ],
+    "rot": 270
+   },
+   {
+    "part": "timber_wall_window",
+    "pos": [
+     -3.0,
+     0.4,
+     1.0
+    ],
+    "rot": 270
+   },
+   {
+    "part": "shutters_open_red",
+    "pos": [
+     -3.0,
+     0.4,
+     1.0
+    ],
+    "rot": 270
+   },
+   {
+    "part": "timber_corner",
+    "pos": [
+     3.0,
+     0.4,
+     2.0
+    ],
+    "rot": 0
+   },
+   {
+    "part": "timber_corner",
+    "pos": [
+     3.0,
+     0.4,
+     -2.0
+    ],
+    "rot": 90
+   },
+   {
+    "part": "timber_corner",
+    "pos": [
+     -3.0,
+     0.4,
+     -2.0
+    ],
+    "rot": 180
+   },
+   {
+    "part": "timber_corner",
+    "pos": [
+     -3.0,
+     0.4,
+     2.0
+    ],
+    "rot": 270
+   },
+   {
+    "part": "roof_thatch_end_4m",
+    "pos": [
+     -2.0,
+     3.4,
+     0.0
+    ],
+    "rot": 180
+   },
+   {
+    "part": "roof_thatch_mid_4m",
+    "pos": [
+     0.0,
+     3.4,
+     0.0
+    ],
+    "rot": 0
+   },
+   {
+    "part": "roof_thatch_end_4m",
+    "pos": [
+     2.0,
+     3.4,
+     0.0
+    ],
+    "rot": 0
+   },
+   {
+    "part": "timber_gable_4m_40",
+    "pos": [
+     3.0,
+     3.4,
+     0.0
+    ],
+    "rot": 90
+   },
+   {
+    "part": "timber_gable_4m_40",
+    "pos": [
+     -3.0,
+     3.4,
+     0.0
+    ],
+    "rot": 270
+   },
+   {
+    "part": "chimney",
+    "pos": [
+     -2.0,
+     3.4,
+     -0.6
+    ],
+    "rot": 0
+   }
+  ],
+  "tris": 25352
+ },
+ {
+  "id": "tavern",
+  "name": "Таверна",
+  "spec": {
+   "id": "tavern",
+   "name": "Таверна",
+   "size": [
+    4,
+    3
+   ],
+   "floors": [
+    {
+     "walls": "stone",
+     "south": [
+      "window",
+      "door",
+      "window",
+      "window"
+     ],
+     "north": [
+      "wall",
+      "window",
+      "door",
+      "wall"
+     ],
+     "east": [
+      "window",
+      "wall",
+      "window"
+     ],
+     "west": [
+      "window",
+      "wall",
+      "window"
+     ],
+     "flowers": [
+      "south"
+     ]
+    },
+    {
+     "walls": "timber",
+     "south": [
+      "window",
+      "door",
+      "window",
+      "window"
+     ],
+     "north": [
+      "window",
+      "wall",
+      "window",
+      "window"
+     ],
+     "east": [
+      "window",
+      "window",
+      "window"
+     ],
+     "west": [
+      "window",
+      "wall",
+      "window"
+     ],
+     "shutters": "open_green"
+    }
+   ],
+   "roof": {
+    "type": "gable",
+    "material": "tile"
+   },
+   "extras": [
+    {
+     "part": "chimney",
+     "at": [
+      7.0,
+      1.7
+     ]
+    },
+    {
+     "part": "balcony",
+     "side": "south",
+     "module": 1,
+     "floor": 1
+    },
+    {
+     "part": "sign_tavern",
+     "side": "south",
+     "module": 0,
+     "floor": 0,
+     "offset": [
+      1.0,
+      0,
+      0
+     ]
+    }
+   ]
+  },
+  "parts": [
+   {
+    "part": "found_tile",
+    "pos": [
+     -3.0,
+     0,
+     0.0
+    ],
+    "rot": 0
+   },
+   {
+    "part": "found_tile",
+    "pos": [
+     -1.0,
+     0,
+     2.0
+    ],
+    "rot": 0
+   },
+   {
+    "part": "found_tile",
+    "pos": [
+     1.0,
+     0,
+     0.0
+    ],
+    "rot": 0
+   },
+   {
+    "part": "found_tile",
+    "pos": [
+     -3.0,
+     0,
+     -2.0
+    ],
+    "rot": 0
+   },
+   {
+    "part": "found_tile",
+    "pos": [
+     3.0,
+     0,
+     0.0
+    ],
+    "rot": 0
+   },
+   {
+    "part": "found_tile",
+    "pos": [
+     -1.0,
+     0,
+     0.0
+    ],
+    "rot": 0
+   },
+   {
+    "part": "found_tile",
+    "pos": [
+     1.0,
+     0,
+     -2.0
+    ],
+    "rot": 0
+   },
+   {
+    "part": "found_tile",
+    "pos": [
+     3.0,
+     0,
+     -2.0
+    ],
+    "rot": 0
+   },
+   {
+    "part": "found_tile",
+    "pos": [
+     -3.0,
+     0,
+     2.0
+    ],
+    "rot": 0
+   },
+   {
+    "part": "found_tile",
+    "pos": [
+     1.0,
+     0,
+     2.0
+    ],
+    "rot": 0
+   },
+   {
+    "part": "found_tile",
+    "pos": [
+     -1.0,
+     0,
+     -2.0
+    ],
+    "rot": 0
+   },
+   {
+    "part": "found_tile",
+    "pos": [
+     3.0,
+     0,
+     2.0
+    ],
+    "rot": 0
+   },
+   {
+    "part": "found_edge",
+    "pos": [
+     -3.0,
+     0,
+     3.0
+    ],
+    "rot": 0
+   },
+   {
+    "part": "found_edge",
+    "pos": [
+     -1.0,
+     0,
+     3.0
+    ],
+    "rot": 0
+   },
+   {
+    "part": "found_edge",
+    "pos": [
+     1.0,
+     0,
+     3.0
+    ],
+    "rot": 0
+   },
+   {
+    "part": "found_edge",
+    "pos": [
+     3.0,
+     0,
+     3.0
+    ],
+    "rot": 0
+   },
+   {
+    "part": "found_edge",
+    "pos": [
+     4.0,
+     0,
+     2.0
+    ],
+    "rot": 90
+   },
+   {
+    "part": "found_edge",
+    "pos": [
+     4.0,
+     0,
+     0.0
+    ],
+    "rot": 90
+   },
+   {
+    "part": "found_edge",
+    "pos": [
+     4.0,
+     0,
+     -2.0
+    ],
+    "rot": 90
+   },
+   {
+    "part": "found_edge",
+    "pos": [
+     3.0,
+     0,
+     -3.0
+    ],
+    "rot": 180
+   },
+   {
+    "part": "found_edge",
+    "pos": [
+     1.0,
+     0,
+     -3.0
+    ],
+    "rot": 180
+   },
+   {
+    "part": "found_edge",
+    "pos": [
+     -1.0,
+     0,
+     -3.0
+    ],
+    "rot": 180
+   },
+   {
+    "part": "found_edge",
+    "pos": [
+     -3.0,
+     0,
+     -3.0
+    ],
+    "rot": 180
+   },
+   {
+    "part": "found_edge",
+    "pos": [
+     -4.0,
+     0,
+     -2.0
+    ],
+    "rot": 270
+   },
+   {
+    "part": "found_edge",
+    "pos": [
+     -4.0,
+     0,
+     0.0
+    ],
+    "rot": 270
+   },
+   {
+    "part": "found_edge",
+    "pos": [
+     -4.0,
+     0,
+     2.0
+    ],
+    "rot": 270
+   },
+   {
+    "part": "found_corner",
+    "pos": [
+     4.0,
+     0,
+     3.0
+    ],
+    "rot": 0
+   },
+   {
+    "part": "found_corner",
+    "pos": [
+     4.0,
+     0,
+     -3.0
+    ],
+    "rot": 90
+   },
+   {
+    "part": "found_corner",
+    "pos": [
+     -4.0,
+     0,
+     -3.0
+    ],
+    "rot": 180
+   },
+   {
+    "part": "found_corner",
+    "pos": [
+     -4.0,
+     0,
+     3.0
+    ],
+    "rot": 270
+   },
+   {
+    "part": "stone_wall_window",
+    "pos": [
+     -3.0,
+     0.4,
+     3.0
+    ],
+    "rot": 0
+   },
+   {
+    "part": "flower_box",
+    "pos": [
+     -3.0,
+     0.4,
+     3.0
+    ],
+    "rot": 0
+   },
+   {
+    "part": "stone_wall_door",
+    "pos": [
+     -1.0,
+     0.4,
+     3.0
+    ],
+    "rot": 0
+   },
+   {
+    "part": "door",
+    "pos": [
+     -1.5,
+     0.44,
+     2.88
+    ],
+    "rot": 0
+   },
+   {
+    "part": "found_steps",
+    "pos": [
+     -1.0,
+     0,
+     3.0
+    ],
+    "rot": 0
+   },
+   {
+    "part": "stone_wall_window",
+    "pos": [
+     1.0,
+     0.4,
+     3.0
+    ],
+    "rot": 0
+   },
+   {
+    "part": "flower_box",
+    "pos": [
+     1.0,
+     0.4,
+     3.0
+    ],
+    "rot": 0
+   },
+   {
+    "part": "stone_wall_window",
+    "pos": [
+     3.0,
+     0.4,
+     3.0
+    ],
+    "rot": 0
+   },
+   {
+    "part": "flower_box",
+    "pos": [
+     3.0,
+     0.4,
+     3.0
+    ],
+    "rot": 0
+   },
+   {
+    "part": "stone_wall_window",
+    "pos": [
+     4.0,
+     0.4,
+     2.0
+    ],
+    "rot": 90
+   },
+   {
+    "part": "stone_wall",
+    "pos": [
+     4.0,
+     0.4,
+     0.0
+    ],
+    "rot": 90
+   },
+   {
+    "part": "stone_wall_window",
+    "pos": [
+     4.0,
+     0.4,
+     -2.0
+    ],
+    "rot": 90
+   },
+   {
+    "part": "stone_wall",
+    "pos": [
+     3.0,
+     0.4,
+     -3.0
+    ],
+    "rot": 180
+   },
+   {
+    "part": "stone_wall_window",
+    "pos": [
+     1.0,
+     0.4,
+     -3.0
+    ],
+    "rot": 180
+   },
+   {
+    "part": "stone_wall_door",
+    "pos": [
+     -1.0,
+     0.4,
+     -3.0
+    ],
+    "rot": 180
+   },
+   {
+    "part": "door",
+    "pos": [
+     -0.5,
+     0.44,
+     -2.88
+    ],
+    "rot": 180
+   },
+   {
+    "part": "found_steps",
+    "pos": [
+     -1.0,
+     0,
+     -3.0
+    ],
+    "rot": 180
+   },
+   {
+    "part": "stone_wall",
+    "pos": [
+     -3.0,
+     0.4,
+     -3.0
+    ],
+    "rot": 180
+   },
+   {
+    "part": "stone_wall_window",
+    "pos": [
+     -4.0,
+     0.4,
+     -2.0
+    ],
+    "rot": 270
+   },
+   {
+    "part": "stone_wall",
+    "pos": [
+     -4.0,
+     0.4,
+     0.0
+    ],
+    "rot": 270
+   },
+   {
+    "part": "stone_wall_window",
+    "pos": [
+     -4.0,
+     0.4,
+     2.0
+    ],
+    "rot": 270
+   },
+   {
+    "part": "stone_corner",
+    "pos": [
+     4.0,
+     0.4,
+     3.0
+    ],
+    "rot": 0
+   },
+   {
+    "part": "stone_corner",
+    "pos": [
+     4.0,
+     0.4,
+     -3.0
+    ],
+    "rot": 90
+   },
+   {
+    "part": "stone_corner",
+    "pos": [
+     -4.0,
+     0.4,
+     -3.0
+    ],
+    "rot": 180
+   },
+   {
+    "part": "stone_corner",
+    "pos": [
+     -4.0,
+     0.4,
+     3.0
+    ],
+    "rot": 270
+   },
+   {
+    "part": "timber_wall_window",
+    "pos": [
+     -3.0,
+     3.4,
+     3.0
+    ],
+    "rot": 0
+   },
+   {
+    "part": "shutters_open_green",
+    "pos": [
+     -3.0,
+     3.4,
+     3.0
+    ],
+    "rot": 0
+   },
+   {
+    "part": "timber_wall_door",
+    "pos": [
+     -1.0,
+     3.4,
+     3.0
+    ],
+    "rot": 0
+   },
+   {
+    "part": "door",
+    "pos": [
+     -1.5,
+     3.44,
+     2.88
+    ],
+    "rot": 0
+   },
+   {
+    "part": "timber_wall_window",
+    "pos": [
+     1.0,
+     3.4,
+     3.0
+    ],
+    "rot": 0
+   },
+   {
+    "part": "shutters_open_green",
+    "pos": [
+     1.0,
+     3.4,
+     3.0
+    ],
+    "rot": 0
+   },
+   {
+    "part": "timber_wall_window",
+    "pos": [
+     3.0,
+     3.4,
+     3.0
+    ],
+    "rot": 0
+   },
+   {
+    "part": "shutters_open_green",
+    "pos": [
+     3.0,
+     3.4,
+     3.0
+    ],
+    "rot": 0
+   },
+   {
+    "part": "timber_wall_window",
+    "pos": [
+     4.0,
+     3.4,
+     2.0
+    ],
+    "rot": 90
+   },
+   {
+    "part": "shutters_open_green",
+    "pos": [
+     4.0,
+     3.4,
+     2.0
+    ],
+    "rot": 90
+   },
+   {
+    "part": "timber_wall_window",
+    "pos": [
+     4.0,
+     3.4,
+     0.0
+    ],
+    "rot": 90
+   },
+   {
+    "part": "shutters_open_green",
+    "pos": [
+     4.0,
+     3.4,
+     0.0
+    ],
+    "rot": 90
+   },
+   {
+    "part": "timber_wall_window",
+    "pos": [
+     4.0,
+     3.4,
+     -2.0
+    ],
+    "rot": 90
+   },
+   {
+    "part": "shutters_open_green",
+    "pos": [
+     4.0,
+     3.4,
+     -2.0
+    ],
+    "rot": 90
+   },
+   {
+    "part": "timber_wall_window",
+    "pos": [
+     3.0,
+     3.4,
+     -3.0
+    ],
+    "rot": 180
+   },
+   {
+    "part": "shutters_open_green",
+    "pos": [
+     3.0,
+     3.4,
+     -3.0
+    ],
+    "rot": 180
+   },
+   {
+    "part": "timber_wall",
+    "pos": [
+     1.0,
+     3.4,
+     -3.0
+    ],
+    "rot": 180
+   },
+   {
+    "part": "timber_wall_window",
+    "pos": [
+     -1.0,
+     3.4,
+     -3.0
+    ],
+    "rot": 180
+   },
+   {
+    "part": "shutters_open_green",
+    "pos": [
+     -1.0,
+     3.4,
+     -3.0
+    ],
+    "rot": 180
+   },
+   {
+    "part": "timber_wall_window",
+    "pos": [
+     -3.0,
+     3.4,
+     -3.0
+    ],
+    "rot": 180
+   },
+   {
+    "part": "shutters_open_green",
+    "pos": [
+     -3.0,
+     3.4,
+     -3.0
+    ],
+    "rot": 180
+   },
+   {
+    "part": "timber_wall_window",
+    "pos": [
+     -4.0,
+     3.4,
+     -2.0
+    ],
+    "rot": 270
+   },
+   {
+    "part": "shutters_open_green",
+    "pos": [
+     -4.0,
+     3.4,
+     -2.0
+    ],
+    "rot": 270
+   },
+   {
+    "part": "timber_wall",
+    "pos": [
+     -4.0,
+     3.4,
+     0.0
+    ],
+    "rot": 270
+   },
+   {
+    "part": "timber_wall_window",
+    "pos": [
+     -4.0,
+     3.4,
+     2.0
+    ],
+    "rot": 270
+   },
+   {
+    "part": "shutters_open_green",
+    "pos": [
+     -4.0,
+     3.4,
+     2.0
+    ],
+    "rot": 270
+   },
+   {
+    "part": "timber_corner",
+    "pos": [
+     4.0,
+     3.4,
+     3.0
+    ],
+    "rot": 0
+   },
+   {
+    "part": "timber_corner",
+    "pos": [
+     4.0,
+     3.4,
+     -3.0
+    ],
+    "rot": 90
+   },
+   {
+    "part": "timber_corner",
+    "pos": [
+     -4.0,
+     3.4,
+     -3.0
+    ],
+    "rot": 180
+   },
+   {
+    "part": "timber_corner",
+    "pos": [
+     -4.0,
+     3.4,
+     3.0
+    ],
+    "rot": 270
+   },
+   {
+    "part": "floor_2x2",
+    "pos": [
+     -3.0,
+     3.4,
+     -2.0
+    ],
+    "rot": 0
+   },
+   {
+    "part": "floor_2x2",
+    "pos": [
+     -3.0,
+     3.4,
+     0.0
+    ],
+    "rot": 0
+   },
+   {
+    "part": "floor_2x2",
+    "pos": [
+     -3.0,
+     3.4,
+     2.0
+    ],
+    "rot": 0
+   },
+   {
+    "part": "floor_2x2",
+    "pos": [
+     -1.0,
+     3.4,
+     -2.0
+    ],
+    "rot": 0
+   },
+   {
+    "part": "floor_2x2",
+    "pos": [
+     -1.0,
+     3.4,
+     0.0
+    ],
+    "rot": 0
+   },
+   {
+    "part": "floor_2x2",
+    "pos": [
+     -1.0,
+     3.4,
+     2.0
+    ],
+    "rot": 0
+   },
+   {
+    "part": "floor_2x2",
+    "pos": [
+     1.0,
+     3.4,
+     -2.0
+    ],
+    "rot": 0
+   },
+   {
+    "part": "floor_2x2",
+    "pos": [
+     1.0,
+     3.4,
+     0.0
+    ],
+    "rot": 0
+   },
+   {
+    "part": "floor_2x2",
+    "pos": [
+     1.0,
+     3.4,
+     2.0
+    ],
+    "rot": 0
+   },
+   {
+    "part": "floor_2x2",
+    "pos": [
+     3.0,
+     3.4,
+     -2.0
+    ],
+    "rot": 0
+   },
+   {
+    "part": "floor_2x2",
+    "pos": [
+     3.0,
+     3.4,
+     0.0
+    ],
+    "rot": 0
+   },
+   {
+    "part": "floor_2x2",
+    "pos": [
+     3.0,
+     3.4,
+     2.0
+    ],
+    "rot": 0
+   },
+   {
+    "part": "roof_tile_end_6m",
+    "pos": [
+     -3.0,
+     6.4,
+     0.0
+    ],
+    "rot": 180
+   },
+   {
+    "part": "roof_tile_mid_6m",
+    "pos": [
+     -1.0,
+     6.4,
+     0.0
+    ],
+    "rot": 0
+   },
+   {
+    "part": "roof_tile_mid_6m",
+    "pos": [
+     1.0,
+     6.4,
+     0.0
+    ],
+    "rot": 0
+   },
+   {
+    "part": "roof_tile_end_6m",
+    "pos": [
+     3.0,
+     6.4,
+     0.0
+    ],
+    "rot": 0
+   },
+   {
+    "part": "timber_gable_6m_30",
+    "pos": [
+     4.0,
+     6.4,
+     0.0
+    ],
+    "rot": 90
+   },
+   {
+    "part": "timber_gable_6m_30",
+    "pos": [
+     -4.0,
+     6.4,
+     0.0
+    ],
+    "rot": 270
+   },
+   {
+    "part": "chimney",
+    "pos": [
+     3.0,
+     6.4,
+     -1.3
+    ],
+    "rot": 0
+   },
+   {
+    "part": "balcony",
+    "pos": [
+     -1.0,
+     3.4,
+     3.0
+    ],
+    "rot": 0
+   },
+   {
+    "part": "sign_tavern",
+    "pos": [
+     -2.0,
+     0.4,
+     3.0
+    ],
+    "rot": 0
+   }
+  ],
+  "tris": 77742
+ },
+ {
+  "id": "smithy",
+  "name": "Кузня с навесом",
+  "spec": {
+   "id": "smithy",
+   "name": "Кузня с навесом",
+   "size": [
+    2,
+    2
+   ],
+   "floors": [
+    {
+     "walls": "wood",
+     "south": [
+      "gate",
+      "window"
+     ],
+     "north": [
+      "wall",
+      "wall"
+     ],
+     "east": [
+      "window",
+      "wall"
+     ],
+     "west": [
+      "wall",
+      "wall"
+     ],
+     "shutters": "closed_blue"
+    }
+   ],
+   "roof": {
+    "type": "gable",
+    "material": "shingle"
+   },
+   "porch": {
+    "side": "south",
+    "material": "shingle"
+   },
+   "extras": [
+    {
+     "part": "chimney",
+     "at": [
+      3.0,
+      2.8
+     ]
+    },
+    {
+     "part": "sign_smith",
+     "side": "east",
+     "module": 0,
+     "floor": 0,
+     "offset": [
+      0.0,
+      0,
+      0
+     ]
+    }
+   ]
+  },
+  "parts": [
+   {
+    "part": "found_tile",
+    "pos": [
+     -1.0,
+     0,
+     1.0
+    ],
+    "rot": 0
+   },
+   {
+    "part": "found_tile",
+    "pos": [
+     -1.0,
+     0,
+     3.0
+    ],
+    "rot": 0
+   },
+   {
+    "part": "found_tile",
+    "pos": [
+     1.0,
+     0,
+     3.0
+    ],
+    "rot": 0
+   },
+   {
+    "part": "found_tile",
+    "pos": [
+     -1.0,
+     0,
+     -1.0
+    ],
+    "rot": 0
+   },
+   {
+    "part": "found_tile",
+    "pos": [
+     1.0,
+     0,
+     -1.0
+    ],
+    "rot": 0
+   },
+   {
+    "part": "found_tile",
+    "pos": [
+     1.0,
+     0,
+     1.0
+    ],
+    "rot": 0
+   },
+   {
+    "part": "found_edge",
+    "pos": [
+     -1.0,
+     0,
+     4.0
+    ],
+    "rot": 0
+   },
+   {
+    "part": "found_edge",
+    "pos": [
+     1.0,
+     0,
+     4.0
+    ],
+    "rot": 0
+   },
+   {
+    "part": "found_edge",
+    "pos": [
+     2.0,
+     0,
+     3.0
+    ],
+    "rot": 90
+   },
+   {
+    "part": "found_edge",
+    "pos": [
+     2.0,
+     0,
+     1.0
+    ],
+    "rot": 90
+   },
+   {
+    "part": "found_edge",
+    "pos": [
+     2.0,
+     0,
+     -1.0
+    ],
+    "rot": 90
+   },
+   {
+    "part": "found_edge",
+    "pos": [
+     1.0,
+     0,
+     -2.0
+    ],
+    "rot": 180
+   },
+   {
+    "part": "found_edge",
+    "pos": [
+     -1.0,
+     0,
+     -2.0
+    ],
+    "rot": 180
+   },
+   {
+    "part": "found_edge",
+    "pos": [
+     -2.0,
+     0,
+     -1.0
+    ],
+    "rot": 270
+   },
+   {
+    "part": "found_edge",
+    "pos": [
+     -2.0,
+     0,
+     1.0
+    ],
+    "rot": 270
+   },
+   {
+    "part": "found_edge",
+    "pos": [
+     -2.0,
+     0,
+     3.0
+    ],
+    "rot": 270
+   },
+   {
+    "part": "found_corner",
+    "pos": [
+     2.0,
+     0,
+     4.0
+    ],
+    "rot": 0
+   },
+   {
+    "part": "found_corner",
+    "pos": [
+     2.0,
+     0,
+     -2.0
+    ],
+    "rot": 90
+   },
+   {
+    "part": "found_corner",
+    "pos": [
+     -2.0,
+     0,
+     -2.0
+    ],
+    "rot": 180
+   },
+   {
+    "part": "found_corner",
+    "pos": [
+     -2.0,
+     0,
+     4.0
+    ],
+    "rot": 270
+   },
+   {
+    "part": "wood_wall_gate",
+    "pos": [
+     -1.0,
+     0.4,
+     2.0
+    ],
+    "rot": 0
+   },
+   {
+    "part": "gate_leaf",
+    "pos": [
+     -1.75,
+     0.44,
+     1.88
+    ],
+    "rot": 0
+   },
+   {
+    "part": "gate_leaf",
+    "pos": [
+     -1.75,
+     0.44,
+     2.12
+    ],
+    "rot": 180
+   },
+   {
+    "part": "found_steps",
+    "pos": [
+     -1.0,
+     0,
+     4.0
+    ],
+    "rot": 0
+   },
+   {
+    "part": "wood_wall_window",
+    "pos": [
+     1.0,
+     0.4,
+     2.0
+    ],
+    "rot": 0
+   },
+   {
+    "part": "shutters_closed_blue",
+    "pos": [
+     1.0,
+     0.4,
+     2.0
+    ],
+    "rot": 0
+   },
+   {
+    "part": "wood_wall_window",
+    "pos": [
+     2.0,
+     0.4,
+     1.0
+    ],
+    "rot": 90
+   },
+   {
+    "part": "shutters_closed_blue",
+    "pos": [
+     2.0,
+     0.4,
+     1.0
+    ],
+    "rot": 90
+   },
+   {
+    "part": "wood_wall",
+    "pos": [
+     2.0,
+     0.4,
+     -1.0
+    ],
+    "rot": 90
+   },
+   {
+    "part": "wood_wall",
+    "pos": [
+     1.0,
+     0.4,
+     -2.0
+    ],
+    "rot": 180
+   },
+   {
+    "part": "wood_wall",
+    "pos": [
+     -1.0,
+     0.4,
+     -2.0
+    ],
+    "rot": 180
+   },
+   {
+    "part": "wood_wall",
+    "pos": [
+     -2.0,
+     0.4,
+     -1.0
+    ],
+    "rot": 270
+   },
+   {
+    "part": "wood_wall",
+    "pos": [
+     -2.0,
+     0.4,
+     1.0
+    ],
+    "rot": 270
+   },
+   {
+    "part": "wood_corner",
+    "pos": [
+     2.0,
+     0.4,
+     2.0
+    ],
+    "rot": 0
+   },
+   {
+    "part": "wood_corner",
+    "pos": [
+     2.0,
+     0.4,
+     -2.0
+    ],
+    "rot": 90
+   },
+   {
+    "part": "wood_corner",
+    "pos": [
+     -2.0,
+     0.4,
+     -2.0
+    ],
+    "rot": 180
+   },
+   {
+    "part": "wood_corner",
+    "pos": [
+     -2.0,
+     0.4,
+     2.0
+    ],
+    "rot": 270
+   },
+   {
+    "part": "roof_shingle_end_4m",
+    "pos": [
+     -1.0,
+     3.4,
+     0.0
+    ],
+    "rot": 180
+   },
+   {
+    "part": "roof_shingle_end_4m",
+    "pos": [
+     1.0,
+     3.4,
+     0.0
+    ],
+    "rot": 0
+   },
+   {
+    "part": "wood_gable_4m_30",
+    "pos": [
+     2.0,
+     3.4,
+     0.0
+    ],
+    "rot": 90
+   },
+   {
+    "part": "wood_gable_4m_30",
+    "pos": [
+     -2.0,
+     3.4,
+     0.0
+    ],
+    "rot": 270
+   },
+   {
+    "part": "roof_shingle_lean",
+    "pos": [
+     -1.0,
+     3.4,
+     2.0
+    ],
+    "rot": 0
+   },
+   {
+    "part": "beam",
+    "pos": [
+     -1.0,
+     0.4,
+     4.0
+    ],
+    "rot": 0
+   },
+   {
+    "part": "roof_shingle_lean",
+    "pos": [
+     1.0,
+     3.4,
+     2.0
+    ],
+    "rot": 0
+   },
+   {
+    "part": "beam",
+    "pos": [
+     1.0,
+     0.4,
+     4.0
+    ],
+    "rot": 0
+   },
+   {
+    "part": "post",
+    "pos": [
+     -1.86,
+     0.4,
+     4.0
+    ],
+    "rot": 0
+   },
+   {
+    "part": "post",
+    "pos": [
+     0.0,
+     0.4,
+     4.0
+    ],
+    "rot": 0
+   },
+   {
+    "part": "post",
+    "pos": [
+     1.86,
+     0.4,
+     4.0
+    ],
+    "rot": 0
+   },
+   {
+    "part": "chimney",
+    "pos": [
+     1.0,
+     3.4,
+     0.8
+    ],
+    "rot": 0
+   },
+   {
+    "part": "sign_smith",
+    "pos": [
+     2.0,
+     0.4,
+     1.0
+    ],
+    "rot": 90
+   }
+  ],
+  "tris": 25240
+ },
+ {
+  "id": "manor",
+  "name": "Каменный дом с вальмовой крышей",
+  "spec": {
+   "id": "manor",
+   "name": "Каменный дом с вальмовой крышей",
+   "size": [
+    4,
+    2
+   ],
+   "floors": [
+    {
+     "walls": "stone",
+     "south": [
+      "window",
+      "window",
+      "door",
+      "window"
+     ],
+     "north": [
+      "window",
+      "wall",
+      "wall",
+      "window"
+     ],
+     "east": [
+      "window",
+      "window"
+     ],
+     "west": [
+      "window",
+      "window"
+     ],
+     "shutters": "open_green",
+     "flowers": [
+      "south"
+     ]
+    },
+    {
+     "walls": "stone",
+     "south": [
+      "window",
+      "window",
+      "window",
+      "window"
+     ],
+     "north": [
+      "window",
+      "wall",
+      "wall",
+      "window"
+     ],
+     "east": [
+      "window",
+      "wall"
+     ],
+     "west": [
+      "wall",
+      "window"
+     ],
+     "shutters": "open_green"
+    }
+   ],
+   "roof": {
+    "type": "hip",
+    "material": "slate"
+   },
+   "extras": [
+    {
+     "part": "chimney",
+     "at": [
+      2.0,
+      1.4
+     ]
+    },
+    {
+     "part": "chimney",
+     "at": [
+      6.0,
+      2.6
+     ]
+    }
+   ]
+  },
+  "parts": [
+   {
+    "part": "found_tile",
+    "pos": [
+     -3.0,
+     0,
+     1.0
+    ],
+    "rot": 0
+   },
+   {
+    "part": "found_tile",
+    "pos": [
+     1.0,
+     0,
+     1.0
+    ],
+    "rot": 0
+   },
+   {
+    "part": "found_tile",
+    "pos": [
+     -3.0,
+     0,
+     -1.0
+    ],
+    "rot": 0
+   },
+   {
+    "part": "found_tile",
+    "pos": [
+     3.0,
+     0,
+     1.0
+    ],
+    "rot": 0
+   },
+   {
+    "part": "found_tile",
+    "pos": [
+     -1.0,
+     0,
+     1.0
+    ],
+    "rot": 0
+   },
+   {
+    "part": "found_tile",
+    "pos": [
+     1.0,
+     0,
+     -1.0
+    ],
+    "rot": 0
+   },
+   {
+    "part": "found_tile",
+    "pos": [
+     3.0,
+     0,
+     -1.0
+    ],
+    "rot": 0
+   },
+   {
+    "part": "found_tile",
+    "pos": [
+     -1.0,
+     0,
+     -1.0
+    ],
+    "rot": 0
+   },
+   {
+    "part": "found_edge",
+    "pos": [
+     -3.0,
+     0,
+     2.0
+    ],
+    "rot": 0
+   },
+   {
+    "part": "found_edge",
+    "pos": [
+     -1.0,
+     0,
+     2.0
+    ],
+    "rot": 0
+   },
+   {
+    "part": "found_edge",
+    "pos": [
+     1.0,
+     0,
+     2.0
+    ],
+    "rot": 0
+   },
+   {
+    "part": "found_edge",
+    "pos": [
+     3.0,
+     0,
+     2.0
+    ],
+    "rot": 0
+   },
+   {
+    "part": "found_edge",
+    "pos": [
+     4.0,
+     0,
+     1.0
+    ],
+    "rot": 90
+   },
+   {
+    "part": "found_edge",
+    "pos": [
+     4.0,
+     0,
+     -1.0
+    ],
+    "rot": 90
+   },
+   {
+    "part": "found_edge",
+    "pos": [
+     3.0,
+     0,
+     -2.0
+    ],
+    "rot": 180
+   },
+   {
+    "part": "found_edge",
+    "pos": [
+     1.0,
+     0,
+     -2.0
+    ],
+    "rot": 180
+   },
+   {
+    "part": "found_edge",
+    "pos": [
+     -1.0,
+     0,
+     -2.0
+    ],
+    "rot": 180
+   },
+   {
+    "part": "found_edge",
+    "pos": [
+     -3.0,
+     0,
+     -2.0
+    ],
+    "rot": 180
+   },
+   {
+    "part": "found_edge",
+    "pos": [
+     -4.0,
+     0,
+     -1.0
+    ],
+    "rot": 270
+   },
+   {
+    "part": "found_edge",
+    "pos": [
+     -4.0,
+     0,
+     1.0
+    ],
+    "rot": 270
+   },
+   {
+    "part": "found_corner",
+    "pos": [
+     4.0,
+     0,
+     2.0
+    ],
+    "rot": 0
+   },
+   {
+    "part": "found_corner",
+    "pos": [
+     4.0,
+     0,
+     -2.0
+    ],
+    "rot": 90
+   },
+   {
+    "part": "found_corner",
+    "pos": [
+     -4.0,
+     0,
+     -2.0
+    ],
+    "rot": 180
+   },
+   {
+    "part": "found_corner",
+    "pos": [
+     -4.0,
+     0,
+     2.0
+    ],
+    "rot": 270
+   },
+   {
+    "part": "stone_wall_window",
+    "pos": [
+     -3.0,
+     0.4,
+     2.0
+    ],
+    "rot": 0
+   },
+   {
+    "part": "shutters_open_green",
+    "pos": [
+     -3.0,
+     0.4,
+     2.0
+    ],
+    "rot": 0
+   },
+   {
+    "part": "flower_box",
+    "pos": [
+     -3.0,
+     0.4,
+     2.0
+    ],
+    "rot": 0
+   },
+   {
+    "part": "stone_wall_window",
+    "pos": [
+     -1.0,
+     0.4,
+     2.0
+    ],
+    "rot": 0
+   },
+   {
+    "part": "shutters_open_green",
+    "pos": [
+     -1.0,
+     0.4,
+     2.0
+    ],
+    "rot": 0
+   },
+   {
+    "part": "flower_box",
+    "pos": [
+     -1.0,
+     0.4,
+     2.0
+    ],
+    "rot": 0
+   },
+   {
+    "part": "stone_wall_door",
+    "pos": [
+     1.0,
+     0.4,
+     2.0
+    ],
+    "rot": 0
+   },
+   {
+    "part": "door",
+    "pos": [
+     0.5,
+     0.44,
+     1.88
+    ],
+    "rot": 0
+   },
+   {
+    "part": "found_steps",
+    "pos": [
+     1.0,
+     0,
+     2.0
+    ],
+    "rot": 0
+   },
+   {
+    "part": "stone_wall_window",
+    "pos": [
+     3.0,
+     0.4,
+     2.0
+    ],
+    "rot": 0
+   },
+   {
+    "part": "shutters_open_green",
+    "pos": [
+     3.0,
+     0.4,
+     2.0
+    ],
+    "rot": 0
+   },
+   {
+    "part": "flower_box",
+    "pos": [
+     3.0,
+     0.4,
+     2.0
+    ],
+    "rot": 0
+   },
+   {
+    "part": "stone_wall_window",
+    "pos": [
+     4.0,
+     0.4,
+     1.0
+    ],
+    "rot": 90
+   },
+   {
+    "part": "shutters_open_green",
+    "pos": [
+     4.0,
+     0.4,
+     1.0
+    ],
+    "rot": 90
+   },
+   {
+    "part": "stone_wall_window",
+    "pos": [
+     4.0,
+     0.4,
+     -1.0
+    ],
+    "rot": 90
+   },
+   {
+    "part": "shutters_open_green",
+    "pos": [
+     4.0,
+     0.4,
+     -1.0
+    ],
+    "rot": 90
+   },
+   {
+    "part": "stone_wall_window",
+    "pos": [
+     3.0,
+     0.4,
+     -2.0
+    ],
+    "rot": 180
+   },
+   {
+    "part": "shutters_open_green",
+    "pos": [
+     3.0,
+     0.4,
+     -2.0
+    ],
+    "rot": 180
+   },
+   {
+    "part": "stone_wall",
+    "pos": [
+     1.0,
+     0.4,
+     -2.0
+    ],
+    "rot": 180
+   },
+   {
+    "part": "stone_wall",
+    "pos": [
+     -1.0,
+     0.4,
+     -2.0
+    ],
+    "rot": 180
+   },
+   {
+    "part": "stone_wall_window",
+    "pos": [
+     -3.0,
+     0.4,
+     -2.0
+    ],
+    "rot": 180
+   },
+   {
+    "part": "shutters_open_green",
+    "pos": [
+     -3.0,
+     0.4,
+     -2.0
+    ],
+    "rot": 180
+   },
+   {
+    "part": "stone_wall_window",
+    "pos": [
+     -4.0,
+     0.4,
+     -1.0
+    ],
+    "rot": 270
+   },
+   {
+    "part": "shutters_open_green",
+    "pos": [
+     -4.0,
+     0.4,
+     -1.0
+    ],
+    "rot": 270
+   },
+   {
+    "part": "stone_wall_window",
+    "pos": [
+     -4.0,
+     0.4,
+     1.0
+    ],
+    "rot": 270
+   },
+   {
+    "part": "shutters_open_green",
+    "pos": [
+     -4.0,
+     0.4,
+     1.0
+    ],
+    "rot": 270
+   },
+   {
+    "part": "stone_corner",
+    "pos": [
+     4.0,
+     0.4,
+     2.0
+    ],
+    "rot": 0
+   },
+   {
+    "part": "stone_corner",
+    "pos": [
+     4.0,
+     0.4,
+     -2.0
+    ],
+    "rot": 90
+   },
+   {
+    "part": "stone_corner",
+    "pos": [
+     -4.0,
+     0.4,
+     -2.0
+    ],
+    "rot": 180
+   },
+   {
+    "part": "stone_corner",
+    "pos": [
+     -4.0,
+     0.4,
+     2.0
+    ],
+    "rot": 270
+   },
+   {
+    "part": "stone_wall_window",
+    "pos": [
+     -3.0,
+     3.4,
+     2.0
+    ],
+    "rot": 0
+   },
+   {
+    "part": "shutters_open_green",
+    "pos": [
+     -3.0,
+     3.4,
+     2.0
+    ],
+    "rot": 0
+   },
+   {
+    "part": "stone_wall_window",
+    "pos": [
+     -1.0,
+     3.4,
+     2.0
+    ],
+    "rot": 0
+   },
+   {
+    "part": "shutters_open_green",
+    "pos": [
+     -1.0,
+     3.4,
+     2.0
+    ],
+    "rot": 0
+   },
+   {
+    "part": "stone_wall_window",
+    "pos": [
+     1.0,
+     3.4,
+     2.0
+    ],
+    "rot": 0
+   },
+   {
+    "part": "shutters_open_green",
+    "pos": [
+     1.0,
+     3.4,
+     2.0
+    ],
+    "rot": 0
+   },
+   {
+    "part": "stone_wall_window",
+    "pos": [
+     3.0,
+     3.4,
+     2.0
+    ],
+    "rot": 0
+   },
+   {
+    "part": "shutters_open_green",
+    "pos": [
+     3.0,
+     3.4,
+     2.0
+    ],
+    "rot": 0
+   },
+   {
+    "part": "stone_wall_window",
+    "pos": [
+     4.0,
+     3.4,
+     1.0
+    ],
+    "rot": 90
+   },
+   {
+    "part": "shutters_open_green",
+    "pos": [
+     4.0,
+     3.4,
+     1.0
+    ],
+    "rot": 90
+   },
+   {
+    "part": "stone_wall",
+    "pos": [
+     4.0,
+     3.4,
+     -1.0
+    ],
+    "rot": 90
+   },
+   {
+    "part": "stone_wall_window",
+    "pos": [
+     3.0,
+     3.4,
+     -2.0
+    ],
+    "rot": 180
+   },
+   {
+    "part": "shutters_open_green",
+    "pos": [
+     3.0,
+     3.4,
+     -2.0
+    ],
+    "rot": 180
+   },
+   {
+    "part": "stone_wall",
+    "pos": [
+     1.0,
+     3.4,
+     -2.0
+    ],
+    "rot": 180
+   },
+   {
+    "part": "stone_wall",
+    "pos": [
+     -1.0,
+     3.4,
+     -2.0
+    ],
+    "rot": 180
+   },
+   {
+    "part": "stone_wall_window",
+    "pos": [
+     -3.0,
+     3.4,
+     -2.0
+    ],
+    "rot": 180
+   },
+   {
+    "part": "shutters_open_green",
+    "pos": [
+     -3.0,
+     3.4,
+     -2.0
+    ],
+    "rot": 180
+   },
+   {
+    "part": "stone_wall",
+    "pos": [
+     -4.0,
+     3.4,
+     -1.0
+    ],
+    "rot": 270
+   },
+   {
+    "part": "stone_wall_window",
+    "pos": [
+     -4.0,
+     3.4,
+     1.0
+    ],
+    "rot": 270
+   },
+   {
+    "part": "shutters_open_green",
+    "pos": [
+     -4.0,
+     3.4,
+     1.0
+    ],
+    "rot": 270
+   },
+   {
+    "part": "stone_corner",
+    "pos": [
+     4.0,
+     3.4,
+     2.0
+    ],
+    "rot": 0
+   },
+   {
+    "part": "stone_corner",
+    "pos": [
+     4.0,
+     3.4,
+     -2.0
+    ],
+    "rot": 90
+   },
+   {
+    "part": "stone_corner",
+    "pos": [
+     -4.0,
+     3.4,
+     -2.0
+    ],
+    "rot": 180
+   },
+   {
+    "part": "stone_corner",
+    "pos": [
+     -4.0,
+     3.4,
+     2.0
+    ],
+    "rot": 270
+   },
+   {
+    "part": "floor_2x2",
+    "pos": [
+     -3.0,
+     3.4,
+     -1.0
+    ],
+    "rot": 0
+   },
+   {
+    "part": "floor_2x2",
+    "pos": [
+     -3.0,
+     3.4,
+     1.0
+    ],
+    "rot": 0
+   },
+   {
+    "part": "floor_2x2",
+    "pos": [
+     -1.0,
+     3.4,
+     -1.0
+    ],
+    "rot": 0
+   },
+   {
+    "part": "floor_2x2",
+    "pos": [
+     -1.0,
+     3.4,
+     1.0
+    ],
+    "rot": 0
+   },
+   {
+    "part": "floor_2x2",
+    "pos": [
+     1.0,
+     3.4,
+     -1.0
+    ],
+    "rot": 0
+   },
+   {
+    "part": "floor_2x2",
+    "pos": [
+     1.0,
+     3.4,
+     1.0
+    ],
+    "rot": 0
+   },
+   {
+    "part": "floor_2x2",
+    "pos": [
+     3.0,
+     3.4,
+     -1.0
+    ],
+    "rot": 0
+   },
+   {
+    "part": "floor_2x2",
+    "pos": [
+     3.0,
+     3.4,
+     1.0
+    ],
+    "rot": 0
+   },
+   {
+    "part": "roof_slate_hip_4m",
+    "pos": [
+     -3.0,
+     6.4,
+     0.0
+    ],
+    "rot": 180
+   },
+   {
+    "part": "roof_slate_mid_4m",
+    "pos": [
+     -1.0,
+     6.4,
+     0.0
+    ],
+    "rot": 0
+   },
+   {
+    "part": "roof_slate_mid_4m",
+    "pos": [
+     1.0,
+     6.4,
+     0.0
+    ],
+    "rot": 0
+   },
+   {
+    "part": "roof_slate_hip_4m",
+    "pos": [
+     3.0,
+     6.4,
+     0.0
+    ],
+    "rot": 0
+   },
+   {
+    "part": "chimney",
+    "pos": [
+     -2.0,
+     6.4,
+     -0.6
+    ],
+    "rot": 0
+   },
+   {
+    "part": "chimney",
+    "pos": [
+     2.0,
+     6.4,
+     0.6
+    ],
+    "rot": 0
+   }
+  ],
+  "tris": 69768
+ },
+ {
+  "id": "farmhouse",
+  "name": "Фахверковый дом на каменном этаже",
+  "spec": {
+   "id": "farmhouse",
+   "name": "Фахверковый дом на каменном этаже",
+   "size": [
+    3,
+    3
+   ],
+   "floors": [
+    {
+     "walls": "stone",
+     "south": [
+      "window",
+      "door",
+      "window"
+     ],
+     "north": [
+      "wall",
+      "window",
+      "wall"
+     ],
+     "east": [
+      "window",
+      "wall",
+      "window"
+     ],
+     "west": [
+      "wall",
+      "door",
+      "wall"
+     ],
+     "flowers": [
+      "south"
+     ]
+    },
+    {
+     "walls": "timber",
+     "south": [
+      "window",
+      "window",
+      "window"
+     ],
+     "north": [
+      "window",
+      "wall",
+      "window"
+     ],
+     "east": [
+      "window",
+      "window",
+      "wall"
+     ],
+     "west": [
+      "wall",
+      "window",
+      "window"
+     ],
+     "shutters": "open_red"
+    }
+   ],
+   "roof": {
+    "type": "gable",
+    "material": "thatch"
+   },
+   "extras": [
+    {
+     "part": "chimney",
+     "at": [
+      1.2,
+      2.2
+     ]
+    }
+   ]
+  },
+  "parts": [
+   {
+    "part": "found_tile",
+    "pos": [
+     -2.0,
+     0,
+     0.0
+    ],
+    "rot": 0
+   },
+   {
+    "part": "found_tile",
+    "pos": [
+     0.0,
+     0,
+     2.0
+    ],
+    "rot": 0
+   },
+   {
+    "part": "found_tile",
+    "pos": [
+     2.0,
+     0,
+     0.0
+    ],
+    "rot": 0
+   },
+   {
+    "part": "found_tile",
+    "pos": [
+     -2.0,
+     0,
+     -2.0
+    ],
+    "rot": 0
+   },
+   {
+    "part": "found_tile",
+    "pos": [
+     0.0,
+     0,
+     0.0
+    ],
+    "rot": 0
+   },
+   {
+    "part": "found_tile",
+    "pos": [
+     2.0,
+     0,
+     -2.0
+    ],
+    "rot": 0
+   },
+   {
+    "part": "found_tile",
+    "pos": [
+     -2.0,
+     0,
+     2.0
+    ],
+    "rot": 0
+   },
+   {
+    "part": "found_tile",
+    "pos": [
+     2.0,
+     0,
+     2.0
+    ],
+    "rot": 0
+   },
+   {
+    "part": "found_tile",
+    "pos": [
+     0.0,
+     0,
+     -2.0
+    ],
+    "rot": 0
+   },
+   {
+    "part": "found_edge",
+    "pos": [
+     -2.0,
+     0,
+     3.0
+    ],
+    "rot": 0
+   },
+   {
+    "part": "found_edge",
+    "pos": [
+     0.0,
+     0,
+     3.0
+    ],
+    "rot": 0
+   },
+   {
+    "part": "found_edge",
+    "pos": [
+     2.0,
+     0,
+     3.0
+    ],
+    "rot": 0
+   },
+   {
+    "part": "found_edge",
+    "pos": [
+     3.0,
+     0,
+     2.0
+    ],
+    "rot": 90
+   },
+   {
+    "part": "found_edge",
+    "pos": [
+     3.0,
+     0,
+     0.0
+    ],
+    "rot": 90
+   },
+   {
+    "part": "found_edge",
+    "pos": [
+     3.0,
+     0,
+     -2.0
+    ],
+    "rot": 90
+   },
+   {
+    "part": "found_edge",
+    "pos": [
+     2.0,
+     0,
+     -3.0
+    ],
+    "rot": 180
+   },
+   {
+    "part": "found_edge",
+    "pos": [
+     0.0,
+     0,
+     -3.0
+    ],
+    "rot": 180
+   },
+   {
+    "part": "found_edge",
+    "pos": [
+     -2.0,
+     0,
+     -3.0
+    ],
+    "rot": 180
+   },
+   {
+    "part": "found_edge",
+    "pos": [
+     -3.0,
+     0,
+     -2.0
+    ],
+    "rot": 270
+   },
+   {
+    "part": "found_edge",
+    "pos": [
+     -3.0,
+     0,
+     0.0
+    ],
+    "rot": 270
+   },
+   {
+    "part": "found_edge",
+    "pos": [
+     -3.0,
+     0,
+     2.0
+    ],
+    "rot": 270
+   },
+   {
+    "part": "found_corner",
+    "pos": [
+     3.0,
+     0,
+     3.0
+    ],
+    "rot": 0
+   },
+   {
+    "part": "found_corner",
+    "pos": [
+     3.0,
+     0,
+     -3.0
+    ],
+    "rot": 90
+   },
+   {
+    "part": "found_corner",
+    "pos": [
+     -3.0,
+     0,
+     -3.0
+    ],
+    "rot": 180
+   },
+   {
+    "part": "found_corner",
+    "pos": [
+     -3.0,
+     0,
+     3.0
+    ],
+    "rot": 270
+   },
+   {
+    "part": "stone_wall_window",
+    "pos": [
+     -2.0,
+     0.4,
+     3.0
+    ],
+    "rot": 0
+   },
+   {
+    "part": "flower_box",
+    "pos": [
+     -2.0,
+     0.4,
+     3.0
+    ],
+    "rot": 0
+   },
+   {
+    "part": "stone_wall_door",
+    "pos": [
+     0.0,
+     0.4,
+     3.0
+    ],
+    "rot": 0
+   },
+   {
+    "part": "door",
+    "pos": [
+     -0.5,
+     0.44,
+     2.88
+    ],
+    "rot": 0
+   },
+   {
+    "part": "found_steps",
+    "pos": [
+     0.0,
+     0,
+     3.0
+    ],
+    "rot": 0
+   },
+   {
+    "part": "stone_wall_window",
+    "pos": [
+     2.0,
+     0.4,
+     3.0
+    ],
+    "rot": 0
+   },
+   {
+    "part": "flower_box",
+    "pos": [
+     2.0,
+     0.4,
+     3.0
+    ],
+    "rot": 0
+   },
+   {
+    "part": "stone_wall_window",
+    "pos": [
+     3.0,
+     0.4,
+     2.0
+    ],
+    "rot": 90
+   },
+   {
+    "part": "stone_wall",
+    "pos": [
+     3.0,
+     0.4,
+     0.0
+    ],
+    "rot": 90
+   },
+   {
+    "part": "stone_wall_window",
+    "pos": [
+     3.0,
+     0.4,
+     -2.0
+    ],
+    "rot": 90
+   },
+   {
+    "part": "stone_wall",
+    "pos": [
+     2.0,
+     0.4,
+     -3.0
+    ],
+    "rot": 180
+   },
+   {
+    "part": "stone_wall_window",
+    "pos": [
+     0.0,
+     0.4,
+     -3.0
+    ],
+    "rot": 180
+   },
+   {
+    "part": "stone_wall",
+    "pos": [
+     -2.0,
+     0.4,
+     -3.0
+    ],
+    "rot": 180
+   },
+   {
+    "part": "stone_wall",
+    "pos": [
+     -3.0,
+     0.4,
+     -2.0
+    ],
+    "rot": 270
+   },
+   {
+    "part": "stone_wall_door",
+    "pos": [
+     -3.0,
+     0.4,
+     0.0
+    ],
+    "rot": 270
+   },
+   {
+    "part": "door",
+    "pos": [
+     -2.88,
+     0.44,
+     -0.5
+    ],
+    "rot": 270
+   },
+   {
+    "part": "found_steps",
+    "pos": [
+     -3.0,
+     0,
+     0.0
+    ],
+    "rot": 270
+   },
+   {
+    "part": "stone_wall",
+    "pos": [
+     -3.0,
+     0.4,
+     2.0
+    ],
+    "rot": 270
+   },
+   {
+    "part": "stone_corner",
+    "pos": [
+     3.0,
+     0.4,
+     3.0
+    ],
+    "rot": 0
+   },
+   {
+    "part": "stone_corner",
+    "pos": [
+     3.0,
+     0.4,
+     -3.0
+    ],
+    "rot": 90
+   },
+   {
+    "part": "stone_corner",
+    "pos": [
+     -3.0,
+     0.4,
+     -3.0
+    ],
+    "rot": 180
+   },
+   {
+    "part": "stone_corner",
+    "pos": [
+     -3.0,
+     0.4,
+     3.0
+    ],
+    "rot": 270
+   },
+   {
+    "part": "timber_wall_window",
+    "pos": [
+     -2.0,
+     3.4,
+     3.0
+    ],
+    "rot": 0
+   },
+   {
+    "part": "shutters_open_red",
+    "pos": [
+     -2.0,
+     3.4,
+     3.0
+    ],
+    "rot": 0
+   },
+   {
+    "part": "timber_wall_window",
+    "pos": [
+     0.0,
+     3.4,
+     3.0
+    ],
+    "rot": 0
+   },
+   {
+    "part": "shutters_open_red",
+    "pos": [
+     0.0,
+     3.4,
+     3.0
+    ],
+    "rot": 0
+   },
+   {
+    "part": "timber_wall_window",
+    "pos": [
+     2.0,
+     3.4,
+     3.0
+    ],
+    "rot": 0
+   },
+   {
+    "part": "shutters_open_red",
+    "pos": [
+     2.0,
+     3.4,
+     3.0
+    ],
+    "rot": 0
+   },
+   {
+    "part": "timber_wall_window",
+    "pos": [
+     3.0,
+     3.4,
+     2.0
+    ],
+    "rot": 90
+   },
+   {
+    "part": "shutters_open_red",
+    "pos": [
+     3.0,
+     3.4,
+     2.0
+    ],
+    "rot": 90
+   },
+   {
+    "part": "timber_wall_window",
+    "pos": [
+     3.0,
+     3.4,
+     0.0
+    ],
+    "rot": 90
+   },
+   {
+    "part": "shutters_open_red",
+    "pos": [
+     3.0,
+     3.4,
+     0.0
+    ],
+    "rot": 90
+   },
+   {
+    "part": "timber_wall",
+    "pos": [
+     3.0,
+     3.4,
+     -2.0
+    ],
+    "rot": 90
+   },
+   {
+    "part": "timber_wall_window",
+    "pos": [
+     2.0,
+     3.4,
+     -3.0
+    ],
+    "rot": 180
+   },
+   {
+    "part": "shutters_open_red",
+    "pos": [
+     2.0,
+     3.4,
+     -3.0
+    ],
+    "rot": 180
+   },
+   {
+    "part": "timber_wall",
+    "pos": [
+     0.0,
+     3.4,
+     -3.0
+    ],
+    "rot": 180
+   },
+   {
+    "part": "timber_wall_window",
+    "pos": [
+     -2.0,
+     3.4,
+     -3.0
+    ],
+    "rot": 180
+   },
+   {
+    "part": "shutters_open_red",
+    "pos": [
+     -2.0,
+     3.4,
+     -3.0
+    ],
+    "rot": 180
+   },
+   {
+    "part": "timber_wall",
+    "pos": [
+     -3.0,
+     3.4,
+     -2.0
+    ],
+    "rot": 270
+   },
+   {
+    "part": "timber_wall_window",
+    "pos": [
+     -3.0,
+     3.4,
+     0.0
+    ],
+    "rot": 270
+   },
+   {
+    "part": "shutters_open_red",
+    "pos": [
+     -3.0,
+     3.4,
+     0.0
+    ],
+    "rot": 270
+   },
+   {
+    "part": "timber_wall_window",
+    "pos": [
+     -3.0,
+     3.4,
+     2.0
+    ],
+    "rot": 270
+   },
+   {
+    "part": "shutters_open_red",
+    "pos": [
+     -3.0,
+     3.4,
+     2.0
+    ],
+    "rot": 270
+   },
+   {
+    "part": "timber_corner",
+    "pos": [
+     3.0,
+     3.4,
+     3.0
+    ],
+    "rot": 0
+   },
+   {
+    "part": "timber_corner",
+    "pos": [
+     3.0,
+     3.4,
+     -3.0
+    ],
+    "rot": 90
+   },
+   {
+    "part": "timber_corner",
+    "pos": [
+     -3.0,
+     3.4,
+     -3.0
+    ],
+    "rot": 180
+   },
+   {
+    "part": "timber_corner",
+    "pos": [
+     -3.0,
+     3.4,
+     3.0
+    ],
+    "rot": 270
+   },
+   {
+    "part": "floor_2x2",
+    "pos": [
+     -2.0,
+     3.4,
+     -2.0
+    ],
+    "rot": 0
+   },
+   {
+    "part": "floor_2x2",
+    "pos": [
+     -2.0,
+     3.4,
+     0.0
+    ],
+    "rot": 0
+   },
+   {
+    "part": "floor_2x2",
+    "pos": [
+     -2.0,
+     3.4,
+     2.0
+    ],
+    "rot": 0
+   },
+   {
+    "part": "floor_2x2",
+    "pos": [
+     0.0,
+     3.4,
+     -2.0
+    ],
+    "rot": 0
+   },
+   {
+    "part": "floor_2x2",
+    "pos": [
+     0.0,
+     3.4,
+     0.0
+    ],
+    "rot": 0
+   },
+   {
+    "part": "floor_2x2",
+    "pos": [
+     0.0,
+     3.4,
+     2.0
+    ],
+    "rot": 0
+   },
+   {
+    "part": "floor_2x2",
+    "pos": [
+     2.0,
+     3.4,
+     -2.0
+    ],
+    "rot": 0
+   },
+   {
+    "part": "floor_2x2",
+    "pos": [
+     2.0,
+     3.4,
+     0.0
+    ],
+    "rot": 0
+   },
+   {
+    "part": "floor_2x2",
+    "pos": [
+     2.0,
+     3.4,
+     2.0
+    ],
+    "rot": 0
+   },
+   {
+    "part": "roof_thatch_end_6m",
+    "pos": [
+     -2.0,
+     6.4,
+     0.0
+    ],
+    "rot": 180
+   },
+   {
+    "part": "roof_thatch_mid_6m",
+    "pos": [
+     0.0,
+     6.4,
+     0.0
+    ],
+    "rot": 0
+   },
+   {
+    "part": "roof_thatch_end_6m",
+    "pos": [
+     2.0,
+     6.4,
+     0.0
+    ],
+    "rot": 0
+   },
+   {
+    "part": "timber_gable_6m_40",
+    "pos": [
+     3.0,
+     6.4,
+     0.0
+    ],
+    "rot": 90
+   },
+   {
+    "part": "timber_gable_6m_40",
+    "pos": [
+     -3.0,
+     6.4,
+     0.0
+    ],
+    "rot": 270
+   },
+   {
+    "part": "chimney",
+    "pos": [
+     -1.8,
+     6.4,
+     -0.8
+    ],
+    "rot": 0
+   }
+  ],
+  "tris": 57452
+ }
+]

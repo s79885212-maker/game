@@ -117,6 +117,16 @@
    и не заходит в глубокую воду, камера не проваливается в землю.
 5. Окно **Stats** в Game: вызовов отрисовки (Batches) — порядок сотни, не тысячи.
 
+## Ядро игры без движка (`Runtime/Core/`, перенос на C#)
+
+Сборка `OpenFW.Core` (`noEngineReferences: true`) — правила игры на чистом C# 9 без UnityEngine: перенос
+TypeScript-ядра из `src/spell/` (потом `src/world/`) один в один. Пока есть: JSON (`Core/Json/`) и ядро магии
+(`Core/Spell/`: проверка данных, разбор цепочки, шаги, цена, сила, стабильность, сбой). Unity-код пакета будет
+вызывать его; данные — те же `data/*.json` (`DataFiles` принимает любой способ достать текст файла).
+
+Сверка с TypeScript: `npm run golden` → `build/golden/`, затем `dotnet test engine/dotnet/OpenFW.Core.Tests`
+(проекты в `engine/dotnet/` ссылаются на эти исходники и в пакет не входят). План — `docs/engine/csharp-port.md`.
+
 ## Устройство
 
 | Файл | Что делает |
@@ -136,3 +146,5 @@
 | `Runtime/ValleyLook.cs`, `Runtime/GrassField.cs` | свет ступенькой и ветер для шейдеров; трава вокруг камеры |
 | `Editor/ModelLibrary.cs` | копирование `art/models` в `Assets/OpenFW/Models` и поиск модели вида |
 | `Editor/GeneratedAssets.cs` | папка `Assets/OpenFW/Generated` и сохранение ассетов |
+| `Runtime/Core/Json/` | JSON-дерево как в JS (`Json`, `JsonReader`, `JsonWriter`), мелочи JS (`Js`), чтение `data/` (`DataFiles`) |
+| `Runtime/Core/Spell/` | ядро магии: `Book`/`BookCheck`, `Parse`, `Run`, `Cast`, `Rng` и типы |

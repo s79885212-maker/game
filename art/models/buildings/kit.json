@@ -1,0 +1,2064 @@
+{
+ "grid": 2.0,
+ "storey": 3.0,
+ "foundation_top": 0.4,
+ "pieces": [
+  {
+   "id": "found_tile",
+   "kit": "foundation",
+   "name": "Фундамент: клетка 2×2 с полом",
+   "tris": 364,
+   "tags": [
+    "solid",
+    "heavy"
+   ],
+   "snap": "центр клетки; пол на высоте 0,4",
+   "file": "models/foundation/found_tile",
+   "bounds": [
+    [
+     -1.0,
+     -1.0,
+     -1.0
+    ],
+    [
+     1.0,
+     0.4,
+     1.0
+    ]
+   ]
+  },
+  {
+   "id": "found_edge",
+   "kit": "foundation",
+   "name": "Фундамент: цоколь вдоль края",
+   "tris": 440,
+   "tags": [
+    "solid",
+    "heavy"
+   ],
+   "snap": "середина края модуля, лицо наружу (как стена)",
+   "file": "models/foundation/found_edge",
+   "bounds": [
+    [
+     -0.988,
+     -0.988,
+     -0.5
+    ],
+    [
+     0.988,
+     0.438,
+     0.1
+    ]
+   ]
+  },
+  {
+   "id": "found_corner",
+   "kit": "foundation",
+   "name": "Фундамент: угол цоколя",
+   "tris": 132,
+   "tags": [
+    "solid",
+    "heavy"
+   ],
+   "snap": "вершина сетки, как угол стены",
+   "file": "models/foundation/found_corner",
+   "bounds": [
+    [
+     -0.62,
+     -0.988,
+     -0.62
+    ],
+    [
+     0.1,
+     0.438,
+     0.1
+    ]
+   ]
+  },
+  {
+   "id": "found_steps",
+   "kit": "foundation",
+   "name": "Крыльцо: две ступени",
+   "tris": 88,
+   "tags": [
+    "solid",
+    "heavy"
+   ],
+   "snap": "как стена с дверью, на землю (y = 0)",
+   "file": "models/foundation/found_steps",
+   "bounds": [
+    [
+     -0.85,
+     -0.3,
+     0.06
+    ],
+    [
+     0.85,
+     0.27,
+     0.8
+    ]
+   ]
+  },
+  {
+   "id": "stone_wall",
+   "kit": "stone",
+   "name": "Стена глухая (камень)",
+   "tris": 1420,
+   "tags": [
+    "solid",
+    "heavy"
+   ],
+   "snap": "середина модуля на линии стены, лицо наружу; низ на полу этажа",
+   "file": "models/stone/stone_wall",
+   "bounds": [
+    [
+     -1.0,
+     0.0,
+     -0.4
+    ],
+    [
+     1.0,
+     3.0,
+     0.014
+    ]
+   ]
+  },
+  {
+   "id": "stone_wall_window",
+   "kit": "stone",
+   "name": "Стена с окном (камень)",
+   "tris": 1424,
+   "tags": [
+    "solid",
+    "heavy"
+   ],
+   "snap": "середина модуля на линии стены, лицо наружу; низ на полу этажа",
+   "file": "models/stone/stone_wall_window",
+   "bounds": [
+    [
+     -1.0,
+     0.0,
+     -0.4
+    ],
+    [
+     1.0,
+     3.0,
+     0.075
+    ]
+   ]
+  },
+  {
+   "id": "stone_wall_door",
+   "kit": "stone",
+   "name": "Стена с дверью (камень)",
+   "tris": 1224,
+   "tags": [
+    "solid",
+    "heavy"
+   ],
+   "snap": "середина модуля на линии стены, лицо наружу; низ на полу этажа",
+   "file": "models/stone/stone_wall_door",
+   "bounds": [
+    [
+     -1.0,
+     0.0,
+     -0.4
+    ],
+    [
+     1.0,
+     3.0,
+     0.05
+    ]
+   ]
+  },
+  {
+   "id": "stone_wall_gate",
+   "kit": "stone",
+   "name": "Стена с воротами (камень)",
+   "tris": 1048,
+   "tags": [
+    "solid",
+    "heavy"
+   ],
+   "snap": "середина модуля на линии стены, лицо наружу; низ на полу этажа",
+   "file": "models/stone/stone_wall_gate",
+   "bounds": [
+    [
+     -1.0,
+     0.0,
+     -0.4
+    ],
+    [
+     1.0,
+     3.018,
+     0.05
+    ]
+   ]
+  },
+  {
+   "id": "stone_wall_half",
+   "kit": "stone",
+   "name": "Низкая стена 1,2 м (камень)",
+   "tris": 540,
+   "tags": [
+    "solid",
+    "heavy"
+   ],
+   "snap": "середина модуля на линии стены, лицо наружу; низ на полу этажа",
+   "file": "models/stone/stone_wall_half",
+   "bounds": [
+    [
+     -1.0,
+     0.0,
+     -0.4
+    ],
+    [
+     1.0,
+     1.2,
+     0.013
+    ]
+   ]
+  },
+  {
+   "id": "stone_corner",
+   "kit": "stone",
+   "name": "Угол наружный (камень)",
+   "tris": 352,
+   "tags": [
+    "solid",
+    "heavy"
+   ],
+   "snap": "вершина сетки; дом — в сторону −x и −z от неё",
+   "file": "models/stone/stone_corner",
+   "bounds": [
+    [
+     -0.66,
+     0.012,
+     -0.66
+    ],
+    [
+     0.04,
+     2.988,
+     0.04
+    ]
+   ]
+  },
+  {
+   "id": "stone_corner_in",
+   "kit": "stone",
+   "name": "Угол внутренний (камень)",
+   "tris": 352,
+   "tags": [
+    "solid",
+    "heavy"
+   ],
+   "snap": "вершина сетки; снаружи — сторона +x и +z",
+   "file": "models/stone/stone_corner_in",
+   "bounds": [
+    [
+     -0.4,
+     0.012,
+     -0.4
+    ],
+    [
+     0.04,
+     2.988,
+     0.04
+    ]
+   ]
+  },
+  {
+   "id": "stone_corner_half",
+   "kit": "stone",
+   "name": "Угол низкой стены (камень)",
+   "tris": 132,
+   "tags": [
+    "solid",
+    "heavy"
+   ],
+   "snap": "как наружный угол",
+   "file": "models/stone/stone_corner_half",
+   "bounds": [
+    [
+     -0.66,
+     0.012,
+     -0.66
+    ],
+    [
+     0.04,
+     1.188,
+     0.04
+    ]
+   ]
+  },
+  {
+   "id": "stone_gable_4m_30",
+   "kit": "stone",
+   "name": "Фронтон 4 м, 30° (камень)",
+   "tris": 660,
+   "tags": [
+    "solid",
+    "heavy"
+   ],
+   "snap": "середина торцевой стены на её верхе (уровень верха стен), лицо наружу",
+   "file": "models/stone/stone_gable_4m_30",
+   "bounds": [
+    [
+     -1.931,
+     0.0,
+     -0.4
+    ],
+    [
+     1.931,
+     1.155,
+     0.013
+    ]
+   ]
+  },
+  {
+   "id": "stone_gable_4m_40",
+   "kit": "stone",
+   "name": "Фронтон 4 м, 40° (камень)",
+   "tris": 872,
+   "tags": [
+    "solid",
+    "heavy"
+   ],
+   "snap": "середина торцевой стены на её верхе (уровень верха стен), лицо наружу",
+   "file": "models/stone/stone_gable_4m_40",
+   "bounds": [
+    [
+     -1.952,
+     0.0,
+     -0.4
+    ],
+    [
+     1.952,
+     1.678,
+     0.012
+    ]
+   ]
+  },
+  {
+   "id": "stone_gable_6m_30",
+   "kit": "stone",
+   "name": "Фронтон 6 м, 30° (камень)",
+   "tris": 1700,
+   "tags": [
+    "solid",
+    "heavy"
+   ],
+   "snap": "середина торцевой стены на её верхе (уровень верха стен), лицо наружу",
+   "file": "models/stone/stone_gable_6m_30",
+   "bounds": [
+    [
+     -2.931,
+     0.0,
+     -0.4
+    ],
+    [
+     2.931,
+     1.732,
+     0.013
+    ]
+   ]
+  },
+  {
+   "id": "stone_gable_6m_40",
+   "kit": "stone",
+   "name": "Фронтон 6 м, 40° (камень)",
+   "tris": 1904,
+   "tags": [
+    "solid",
+    "heavy"
+   ],
+   "snap": "середина торцевой стены на её верхе (уровень верха стен), лицо наружу",
+   "file": "models/stone/stone_gable_6m_40",
+   "bounds": [
+    [
+     -2.952,
+     0.0,
+     -0.4
+    ],
+    [
+     2.952,
+     2.517,
+     0.013
+    ]
+   ]
+  },
+  {
+   "id": "timber_wall",
+   "kit": "timber",
+   "name": "Стена глухая (фахверк)",
+   "tris": 496,
+   "tags": [
+    "flammable",
+    "solid"
+   ],
+   "snap": "середина модуля на линии стены, лицо наружу; низ на полу этажа",
+   "file": "models/timber/timber_wall",
+   "bounds": [
+    [
+     -1.0,
+     0.0,
+     -0.25
+    ],
+    [
+     1.0,
+     3.0,
+     0.014
+    ]
+   ]
+  },
+  {
+   "id": "timber_wall_window",
+   "kit": "timber",
+   "name": "Стена с окном (фахверк)",
+   "tris": 984,
+   "tags": [
+    "flammable",
+    "solid"
+   ],
+   "snap": "середина модуля на линии стены, лицо наружу; низ на полу этажа",
+   "file": "models/timber/timber_wall_window",
+   "bounds": [
+    [
+     -1.0,
+     0.0,
+     -0.25
+    ],
+    [
+     1.0,
+     3.0,
+     0.07
+    ]
+   ]
+  },
+  {
+   "id": "timber_wall_door",
+   "kit": "timber",
+   "name": "Стена с дверью (фахверк)",
+   "tris": 564,
+   "tags": [
+    "flammable",
+    "solid"
+   ],
+   "snap": "середина модуля на линии стены, лицо наружу; низ на полу этажа",
+   "file": "models/timber/timber_wall_door",
+   "bounds": [
+    [
+     -1.0,
+     0.0,
+     -0.25
+    ],
+    [
+     1.0,
+     3.0,
+     0.05
+    ]
+   ]
+  },
+  {
+   "id": "timber_wall_gate",
+   "kit": "timber",
+   "name": "Стена с воротами (фахверк)",
+   "tris": 564,
+   "tags": [
+    "flammable",
+    "solid"
+   ],
+   "snap": "середина модуля на линии стены, лицо наружу; низ на полу этажа",
+   "file": "models/timber/timber_wall_gate",
+   "bounds": [
+    [
+     -1.0,
+     0.0,
+     -0.25
+    ],
+    [
+     1.0,
+     3.0,
+     0.05
+    ]
+   ]
+  },
+  {
+   "id": "timber_wall_half",
+   "kit": "timber",
+   "name": "Низкая стена 1,2 м (фахверк)",
+   "tris": 320,
+   "tags": [
+    "flammable",
+    "solid"
+   ],
+   "snap": "середина модуля на линии стены, лицо наружу; низ на полу этажа",
+   "file": "models/timber/timber_wall_half",
+   "bounds": [
+    [
+     -1.0,
+     0.0,
+     -0.25
+    ],
+    [
+     1.0,
+     1.2,
+     0.014
+    ]
+   ]
+  },
+  {
+   "id": "timber_corner",
+   "kit": "timber",
+   "name": "Угол наружный (фахверк)",
+   "tris": 44,
+   "tags": [
+    "flammable",
+    "solid"
+   ],
+   "snap": "вершина сетки; дом — в сторону −x и −z от неё",
+   "file": "models/timber/timber_corner",
+   "bounds": [
+    [
+     -0.27,
+     0.0,
+     -0.27
+    ],
+    [
+     0.025,
+     3.0,
+     0.025
+    ]
+   ]
+  },
+  {
+   "id": "timber_corner_in",
+   "kit": "timber",
+   "name": "Угол внутренний (фахверк)",
+   "tris": 44,
+   "tags": [
+    "flammable",
+    "solid"
+   ],
+   "snap": "вершина сетки; снаружи — сторона +x и +z",
+   "file": "models/timber/timber_corner_in",
+   "bounds": [
+    [
+     -0.25,
+     0.0,
+     -0.25
+    ],
+    [
+     0.025,
+     3.0,
+     0.025
+    ]
+   ]
+  },
+  {
+   "id": "timber_corner_half",
+   "kit": "timber",
+   "name": "Угол низкой стены (фахверк)",
+   "tris": 44,
+   "tags": [
+    "flammable",
+    "solid"
+   ],
+   "snap": "как наружный угол",
+   "file": "models/timber/timber_corner_half",
+   "bounds": [
+    [
+     -0.27,
+     0.0,
+     -0.27
+    ],
+    [
+     0.025,
+     1.2,
+     0.025
+    ]
+   ]
+  },
+  {
+   "id": "timber_gable_4m_30",
+   "kit": "timber",
+   "name": "Фронтон 4 м, 30° (фахверк)",
+   "tris": 464,
+   "tags": [
+    "flammable",
+    "solid"
+   ],
+   "snap": "середина торцевой стены на её верхе (уровень верха стен), лицо наружу",
+   "file": "models/timber/timber_gable_4m_30",
+   "bounds": [
+    [
+     -2.0,
+     0.0,
+     -0.25
+    ],
+    [
+     2.0,
+     1.155,
+     0.014
+    ]
+   ]
+  },
+  {
+   "id": "timber_gable_4m_40",
+   "kit": "timber",
+   "name": "Фронтон 4 м, 40° (фахверк)",
+   "tris": 464,
+   "tags": [
+    "flammable",
+    "solid"
+   ],
+   "snap": "середина торцевой стены на её верхе (уровень верха стен), лицо наружу",
+   "file": "models/timber/timber_gable_4m_40",
+   "bounds": [
+    [
+     -2.0,
+     0.0,
+     -0.25
+    ],
+    [
+     2.0,
+     1.678,
+     0.014
+    ]
+   ]
+  },
+  {
+   "id": "timber_gable_6m_30",
+   "kit": "timber",
+   "name": "Фронтон 6 м, 30° (фахверк)",
+   "tris": 464,
+   "tags": [
+    "flammable",
+    "solid"
+   ],
+   "snap": "середина торцевой стены на её верхе (уровень верха стен), лицо наружу",
+   "file": "models/timber/timber_gable_6m_30",
+   "bounds": [
+    [
+     -3.0,
+     0.0,
+     -0.25
+    ],
+    [
+     3.0,
+     1.732,
+     0.014
+    ]
+   ]
+  },
+  {
+   "id": "timber_gable_6m_40",
+   "kit": "timber",
+   "name": "Фронтон 6 м, 40° (фахверк)",
+   "tris": 464,
+   "tags": [
+    "flammable",
+    "solid"
+   ],
+   "snap": "середина торцевой стены на её верхе (уровень верха стен), лицо наружу",
+   "file": "models/timber/timber_gable_6m_40",
+   "bounds": [
+    [
+     -3.0,
+     0.0,
+     -0.25
+    ],
+    [
+     3.0,
+     2.517,
+     0.014
+    ]
+   ]
+  },
+  {
+   "id": "wood_wall",
+   "kit": "wood",
+   "name": "Стена глухая (доски)",
+   "tris": 540,
+   "tags": [
+    "flammable",
+    "organic"
+   ],
+   "snap": "середина модуля на линии стены, лицо наружу; низ на полу этажа",
+   "file": "models/wood/wood_wall",
+   "bounds": [
+    [
+     -1.0,
+     0.0,
+     -0.25
+    ],
+    [
+     1.0,
+     3.0,
+     0.018
+    ]
+   ]
+  },
+  {
+   "id": "wood_wall_window",
+   "kit": "wood",
+   "name": "Стена с окном (доски)",
+   "tris": 1336,
+   "tags": [
+    "flammable",
+    "organic"
+   ],
+   "snap": "середина модуля на линии стены, лицо наружу; низ на полу этажа",
+   "file": "models/wood/wood_wall_window",
+   "bounds": [
+    [
+     -1.0,
+     0.0,
+     -0.25
+    ],
+    [
+     1.0,
+     3.0,
+     0.08
+    ]
+   ]
+  },
+  {
+   "id": "wood_wall_door",
+   "kit": "wood",
+   "name": "Стена с дверью (доски)",
+   "tris": 960,
+   "tags": [
+    "flammable",
+    "organic"
+   ],
+   "snap": "середина модуля на линии стены, лицо наружу; низ на полу этажа",
+   "file": "models/wood/wood_wall_door",
+   "bounds": [
+    [
+     -1.0,
+     0.0,
+     -0.25
+    ],
+    [
+     1.0,
+     3.0,
+     0.05
+    ]
+   ]
+  },
+  {
+   "id": "wood_wall_gate",
+   "kit": "wood",
+   "name": "Стена с воротами (доски)",
+   "tris": 916,
+   "tags": [
+    "flammable",
+    "organic"
+   ],
+   "snap": "середина модуля на линии стены, лицо наружу; низ на полу этажа",
+   "file": "models/wood/wood_wall_gate",
+   "bounds": [
+    [
+     -1.0,
+     0.0,
+     -0.25
+    ],
+    [
+     1.0,
+     3.0,
+     0.05
+    ]
+   ]
+  },
+  {
+   "id": "wood_wall_half",
+   "kit": "wood",
+   "name": "Низкая стена 1,2 м (доски)",
+   "tris": 496,
+   "tags": [
+    "flammable",
+    "organic"
+   ],
+   "snap": "середина модуля на линии стены, лицо наружу; низ на полу этажа",
+   "file": "models/wood/wood_wall_half",
+   "bounds": [
+    [
+     -1.0,
+     0.0,
+     -0.25
+    ],
+    [
+     1.0,
+     1.2,
+     0.016
+    ]
+   ]
+  },
+  {
+   "id": "wood_corner",
+   "kit": "wood",
+   "name": "Угол наружный (доски)",
+   "tris": 44,
+   "tags": [
+    "flammable",
+    "organic"
+   ],
+   "snap": "вершина сетки; дом — в сторону −x и −z от неё",
+   "file": "models/wood/wood_corner",
+   "bounds": [
+    [
+     -0.3,
+     0.0,
+     -0.3
+    ],
+    [
+     0.03,
+     3.0,
+     0.03
+    ]
+   ]
+  },
+  {
+   "id": "wood_corner_in",
+   "kit": "wood",
+   "name": "Угол внутренний (доски)",
+   "tris": 44,
+   "tags": [
+    "flammable",
+    "organic"
+   ],
+   "snap": "вершина сетки; снаружи — сторона +x и +z",
+   "file": "models/wood/wood_corner_in",
+   "bounds": [
+    [
+     -0.26,
+     0.0,
+     -0.26
+    ],
+    [
+     0.03,
+     3.0,
+     0.03
+    ]
+   ]
+  },
+  {
+   "id": "wood_corner_half",
+   "kit": "wood",
+   "name": "Угол низкой стены (доски)",
+   "tris": 44,
+   "tags": [
+    "flammable",
+    "organic"
+   ],
+   "snap": "как наружный угол",
+   "file": "models/wood/wood_corner_half",
+   "bounds": [
+    [
+     -0.3,
+     0.0,
+     -0.3
+    ],
+    [
+     0.03,
+     1.2,
+     0.03
+    ]
+   ]
+  },
+  {
+   "id": "wood_gable_4m_30",
+   "kit": "wood",
+   "name": "Фронтон 4 м, 30° (доски)",
+   "tris": 860,
+   "tags": [
+    "flammable",
+    "organic"
+   ],
+   "snap": "середина торцевой стены на её верхе (уровень верха стен), лицо наружу",
+   "file": "models/wood/wood_gable_4m_30",
+   "bounds": [
+    [
+     -2.0,
+     0.0,
+     -0.25
+    ],
+    [
+     2.0,
+     1.155,
+     0.016
+    ]
+   ]
+  },
+  {
+   "id": "wood_gable_4m_40",
+   "kit": "wood",
+   "name": "Фронтон 4 м, 40° (доски)",
+   "tris": 860,
+   "tags": [
+    "flammable",
+    "organic"
+   ],
+   "snap": "середина торцевой стены на её верхе (уровень верха стен), лицо наружу",
+   "file": "models/wood/wood_gable_4m_40",
+   "bounds": [
+    [
+     -2.0,
+     0.0,
+     -0.25
+    ],
+    [
+     2.0,
+     1.678,
+     0.016
+    ]
+   ]
+  },
+  {
+   "id": "wood_gable_6m_30",
+   "kit": "wood",
+   "name": "Фронтон 6 м, 30° (доски)",
+   "tris": 1256,
+   "tags": [
+    "flammable",
+    "organic"
+   ],
+   "snap": "середина торцевой стены на её верхе (уровень верха стен), лицо наружу",
+   "file": "models/wood/wood_gable_6m_30",
+   "bounds": [
+    [
+     -3.0,
+     0.0,
+     -0.25
+    ],
+    [
+     3.0,
+     1.732,
+     0.016
+    ]
+   ]
+  },
+  {
+   "id": "wood_gable_6m_40",
+   "kit": "wood",
+   "name": "Фронтон 6 м, 40° (доски)",
+   "tris": 1256,
+   "tags": [
+    "flammable",
+    "organic"
+   ],
+   "snap": "середина торцевой стены на её верхе (уровень верха стен), лицо наружу",
+   "file": "models/wood/wood_gable_6m_40",
+   "bounds": [
+    [
+     -3.0,
+     0.0,
+     -0.25
+    ],
+    [
+     3.0,
+     2.517,
+     0.016
+    ]
+   ]
+  },
+  {
+   "id": "roof_thatch_mid_4m",
+   "kit": "roof",
+   "name": "Крыша солома: середина, пролёт 4 м",
+   "tris": 1212,
+   "tags": [
+    "flammable",
+    "dry"
+   ],
+   "snap": "середина модуля вдоль конька, середина пролёта, на верхе стен",
+   "file": "models/roof/roof_thatch_mid_4m",
+   "bounds": [
+    [
+     -1.0,
+     -0.336,
+     -2.565
+    ],
+    [
+     1.0,
+     2.28,
+     2.565
+    ]
+   ],
+   "span": 4,
+   "pitch": 40,
+   "kind": "mid",
+   "ridge": 1.678
+  },
+  {
+   "id": "roof_thatch_end_4m",
+   "kit": "roof",
+   "name": "Крыша солома: торец с фронтоном, пролёт 4 м",
+   "tris": 1546,
+   "tags": [
+    "flammable",
+    "dry"
+   ],
+   "snap": "как середина, крайний модуль; свес 0,4 м к +x (второй торец — поворот 180°)",
+   "file": "models/roof/roof_thatch_end_4m",
+   "bounds": [
+    [
+     -1.0,
+     -0.418,
+     -2.565
+    ],
+    [
+     1.45,
+     2.28,
+     2.565
+    ]
+   ],
+   "span": 4,
+   "pitch": 40,
+   "kind": "end",
+   "ridge": 1.678
+  },
+  {
+   "id": "roof_thatch_hip_4m",
+   "kit": "roof",
+   "name": "Крыша солома: вальма, пролёт 4 м",
+   "tris": 2879,
+   "tags": [
+    "flammable",
+    "dry"
+   ],
+   "snap": "как торец; при 6 м занимает два крайних модуля",
+   "file": "models/roof/roof_thatch_hip_4m",
+   "bounds": [
+    [
+     -1.291,
+     -0.336,
+     -2.598
+    ],
+    [
+     1.598,
+     2.251,
+     2.598
+    ]
+   ],
+   "span": 4,
+   "pitch": 40,
+   "kind": "hip",
+   "ridge": 1.678
+  },
+  {
+   "id": "roof_thatch_mid_6m",
+   "kit": "roof",
+   "name": "Крыша солома: середина, пролёт 6 м",
+   "tris": 1660,
+   "tags": [
+    "flammable",
+    "dry"
+   ],
+   "snap": "середина модуля вдоль конька, середина пролёта, на верхе стен",
+   "file": "models/roof/roof_thatch_mid_6m",
+   "bounds": [
+    [
+     -1.0,
+     -0.336,
+     -3.565
+    ],
+    [
+     1.0,
+     3.237,
+     3.565
+    ]
+   ],
+   "span": 6,
+   "pitch": 40,
+   "kind": "mid",
+   "ridge": 2.517
+  },
+  {
+   "id": "roof_thatch_end_6m",
+   "kit": "roof",
+   "name": "Крыша солома: торец с фронтоном, пролёт 6 м",
+   "tris": 2090,
+   "tags": [
+    "flammable",
+    "dry"
+   ],
+   "snap": "как середина, крайний модуль; свес 0,4 м к +x (второй торец — поворот 180°)",
+   "file": "models/roof/roof_thatch_end_6m",
+   "bounds": [
+    [
+     -1.0,
+     -0.418,
+     -3.565
+    ],
+    [
+     1.45,
+     3.237,
+     3.565
+    ]
+   ],
+   "span": 6,
+   "pitch": 40,
+   "kind": "end",
+   "ridge": 2.517
+  },
+  {
+   "id": "roof_thatch_hip_6m",
+   "kit": "roof",
+   "name": "Крыша солома: вальма, пролёт 6 м",
+   "tris": 6310,
+   "tags": [
+    "flammable",
+    "dry"
+   ],
+   "snap": "как торец; при 6 м занимает два крайних модуля",
+   "file": "models/roof/roof_thatch_hip_6m",
+   "bounds": [
+    [
+     -3.0,
+     -0.336,
+     -3.598
+    ],
+    [
+     1.598,
+     3.237,
+     3.598
+    ]
+   ],
+   "span": 6,
+   "pitch": 40,
+   "kind": "hip",
+   "ridge": 2.517
+  },
+  {
+   "id": "roof_thatch_lean",
+   "kit": "roof",
+   "name": "Навес солома: 2×2 м, 20°",
+   "tris": 542,
+   "tags": [
+    "flammable",
+    "dry"
+   ],
+   "snap": "середина модуля на линии стены, на её верхе; низкий край над балкой на 2 м от стены",
+   "file": "models/roof/roof_thatch_lean",
+   "bounds": [
+    [
+     -1.0,
+     -1.037,
+     -0.02
+    ],
+    [
+     1.0,
+     0.33,
+     2.488
+    ]
+   ],
+   "pitch": 20,
+   "kind": "lean"
+  },
+  {
+   "id": "roof_tile_mid_4m",
+   "kit": "roof",
+   "name": "Крыша черепица: середина, пролёт 4 м",
+   "tris": 2146,
+   "tags": [
+    "solid",
+    "brittle"
+   ],
+   "snap": "середина модуля вдоль конька, середина пролёта, на верхе стен",
+   "file": "models/roof/roof_tile_mid_4m",
+   "bounds": [
+    [
+     -1.0,
+     -0.389,
+     -2.486
+    ],
+    [
+     1.0,
+     1.477,
+     2.486
+    ]
+   ],
+   "span": 4,
+   "pitch": 30,
+   "kind": "mid",
+   "ridge": 1.155
+  },
+  {
+   "id": "roof_tile_end_4m",
+   "kit": "roof",
+   "name": "Крыша черепица: торец с фронтоном, пролёт 4 м",
+   "tris": 2736,
+   "tags": [
+    "solid",
+    "brittle"
+   ],
+   "snap": "как середина, крайний модуль; свес 0,4 м к +x (второй торец — поворот 180°)",
+   "file": "models/roof/roof_tile_end_4m",
+   "bounds": [
+    [
+     -1.0,
+     -0.389,
+     -2.487
+    ],
+    [
+     1.45,
+     1.477,
+     2.487
+    ]
+   ],
+   "span": 4,
+   "pitch": 30,
+   "kind": "end",
+   "ridge": 1.155
+  },
+  {
+   "id": "roof_tile_hip_4m",
+   "kit": "roof",
+   "name": "Крыша черепица: вальма, пролёт 4 м",
+   "tris": 3504,
+   "tags": [
+    "solid",
+    "brittle"
+   ],
+   "snap": "как торец; при 6 м занимает два крайних модуля",
+   "file": "models/roof/roof_tile_hip_4m",
+   "bounds": [
+    [
+     -1.106,
+     -0.389,
+     -2.514
+    ],
+    [
+     1.514,
+     1.46,
+     2.514
+    ]
+   ],
+   "span": 4,
+   "pitch": 30,
+   "kind": "hip",
+   "ridge": 1.155
+  },
+  {
+   "id": "roof_tile_mid_6m",
+   "kit": "roof",
+   "name": "Крыша черепица: середина, пролёт 6 м",
+   "tris": 2914,
+   "tags": [
+    "solid",
+    "brittle"
+   ],
+   "snap": "середина модуля вдоль конька, середина пролёта, на верхе стен",
+   "file": "models/roof/roof_tile_mid_6m",
+   "bounds": [
+    [
+     -1.0,
+     -0.389,
+     -3.486
+    ],
+    [
+     1.0,
+     2.055,
+     3.486
+    ]
+   ],
+   "span": 6,
+   "pitch": 30,
+   "kind": "mid",
+   "ridge": 1.732
+  },
+  {
+   "id": "roof_tile_end_6m",
+   "kit": "roof",
+   "name": "Крыша черепица: торец с фронтоном, пролёт 6 м",
+   "tris": 3696,
+   "tags": [
+    "solid",
+    "brittle"
+   ],
+   "snap": "как середина, крайний модуль; свес 0,4 м к +x (второй торец — поворот 180°)",
+   "file": "models/roof/roof_tile_end_6m",
+   "bounds": [
+    [
+     -1.0,
+     -0.389,
+     -3.487
+    ],
+    [
+     1.45,
+     2.055,
+     3.487
+    ]
+   ],
+   "span": 6,
+   "pitch": 30,
+   "kind": "end",
+   "ridge": 1.732
+  },
+  {
+   "id": "roof_tile_hip_6m",
+   "kit": "roof",
+   "name": "Крыша черепица: вальма, пролёт 6 м",
+   "tris": 7478,
+   "tags": [
+    "solid",
+    "brittle"
+   ],
+   "snap": "как торец; при 6 м занимает два крайних модуля",
+   "file": "models/roof/roof_tile_hip_6m",
+   "bounds": [
+    [
+     -3.0,
+     -0.389,
+     -3.514
+    ],
+    [
+     1.514,
+     2.055,
+     3.514
+    ]
+   ],
+   "span": 6,
+   "pitch": 30,
+   "kind": "hip",
+   "ridge": 1.732
+  },
+  {
+   "id": "roof_tile_lean",
+   "kit": "roof",
+   "name": "Навес черепица: 2×2 м, 20°",
+   "tris": 866,
+   "tags": [
+    "solid",
+    "brittle"
+   ],
+   "snap": "середина модуля на линии стены, на её верхе; низкий край над балкой на 2 м от стены",
+   "file": "models/roof/roof_tile_lean",
+   "bounds": [
+    [
+     -1.0,
+     -1.037,
+     -0.02
+    ],
+    [
+     1.0,
+     0.16,
+     2.474
+    ]
+   ],
+   "pitch": 20,
+   "kind": "lean"
+  },
+  {
+   "id": "roof_shingle_mid_4m",
+   "kit": "roof",
+   "name": "Крыша дранка: середина, пролёт 4 м",
+   "tris": 1492,
+   "tags": [
+    "flammable"
+   ],
+   "snap": "середина модуля вдоль конька, середина пролёта, на верхе стен",
+   "file": "models/roof/roof_shingle_mid_4m",
+   "bounds": [
+    [
+     -1.0,
+     -0.389,
+     -2.482
+    ],
+    [
+     1.0,
+     1.355,
+     2.482
+    ]
+   ],
+   "span": 4,
+   "pitch": 30,
+   "kind": "mid",
+   "ridge": 1.155
+  },
+  {
+   "id": "roof_shingle_end_4m",
+   "kit": "roof",
+   "name": "Крыша дранка: торец с фронтоном, пролёт 4 м",
+   "tris": 1862,
+   "tags": [
+    "flammable"
+   ],
+   "snap": "как середина, крайний модуль; свес 0,4 м к +x (второй торец — поворот 180°)",
+   "file": "models/roof/roof_shingle_end_4m",
+   "bounds": [
+    [
+     -1.0,
+     -0.389,
+     -2.482
+    ],
+    [
+     1.45,
+     1.355,
+     2.482
+    ]
+   ],
+   "span": 4,
+   "pitch": 30,
+   "kind": "end",
+   "ridge": 1.155
+  },
+  {
+   "id": "roof_shingle_hip_4m",
+   "kit": "roof",
+   "name": "Крыша дранка: вальма, пролёт 4 м",
+   "tris": 2137,
+   "tags": [
+    "flammable"
+   ],
+   "snap": "как торец; при 6 м занимает два крайних модуля",
+   "file": "models/roof/roof_shingle_hip_4m",
+   "bounds": [
+    [
+     -1.149,
+     -0.389,
+     -2.505
+    ],
+    [
+     1.505,
+     1.351,
+     2.505
+    ]
+   ],
+   "span": 4,
+   "pitch": 30,
+   "kind": "hip",
+   "ridge": 1.155
+  },
+  {
+   "id": "roof_shingle_mid_6m",
+   "kit": "roof",
+   "name": "Крыша дранка: середина, пролёт 6 м",
+   "tris": 1836,
+   "tags": [
+    "flammable"
+   ],
+   "snap": "середина модуля вдоль конька, середина пролёта, на верхе стен",
+   "file": "models/roof/roof_shingle_mid_6m",
+   "bounds": [
+    [
+     -1.0,
+     -0.389,
+     -3.482
+    ],
+    [
+     1.0,
+     1.932,
+     3.482
+    ]
+   ],
+   "span": 6,
+   "pitch": 30,
+   "kind": "mid",
+   "ridge": 1.732
+  },
+  {
+   "id": "roof_shingle_end_6m",
+   "kit": "roof",
+   "name": "Крыша дранка: торец с фронтоном, пролёт 6 м",
+   "tris": 2350,
+   "tags": [
+    "flammable"
+   ],
+   "snap": "как середина, крайний модуль; свес 0,4 м к +x (второй торец — поворот 180°)",
+   "file": "models/roof/roof_shingle_end_6m",
+   "bounds": [
+    [
+     -1.0,
+     -0.389,
+     -3.482
+    ],
+    [
+     1.45,
+     1.932,
+     3.482
+    ]
+   ],
+   "span": 6,
+   "pitch": 30,
+   "kind": "end",
+   "ridge": 1.732
+  },
+  {
+   "id": "roof_shingle_hip_6m",
+   "kit": "roof",
+   "name": "Крыша дранка: вальма, пролёт 6 м",
+   "tris": 4463,
+   "tags": [
+    "flammable"
+   ],
+   "snap": "как торец; при 6 м занимает два крайних модуля",
+   "file": "models/roof/roof_shingle_hip_6m",
+   "bounds": [
+    [
+     -3.0,
+     -0.389,
+     -3.505
+    ],
+    [
+     1.505,
+     1.932,
+     3.505
+    ]
+   ],
+   "span": 6,
+   "pitch": 30,
+   "kind": "hip",
+   "ridge": 1.732
+  },
+  {
+   "id": "roof_shingle_lean",
+   "kit": "roof",
+   "name": "Навес дранка: 2×2 м, 20°",
+   "tris": 558,
+   "tags": [
+    "flammable"
+   ],
+   "snap": "середина модуля на линии стены, на её верхе; низкий край над балкой на 2 м от стены",
+   "file": "models/roof/roof_shingle_lean",
+   "bounds": [
+    [
+     -1.0,
+     -1.037,
+     -0.02
+    ],
+    [
+     1.0,
+     0.16,
+     2.474
+    ]
+   ],
+   "pitch": 20,
+   "kind": "lean"
+  },
+  {
+   "id": "roof_slate_mid_4m",
+   "kit": "roof",
+   "name": "Крыша сланец: середина, пролёт 4 м",
+   "tris": 1400,
+   "tags": [
+    "solid"
+   ],
+   "snap": "середина модуля вдоль конька, середина пролёта, на верхе стен",
+   "file": "models/roof/roof_slate_mid_4m",
+   "bounds": [
+    [
+     -1.0,
+     -0.389,
+     -2.482
+    ],
+    [
+     1.0,
+     1.343,
+     2.482
+    ]
+   ],
+   "span": 4,
+   "pitch": 30,
+   "kind": "mid",
+   "ridge": 1.155
+  },
+  {
+   "id": "roof_slate_end_4m",
+   "kit": "roof",
+   "name": "Крыша сланец: торец с фронтоном, пролёт 4 м",
+   "tris": 1754,
+   "tags": [
+    "solid"
+   ],
+   "snap": "как середина, крайний модуль; свес 0,4 м к +x (второй торец — поворот 180°)",
+   "file": "models/roof/roof_slate_end_4m",
+   "bounds": [
+    [
+     -1.0,
+     -0.389,
+     -2.482
+    ],
+    [
+     1.45,
+     1.343,
+     2.482
+    ]
+   ],
+   "span": 4,
+   "pitch": 30,
+   "kind": "end",
+   "ridge": 1.155
+  },
+  {
+   "id": "roof_slate_hip_4m",
+   "kit": "roof",
+   "name": "Крыша сланец: вальма, пролёт 4 м",
+   "tris": 2029,
+   "tags": [
+    "solid"
+   ],
+   "snap": "как торец; при 6 м занимает два крайних модуля",
+   "file": "models/roof/roof_slate_hip_4m",
+   "bounds": [
+    [
+     -1.149,
+     -0.389,
+     -2.505
+    ],
+    [
+     1.505,
+     1.34,
+     2.505
+    ]
+   ],
+   "span": 4,
+   "pitch": 30,
+   "kind": "hip",
+   "ridge": 1.155
+  },
+  {
+   "id": "roof_slate_mid_6m",
+   "kit": "roof",
+   "name": "Крыша сланец: середина, пролёт 6 м",
+   "tris": 1824,
+   "tags": [
+    "solid"
+   ],
+   "snap": "середина модуля вдоль конька, середина пролёта, на верхе стен",
+   "file": "models/roof/roof_slate_mid_6m",
+   "bounds": [
+    [
+     -1.0,
+     -0.389,
+     -3.482
+    ],
+    [
+     1.0,
+     1.921,
+     3.482
+    ]
+   ],
+   "span": 6,
+   "pitch": 30,
+   "kind": "mid",
+   "ridge": 1.732
+  },
+  {
+   "id": "roof_slate_end_6m",
+   "kit": "roof",
+   "name": "Крыша сланец: торец с фронтоном, пролёт 6 м",
+   "tris": 2250,
+   "tags": [
+    "solid"
+   ],
+   "snap": "как середина, крайний модуль; свес 0,4 м к +x (второй торец — поворот 180°)",
+   "file": "models/roof/roof_slate_end_6m",
+   "bounds": [
+    [
+     -1.0,
+     -0.389,
+     -3.482
+    ],
+    [
+     1.45,
+     1.921,
+     3.482
+    ]
+   ],
+   "span": 6,
+   "pitch": 30,
+   "kind": "end",
+   "ridge": 1.732
+  },
+  {
+   "id": "roof_slate_hip_6m",
+   "kit": "roof",
+   "name": "Крыша сланец: вальма, пролёт 6 м",
+   "tris": 4235,
+   "tags": [
+    "solid"
+   ],
+   "snap": "как торец; при 6 м занимает два крайних модуля",
+   "file": "models/roof/roof_slate_hip_6m",
+   "bounds": [
+    [
+     -3.0,
+     -0.389,
+     -3.505
+    ],
+    [
+     1.505,
+     1.921,
+     3.505
+    ]
+   ],
+   "span": 6,
+   "pitch": 30,
+   "kind": "hip",
+   "ridge": 1.732
+  },
+  {
+   "id": "roof_slate_lean",
+   "kit": "roof",
+   "name": "Навес сланец: 2×2 м, 20°",
+   "tris": 522,
+   "tags": [
+    "solid"
+   ],
+   "snap": "середина модуля на линии стены, на её верхе; низкий край над балкой на 2 м от стены",
+   "file": "models/roof/roof_slate_lean",
+   "bounds": [
+    [
+     -1.0,
+     -1.037,
+     -0.02
+    ],
+    [
+     1.0,
+     0.16,
+     2.474
+    ]
+   ],
+   "pitch": 20,
+   "kind": "lean"
+  },
+  {
+   "id": "door",
+   "kit": "details",
+   "name": "Дверь 1×2,1 м (открывается)",
+   "tris": 1032,
+   "tags": [
+    "flammable"
+   ],
+   "snap": "петли: (−0,5; 0,04; −0,12) в координатах стены с дверью; поворот вокруг y",
+   "file": "models/details/door",
+   "bounds": [
+    [
+     0.0,
+     0.0,
+     -0.077
+    ],
+    [
+     0.996,
+     2.1,
+     0.077
+    ]
+   ],
+   "hinge": "x=0 (левый край), полотно вдоль +x",
+   "size": [
+    1.0,
+    2.1
+   ]
+  },
+  {
+   "id": "gate_leaf",
+   "kit": "details",
+   "name": "Створка ворот 0,75×2,5 м",
+   "tris": 988,
+   "tags": [
+    "flammable"
+   ],
+   "snap": "левая: петли (−0,75; 0,04; −0,12), правая: (0,75; 0,04; −0,12) и поворот 180°",
+   "file": "models/details/gate_leaf",
+   "bounds": [
+    [
+     0.0,
+     0.0,
+     -0.077
+    ],
+    [
+     0.746,
+     2.5,
+     0.077
+    ]
+   ],
+   "hinge": "x=0",
+   "size": [
+    0.75,
+    2.5
+   ]
+  },
+  {
+   "id": "shutters_open_red",
+   "kit": "details",
+   "name": "Ставни открытые, красные",
+   "tris": 640,
+   "tags": [
+    "flammable"
+   ],
+   "snap": "та же точка и поворот, что у стены с окном",
+   "file": "models/details/shutters_open_red",
+   "bounds": [
+    [
+     -0.937,
+     0.93,
+     0.03
+    ],
+    [
+     0.937,
+     2.17,
+     0.079
+    ]
+   ]
+  },
+  {
+   "id": "shutters_closed_red",
+   "kit": "details",
+   "name": "Ставни закрытые, красные",
+   "tris": 640,
+   "tags": [
+    "flammable"
+   ],
+   "snap": "та же точка и поворот, что у стены с окном",
+   "file": "models/details/shutters_closed_red",
+   "bounds": [
+    [
+     -0.49,
+     0.93,
+     0.03
+    ],
+    [
+     0.467,
+     2.17,
+     0.079
+    ]
+   ]
+  },
+  {
+   "id": "shutters_open_green",
+   "kit": "details",
+   "name": "Ставни открытые, зелёные",
+   "tris": 640,
+   "tags": [
+    "flammable"
+   ],
+   "snap": "та же точка и поворот, что у стены с окном",
+   "file": "models/details/shutters_open_green",
+   "bounds": [
+    [
+     -0.937,
+     0.93,
+     0.03
+    ],
+    [
+     0.937,
+     2.17,
+     0.079
+    ]
+   ]
+  },
+  {
+   "id": "shutters_closed_blue",
+   "kit": "details",
+   "name": "Ставни закрытые, синие",
+   "tris": 640,
+   "tags": [
+    "flammable"
+   ],
+   "snap": "та же точка и поворот, что у стены с окном",
+   "file": "models/details/shutters_closed_blue",
+   "bounds": [
+    [
+     -0.49,
+     0.93,
+     0.03
+    ],
+    [
+     0.467,
+     2.17,
+     0.079
+    ]
+   ]
+  },
+  {
+   "id": "flower_box",
+   "kit": "details",
+   "name": "Ящик с цветами под окном",
+   "tris": 186,
+   "tags": [
+    "flammable",
+    "organic"
+   ],
+   "snap": "та же точка и поворот, что у стены с окном",
+   "file": "models/details/flower_box",
+   "bounds": [
+    [
+     -0.5,
+     0.75,
+     0.04
+    ],
+    [
+     0.5,
+     1.31,
+     0.3
+    ]
+   ]
+  },
+  {
+   "id": "chimney",
+   "kit": "details",
+   "name": "Труба 4 м",
+   "tris": 672,
+   "tags": [
+    "solid",
+    "heavy"
+   ],
+   "snap": "на уровне верха стен, внутри дома; выходит сквозь крышу",
+   "file": "models/details/chimney",
+   "bounds": [
+    [
+     -0.48,
+     0.0,
+     -0.39
+    ],
+    [
+     0.48,
+     3.617,
+     0.39
+    ]
+   ],
+   "height": 3.62
+  },
+  {
+   "id": "balcony",
+   "kit": "details",
+   "name": "Балкон 2×1 м",
+   "tris": 1760,
+   "tags": [
+    "flammable"
+   ],
+   "snap": "как стена (обычно с дверью) второго этажа, низ — на полу этажа",
+   "file": "models/details/balcony",
+   "bounds": [
+    [
+     -1.02,
+     -1.0,
+     -0.3
+    ],
+    [
+     1.02,
+     1.08,
+     1.116
+    ]
+   ]
+  },
+  {
+   "id": "sign_tavern",
+   "kit": "details",
+   "name": "Вывеска таверны",
+   "tris": 472,
+   "tags": [
+    "flammable"
+   ],
+   "snap": "точка на внешней грани стены, на полу этажа",
+   "file": "models/details/sign_tavern",
+   "bounds": [
+    [
+     -0.12,
+     1.76,
+     -0.0
+    ],
+    [
+     0.12,
+     2.744,
+     0.95
+    ]
+   ]
+  },
+  {
+   "id": "sign_smith",
+   "kit": "details",
+   "name": "Вывеска кузни",
+   "tris": 472,
+   "tags": [
+    "flammable"
+   ],
+   "snap": "точка на внешней грани стены, на полу этажа",
+   "file": "models/details/sign_smith",
+   "bounds": [
+    [
+     -0.12,
+     1.76,
+     -0.0
+    ],
+    [
+     0.12,
+     2.744,
+     0.95
+    ]
+   ]
+  },
+  {
+   "id": "post",
+   "kit": "details",
+   "name": "Столб навеса 2,05 м",
+   "tris": 176,
+   "tags": [
+    "flammable"
+   ],
+   "snap": "на полу (0,4), под балкой",
+   "file": "models/details/post",
+   "bounds": [
+    [
+     -0.611,
+     0.0,
+     -0.17
+    ],
+    [
+     0.611,
+     2.05,
+     0.17
+    ]
+   ]
+  },
+  {
+   "id": "beam",
+   "kit": "details",
+   "name": "Балка навеса 2 м",
+   "tris": 44,
+   "tags": [
+    "flammable"
+   ],
+   "snap": "на полу (0,4), над столбами",
+   "file": "models/details/beam",
+   "bounds": [
+    [
+     -1.0,
+     2.05,
+     -0.11
+    ],
+    [
+     1.0,
+     2.27,
+     0.11
+    ]
+   ]
+  },
+  {
+   "id": "floor_2x2",
+   "kit": "details",
+   "name": "Перекрытие этажа 2×2",
+   "tris": 440,
+   "tags": [
+    "flammable"
+   ],
+   "snap": "центр клетки, на полу этажа",
+   "file": "models/details/floor_2x2",
+   "bounds": [
+    [
+     -0.996,
+     -0.3,
+     -1.0
+    ],
+    [
+     0.996,
+     0.0,
+     1.0
+    ]
+   ]
+  }
+ ]
+}

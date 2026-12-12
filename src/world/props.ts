@@ -69,7 +69,22 @@ export interface PropKind {
    * Не загрузилась — рисуются фигуры.
    */
   webModel?: string;
+  /**
+   * Как ставить модель (model и webModel). "height" (по умолчанию) — подогнать под высоту фигур, основание
+   * на землю, середину над точкой. "origin" — как сделана: метры модели, её ноль — точка на земле. Так стоят
+   * дома из набора зданий (art/models/buildings): фундамент уходит в землю на склоне, а уровни подробности
+   * (webLods) совпадают друг с другом, хотя их границы разные.
+   */
+  modelFit?: 'height' | 'origin';
+  /**
+   * Уровни подробности для веб-песочницы: дальше from метров от камеры вместо webModel рисуется model
+   * (.glb). По возрастанию from. Дом вблизи — полная модель, на среднем плане — упрощённая, вдали — коробка.
+   */
+  webLods?: { model: string; from: number }[];
 }
+
+/** Способы поставить модель вида (PropKind.modelFit). */
+export const MODEL_FITS: readonly string[] = ['height', 'origin'];
 
 export interface ScatterRule {
   /** Размер клетки, м: в клетке не больше одного объекта. */
@@ -146,6 +161,20 @@ export function validateProps(p: PropsParams, area: Area, knownTags: Iterable<st
       const m = String(k.webModel);
       if (!WEB_MODEL_FORMATS.some((ext) => m.toLowerCase().endsWith(ext))) problems.push(`${where}: webModel — файл ${WEB_MODEL_FORMATS.join(' или ')} (сейчас «${m}»)`);
       if (m.startsWith('/') || m.includes('..') || m.includes('\\')) problems.push(`${where}: webModel — путь внутри art/models через /, без .. и без / в начале`);
+    }
+    if (k.modelFit !== undefined && !MODEL_FITS.includes(k.modelFit)) problems.push(`${where}: modelFit — ${MODEL_FITS.join(' или ')}`);
+    if (k.webLods !== undefined) {
+      if (!k.webModel) problems.push(`${where}: webLods без webModel — нечего показывать вблизи`);
+      if (!Array.isArray(k.webLods)) problems.push(`${where}: webLods — список { model, from }`);
+      let last = 0;
+      for (const [i, lod] of (Array.isArray(k.webLods) ? k.webLods : []).entries()) {
+        const m = String(lod?.model ?? '');
+        if (!WEB_MODEL_FORMATS.some((ext) => m.toLowerCase().endsWith(ext)) || m.startsWith('/') || m.includes('..') || m.includes('\\')) {
+          problems.push(`${where}, webLods ${i + 1}: model — .glb внутри art/models через /, без ..`);
+        }
+        if (!(num(lod?.from) && lod.from > last)) problems.push(`${where}, webLods ${i + 1}: from — метры, больше, чем у прошлого уровня`);
+        else last = lod.from;
+      }
     }
   }
   // becomes ссылается на виды — проверяем, когда все виды уже известны.

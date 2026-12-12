@@ -1,0 +1,19 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!--
+    Чистое C#-ядро игры (без UnityEngine) для сборки и тестов вне Unity: `dotnet test engine/dotnet`.
+    Исходники лежат в пакете Unity (Runtime/Core/, сборка OpenFW.Core.asmdef) — здесь только ссылка на них,
+    чтобы bin/ и obj/ не попадали в папку пакета (Unity стал бы их импортировать).
+    netstandard2.1 + C# 9 — то, что понимает Unity 6.
+  -->
+  <PropertyGroup>
+    <TargetFramework>netstandard2.1</TargetFramework>
+    <LangVersion>9.0</LangVersion>
+    <Nullable>disable</Nullable>
+    <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
+    <RootNamespace>OpenFW</RootNamespace>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="../../unity/com.fluxenweb.openfw/Runtime/Core/**/*.cs" />
+  </ItemGroup>
+</Project>

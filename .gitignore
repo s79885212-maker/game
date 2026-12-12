@@ -13,3 +13,7 @@ reports/*.md
 /game/.godot/
 dist/
 build/
+
+# Сборка C#-ядра вне Unity (engine/dotnet, `dotnet test`)
+engine/dotnet/**/bin/
+engine/dotnet/**/obj/

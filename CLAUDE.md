@@ -91,7 +91,13 @@
   (клетка + вероятности), где россыпи нет, бюджет. Новый вид дерева = одна запись с фигурами и метками.
   `model` у вида — 3D-модель из `art/models/` (`.fbx`/`.obj`, Git LFS) вместо фигур в Unity: подгоняется под
   высоту фигур; фигуры остаются как запасной вид. `webModel` — `.glb` для веб-песочницы (`web/prop-models.js`
-  ставит её по тем же правилам). Описание — `art/models/README.md`.
+  ставит её по тем же правилам). `modelFit: "origin"` — модель как сделана, в метрах (дома: фундамент в земле);
+  `webLods` — уровни подробности песочницы (дальше `from` м — другая `.glb`), каждый уровень — свой `InstancedMesh`.
+  Описание — `art/models/README.md`.
+- `art/models/buildings/` — модульный набор зданий (Blender-генератор в `source/`, 82 детали + их LOD1, атлас
+  `textures/town_atlas.png`): 5 домов-примеров одной сеткой с LOD0/LOD1/LOD2 (`houses/lod/`) стоят в долине как виды
+  `cottage`, `tavern`, `smithy`, `manor`, `farmhouse`; `houses/houses.json` — те же дома списком деталей (для сборки
+  из данных — `docs/art/building-kit.md`). Описание и замеры — `art/models/buildings/README.md`, проверка — `tests/buildings.test.ts`.
 - `data/models.json` — рецепты простых моделей окружения, которые строит код (`npm run models` → `art/models/`
   `.glb` + `.obj`/`.mtl`): бочка, фонарь, плитка дорожки, скамейка, манекен (и манекен в T-позе со скелетом).
   Числа и цвета палитры — в рецепте, форма деталей — `tools/models/recipes.ts`; ядро сетки — `tools/models/mesh.ts`,
@@ -138,8 +144,18 @@
   **OpenFW → Импорт долины…** собирает сцену из `build/terrain/` — Terrain, вода, объекты (префаб на вид, `PropInfo`
   с метками), точки (`AreaPoint`), `ValleyData` (метки земли, вода, правила ходьбы, квесты). Своих чисел нет —
   всё из выгрузки. **OpenFW → Добавить героя на старт** — герой (`HeroController`, правила шага, прыжок и лазание
-  как в `walk.ts`) и камера от 3-го лица; ввод — и новый Input System, и старый. C# пишется совместимым с C# 5 (без `$""`, `?.`, `=>`-членов, `nameof`, `out var`): так его
-  можно проверить `csc` из .NET Framework на заглушках API, без Unity. Описание — README пакета.
+  как в `walk.ts`) и камера от 3-го лица; ввод — и новый Input System, и старый. C# — версии 9, как в Unity 6 (решение автора
+  13 дек; прежнее ограничение C# 5 снято). Ядро `Runtime/Core/` проверяется `dotnet build`/`dotnet test`, остальной код пакета
+  (Editor, Runtime с UnityEngine) — только в Unity на Mac. Описание — README пакета.
+- **Перенос на C#** (с 13 дек; план и «где мы» — `docs/engine/csharp-port.md`). Чистое ядро без UnityEngine —
+  `engine/unity/com.fluxenweb.openfw/Runtime/Core/` (сборка `OpenFW.Core`, `noEngineReferences: true`; по решению автора
+  13 дек — C# 9 и `netstandard2.1`, как в Unity 6): `Core/Json/` — JSON-дерево с порядком ключей и `undefined` как в JS,
+  `Js` — `Math.round`, числа в тексте и прочее «как в JS», `DataFiles` — чтение `data/*.json`; `Core/Spell/` — перенос
+  `src/spell/` 1:1: `Types`, `Props`, `BookCheck` + `Book` (проверка данных, те же сообщения), `Parse`, `Run`, `Cast`, `Rng`
+  (mulberry32). TypeScript — эталон: правила меняются сначала в TS, потом в C#. Сверка — golden-файлы: `tools/golden.ts`
+  (+ `tools/golden/`: цепочки из тестов, отчёта автопроверки, данных мира, перебора и случайные; опции каста; порча данных)
+  → `build/golden/`; `engine/dotnet/` — проекты для сборки и тестов без Unity (ссылаются на исходники пакета, чтобы `bin/`
+  и `obj/` не попали в пакет; `OpenFW.Core.Tests` — NUnit, сравнивает с golden: числа с допуском 1e-6, строки точно).
 - `tests/` — `node:test`.
 - `docs/` — план, идеи, открытые вопросы по магии; `docs/engine/unity-status.md` — что сделано в Unity и что дальше; `docs/art/` — стиль 3D-моделей и метки «на глаз»
   (`style-guide.md`), кто какие модели делает (`asset-plan.md`), модульный набор домов и город (`building-kit.md`).
@@ -162,6 +178,9 @@ npm run terrain                               # рельеф области → 
 npm run walk                                  # проверка области пешком → reports/area-walk.md + docs/world/walk-map.png
 npm run paper                                 # бумажный тест → docs/paper/magic-paper.html (печать A4, 100%)
 npm run models                                # модели окружения из data/models.json → art/models/ (.glb, .obj)
+npm run golden                                # эталон магии для C# → build/golden/spell.json, book.json
+dotnet test engine/dotnet/OpenFW.Core.Tests   # C#-ядро: сборка и сверка с build/golden/ (нужен .NET SDK 10;
+                                              #   на этой Windows — ~/.dotnet/dotnet.exe, не в PATH)
 ```
 
 После любого изменения `data/magic/`, `reactions.json`, `tags.json`, `growth.json` или `src/spell/`: `npm test && npm run spell:autocheck
@@ -170,6 +189,8 @@ npm run models                                # модели окружения 
 ещё `npm run spell:practice`. После изменения `area.json`, `terrain.json` или `props.json` —
 `npm test && npm run walk`: нет ли ловушек и не стал ли путь по квестам слишком длинным.
 Решения головоломок и заклинания врагов — тоже магия: после изменения `data/magic/` — ещё `npm run walk`.
+Перенос на C#: после изменения `data/magic/` или `src/spell/` — ещё `npm run golden && dotnet test engine/dotnet/OpenFW.Core.Tests`;
+не совпало — правило поменялось в TS, догнать его в `Runtime/Core/` (или поправить ошибку переноса).
 После изменения `web/` или `data/render.json` — открыть `?place=valley&stats` и сравнить вызовы отрисовки
 и к/с с таблицей в `docs/world/performance.md`. В цикле кадра — никаких новых объектов, поиска по DOM
 и записи стилей без изменения; новые объекты сцены — склеивать или инстансить, а не плодить меши.

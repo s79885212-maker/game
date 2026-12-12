@@ -80,6 +80,11 @@ namespace OpenFW.Import
         public string model;
         /// <summary>Поворот модели, градусы против часовой сверху.</summary>
         public float modelYaw;
+        /// <summary>
+        /// Как ставить модель: пусто или "height" — под высоту фигур, основанием на землю, серединой над точкой;
+        /// "origin" — как сделана, в метрах, её ноль — точка на земле (дома из набора зданий: фундамент в земле).
+        /// </summary>
+        public string modelFit;
     }
 
     /// <summary>Фигура вида: size — [x, высота, z], y — низ над основанием, x/z — сдвиг (z — на юг).</summary>
