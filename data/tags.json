@@ -35,6 +35,10 @@
     "slowed": "замедление",
     "hasted": "ускорение",
     "shielded": "щит",
+    "charmed": "подчинён",
+    "timestopped": "время стоит",
+    "poisoned": "отравлен",
+    "antimagic": "антимагия",
     "fast": "быстрота",
     "armored": "броня"
   }

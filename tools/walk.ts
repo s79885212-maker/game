@@ -4,7 +4,7 @@
 //   • куда герой доходит от старта и где застревает (дошёл, а назад к старту не выйти);
 //   • путь и время по каждому квесту, от шага к шагу;
 //   • можно ли обойти пешком головоломки, стоящие на тропах;
-//   • работают ли решения головоломок с проходом (passage): цепочка кастуется по-настоящему, мир
+//   • работают ли решения головоломок с проходом (passage): заклинание кастуется по-настоящему (src/spell/), мир
 //     меняется по data/effects.json (src/world/puzzles.ts). Квесты считаются в мире, где они решены.
 // Выход: reports/area-walk.md (не в git, пересобирается) и карта docs/world/walk-map.png.
 
@@ -17,10 +17,10 @@ import { placeProps, validateProps } from '../src/world/props.ts';
 import { checkRoutes } from '../src/world/routes.ts';
 import { cellOf } from '../src/world/walk.ts';
 import type { FrozenOverlay } from '../src/world/effects.ts';
-import { impactFromCast, mergeOverlays, validateEffects } from '../src/world/effects.ts';
+import { mergeOverlays, validateEffects } from '../src/world/effects.ts';
 import { checkPuzzles } from '../src/world/puzzles.ts';
 import { loadArea, loadEffects, loadKnownTags, loadProps, loadTerrainParams } from '../src/world/load.ts';
-import { cast, enchantFromCast, findReactions, loadRuneBook, parseChain, strike } from '../src/magic/index.ts';
+import { loadMagicKit } from '../src/spell/index.ts';
 import { encodePng } from './png.ts';
 import { hexToRgb, renderPreview } from './preview.ts';
 
@@ -32,11 +32,11 @@ const area = loadArea();
 const params = loadTerrainParams();
 const propsParams = loadProps();
 const effects = loadEffects();
-const book = loadRuneBook();
+const kit = loadMagicKit();
 const problems = [
   ...validateArea(area, loadKnownTags()),
   ...validateProps(propsParams, area, loadKnownTags()),
-  ...validateEffects(effects, book.reactions.map((x) => x.id), loadKnownTags(), propsParams),
+  ...validateEffects(effects, kit.reactions.map((x) => x.id), loadKnownTags(), propsParams),
 ];
 if (problems.length) {
   console.error('В данных есть ошибки:\n- ' + problems.join('\n- '));
@@ -46,21 +46,9 @@ if (problems.length) {
 const started = performance.now();
 const t = generateTerrain(area, params);
 const props = placeProps(area, t, propsParams);
-const puzzles = checkPuzzles(area, t, params, props, propsParams, effects, (a, b) => findReactions(a, b, book), {
-  spell(chain) {
-    const parsed = parseChain(chain, book);
-    const res = cast(parsed, book);
-    const harm = parsed.runes.some((x) => x.category === 'action' && x.kind === 'harm');
-    return impactFromCast(res, harm) ?? `заклинание не сработало: ${res.issues[0]?.text ?? 'пустое'}`;
-  },
-  weapon(id, chain) {
-    const w = book.weapons.find((x) => x.id === id);
-    if (!w) return null;
-    // Зачарованный клинок: цепочка с целью WEAPON ложится на оружие (как в песочнице).
-    const enchant = chain ? enchantFromCast(cast(parseChain(chain, book), book), w, book) : null;
-    const name = enchant ? `${w.name} + ${chain}` : w.name;
-    return { name, swingTime: w.swingTime, reach: w.reach, arc: w.arc, hit: (tags: string[]) => strike(w, enchant, tags, book) };
-  },
+const puzzles = checkPuzzles(area, t, params, props, propsParams, effects, kit.react, {
+  spell: (chain) => kit.impact(chain),
+  weapon: (id) => kit.weapon(id),
 });
 // Квесты — в мире, где каждая головоломка решена первым сработавшим решением.
 const worlds: FrozenOverlay[] = [];
@@ -161,10 +149,7 @@ for (const pz of puzzles) {
   lines.push(`Без решения: ${m(pz.closedLength)} (по прямой ${m(pz.straight)}).`, '');
   lines.push('| Решение | Как | Работает | Открылось через | Держится | Путь |', '|---|---|---|---|---|---|');
   for (const s of pz.solutions) {
-    const chain = s.solution.chain ? '`' + s.solution.chain + '`' : '';
-    const how = s.solution.weapon
-      ? `${s.solution.weapon}${chain ? ' + ' + chain : ''}, ударов: ${s.hits || '—'}`
-      : chain || 'пешком';
+    const how = s.solution.weapon ? `${s.solution.weapon}, ударов: ${s.hits || '—'}` : s.solution.chain ? '`' + s.solution.chain + '`' : 'пешком';
     const ok = s.opened ? 'да' : s.how === 'walk' ? '—' : `**нет**: ${s.why}`;
     const when = s.opened ? `${s.openAt} с` : '—';
     lines.push(`| ${s.solution.text} | ${how} | ${ok} | ${when} | ${s.opened ? secs(s.openFor) : '—'} | ${m(s.length)} |`);

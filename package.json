@@ -2,21 +2,21 @@
   "name": "openfw",
   "version": "0.1.0",
   "private": true,
-  "description": "Fluxenweb RPG: ядро системы рунной магии (прототип, раздел 2 плана)",
+  "description": "Fluxenweb RPG: магия из блоков-рецепта (src/spell) и область среза",
   "type": "module",
   "engines": {
     "node": ">=23.6"
   },
   "scripts": {
     "test": "node --test \"tests/*.test.ts\"",
-    "cast": "node tools/cast.ts",
-    "autocheck": "node tools/autocheck.ts",
-    "autocheck:deep": "node tools/autocheck.ts --actions=2",
+    "spell": "node tools/spell.ts",
+    "spell:autocheck": "node tools/spell-autocheck.ts",
+    "spell:practice": "node tools/spell-practice.ts",
     "sandbox": "node --disable-warning=ExperimentalWarning tools/serve.ts",
     "build:web": "node --disable-warning=ExperimentalWarning tools/build-web.ts",
     "area:map": "node tools/area-map.ts",
     "terrain": "node tools/terrain.ts",
     "walk": "node tools/walk.ts",
-    "paper": "node tools/paper.ts"
+    "paper": "node tools/magic-paper.ts"
   }
 }

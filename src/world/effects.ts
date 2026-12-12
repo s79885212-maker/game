@@ -35,7 +35,7 @@ export interface WorldReaction {
   fx?: string;
 }
 
-/** Реакции между двумя наборами меток (в песочнице — findReactions ядра с книгой рун). */
+/** Реакции между двумя наборами меток (в песочнице и проверках — MagicKit.react из src/spell/kit.ts). */
 export type React = (a: Iterable<string>, b: Iterable<string>) => WorldReaction[];
 
 export interface Spread {
@@ -87,7 +87,7 @@ export interface EffectsParams {
   states: WorldStateDef[];
 }
 
-/** Что заклинание приносит в мир: всё берётся из CastResult ядра (impactFromCast). */
+/** Что заклинание приносит в мир: считает магия (src/spell/world.ts → impactFromSpell). */
 export interface SpellImpact {
   tags: string[];
   /** Реакции внутри самого заклинания — тоже меняют место попадания. */
@@ -96,21 +96,11 @@ export interface SpellImpact {
   geometry: string;
   /** Урон объектам с прочностью; 0 — заклинание не вредит. */
   power: number;
-}
-
-/** Минимум из CastResult ядра, нужный миру (тип ядра сюда не тянем). */
-export interface CastLike {
-  tags: string[];
-  reactions: WorldReaction[];
-  visual: { geometry: string } | null;
-  powerPerTarget: number;
-  empty: boolean;
-}
-
-/** Заклинание → след в мире. harm — есть ли среди действий вред (урон объектам). null — пустое или развалилось. */
-export function impactFromCast(result: CastLike, harm: boolean): SpellImpact | null {
-  if (!result.visual || result.empty) return null;
-  return { tags: result.tags, reactions: result.reactions, geometry: result.visual.geometry, power: harm ? result.powerPerTarget : 0 };
+  /**
+   * Сколько секунд живёт то, что заклинание само ставит на место (reactions), — «пока держится энергия».
+   * Нет — по effects.json. Реакции с местом (пожар леса) всегда живут по effects.json.
+   */
+  lasts?: number;
 }
 
 /** Проверка data/effects.json. Пустой список — всё в порядке. */
@@ -487,9 +477,12 @@ export function createWorldMagic(
         const tags = cellTags(i);
         const cross = react1(tags);
         for (const x of cross) seen.set(x.id, x);
+        const before = cellState[i];
         const s = stateFrom([...cross, ...spell.reactions], tags, cellState[i]);
         if (!s) continue;
         setCell(i, s, now, states[s - 1].spread?.steps ?? 0);
+        // Своё вещество заклинания (а не реакция с местом) живёт, пока держится энергия.
+        if (spell.lasts !== undefined && s !== stateFrom(cross, tags, before)) cellUntil[i] = now + spell.lasts;
         const key = `${area.surfaces[cellSurface[i]].name}\u0000${states[s - 1].name}`;
         changes.set(key, (changes.get(key) ?? 0) + 1);
       }

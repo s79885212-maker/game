@@ -22,7 +22,7 @@ const server = createServer((req, res) => {
   };
 
   try {
-    // /core/*.js — ядро магии, /world/*.js — мир (рельеф); TypeScript отдаётся без типов.
+    // /spell/*.js — магия, /world/*.js — мир (рельеф); TypeScript отдаётся без типов.
     const prefix = path.split('/')[1];
     if (prefix in BROWSER_SOURCES) {
       const js = compileModule(prefix, path.slice(prefix.length + 2));

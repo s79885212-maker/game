@@ -1,0 +1,61 @@
+{
+  "_": "Как маг получает блоки и готовые заклинания (этап М8, vision §13, §15). Блок можно найти в мире, выучить у NPC, подсмотреть у врага-мага или открыть самому опытами. У блока может быть несколько путей — достаточно любого. Точки — id из data/area.json, враги — id из data/combat.json → enemies. Проверка — tests/spell-learning.test.ts: головоломки квестов решаются тем, что можно знать к этому шагу (метроидвания).",
+
+  "start": {
+    "_": "Что маг знает с самого начала.",
+    "blocks": ["GUST", "MOIST", "PURE", "WATER", "STONE", "ORB", "THROW", "COOL", "SELF", "FORWARD", "CHOSEN"],
+    "ready": ["spark", "ice_ball"]
+  },
+
+  "visitRadius": 6,
+
+  "teach": {
+    "_": "Учёба у NPC (vision §13 «учился»): подойти к точке — выучить. text — что говорит.",
+    "list": [
+      { "point": "mentor", "blocks": ["FLAME", "EMBER", "WIND", "HEAT", "WALL", "POWER", "WARD"], "text": "Наставница показывает огонь, ветер, жар, стену и щит — и как вложить в явление больше силы." },
+      { "point": "tarmaker", "blocks": ["WOOD", "EARTH", "COMPRESS", "SOIL", "TERRA"], "text": "Дегтярь учит работать с деревом и землёй, брать силу у почвы и сжимать." },
+      { "point": "smith", "blocks": ["SHARP", "CHARGE", "STATIC", "BOLT", "FORCE", "WEAPON"], "text": "Кузнец учит заострять и заряжать: металл и мокрое проводят ток, а молния — это та же сила, только чистая." },
+      { "point": "elder", "blocks": ["THING", "HOLD", "GROWTH", "VITA", "HASTE", "SLOW", "SUMMON"], "text": "Староста (жизнь, рост, время и призыв): «Магия — не только то, что создаёшь. Возьми то, что вокруг, — и удержи»." }
+    ]
+  },
+
+  "find": {
+    "_": "Находки в мире (vision §13 «нашёл»): подойти к точке. Награды за места — тоже здесь, с «блоками на вырост» (§15).",
+    "list": [
+      { "point": "waterfall", "blocks": ["PULL", "SPRING", "CHILL", "FROST"], "text": "У водопада на камне выбиты руны притяжения, родника и холода." },
+      { "point": "ruins_gate", "blocks": ["WIDE", "SUN", "GLOW", "SPIN"], "ready": ["ice_wall"], "text": "На воротах руин — руны ширины, света и вихря и свиток ледяной стены." },
+      { "point": "p6_marsh", "blocks": ["SHADOW", "GLOOM", "DECEIVE", "POISON", "DOUBLE"], "ready": ["stone_causeway"], "text": "В тайнике среди тумана — руны тени и обмана и свиток каменной гати." },
+      { "point": "rune_shrine", "blocks": ["DELAY", "IF_WET", "SPACE", "TELEPORT", "TIME", "MIND", "CHARM", "STOP", "DISPEL", "RAISE"], "ready": ["storm_ball"], "text": "Святилище: руны отсрочки и условия, высшие руны пространства, времени и разума — и свиток грозового шара, сильнее всего, что вы знаете." }
+    ]
+  },
+
+  "peek": {
+    "_": "Подсмотреть у врага-мага (vision §13): увидеть его заклинание times раз — выучить блоки из blocks, которые в нём есть.",
+    "times": 2,
+    "list": [
+      { "enemy": "rune_mage", "blocks": ["MEND", "CHARGE", "FLAME"] }
+    ]
+  },
+
+  "discover": {
+    "_": "Открыть самому опытами (vision §13): блок открывается, когда маг times раз сделает то, что к нему ведёт. makes — вещество получилось; uses — колдовал этим явлением; reaction — реакция с миром случилась.",
+    "list": [
+      { "block": "COMPRESS", "makes": "mud", "times": 2, "text": "Смешивая воду с землёй, вы поняли, как сжимать вещество." },
+      { "block": "LONG", "uses": "HOLD", "times": 5, "text": "Удерживая раз за разом, вы научились тянуть заклинание дольше." },
+      { "block": "HEAT", "reaction": "ignite", "times": 1, "text": "Огонь перекинулся на траву — вы почувствовали, что такое жар." },
+      { "block": "PULL", "uses": "THROW", "times": 15, "text": "Бросая снова и снова, вы поняли и обратное — притягивать." }
+    ]
+  },
+
+  "ready": {
+    "_": "Готовые заклинания (vision §15): для новичков, свитки, награды. Слабее собранных самим: penalty. Могут содержать блоки, которых маг ещё не знает, — чтобы захотел до них дойти. Собрал то же самое сам из известных блоков — штрафа нет.",
+    "penalty": { "powerMul": 0.8, "costMul": 1.15, "stability": 0.1, "text": "готовое заклинание (не своё)" },
+    "list": [
+      { "id": "spark", "name": "Искра", "chain": "FLAME-ORB-THROW-CHOSEN" },
+      { "id": "ice_ball", "name": "Ледяной шар", "chain": "MOIST-WATER-ORB-COOL-THROW-FORWARD" },
+      { "id": "ice_wall", "name": "Ледяная стена", "chain": "MOIST:20-WATER-WALL-COOL-LONG-FORWARD" },
+      { "id": "stone_causeway", "name": "Каменная гать", "chain": "GUST-STONE-WALL-WIDE-HOLD-FORWARD" },
+      { "id": "storm_ball", "name": "Грозовой шар", "chain": "MOIST:20-WATER-ORB-CHARGE-POWER-THROW-CHOSEN" }
+    ]
+  }
+}

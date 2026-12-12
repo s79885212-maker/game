@@ -23,7 +23,13 @@ namespace OpenFW.Import
                 return;
             }
             AreaPoint start = null;
-            foreach (AreaPoint p in Object.FindObjectsByType<AreaPoint>(FindObjectsSortMode.None))
+            // В 6000.7 вариант с порядком сортировки устарел; без сортировки — тот же результат.
+#if UNITY_6000_7_OR_NEWER
+            AreaPoint[] points = Object.FindObjectsByType<AreaPoint>();
+#else
+            AreaPoint[] points = Object.FindObjectsByType<AreaPoint>(FindObjectsSortMode.None);
+#endif
+            foreach (AreaPoint p in points)
             {
                 if (p.kind == "start") start = p;
             }

@@ -1,7 +1,7 @@
 // Головоломки по-настоящему: npm run walk кастует цепочку из решения (или бьёт оружием) в точку
 // головоломки, ведёт время мира (src/world/effects.ts) и ищет путь через проход (passage в area.json).
 // Решение работает, если путь from → to открылся и стал не длиннее detour × прямая.
-// Без Node API: книгу рун и оружие даёт вызывающий (tools/walk.ts, тесты) через SolutionTools.
+// Без Node API: магию и оружие даёт вызывающий (tools/walk.ts, тесты) через SolutionTools (MagicKit из src/spell/kit.ts).
 
 import type { Area, AreaPoint, Solution, Vec2 } from './area.ts';
 import type { Terrain, TerrainParams } from './terrain.ts';
@@ -10,11 +10,10 @@ import type { EffectsParams, FrozenOverlay, React, SpellImpact, StrikeLike, Worl
 import { createWorldMagic, snapshotOverlay } from './effects.ts';
 import { cellsNear, makeWalker, reach, walkGrid } from './walk.ts';
 
-/** Чем решать: цепочка → след заклинания (строка — почему не сработает), оружие → удар. */
+/** Чем решать: заклинание → след в мире (строка — почему не сработает), оружие → удар. */
 export interface SolutionTools {
   spell(chain: string): SpellImpact | string;
-  /** Оружие; enchant — цепочка, которой его зачаровали (руна цели WEAPON), иначе голый клинок. */
-  weapon(id: string, enchant?: string): { name: string; swingTime: number; reach: number; arc: number; hit: (tags: string[]) => StrikeLike } | null;
+  weapon(id: string): { name: string; swingTime: number; reach: number; arc: number; hit: (tags: string[]) => StrikeLike } | null;
 }
 
 export interface SolutionCheck {
@@ -93,14 +92,14 @@ export function checkPuzzles(
         res.length = len;
         res.overlay = snapshotOverlay(m);
       };
-      if (sol.chain && !sol.weapon) {
+      if (sol.chain) {
         res.how = 'spell';
         const spell = tools.spell(sol.chain);
         if (typeof spell === 'string') return { ...res, why: spell };
         m.cast(spell, pt.pos, dir, 0);
       } else {
         res.how = 'weapon';
-        const w = tools.weapon(sol.weapon!, sol.chain);
+        const w = tools.weapon(sol.weapon!);
         if (!w) return { ...res, why: `нет оружия ${sol.weapon}` };
         // Герой подходит к точке вплотную со стороны from и бьёт, пока проход не откроется.
         const solidR = Math.max(0, ...props.filter((pr) => pr.point === pt.id).map((pr) => (pp.kinds.find((q) => q.id === pr.kind)?.radius ?? 0) * pr.scale));
@@ -137,3 +136,4 @@ export function checkPuzzles(
   }
   return out;
 }
+

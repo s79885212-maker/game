@@ -8,8 +8,12 @@
 //   return  — бросил погоню (далеко от дома, герой пропал или упёрся в стену), идёт домой и лечится;
 //   flee    — мало здоровья: бежит домой;
 //   dead    — повержен; лагерь оживает через camp.respawn с, если героя нет рядом.
+// Подчинённый (состояние с turned: true — явление «Подчинить») дерётся за героя: бьёт ближайшего
+// неподчинённого врага, а без цели держится рядом с героем; остальные враги бьют его, если он ближе героя.
+// Остановленный (состояние с paused: true — явление «Остановить») замирает целиком: не ходит, не бьёт,
+// его замах, перерыв и другие состояния ждут (огонь на нём не жжёт, путы не кончаются).
 // Числа — data/combat.json. Движение — по правилу шага героя (walk.ts): склоны, брод, стволы.
-// Маг колдует теми же рунами: цепочку считает ядро магии (подставляет вызывающий — tools.spell).
+// Маг колдует той же магией, что герой: заклинание считает ядро (подставляет вызывающий — tools.spell).
 
 import type { Area } from './area.ts';
 import type { Walker } from './walk.ts';
@@ -25,6 +29,7 @@ export interface Attack {
 }
 
 export interface EnemySpellDef {
+  /** Заклинание новой магии (блоки src/spell/). */
   chain: string;
   /** hurt — только когда здоровья меньше половины (лечение). */
   when?: 'hurt';
@@ -70,7 +75,7 @@ export interface AiParams {
  */
 export interface EnemySpell {
   chain: string;
-  result: { cost: number; form: string; cooldown: number };
+  result: { cost: number; form?: string | null; cooldown?: number };
   castTime: number;
   power: number;
   tags: string[];
@@ -82,7 +87,7 @@ export interface EnemySpell {
   support: boolean;
 }
 
-/** Запас энергии врага-мага — тот же, что у героя (src/magic/caster.ts). */
+/** Запас маны врага-мага — тот же, что у героя (src/spell/caster.ts). */
 export interface SpellPool {
   check(result: EnemySpell['result'], now: number): { ok: boolean };
   spend(result: EnemySpell['result'], now: number): void;
@@ -94,7 +99,7 @@ export interface EnemyTools {
   tagsAt(x: number, z: number): string[];
   /** Что место делает со стоящим на нём: огонь жжёт, ток оглушает. */
   harmAt(x: number, z: number): { dps: number; adds?: string } | null;
-  /** Цепочка → заклинание (или строка-ошибка). */
+  /** Заклинание → то, что нужно ИИ (или строка-ошибка). */
   spell(chain: string): EnemySpell | string;
   pool(): SpellPool;
 }
@@ -130,14 +135,17 @@ export interface Enemy {
   pool: SpellPool | null;
   /** Накопленный урон от огня и т. п. — показывается целыми числами. */
   dotShown: number;
+  /** Был ли подчинён на прошлом шаге — чтобы заметить переход (событие turned). */
+  wasTurned: boolean;
 }
 
 /** Что произошло за шаг — песочница показывает, бой (combat.ts) считает урон герою. */
 export type EnemyEvent =
   | { type: 'notice'; enemy: Enemy }
   | { type: 'windup'; enemy: Enemy }
-  | { type: 'attack'; enemy: Enemy; hit: boolean; damage: number }
-  | { type: 'cast'; enemy: Enemy; spell: EnemySpell; hit: boolean; toX: number; toZ: number }
+  | { type: 'attack'; enemy: Enemy; hit: boolean; damage: number; decoy?: string; victim?: Enemy }
+  | { type: 'cast'; enemy: Enemy; spell: EnemySpell; hit: boolean; toX: number; toZ: number; decoy?: string; victim?: Enemy }
+  | { type: 'turned'; enemy: Enemy; on: boolean }
   | { type: 'interrupt'; enemy: Enemy }
   | { type: 'dot'; enemy: Enemy; amount: number }
   | { type: 'die'; enemy: Enemy }
@@ -150,7 +158,18 @@ export interface HeroView {
   alive: boolean;
   /** Множитель дальности, на которой героя видно (в пару — меньше). */
   hidden: number;
+  /** Призванные существа героя (src/world/allies.ts): враг бьёт того, кто ближе, — героя или существо. */
+  decoys?: readonly { id: string; x: number; z: number }[];
 }
+
+/** Кого враг сейчас бьёт: героя, существо-приманку (decoy) или другого врага (victim — подчинённый или тот, кого бьёт подчинённый). */
+interface Target extends HeroView {
+  decoy?: string;
+  victim?: Enemy;
+}
+
+/** Держится рядом с героем подчинённый без цели, м. */
+const TURNED_FOLLOW = 3;
 
 const dist = (ax: number, az: number, bx: number, bz: number) => Math.hypot(ax - bx, az - bz);
 
@@ -158,6 +177,8 @@ export function createEnemies(area: Area, kinds: EnemyKind[], camps: Camp[], ai:
   const kindById = new Map(kinds.map((k) => [k.id, k]));
   const points = new Map(area.points.map((p) => [p.id, p]));
   const list: Enemy[] = [];
+  /** Сколько сейчас подчинённых (без них враги не ищут, кого ещё бить). */
+  let turnedCount = 0;
   const campState = camps.map((c) => {
     const [cx, cz] = points.get(c.point)!.pos;
     return { def: c, x: cx, z: cz, members: [] as Enemy[], respawnAt: Infinity };
@@ -212,6 +233,7 @@ export function createEnemies(area: Area, kinds: EnemyKind[], camps: Camp[], ai:
           spellTurn: 0,
           pool: k.spells?.length ? tools.pool() : null,
           dotShown: 0,
+          wasTurned: false,
         };
         list.push(e);
         c.members.push(e);
@@ -240,6 +262,7 @@ export function createEnemies(area: Area, kinds: EnemyKind[], camps: Camp[], ai:
     e.stuckFor = 0;
     e.readyAt = 0;
     e.dotShown = 0;
+    e.wasTurned = false;
     e.surfaced = !e.type.lurk;
     e.pool?.reset();
   }
@@ -308,15 +331,71 @@ export function createEnemies(area: Area, kinds: EnemyKind[], camps: Camp[], ai:
     }
   }
 
-  /** Конец замаха: удар или заклинание срабатывает. Попало ли — решает, где герой сейчас. */
-  function release(e: Enemy, hero: HeroView, now: number, events: EnemyEvent[]) {
+  /** Ближайший из героя и его существ; существо — только если враг его видит. Без существ — сам герой. */
+  function targetFor(e: Enemy, hero: HeroView): Target {
+    if (!hero.decoys?.length && !turnedCount) return hero;
+    let best: Target = hero;
+    let bd = hero.alive ? dist(e.x, e.z, hero.x, hero.z) / Math.max(0.05, hero.hidden) : Infinity;
+    const sight = e.type.sight * e.status.sight;
+    for (const d of hero.decoys ?? []) {
+      const dd = dist(e.x, e.z, d.x, d.z);
+      if (dd < bd && dd < sight) {
+        best = { x: d.x, z: d.z, alive: true, hidden: 1, decoy: d.id };
+        bd = dd;
+      }
+    }
+    // Перешедший на сторону героя — тоже враг (свои его бьют).
+    for (const o of list) {
+      if (o === e || o.mode === 'dead' || !o.status.turned) continue;
+      const dd = dist(e.x, e.z, o.x, o.z);
+      if (dd < bd && dd < sight) {
+        best = { x: o.x, z: o.z, alive: true, hidden: 1, victim: o };
+        bd = dd;
+      }
+    }
+    return best;
+  }
+
+  /** Цель подчинённого: ближайший видимый неподчинённый живой враг (любого лагеря) или null. */
+  function victimFor(e: Enemy): Target | null {
+    let best: Enemy | null = null;
+    let bd = e.type.sight * e.status.sight;
+    for (const o of list) {
+      if (o === e || o.mode === 'dead' || o.status.turned || !o.surfaced) continue;
+      const d = dist(e.x, e.z, o.x, o.z);
+      if (d < bd) {
+        best = o;
+        bd = d;
+      }
+    }
+    return best ? { x: best.x, z: best.z, alive: true, hidden: 1, victim: best } : null;
+  }
+
+  /** Шаг подчинённого: бьёт врага героя тем же ИИ погони, без цели — идёт за героем. */
+  function thinkTurned(e: Enemy, hero: HeroView, now: number, dt: number, events: EnemyEvent[]) {
+    e.surfaced = true;
+    const t = victimFor(e);
+    if (t) {
+      if (e.mode !== 'windup') e.mode = 'chase';
+      think(e, t, now, dt, events);
+      return;
+    }
+    if (e.mode === 'windup') {
+      e.action = null; // бить некого — замах впустую
+    }
+    e.mode = 'chase';
+    if (dist(e.x, e.z, hero.x, hero.z) > TURNED_FOLLOW) stepToward(e, hero.x, hero.z, dt);
+  }
+
+  /** Конец замаха: удар или заклинание срабатывает. Попало ли — решает, где цель сейчас. */
+  function release(e: Enemy, hero: Target, now: number, events: EnemyEvent[]) {
     const a = e.action!;
     e.action = null;
     e.mode = 'chase';
     if (a.kind === 'attack') {
       const atk = e.type.attack!;
       const hit = hero.alive && dist(e.x, e.z, hero.x, hero.z) <= atk.reach * 1.25;
-      events.push({ type: 'attack', enemy: e, hit, damage: atk.damage });
+      events.push({ type: 'attack', enemy: e, hit, damage: atk.damage, decoy: hero.decoy, victim: hero.victim });
       e.readyAt = now + atk.cooldown;
       return;
     }
@@ -346,10 +425,10 @@ export function createEnemies(area: Area, kinds: EnemyKind[], camps: Camp[], ai:
     } else {
       hit &&= dist(e.x, e.z, hero.x, hero.z) <= range * 1.2;
     }
-    events.push({ type: 'cast', enemy: e, spell: s, hit, toX, toZ });
+    events.push({ type: 'cast', enemy: e, spell: s, hit, toX, toZ, decoy: hero.decoy, victim: hero.victim });
   }
 
-  function think(e: Enemy, hero: HeroView, now: number, dt: number, events: EnemyEvent[]) {
+  function think(e: Enemy, hero: Target, now: number, dt: number, events: EnemyEvent[]) {
     const k = e.type;
     const d = dist(e.x, e.z, hero.x, hero.z);
     const home = dist(e.x, e.z, e.spawn.x, e.spawn.z);
@@ -376,7 +455,7 @@ export function createEnemies(area: Area, kinds: EnemyKind[], camps: Camp[], ai:
       return;
     }
 
-    if (e.mode === 'chase') {
+    if (e.mode === 'chase' && !e.status.turned) {
       if (!hero.alive || home > k.leash || d > k.leash * 1.5) e.mode = 'return';
       else if (k.flee && e.hp < e.maxHp * k.flee) e.mode = 'flee';
     }
@@ -431,7 +510,7 @@ export function createEnemies(area: Area, kinds: EnemyKind[], camps: Camp[], ai:
       return;
     }
     if (stepToward(e, hero.x, hero.z, dt)) e.stuckFor = 0;
-    else if ((e.stuckFor += dt) > ai.giveUp) e.mode = 'return';
+    else if ((e.stuckFor += dt) > ai.giveUp && !e.status.turned) e.mode = 'return';
   }
 
   /** Враги не стоят друг в друге: близкие расталкиваются (только свои, в лагере 1–3 врага). */
@@ -465,6 +544,8 @@ export function createEnemies(area: Area, kinds: EnemyKind[], camps: Camp[], ai:
     /** Шаг мира врагов. dt — секунды с прошлого шага (не больше 0,1 — иначе дробите). */
     update(now: number, dt: number, hero: HeroView): EnemyEvent[] {
       const events: EnemyEvent[] = [];
+      turnedCount = 0;
+      for (const e of list) if (e.mode !== 'dead' && e.status.turned) turnedCount++;
       campState.forEach((c, ci) => {
         const far = dist(c.x, c.z, hero.x, hero.z);
         if (c.respawnAt <= now) {
@@ -474,12 +555,25 @@ export function createEnemies(area: Area, kinds: EnemyKind[], camps: Camp[], ai:
             events.push({ type: 'respawn', camp: ci });
           } else c.respawnAt = now + 5; // герой рядом — подождём
         }
-        // Далеко от героя и все дома — лагерь спит.
+        // Далеко от героя и все дома — лагерь спит (подчинённого рядом с героем это не касается).
         if (far > ai.wake && c.members.every((m) => m.mode === 'idle' || m.mode === 'dead')) return;
         for (const e of c.members) {
           if (e.mode === 'dead') continue;
           prune(e.states, now);
           statusOf(e.states, now, defs, e.status);
+          if (e.wasTurned !== e.status.turned) {
+            e.wasTurned = e.status.turned;
+            // Перешёл на сторону героя или очнулся: замах сбрасывается, очнувшийся бросается на героя.
+            e.action = null;
+            e.mode = 'chase';
+            events.push({ type: 'turned', enemy: e, on: e.status.turned });
+          }
+          if (e.status.paused) {
+            for (const [tag, until] of e.states) if (!defs[tag]?.paused) e.states.set(tag, until + dt);
+            e.actAt += dt;
+            e.readyAt += dt;
+            continue;
+          }
           // Урон от состояний (горит) и от места (стоит в огне).
           const harm = tools.harmAt(e.x, e.z);
           if (harm?.adds) addState(e.states, harm.adds, now, defs);
@@ -503,7 +597,8 @@ export function createEnemies(area: Area, kinds: EnemyKind[], camps: Camp[], ai:
             if (c.members.every((m) => m.mode === 'dead')) c.respawnAt = now + c.def.respawn;
             continue;
           }
-          think(e, hero, now, dt, events);
+          if (e.status.turned) thinkTurned(e, hero, now, dt, events);
+          else think(e, targetFor(e, hero), now, dt, events);
         }
         separate(c.members);
       });
@@ -522,9 +617,25 @@ export function createEnemies(area: Area, kinds: EnemyKind[], camps: Camp[], ai:
     },
 
     /** Состояние на врага (из реакции или действия заклинания). */
-    addState(e: Enemy, tag: string, now: number) {
-      addState(e.states, tag, now, defs);
+    addState(e: Enemy, tag: string, now: number, seconds?: number) {
+      addState(e.states, tag, now, defs, seconds);
       statusOf(e.states, now, defs, e.status);
+    },
+
+    /**
+     * Антимагия (явление «Развеять»): снять магические состояния и сорвать заклинание, которое враг готовит.
+     * Возвращает, что снято и сорвано ли.
+     */
+    dispel(e: Enemy, states: string[], now: number): { removed: string[]; interrupted: boolean } {
+      const removed = states.filter((s) => e.states.delete(s));
+      const interrupted = e.action?.kind === 'spell';
+      if (interrupted) {
+        e.action = null;
+        e.mode = 'chase';
+        e.readyAt = now + 0.8;
+      }
+      statusOf(e.states, now, defs, e.status);
+      return { removed, interrupted };
     },
 
     /** Толчок: на meters от точки (fx, fz) (минус — к ней), полуметровыми шагами, пока можно. */

@@ -1,0 +1,51 @@
+{
+  "_": "Общие правила новой магии (vision §3, §7, §8). Черновые числа — крутить по отчёту npm run spell:autocheck.",
+  "mana": {
+    "_": "Сколько маны игрок вкладывает в заклинание (запись FLAME:20). Без числа — default.",
+    "default": 10,
+    "min": 1,
+    "max": 100
+  },
+  "environment": {
+    "_": "Окружение (vision §3): near — тот же аспект рядом с магом (у воды, у огня), absent — его нет совсем (вода в пустыне). Чистая энергия рядом с аспектом сильнее, природная — дешевле, а без аспекта — дороже. Чистая энергия всегда немного сильнее (pureBasePowerMul, vision §3), а рядом со своим аспектом — ещё ×pureNearPowerMul.",
+    "pureBasePowerMul": 1.1,
+    "pureNearPowerMul": 1.2,
+    "naturalNearCostMul": 0.7,
+    "naturalAbsentCostMul": 1.5
+  },
+  "power": {
+    "_": "Сила заклинания = base × (мана / mana.default) ^ manaExp — больше маны сильнее, но с отдачей. Усилитель «Сила» уровня L: ×(1 + perLevel × L), не меньше weakFloor; он же сдвигает свойства (М2). Усилитель выгоднее, чем просто мана (vision §3). Явление, к которому у аспекта энергии склонность (materials.json → aspects → affinity: пространство — переместить), сильнее ×affinityMul.",
+    "base": 10,
+    "manaExp": 0.6,
+    "perLevel": 0.5,
+    "weakFloor": 0.25,
+    "affinityMul": 1.3
+  },
+  "scale": {
+    "_": "Ширина и Длительность уровня L: размер / время ×(1 + perLevel × L), не меньше floor.",
+    "perLevel": 0.5,
+    "floor": 0.25
+  },
+  "cost": {
+    "_": "Цена = (цена блоков + вложенная мана) × окружение × (1 − скидки). Чистая энергия создаёт вещество из ничего — каждое созданное вещество дороже в pureCreateMul раз (vision §8). Усилитель стоит cost × уровень; с минусом — бесплатен и даёт скидку weakenDiscountPerLevel за ступень (не больше maxDiscount).",
+    "pureCreateMul": 1.5,
+    "weakenDiscountPerLevel": 0.05,
+    "maxDiscount": 0.3
+  },
+  "mastery": {
+    "_": "Мастерство заклинания 0…1 (этап М5, vision §11): сила ×(1 + powerBonus × m), цена ×(1 − costDiscount × m), время каста ×(1 − speedBonus × m). Стабильность — в stability.json. Как мастерство растёт и ржавеет — mastery.json.",
+    "powerBonus": 0.5,
+    "costDiscount": 0.3,
+    "speedBonus": 0.4
+  },
+  "castTime": {
+    "_": "Время каста, с = base + perBlock × число блоков: длинный рецепт читается дольше. Мастерство ускоряет (mastery.speedBonus).",
+    "base": 0.4,
+    "perBlock": 0.15
+  },
+  "levels": {
+    "_": "Шкала усилителя: POWER:2, POWER:-1. Без числа = +1, ноль нельзя.",
+    "min": -3,
+    "max": 3
+  }
+}

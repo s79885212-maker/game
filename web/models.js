@@ -210,6 +210,9 @@ export function makeMannequin() {
  * Начало координат — рукоять, клинок смотрит по +Y. tip — точка на конце клинка.
  */
 export function makeSword(weapon) {
+  // Вид оружия (weapons.json → kinds → model): лук и щит — свои фигуры, остальное — клинок.
+  if (weapon.model === 'bow') return makeBow(weapon);
+  if (weapon.model === 'shield') return makeShield(weapon);
   const group = new THREE.Group();
   const len = weapon.length;
   const bladeMat = new THREE.MeshStandardMaterial({
@@ -234,6 +237,37 @@ export function makeSword(weapon) {
   const tip = pivot(group, 0, 0.13 + len, 0);
   const mid = pivot(group, 0, 0.13 + len * 0.55, 0);
   return { group, bladeMat, tip, mid, length: len };
+}
+
+/** Лук: дуга из половины тора и тетива. tip и mid — для искр, как у клинка. */
+function makeBow(weapon) {
+  const group = new THREE.Group();
+  const len = weapon.length;
+  const bladeMat = new THREE.MeshStandardMaterial({ color: weapon.color, roughness: 0.7, emissive: new THREE.Color('#000000'), emissiveIntensity: 0 });
+  const arc = mesh(new THREE.TorusGeometry(len / 2, 0.022, 6, 20, Math.PI), bladeMat, 0, 0, 0);
+  arc.rotation.z = -Math.PI / 2;
+  arc.position.x = -len * 0.12;
+  const string = mesh(new THREE.CylinderGeometry(0.004, 0.004, len, 4), new THREE.MeshBasicMaterial({ color: 0xe8e2d0 }), -len * 0.12, 0, 0);
+  group.add(arc, string);
+  group.rotation.y = Math.PI / 2;
+  const tip = pivot(group, -len * 0.12, len / 2, 0);
+  const mid = pivot(group, len * 0.38, 0, 0);
+  return { group, bladeMat, tip, mid, length: len };
+}
+
+/** Щит: круглый диск с умбоном. tip и mid — край и центр. */
+function makeShield(weapon) {
+  const group = new THREE.Group();
+  const r = weapon.length / 2;
+  const bladeMat = new THREE.MeshStandardMaterial({ color: weapon.color, roughness: 0.8, emissive: new THREE.Color('#000000'), emissiveIntensity: 0 });
+  const steel = new THREE.MeshStandardMaterial({ color: 0x8a8f98, metalness: 0.8, roughness: 0.35 });
+  const disk = mesh(new THREE.CylinderGeometry(r, r, 0.04, 20), bladeMat, 0, 0.12, 0.06);
+  disk.rotation.x = Math.PI / 2;
+  const boss = mesh(new THREE.SphereGeometry(r * 0.22, 10, 8), steel, 0, 0.12, 0.09);
+  group.add(disk, boss);
+  const tip = pivot(group, 0, 0.12 + r, 0.06);
+  const mid = pivot(group, 0, 0.12, 0.1);
+  return { group, bladeMat, tip, mid, length: r * 2 };
 }
 
 /**

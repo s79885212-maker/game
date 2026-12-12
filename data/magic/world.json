@@ -1,0 +1,128 @@
+{
+  "_": "Как новая магия действует в мире долины (этап М6, vision §4, §10). Заклинание после выполнения — это вещи со свойствами; здесь — как они превращаются в метки (их понимает мир: data/reactions.json, effects.json), что вещество само делает с местом, какой формы след, какой урон и какие состояния у цели, и сколько живёт созданное. Проверка — npm run walk (головоломки), tests/spell-world.test.ts.",
+
+  "tags": {
+    "_": "Метки вещи из её свойств, состояний, движения и вещества. Реакции с местом считаются по меткам, как у всего в мире: горячее + горючее = поджог, холодное + мокрое = лёд.",
+    "props": [
+      { "prop": "temp", "min": 1, "tag": "hot" },
+      { "prop": "temp", "max": -1, "tag": "cold" },
+      { "prop": "moisture", "min": 1, "tag": "wet" },
+      { "prop": "charge", "min": 1, "tag": "conductive" },
+      { "prop": "charge", "min": 2, "tag": "charged" },
+      { "prop": "weight", "min": 1, "tag": "heavy" },
+      { "prop": "hardness", "min": 1, "tag": "solid" },
+      { "prop": "flammability", "min": 1, "tag": "flammable" }
+    ],
+    "states": { "burning": ["hot", "burning"], "mending": ["living"], "quickened": [], "sluggish": [], "veiled": ["obscured"], "warded": [], "animated": [], "charming": [], "stopping": [], "venomous": [], "illusory": [], "dispelling": [], "raising": [] },
+    "motion": { "thrown": ["force"], "pulled": ["force"], "held": [], "spun": ["force"], "blinked": [] },
+    "materials": {
+      "water": ["liquid"], "steam": ["gas"], "air": ["gas"], "dense_air": ["gas", "force"],
+      "ice": ["brittle"], "lava": ["molten"], "mud": ["wet"], "wood": ["organic"], "earth": ["granular"],
+      "light": ["light", "radiant"], "shadow": ["obscured"], "life": ["living"], "force": ["force"], "mana": ["force"]
+    }
+  },
+
+  "places": {
+    "_": "Что созданное вещество само ставит на место попадания — даже там, где реакции с местом нет: ледяная стена — лёд и на сухом, каменная — груда камней, деревянная — корни. reaction — id из reactions.json (по нему effects.json выбирает состояние). shape — только для этой формы; нет — для любой.",
+    "list": [
+      { "material": "ice", "reaction": "freeze_solid" },
+      { "material": "stone", "shape": "wall", "reaction": "collapse" },
+      { "material": "earth", "shape": "wall", "reaction": "collapse" },
+      { "material": "wood", "shape": "wall", "reaction": "overgrowth" }
+    ]
+  },
+
+  "geometry": {
+    "_": "Форма следа в мире (effects.json → shapes): по форме вещи; вещь на себя — аура; летящее без формы — снаряд; иначе default. Ширина (усилитель) меняет размер следа.",
+    "shapes": { "orb": "projectile", "wall": "wall" },
+    "self": "aura",
+    "thrown": "projectile",
+    "none": "default"
+  },
+
+  "harm": {
+    "_": "Урон тому, во что попали: только вещь, которая летит или притягивается (движение), бьёт. Урон = сила явления движения × (1 + Σ ступень свойства × per) × (1 + бонус состояний). Камень бьёт сильнее воды, раскалённое — сильнее холодного; острое — ещё сильнее. motions — какие движения бьют (бросить, притянуть, вращать); удержать и переместить — нет.",
+    "motions": ["thrown", "pulled", "spun"],
+    "per": { "weight": 0.2, "hardness": 0.2, "temp": 0.1 },
+    "states": { "sharp": 0.5 }
+  },
+
+  "applies": {
+    "_": "Какие состояния (combat.json → states) вещь накладывает на цель. Проверяются по порядку, все подходящие.",
+    "list": [
+      { "prop": "temp", "min": 2, "state": "burning" },
+      { "material": "lava", "state": "molten" },
+      { "prop": "temp", "max": -2, "state": "slowed" },
+      { "material": "ice", "state": "slippery" },
+      { "prop": "charge", "min": 2, "state": "stunned" },
+      { "material": "mud", "state": "stuck" },
+      { "motion": "held", "state": "rooted" },
+      { "material": "dense_air", "state": "knocked_down" },
+      { "thingState": "mending", "state": "shielded" },
+      { "material": "light", "state": "blinded" },
+      { "motion": "spun", "state": "knocked_down" },
+      { "thingState": "quickened", "state": "hasted" },
+      { "thingState": "sluggish", "state": "slowed" },
+      { "thingState": "veiled", "state": "obscured" },
+      { "thingState": "warded", "state": "shielded" },
+      { "thingState": "charming", "state": "charmed" },
+      { "thingState": "stopping", "state": "timestopped" },
+      { "thingState": "venomous", "state": "poisoned" }
+    ]
+  },
+
+  "summon": {
+    "_": "Призванное существо (явление «Призвать», vision §5): из свойств вещества. Здоровье = сила явления × hp.perPower × max(minMul, 1 + Σ ступень × hp.per) — камень крепче огня. Урон удара = сила × damage.perPower × (1 + Σ положительная ступень × harm.per) — как бьёт брошенное. Скорость = speed.base + вес × speed.perWeight (в пределах min…max). Метки и состояния цели — от вещества (огненный дух поджигает). Живёт столько, сколько созданное (lifetime). sight — замечает врагов, follow — держится у мага, leash — дальше от мага не уходит. limit — сколько существ сразу: новое вытесняет самое старое.",
+    "hp": { "perPower": 4, "per": { "hardness": 0.35, "weight": 0.2 }, "minMul": 0.4 },
+    "damage": { "perPower": 0.5 },
+    "speed": { "base": 4.5, "perWeight": -0.8, "min": 1.5, "max": 7 },
+    "reach": 1.8, "windup": 0.45, "cooldown": 1.4, "sight": 14, "follow": 3, "leash": 22, "limit": 3,
+    "names": { "stone": "Каменный голем", "earth": "Земляной голем", "mud": "Грязевик", "wood": "Древень", "fire": "Огненный дух", "lava": "Лавовый голем",
+      "water": "Водный дух", "ice": "Ледяной страж", "steam": "Паровой дух", "air": "Дух ветра", "dense_air": "Дух ветра", "lightning": "Грозовой дух",
+      "light": "Светлячок-страж", "shadow": "Тень-двойник", "life": "Дух леса", "force": "Страж силы", "mana": "Дух маны" },
+    "unnamed": "Оживлённое: {material}"
+  },
+
+  "charm": {
+    "_": "Подчинение (явление «Подчинить»): цель получает состояние state (combat.json → states, turned: true — дерётся за мага), только если её здоровье сейчас не больше силы явления × hpPerPower. Иначе — сопротивляется: сильного сначала ранить.",
+    "state": "charmed",
+    "hpPerPower": 3
+  },
+
+  "timeStop": {
+    "_": "Остановка времени (явление «Остановить»): состояние state (combat.json → states, paused: true — замирает целиком, его время не идёт). Длится сила × secondsPerPower с, не больше maxSeconds. На себя — замирают все в radius м вокруг мага (сам маг — нет), на цель — она одна.",
+    "state": "timestopped",
+    "secondsPerPower": 0.3,
+    "maxSeconds": 6,
+    "radius": 9
+  },
+
+  "illusion": {
+    "_": "Двойник-иллюзия (явление «Двойник»): существо-приманка с одним ударом здоровья, само не бьёт. Живёт lifetime × lifeMul, бегает со скоростью speed. name — подпись.",
+    "name": "Двойник мага", "hp": 1, "speed": 5, "lifeMul": 0.6
+  },
+
+  "dispel": {
+    "_": "Антимагия (явление «Развеять»). states — какие состояния считаются магией и снимаются (combat.json → states); заклинание, которое цель готовит, срывается. На себя — снимает их с мага и ставит ward на wardSeconds (spells: 0 — вражеские заклинания не берут).",
+    "states": ["charmed", "timestopped", "hasted", "shielded", "obscured", "antimagic"],
+    "ward": "antimagic",
+    "wardSeconds": 5
+  },
+
+  "raise": {
+    "_": "Временное воскрешение (явление «Воскресить», высший блок): поднимает павшего не дальше radius м от точки попадания (на себя — от мага), павшего не раньше memory с назад. Дух павшего: здоровье — hpShare от его полного, удар — его удар (у мага без удара — touchDamage), живёт сила × secondsPerPower с (не больше maxSeconds), потом снова падает.",
+    "radius": 6, "memory": 90, "hpShare": 0.6, "touchDamage": 6, "secondsPerPower": 1.5, "maxSeconds": 30
+  },
+
+  "enchant": {
+    "_": "Зачарование оружия (направление «На оружие», этап О3): метки и состояния вещества ложатся на клинок. Удар сильнее на сила × damagePerPower (слабее, чем само заклинание — vision §21), держится lifetime × durationMul с.",
+    "damagePerPower": 0.35,
+    "durationMul": 1.2
+  },
+
+  "lifetime": {
+    "_": "Созданное живёт, пока держится энергия, потом тает (vision §4): секунд = base × (мана / mana.default) ^ manaExp × длительность (усилитель «Долго»). Реакции с местом (пожар леса) живут по effects.json — огонь горит сам.",
+    "base": 25,
+    "manaExp": 0.6
+  }
+}

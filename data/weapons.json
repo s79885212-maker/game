@@ -1,12 +1,44 @@
 {
-  "_note": "Оружие. damage — урон удара; swingTime — длительность удара, с; reach — дальность, м; arc — ширина удара, градусы; tags — свой эффект клинка: метки участвуют в реакциях с целью так же, как метки заклинаний; color — цвет клинка; glow — цвет излучения (null — клинок не светится). Новое оружие — одна строка.",
+  "_note": "Оружие. damage — урон удара; swingTime — длительность удара, с; reach — дальность, м; arc — ширина удара, градусы; tags — свой эффект клинка: метки участвуют в реакциях с целью так же, как метки заклинаний; color — цвет клинка; glow — цвет излучения (null — клинок не светится); kind — вид оружия (kinds ниже: приёмы и мастерство); stamina — выносливость за удар; guard — доля урона спереди, которую держит блок этим оружием (warrior.json → block). Новое оружие — одна строка.",
   "weapons": [
-    { "id": "SWORD",       "name": "Меч",              "damage": 10, "swingTime": 0.45, "reach": 2.4, "arc": 100, "tags": ["solid"],            "color": "#c9d1dc", "glow": null,      "length": 1.0 },
-    { "id": "FLAME_BLADE", "name": "Пламенный клинок", "damage": 8,  "swingTime": 0.45, "reach": 2.4, "arc": 100, "tags": ["hot"],              "color": "#e0a070", "glow": "#ff7a45", "length": 1.0 },
-    { "id": "FROST_BLADE", "name": "Ледяной клинок",   "damage": 8,  "swingTime": 0.5,  "reach": 2.4, "arc": 100, "tags": ["cold", "brittle"],  "color": "#bfe6ff", "glow": "#7fd6ff", "length": 1.05 },
-    { "id": "STORM_BLADE", "name": "Грозовой клинок",  "damage": 7,  "swingTime": 0.35, "reach": 2.3, "arc": 90,  "tags": ["charged", "conductive"], "color": "#c8c0ff", "glow": "#b48cff", "length": 0.95 },
-    { "id": "GREATSWORD",  "name": "Двуручник",        "damage": 18, "swingTime": 0.9,  "reach": 2.9, "arc": 140, "tags": ["heavy", "force"],   "color": "#a8b0bb", "glow": null,      "length": 1.45 }
+    { "id": "SWORD",       "name": "Меч",              "kind": "sword", "damage": 10, "swingTime": 0.45, "reach": 2.4, "arc": 100, "tags": ["solid"],            "color": "#c9d1dc", "glow": null,      "length": 1.0, "stamina": 12, "guard": 0.75 },
+    { "id": "FLAME_BLADE", "name": "Пламенный клинок", "kind": "sword", "damage": 8,  "swingTime": 0.45, "reach": 2.4, "arc": 100, "tags": ["hot"],              "color": "#e0a070", "glow": "#ff7a45", "length": 1.0, "stamina": 12, "guard": 0.7 },
+    { "id": "FROST_BLADE", "name": "Ледяной клинок",   "kind": "sword", "damage": 8,  "swingTime": 0.5,  "reach": 2.4, "arc": 100, "tags": ["cold", "brittle"],  "color": "#bfe6ff", "glow": "#7fd6ff", "length": 1.05, "stamina": 13, "guard": 0.7 },
+    { "id": "STORM_BLADE", "name": "Грозовой клинок",  "kind": "sword", "damage": 7,  "swingTime": 0.35, "reach": 2.3, "arc": 90,  "tags": ["charged", "conductive"], "color": "#c8c0ff", "glow": "#b48cff", "length": 0.95, "stamina": 10, "guard": 0.65 },
+    { "id": "GREATSWORD",  "name": "Двуручник",        "kind": "greatsword", "damage": 18, "swingTime": 0.9,  "reach": 2.9, "arc": 140, "tags": ["heavy", "force"],   "color": "#a8b0bb", "glow": null,      "length": 1.45, "stamina": 24, "guard": 0.9 },
+    { "id": "BOW",         "name": "Лук",              "kind": "bow",    "damage": 9,  "swingTime": 0.6,  "reach": 28,  "arc": 20,  "tags": [],                 "color": "#8a6a3a", "glow": null,      "length": 1.2, "stamina": 8, "guard": 0.25 },
+    { "id": "SHIELD",      "name": "Щит",              "kind": "shield", "damage": 5,  "swingTime": 0.4,  "reach": 1.8, "arc": 120, "tags": ["solid"],          "color": "#7a5a3a", "glow": null,      "length": 0.7, "stamina": 8, "guard": 1 }
   ],
+
+  "_kinds": "Виды оружия (vision §21): мастерство одно на вид (все мечи вместе). group — one_handed, two_handed, ranged или unarmed (двуручное мешает колдовать — этап О3). model — как выглядит в песочнице: blade, bow, shield. moves — готовые приёмы (не собираются, vision §20); первый — обычный удар. У приёма: damageMul, staminaMul, timeMul — к урону, выносливости и длительности удара оружия; reachMul и arc — дальность и ширина (arc заменяет ширину оружия); ranged — стрела в одну цель впереди; push — отбросить цель на N м; state — состояние цели (combat.json → states). Клавиши приёмов — warrior.json → keys.moves.",
+  "kinds": [
+    { "id": "sword", "name": "Мечи", "group": "one_handed", "model": "blade", "moves": [
+      { "id": "slash",  "name": "Удар",     "damageMul": 1,   "staminaMul": 1,   "timeMul": 1,   "text": "Рубящий удар перед собой." },
+      { "id": "thrust", "name": "Выпад",    "damageMul": 1.3, "staminaMul": 1.4, "timeMul": 0.9, "reachMul": 1.5, "arc": 30, "text": "Колющий вперёд: дальше и сильнее, но узко." },
+      { "id": "spin",   "name": "Круговой", "damageMul": 0.8, "staminaMul": 1.8, "timeMul": 1.3, "arc": 360, "text": "Удар вокруг себя — по всем рядом." }
+    ] },
+    { "id": "greatsword", "name": "Двуручные", "group": "two_handed", "model": "blade", "moves": [
+      { "id": "slash", "name": "Удар",        "damageMul": 1,   "staminaMul": 1,   "timeMul": 1,   "text": "Тяжёлый рубящий удар." },
+      { "id": "crush", "name": "Сокрушающий", "damageMul": 1.7, "staminaMul": 1.5, "timeMul": 1.5, "arc": 60, "state": "stunned", "text": "Сверху вниз: долго, но оглушает." },
+      { "id": "sweep", "name": "Размах",      "damageMul": 0.9, "staminaMul": 1.6, "timeMul": 1.2, "arc": 220, "push": 2, "text": "Широкий размах — отбрасывает." }
+    ] },
+    { "id": "bow", "name": "Луки", "group": "ranged", "model": "bow", "moves": [
+      { "id": "shot",  "name": "Выстрел",    "damageMul": 1,   "staminaMul": 1,   "timeMul": 1, "ranged": true, "text": "Стрела в цель впереди." },
+      { "id": "aimed", "name": "Прицельный", "damageMul": 1.8, "staminaMul": 1.5, "timeMul": 2, "ranged": true, "reachMul": 1.3, "text": "Долго целиться — дальше и сильнее." }
+    ] },
+    { "id": "shield", "name": "Щиты", "group": "unarmed", "model": "shield", "moves": [
+      { "id": "bash", "name": "Удар щитом", "damageMul": 1,   "staminaMul": 1,   "timeMul": 1,   "push": 1.5, "text": "Толкнуть щитом — отбрасывает." },
+      { "id": "stun", "name": "Оглушающий", "damageMul": 0.6, "staminaMul": 1.5, "timeMul": 1.2, "state": "stunned", "text": "Кромкой щита — оглушает." }
+    ] }
+  ],
+
+  "_mastery": "Мастерство по виду оружия (vision §21): ржавчины нет — опыт только растёт. xp — опыт за попадание: враг в бою — много, манекен на полигоне — меньше, объект — мало, по воздуху — ноль. variety — разные задачи: попадание по той же цели тем же приёмом, что уже было среди последних window попаданий этим видом, даёт опыт × repeatMul за каждый повтор, но не меньше floor. levels — сколько опыта нужно для уровня 1, 2, …; perLevel — что даёт каждый уровень: урон +damage, выносливость −stamina, удар быстрее на time (доли).",
+  "mastery": {
+    "xp": { "enemy": 3, "dummy": 1, "object": 0.5, "air": 0 },
+    "variety": { "window": 8, "repeatMul": 0.6, "floor": 0.15 },
+    "levels": [20, 60, 140, 280, 500],
+    "perLevel": { "damage": 0.06, "stamina": 0.05, "time": 0.03 }
+  },
   "_enchant": "Заклинание с целью «На оружие» ложится на клинок: charges ударов или duration секунд (что раньше). Каждый удар добавляет powerShare от силы заклинания и метки заклинания. Если метки клинка и заклинания реагируют между собой (жар + холод), реакция случается сразу при наложении.",
   "enchant": { "charges": 6, "duration": 30, "powerShare": 0.5 }
 }

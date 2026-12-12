@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Песочница рун</title>
+  <title>Песочница магии</title>
   <script type="importmap">
     {
       "imports": {
@@ -17,28 +17,11 @@
 <body>
   <aside class="panel" id="panel">
     <header class="panel-head">
-      <h1>Песочница рун</h1>
+      <h1>Песочница магии</h1>
       <p class="sub">Прототип · серые кубы · раздел 2 плана</p>
     </header>
 
-    <section class="chain-box">
-      <div class="chain-label">
-        <span>Цепочка</span>
-        <span class="slot-hint" id="slotHint"></span>
-      </div>
-      <div class="chips" id="chips"></div>
-      <input id="chainInput" class="chain-input" spellcheck="false" autocomplete="off"
-             placeholder="FIRE-WOOD-BOLT-BURN-ENEMY">
-      <div class="scales" id="scales" hidden></div>
-      <div class="chain-actions">
-        <button class="btn primary" id="castBtn" title="Пробел или Enter">✦ Колдовать</button>
-        <button class="btn" id="undoBtn" title="Backspace">⌫</button>
-        <button class="btn" id="clearBtn" title="Esc">Очистить</button>
-        <button class="btn" id="shareBtn" title="Скопировать ссылку на заклинание">Ссылка</button>
-      </div>
-    </section>
-
-    <section class="preview" id="preview"></section>
+    <section class="grimoire" id="grimoire"></section>
 
     <section class="weapon-box">
       <div class="weapon-head">
@@ -47,14 +30,6 @@
       </div>
       <div class="weapon-list" id="weapons"></div>
       <div class="weapon-info" id="weaponInfo"></div>
-      <div class="enchant" id="enchantInfo"></div>
-    </section>
-
-    <section class="runes" id="runes"></section>
-
-    <section class="recipes">
-      <h2>Рецепты наставников</h2>
-      <div class="recipe-list" id="recipes"></div>
     </section>
 
     <section class="log">
@@ -90,7 +65,7 @@
     <div class="hud" id="hud">
       <div class="hud-chain" id="hudChain"></div>
       <div class="hud-weapon" id="hudWeapon"></div>
-      <div class="hud-keys">ЛКМ — удар · ПКМ / пробел — заклинание · WASD — идти · 1–5 — оружие · Shift — выйти</div>
+      <div class="hud-keys">ЛКМ — удар · ПКМ / пробел — заклинание из гримуара · Q E R T G — слоты · Tab — круг слотов · WASD — идти · 1–5 — оружие · Shift — выйти</div>
     </div>
     <div class="stage-help">
       <button class="btn small" id="fullscreenBtn" title="Shift">⛶ Полный экран</button>
@@ -98,10 +73,11 @@
       <button class="btn small" id="resetSceneBtn">Сбросить сцену</button>
     </div>
     <div class="toasts" id="toasts"></div>
-    <div class="vitals" id="vitals" aria-label="Здоровье и энергия мага">
+    <div class="vitals" id="vitals" aria-label="Здоровье, мана и выносливость мага">
       <div class="bar hp" title="Здоровье (data/combat.json → hero)"><div id="hpBar"></div><span id="hpText"></span></div>
-      <div class="bar en" title="Энергия: заклинание тратит столько, сколько стоит (rules.json → pool)"><div id="enBar"></div><span id="enText"></span></div>
-      <div class="cds" id="cooldowns"></div>
+      <div class="bar en" title="Мана: заклинание тратит столько, сколько стоит; запас — от уровня мага (magic/mastery.json → mage.pool)"><div id="enBar"></div><span id="enText"></span></div>
+      <div class="bar st" title="Выносливость: удары, рывок (C), блок (X); броня (B) — data/warrior.json"><div id="stBar"></div><span id="stText"></span></div>
+      <div class="cds"><span id="armorText"></span> <span id="cooldowns"></span></div>
     </div>
     <div class="death" id="death" hidden>
       <b>Маг повержен</b>

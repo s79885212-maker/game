@@ -54,7 +54,7 @@ export interface Road {
 
 export interface Solution {
   text: string;
-  /** Пример цепочки рун, если решение магическое. npm run walk кастует её в точку головоломки. */
+  /** Заклинание (блоки src/spell/), если решение магическое. npm run walk кастует его в точку головоломки. */
   chain?: string;
   /** Оружие из data/weapons.json, если решение — бить (прорубить заросли). npm run walk считает удары. */
   weapon?: string;
@@ -88,8 +88,6 @@ export interface AreaPoint {
   rot?: number;
   /** Своя высота основания объекта (м), если не по земле/воде — например, низ водопада. */
   y?: number;
-  /** Руна-награда (id из data/runes.json): до этой точки руна закрыта, решения головоломок на неё не опираются. */
-  reward?: string;
 }
 
 /**

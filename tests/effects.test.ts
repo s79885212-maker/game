@@ -5,27 +5,28 @@ import type { Vec2 } from '../src/world/area.ts';
 import { generateTerrain } from '../src/world/terrain.ts';
 import { placeProps } from '../src/world/props.ts';
 import { cellsNear, makeWalker, reach, walkGrid } from '../src/world/walk.ts';
-import { createWorldMagic, impactFromCast, validateEffects } from '../src/world/effects.ts';
+import { createWorldMagic, validateEffects } from '../src/world/effects.ts';
 import { checkPuzzles } from '../src/world/puzzles.ts';
 import { loadArea, loadEffects, loadKnownTags, loadProps, loadTerrainParams } from '../src/world/load.ts';
-import { cast, enchantFromCast, findReactions, loadRuneBook, parseChain, strike } from '../src/magic/index.ts';
+import { loadMagicKit } from '../src/spell/index.ts';
 
-const book = loadRuneBook();
+const kit = loadMagicKit();
 const area = loadArea();
 const params = loadTerrainParams();
 const pp = loadProps();
 const ep = loadEffects();
 const t = generateTerrain(area, params);
 const props = placeProps(area, t, pp);
-const react = (a: Iterable<string>, b: Iterable<string>) => findReactions(a, b, book);
+const react = kit.react;
 const fresh = () => createWorldMagic(area, t, props, pp, ep, react);
+/** Заклинание новой магии → след в мире. */
 const spell = (chain: string) => {
-  const parsed = parseChain(chain, book);
-  const harm = parsed.runes.some((r) => r.category === 'action' && r.kind === 'harm');
-  const s = impactFromCast(cast(parsed, book), harm);
-  assert.ok(s, `${chain} — пустое заклинание`);
+  const s = kit.impact(chain);
+  assert.ok(typeof s !== 'string', `${chain}: ${s}`);
   return s;
 };
+const FIRE = 'FLAME-ORB-THROW-CHOSEN';
+const ICE_BALL = 'MOIST-WATER-ORB-COOL-THROW-CHOSEN';
 const point = (id: string) => area.points.find((p) => p.id === id)!;
 const thicket = props.find((p) => p.point === 'p3_thicket')!;
 /** Клетка леса вдали от троп — для пожара. */
@@ -42,13 +43,13 @@ const forest = (): Vec2 => {
 };
 
 test('мир: data/effects.json без ошибок и ссылки на реакции, метки и виды верны', () => {
-  assert.deepEqual(validateEffects(ep, book.reactions.map((r) => r.id), loadKnownTags(), pp), []);
+  assert.deepEqual(validateEffects(ep, kit.reactions.map((r) => r.id), loadKnownTags(), pp), []);
 });
 
 test('мир: огонь в лес — пятно растёт, не дальше spread.steps, потом пепелище и лес снова как был', () => {
   const m = fresh();
   const at = forest();
-  const rep = m.cast(spell('FIRE-BOLT-BURN-POINT'), at, [1, 0], 0);
+  const rep = m.cast(spell(FIRE), at, [1, 0], 0);
   assert.ok(rep.reactions.some((r) => r.id === 'ignite'), 'возгорание с лесом');
   assert.equal(m.stateAt(at[0], at[1])?.id, 'burning');
   const first = m.active.size;
@@ -76,13 +77,13 @@ test('мир: огонь в лес — пятно растёт, не дальш�
 test('мир: вода тушит огонь, жар топит лёд', () => {
   const m = fresh();
   const at = forest();
-  m.cast(spell('FIRE-BOLT-BURN-POINT'), at, [1, 0], 0);
-  m.cast(spell('FROST-WATER-ORB-FREEZE-POINT'), at, [1, 0], 0.5);
+  m.cast(spell(FIRE), at, [1, 0], 0);
+  m.cast(spell(ICE_BALL), at, [1, 0], 0.5);
   assert.notEqual(m.stateAt(at[0], at[1])?.id, 'burning');
   const river = point('p1_bridge').pos;
-  m.cast(spell('FROST-BOLT-FREEZE-POINT'), river, [1, 0], 1);
+  m.cast(spell(ICE_BALL), river, [1, 0], 1);
   assert.equal(m.stateAt(river[0], river[1])?.id, 'frozen', 'мороз по воде — лёд');
-  m.cast(spell('FIRE-BOLT-BURN-POINT'), river, [1, 0], 2);
+  m.cast(spell(FIRE), river, [1, 0], 2);
   assert.notEqual(m.stateAt(river[0], river[1])?.id, 'frozen', 'огонь растопил лёд');
 });
 
@@ -90,7 +91,7 @@ test('мир: ледяная стена через реку держит гер�
   const p1 = point('p1_bridge');
   const { from, to } = p1.passage!;
   const m = fresh();
-  m.cast(spell('FROST-WATER-WALL-FREEZE-POINT'), p1.pos, [p1.pos[0] - from[0], p1.pos[1] - from[1]], 0);
+  m.cast(spell('MOIST-WATER-WALL-COOL-FORWARD'), p1.pos, [p1.pos[0] - from[0], p1.pos[1] - from[1]], 0);
   /** Пройти from → to не длиннее полутора прямых (брод в обход — длиннее). */
   const crossing = (overlay?: typeof m) => {
     const g = walkGrid(area, makeWalker(area, t, params, props, pp, overlay), 1);
@@ -103,11 +104,11 @@ test('мир: ледяная стена через реку держит гер�
   assert.equal(crossing(m), false, 'лёд растаял');
 });
 
-test('мир: заросли — огонь сжигает, мороз + раскол раскалывает, меч прорубает; потом отрастают', () => {
+test('мир: заросли — огонь сжигает, острый камень с силой пробивает, меч прорубает; потом отрастают', () => {
   const p3 = point('p3_thicket');
   const dir: Vec2 = [1, 0];
   let m = fresh();
-  m.cast(spell('FIRE-BOLT-BURN-POINT'), p3.pos, dir, 0);
+  m.cast(spell(FIRE), p3.pos, dir, 0);
   assert.equal(m.propState(thicket)?.id, 'burning');
   assert.ok(m.kindOf(thicket), 'пока горят — ещё стоят');
   m.tick(10);
@@ -116,27 +117,26 @@ test('мир: заросли — огонь сжигает, мороз + рас�
   assert.equal(m.kindOf(thicket)?.id, 'thicket', 'отросли');
 
   m = fresh();
-  const rep = m.cast(spell('FROST-WATER-CONE-FREEZE-SHATTER-POINT'), p3.pos, dir, 0);
-  assert.ok(rep.reactions.some((r) => r.id === 'shatter'), 'раскол хрупкого льда');
-  assert.equal(m.kindOf(thicket), null);
+  m.cast(spell('GUST:20-STONE-SHARP-THROW-POWER:2-CHOSEN'), p3.pos, dir, 0);
+  assert.equal(m.kindOf(thicket), null, 'камень пробил заросли');
 
   m = fresh();
-  m.cast(spell('FROST-WATER-BOLT-FREEZE-POINT'), p3.pos, dir, 0);
-  assert.equal(m.propState(thicket)?.id, 'frozen', 'без раскола — только заморожены');
+  m.cast(spell('MOIST-WATER-ORB-COOL-CHOSEN'), p3.pos, dir, 0);
+  assert.equal(m.propState(thicket)?.id, 'frozen', 'ледяной шар без броска — только заморожены (брошенный — раскалывает)');
   assert.ok(m.kindOf(thicket));
 
   m = fresh();
-  const sword = book.weapons.find((w) => w.id === 'SWORD')!;
+  const sword = kit.weapon('SWORD')!;
   const stand: Vec2 = [p3.pos[0] - 4, p3.pos[1]];
   let hits = 0;
-  while (m.kindOf(thicket) && hits < 50) m.strike(stand, dir, sword.reach, sword.arc, (tags) => strike(sword, null, tags, book), ++hits);
+  while (m.kindOf(thicket) && hits < 50) m.strike(stand, dir, sword.reach, sword.arc, sword.hit, ++hits);
   assert.equal(hits, Math.ceil(pp.kinds.find((k) => k.id === 'thicket')!.hp! / sword.damage), 'прочность / урон меча');
 });
 
 test('мир: сгоревшее дерево становится пнём', () => {
   const m = fresh();
   const tree = props.find((p) => p.kind === 'pine' && p.from === 'scatter')!;
-  m.cast(spell('FIRE-BOLT-BURN-POINT'), [tree.x, tree.z], [1, 0], 0);
+  m.cast(spell(FIRE), [tree.x, tree.z], [1, 0], 0);
   assert.equal(m.propState(tree)?.id, 'burning');
   m.tick(20);
   assert.equal(m.kindOf(tree)?.id, 'stump');
@@ -146,7 +146,7 @@ test('мир: тот же каст — тот же пожар (распрост�
   const at = forest();
   const run = () => {
     const m = fresh();
-    m.cast(spell('FIRE-ORB-BURN-POINT'), at, [1, 0], 0);
+    m.cast(spell('FLAME:20-ORB-THROW-CHOSEN'), at, [1, 0], 0);
     m.tick(6);
     return [...m.active].sort((a, b) => a - b).join(',');
   };
@@ -154,16 +154,8 @@ test('мир: тот же каст — тот же пожар (распрост�
 });
 
 // Вопрос 9 решён 10 дек 2026: проходы у всех шести головоломок, решения проверяются по-настоящему.
-test('головоломки: у всех шести работают все решения из цепочек и оружия, а без решения проход закрыт', () => {
-  const res = checkPuzzles(area, t, params, props, pp, ep, react, {
-    spell,
-    weapon(id, chain) {
-      const w = book.weapons.find((x) => x.id === id);
-      if (!w) return null;
-      const enchant = chain ? enchantFromCast(cast(parseChain(chain, book), book), w, book) : null;
-      return { name: w.name, swingTime: w.swingTime, reach: w.reach, arc: w.arc, hit: (tags: string[]) => strike(w, enchant, tags, book) };
-    },
-  });
+test('головоломки: у всех шести работают все решения из заклинаний и оружия, а без решения проход закрыт', () => {
+  const res = checkPuzzles(area, t, params, props, pp, ep, react, { spell: (c) => kit.impact(c), weapon: (id) => kit.weapon(id) });
   assert.deepEqual(res.map((r) => r.puzzle.id).sort(), ['p1_bridge', 'p2_ledge', 'p3_thicket', 'p4_ore_door', 'p5_crystal', 'p6_marsh']);
   for (const pz of res) {
     for (const s of pz.solutions) {

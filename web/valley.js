@@ -20,7 +20,7 @@ import { validateArea } from './world/area.js';
 import { generateTerrain, heightAt, surfaceAt, waterAt } from './world/terrain.js';
 import { indexProps, kindHeight, maxSolidRadius, placeProps, solidAt, validateProps } from './world/props.js';
 import { makeWalker } from './world/walk.js';
-import { createWorldMagic, impactFromCast, validateEffects } from './world/effects.js';
+import { createWorldMagic, validateEffects } from './world/effects.js';
 import { createMagicView } from './valley-magic.js';
 import { createCombat, validateCombat } from './world/combat.js';
 import { createEnemyView } from './valley-enemies.js';
@@ -74,7 +74,7 @@ function buildTerrain(area, params) {
  * react(a, b) — реакции между метками (findReactions ядра), reactionIds — id реакций для проверки effects.json.
  * enemySpell(chain) — заклинание врага-мага (ядро: cast → enemySpellFrom), pool() — его запас энергии (createCaster).
  */
-export async function loadValley(base, { react, reactionIds, enemySpell, pool }) {
+export async function loadValley(base, { react, reactionIds, enemySpell, pool, defense, guard }) {
   const [area, params, propsParams, tags, render, effects, combat] = await Promise.all([
     fetchJson(base, 'area.json'),
     fetchJson(base, 'terrain.json'),
@@ -94,7 +94,7 @@ export async function loadValley(base, { react, reactionIds, enemySpell, pool })
   const combatProblems = validateCombat(combat, area, new Set(known));
   if (combatProblems.length) throw new Error('В data/combat.json есть ошибки:\n- ' + combatProblems.join('\n- '));
   const terrain = await buildTerrain(area, params);
-  return createValley(area, params, terrain, propsParams, render, effects, react, { data: combat, enemySpell, pool });
+  return createValley(area, params, terrain, propsParams, render, effects, react, { data: combat, enemySpell, pool, defense, guard });
 }
 
 /** Псевдослучайный разброс 0..1 для оттенка травы — чтобы земля не была плоской заливкой. */
@@ -506,7 +506,8 @@ function createValley(area, params, t, propsParams, render, effects, react, comb
    * Возвращает отчёт: во что попали, реакции, что изменилось. null — заклинание пустое.
    */
   function castAt(result, harm, pos, dir, now) {
-    const impact = impactFromCast(result, harm);
+    // Заклинание приносит готовый след (src/spell/scene.ts → impact).
+    const impact = result.impact;
     if (!impact) return null;
     return magic.cast(impact, [pos.x + ax, pos.z + az], [dir.x, dir.z], now);
   }
@@ -766,6 +767,9 @@ function createValley(area, params, t, propsParams, render, effects, react, comb
     spell: combatSetup.enemySpell,
     pool: combatSetup.pool,
     react,
+    // Защита героя (src/world/defense.ts): рывок, блок, парирование, броня; guard — оружие в руке.
+    defense: combatSetup.defense,
+    guard: combatSetup.guard,
   });
   /** Где стоит тот, кто ходит: земля, а на льду и корнях — гладь воды. */
   const standY = (x, z) => (magic.holdsAt(x + ax, z + az) ? topAt(x, z) : groundAt(x, z));

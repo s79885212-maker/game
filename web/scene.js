@@ -3,10 +3,11 @@
 
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
-import { makeHumanoid, makeMannequin } from './models.js';
+import { makeHumanoid, makeMannequin, partsGeometry, UNIT_GEOMETRY } from './models.js';
 import { applyPose, createPose, equip, setSword } from './equipment.js';
 import { placeLabel } from './labels.js';
 import { addState } from './world/status.js';
+import { createAllies, specFromFallen } from './world/allies.js';
 
 // Поверхности под манекенами: те же метки, что у рун. Новая поверхность — одна строка.
 const SURFACES = [
@@ -19,6 +20,13 @@ const SURFACES = [
 ];
 
 // Цвет вспышки реакции по её fx.
+/** Подпись над магом: что сделала защита (src/world/defense.ts → DefenseOutcome). */
+const DEFENSE_TEXT = {
+  dodged: ['увернулся', '#6fe07a'],
+  parried: ['парировал!', '#ffe680'],
+  blocked: ['блок', '#9fb8ff'],
+  broken: ['защита пробита', '#ff8a5a'],
+};
 const FX_COLOR = {
   'fire-spread': 0xff7a2a, 'steam-cloud': 0xf0f4f8, 'flash-burst': 0xffe680, 'glow-drip': 0xff4a1a,
   'ice-crust': 0xd8f4ff, 'frost-crack': 0x9fe0ff, 'arc-field': 0xb48cff, 'chain-arc': 0xc9a7ff,
@@ -47,7 +55,7 @@ const STATE_SECONDS = 6;
 const STATE_NAMES = {
   burning: '🔥 горит', obscured: 'в пару', molten: 'раскалён', stuck: '❄ вмёрз', slippery: 'скользко',
   stunned: '⚡ оглушён', blinded: 'ослеплён', rooted: 'опутан', knocked_down: 'сбит с ног',
-  slowed: 'замедлен', hasted: 'ускорен', shielded: '🛡 щит',
+  slowed: 'замедлен', hasted: 'ускорен', shielded: '🛡 щит', charmed: '✦ за вас', timestopped: '⏸ время стоит', poisoned: '☠ отравлен', antimagic: '⊘ антимагия',
 };
 /** Дальше этого (м) подписи врагов скрыты. */
 const ENEMY_LABEL_DISTANCE = 45;
@@ -113,7 +121,7 @@ function showStats(renderer, scene, camera, container, world) {
   };
 }
 
-export function createScene(container, labelsEl, { onSelect, onStrike, onCast, onCombat, tagLabel = (t) => t, crosshair, world = null }) {
+export function createScene(container, labelsEl, { onSelect, onStrike, onCast, onCombat, tagLabel = (t) => t, crosshair, world = null, defense = null, warrior = null, summonRules = { limit: 3 } }) {
   // Качество — из data/render.json (в долине); серому полигону хватает значений по умолчанию.
   const quality = world?.render ?? {
     maxPixelRatio: 1.5,
@@ -293,6 +301,173 @@ export function createScene(container, labelsEl, { onSelect, onStrike, onCast, o
     entities.push(e);
     return e;
   }
+
+  // ---------- призванные существа (явление «Призвать», src/world/allies.ts) ----------
+  // Существо — фигура цвета вещества: тяжёлое и твёрдое — глыба-голем на земле, лёгкое — парящий дух.
+  // Ходит и выбирает цель ИИ союзника (в координатах сцены), урон и реакции — здесь, как у меча.
+  // Враги долины видят существ как приманку: позиции уходят в бой в координатах области (decoys).
+  const [offX, offZ] = world ? world.toArea(0, 0) : [0, 0];
+  const allies = createAllies(summonRules.limit, world ? (ax, az, bx, bz) => world.canStep({ x: ax, z: az }, { x: bx, z: bz }) : null);
+  const summonOf = new Map(); // id существа → сущность сцены
+  const allyTargets = []; // цели для ИИ — переиспользуется каждый кадр
+  const decoys = []; // приманки для врагов — переиспользуется каждый кадр
+  let summonReact = null; // реакции меток (kit.react) — приходят с кастом
+  /** Павшие существа (для воскрешения): спека, где и когда пали. Враги — в бою (core.deadAt). */
+  const fallenSummons = [];
+
+  function makeSummonModel(s, color, parts = null) {
+    // Двойник — полупрозрачная копия мага.
+    if (s.illusion) {
+      const h = makeHumanoid(0x4d7cff);
+      h.group.traverse((o) => {
+        if (!o.material) return;
+        o.material.transparent = true;
+        o.material.opacity = 0.55;
+      });
+      return { group: h.group, mat: h.mat, golem: true };
+    }
+    // Дух павшего — его же фигура, призрачная.
+    if (parts) {
+      const group = new THREE.Group();
+      const mat = new THREE.MeshStandardMaterial({ color, emissive: color, emissiveIntensity: 0.5, transparent: true, opacity: 0.6, roughness: 0.6 });
+      group.add(new THREE.Mesh(partsGeometry(parts, (shape) => UNIT_GEOMETRY[shape]()), mat));
+      return { group, mat, golem: true };
+    }
+    const group = new THREE.Group();
+    const mat = new THREE.MeshStandardMaterial({ color, emissive: color, emissiveIntensity: 0.35, roughness: 0.6 });
+    const add = (geo, x, y, z) => {
+      const m = new THREE.Mesh(geo, mat);
+      m.position.set(x, y, z);
+      m.castShadow = true;
+      group.add(m);
+      return m;
+    };
+    const golem = s.tags.includes('heavy') || s.tags.includes('solid');
+    if (golem) {
+      add(new THREE.BoxGeometry(1.1, 1.2, 0.7), 0, 1.25, 0);
+      add(new THREE.BoxGeometry(0.6, 0.5, 0.55), 0, 2.1, 0);
+      add(new THREE.BoxGeometry(0.35, 1.1, 0.35), -0.8, 1.1, 0);
+      add(new THREE.BoxGeometry(0.35, 1.1, 0.35), 0.8, 1.1, 0);
+      add(new THREE.BoxGeometry(0.4, 0.7, 0.4), -0.3, 0.35, 0);
+      add(new THREE.BoxGeometry(0.4, 0.7, 0.4), 0.3, 0.35, 0);
+    } else {
+      add(new THREE.SphereGeometry(0.5, 16, 12), 0, 1.6, 0);
+      const tail = add(new THREE.ConeGeometry(0.42, 1.1, 12), 0, 0.85, 0);
+      tail.rotation.x = Math.PI;
+      mat.transparent = true;
+      mat.opacity = 0.85;
+    }
+    return { group, mat, golem };
+  }
+
+  /** Заклинание с «Призвать» попало в точку at — там появляется существо. */
+  function addSummon(s, at, color, parts = null) {
+    const { ally, events } = allies.summon(s, at.x, at.z, now());
+    handleAllies(events);
+    const { group, mat, golem } = makeSummonModel(s, color, parts);
+    group.position.copy(at);
+    scene.add(group);
+    const e = {
+      kind: 'summon', name: s.name, group, mat, golem, ally,
+      states: new Map(), tags: s.tags, lastEmber: 0, baseColor: mat.color.clone(),
+      raised: !!parts,
+      surfaceName: `призвано · ${Math.round(s.lasts)} с`,
+      surfaceTags: `${s.name} · ${s.tags.map(tagLabel).join(', ')} · удар ${s.damage}`,
+      decoy: { id: ally.id, x: 0, z: 0 },
+    };
+    Object.defineProperty(e, 'hp', { get: () => ally.hp, set: (v) => (ally.hp = v) });
+    Object.defineProperty(e, 'maxHp', { get: () => ally.maxHp });
+    e.label = makeLabel(e);
+    e.label.classList.add('summon');
+    e.surf = e.label.querySelector('.surf');
+    entities.push(e);
+    summonOf.set(ally.id, e);
+    particles(above(at, 0.4), color, { n: 70, speed: 3, up: 4, spread: 1.2, life: 1.4 });
+    floatText(above(at, 2.8), s.name, color, true);
+    return e;
+  }
+
+  function removeSummon(e) {
+    summonOf.delete(e.ally.id);
+    entities.splice(entities.indexOf(e), 1);
+    e.label.remove();
+    scene.remove(e.group);
+    e.group.traverse((o) => o.geometry?.dispose());
+    e.mat.dispose();
+  }
+
+  /** Враг ударил существо (бой → decoy). */
+  function hurtSummon(e, amount) {
+    const taken = allies.hurt(e.ally.id, amount);
+    if (taken > 0) {
+      floatText(above(e.group.position, 2.4), `−${Math.round(taken * 10) / 10}`, '#ff8a5a', true);
+      tint(e, 0xff5040, 0.2);
+    }
+  }
+
+  function handleAllies(events) {
+    for (const ev of events) {
+      const e = summonOf.get(ev.ally.id);
+      if (!e) continue;
+      if (ev.type === 'windup') tint(e, 0xffffff, ev.ally.spec.windup);
+      else if (ev.type === 'strike') {
+        const f = ev.target.foe;
+        if (!ev.hit || !f || !canHit(f)) continue;
+        // Как удар мечом: метки существа реагируют с целью, вещество накладывает свои состояния.
+        const found = summonReact ? summonReact(ev.ally.spec.tags, effectiveTags(f)) : [];
+        const amount = Math.round((ev.damage + found.reduce((s, r) => s + r.powerBonus, 0)) * 10) / 10;
+        for (const r of found) {
+          r.adds.forEach((tag) => setState(f, tag));
+          floatText(above(f.group.position, 3.1), `${r.name}!`, '#f0b85a', true);
+        }
+        for (const st of ev.ally.spec.applies) setState(f, st);
+        particles(chest(f.group.position), e.baseColor, { n: 20, speed: 3 });
+        floatText(above(f.group.position, 2.4), `−${amount}`, '#ff8a5a');
+        setHp(f, f.hp - amount);
+      } else if (ev.type === 'gone') {
+        particles(above(e.group.position, 0.8), e.baseColor, { n: 50, speed: 2.5, up: 2, spread: 1, life: 1.2 });
+        floatText(above(e.group.position, 2.6), ev.why === 'killed' ? (ev.ally.spec.illusion ? 'иллюзия развеяна' : 'повержено') : 'рассеялось', '#8b93a7', true);
+        // Павшее существо можно поднять «Воскресить» (иллюзию и уже поднятого — нет).
+        if (ev.why === 'killed' && !ev.ally.spec.illusion && !e.raised) {
+          fallenSummons.push({ spec: ev.ally.spec, x: e.group.position.x, z: e.group.position.z, at: now(), color: e.baseColor.clone() });
+          if (fallenSummons.length > 8) fallenSummons.shift();
+        }
+        removeSummon(e);
+      }
+    }
+  }
+
+  /** Шаг существ: цели — живые манекены и враги, приманки — врагам долины. Без новых объектов. */
+  function updateAllies(t, dt) {
+    allyTargets.length = 0;
+    for (let i = 0; i < foes.length; i++) {
+      const f = foes[i];
+      const tg = (f._allyTarget ??= { id: `foe:${i}`, x: 0, z: 0, alive: true, foe: f });
+      tg.x = f.group.position.x;
+      tg.z = f.group.position.z;
+      tg.alive = canHit(f) && f.hp > 0 && !f.core?.status.turned; // подчинённого не трогают
+      allyTargets.push(tg);
+    }
+    const hp = player.group.position;
+    allyHero.x = hp.x;
+    allyHero.z = hp.z;
+    handleAllies(allies.update(t, dt, allyHero, allyTargets));
+    decoys.length = 0;
+    for (const a of allies.list) {
+      const e = summonOf.get(a.id);
+      if (!e) continue;
+      const y = world ? world.groundAt(a.x, a.z) : 0;
+      e.group.position.set(a.x, y + (e.golem ? 0 : 0.4 + Math.sin(t * 3 + a.born) * 0.15), a.z);
+      e.group.rotation.y = a.yaw;
+      e.decoy.x = a.x + offX;
+      e.decoy.z = a.z + offZ;
+      decoys.push(e.decoy);
+      // Сколько ещё живёт — в подписи, только когда сменилась секунда.
+      const sec = Math.max(0, Math.ceil(a.until - t));
+      if (e.sec !== sec) e.surf.textContent = `призвано · ${(e.sec = sec)} с`;
+    }
+  }
+  const allyHero = { x: 0, z: 0 };
 
   // В долине здоровье и состояния мага — у героя боя: враги ранят его, огонь жжёт, смерть — экран.
   if (combat) {
@@ -480,6 +655,7 @@ export function createScene(container, labelsEl, { onSelect, onStrike, onCast, o
 
   // ---------- бой: что показать из событий боя ----------
   const heroAlive = () => !combat || combat.hero.alive;
+  // defense — выносливость и защита героя (src/world/defense.ts), warrior — data/warrior.json; даёт app.js.
   /** Почему маг сейчас не может колдовать и бить ('' — может). */
   function heroBlocked() {
     if (!combat) return '';
@@ -508,12 +684,33 @@ export function createScene(container, labelsEl, { onSelect, onStrike, onCast, o
           // Удар — враг вспыхивает красным на время замаха; каст — цепочку видно над головой (в подписи).
           if (ev.enemy.action?.kind === 'attack') tint(foe, 0xff5040, ev.enemy.type.attack.windup);
           break;
-        case 'attack':
+        case 'attack': {
+          const victim = ev.decoy ? summonOf.get(ev.decoy) : null;
+          const foeHit = ev.victim ? enemyOf.get(ev.victim) : null; // враг ударил врага (подчинение)
           if (!ev.hit) floatText(above(at, 2.4), 'мимо', '#8b93a7', true);
-          else particles(chest(player.group.position), 0xff5a5a, { n: 18, speed: 3 });
+          else if (foeHit) {
+            particles(chest(foeHit.group.position), 0xff5a5a, { n: 14, speed: 3 });
+            floatText(above(foeHit.group.position, 2.4), `−${ev.damage}`, '#c9a7ff', true);
+          } else if (victim) hurtSummon(victim, ev.damage);
+          else if (!ev.decoy) particles(chest(player.group.position), 0xff5a5a, { n: 18, speed: 3 });
           break;
+        }
         case 'cast': {
           const s = ev.spell;
+          if (ev.victim && s.aim !== 'self') {
+            const foeHit = enemyOf.get(ev.victim);
+            if (foeHit) playForm(s.result.visual, chest(at), ev.hit ? chest(foeHit.group.position) : onGround(world.toLocal([ev.toX, ev.toZ]), 1.2));
+            break;
+          }
+          if (ev.decoy && s.aim !== 'self') {
+            // Враг-маг колдует в существо.
+            const victim = summonOf.get(ev.decoy);
+            if (victim) {
+              playForm(s.result.visual, chest(at), ev.hit ? chest(victim.group.position) : onGround(world.toLocal([ev.toX, ev.toZ]), 1.2));
+              if (ev.hit && !s.support) hurtSummon(victim, s.power);
+            }
+            break;
+          }
           if (s.aim === 'self') {
             particles(above(at, 0.3), new THREE.Color(s.result.visual.color), { n: 40, speed: 2.5, up: 4, spread: 0.4, life: 1.3 });
             if (s.support) floatText(above(at, 2.4), `+${s.power}`, '#ffd84a');
@@ -524,6 +721,10 @@ export function createScene(container, labelsEl, { onSelect, onStrike, onCast, o
           if (!ev.hit) floatText(above(player.group.position, 2.8), 'увернулся', '#6fe07a', true);
           break;
         }
+        case 'turned':
+          floatText(above(at, 3), ev.on ? 'на вашей стороне' : 'очнулся!', ev.on ? '#c9a7ff' : '#ff6b6b', true);
+          tint(foe, ev.on ? 0xc9a7ff : 0xff5040, 0.8);
+          break;
         case 'interrupt':
           floatText(above(at, 2.6), 'сбит!', '#6fe07a', true);
           break;
@@ -534,10 +735,13 @@ export function createScene(container, labelsEl, { onSelect, onStrike, onCast, o
           if (foe) {
             floatText(above(at, 2.6), 'повержен', '#ff6b6b', true);
             if (selected === foe) autoLockOff();
-          }
+          } else handleAllies(allies.clear()); // маг погиб — призванные рассеиваются
           break;
         case 'heroHit':
           if (ev.amount > 0) floatText(above(player.group.position, 2.4), `−${Math.round(ev.amount * 10) / 10}`, '#ff5a5a');
+          // Что сделала защита (src/world/defense.ts): рывок, парирование, блок, пробитая защита.
+          if (ev.defense !== 'hit') floatText(above(player.group.position, 3.4), DEFENSE_TEXT[ev.defense][0], DEFENSE_TEXT[ev.defense][1], true);
+          if (ev.defense === 'parried' && foe) particles(chest(at), 0xfff2a8, { n: 30, speed: 4 });
           for (const r of ev.reactions) floatText(above(player.group.position, 3.1), `${r}!`, '#f0b85a', true);
           if (ev.push) knockHero(ev.fromX, ev.fromZ, ev.push);
           break;
@@ -927,6 +1131,9 @@ export function createScene(container, labelsEl, { onSelect, onStrike, onCast, o
     await tween(dur, (k) => {
       const t = now();
       circle.rotation.z = t * 1.5;
+      // Нестабильное заклинание видно в анимации (vision §9): круг дрожит, тем сильнее, чем ниже стабильность.
+      const shake = result.visual?.unstable ?? 0;
+      if (shake > 0) circle.position.x = player.group.position.x + Math.sin(t * 47) * 0.12 * shake;
       circle.scale.setScalar(0.6 + ease(Math.min(1, k * 2)) * 0.4);
       for (const m of circle.userData.mats) {
         const flicker = fail ? 0.5 + Math.abs(Math.sin(t * 25)) * 0.5 : 1;
@@ -1022,6 +1229,7 @@ export function createScene(container, labelsEl, { onSelect, onStrike, onCast, o
     if (castingNow || striking || heroBlocked()) return null;
 
     // На оружие: каст без цели, энергия уходит в клинок. Само зачарование хранит app (setEnchant).
+    // Сейчас заклинаний на оружие нет — зачарование вернётся на этапе О3 (оружие + магия).
     if (aim === 'weapon') {
       await playCasting(result, runes, null);
       if (!result.visual) {
@@ -1073,6 +1281,123 @@ export function createScene(container, labelsEl, { onSelect, onStrike, onCast, o
 
     for (const id of result.backfires.map((b) => b.id)) playBackfire(id, primary);
     if (result.empty) return report;
+
+    // «Развеять» (SceneCast.dispel): на себя — снять с мага чужую магию и поставить антимагию; на цель —
+    // снять с неё магические состояния и сорвать заклинание, которое она готовит.
+    if (result.dispel) {
+      const d = result.dispel;
+      if (primary === player) {
+        for (const s of d.states) player.states.delete(s);
+        setState(player, d.ward, d.wardSeconds);
+        particles(chest(player.group.position), 0xffffff, { n: 50, speed: 3 });
+        floatText(above(player.group.position, 3), `антимагия · ${d.wardSeconds} с`, '#e7e9ee', true);
+        return report;
+      }
+      for (const e of hitList) {
+        let removed;
+        let interrupted = false;
+        if (e.core) ({ removed, interrupted } = combat.enemies.dispel(e.core, d.states, now()));
+        else removed = d.states.filter((s) => e.states.delete(s));
+        particles(chest(e.group.position), 0xffffff, { n: 40, speed: 3 });
+        const what = removed.map((s) => STATE_NAMES[s] ?? s).join(', ');
+        floatText(above(e.group.position, 3.2), interrupted ? 'заклинание сорвано!' : removed.length ? `развеяно: ${what}` : 'магии нет', '#e7e9ee', true);
+        report.hits.push({ name: e.name, surface: e.surfaceName, amount: 0, world: [], conditionMet: true });
+      }
+      return report;
+    }
+
+    // «Воскресить» (SceneCast.raise, высший блок): ближайший павший у точки попадания (на себя — у мага) встаёт
+    // духом и дерётся за мага seconds, потом снова падает. Павшие — враги долины и свои существа.
+    if (result.raise) {
+      const r = result.raise;
+      const at = primary === player ? player.group.position.clone() : (to ?? center).clone();
+      const t = now();
+      let best = null;
+      let bd = r.radius;
+      for (const f of enemies) {
+        const c = f.core;
+        if (c.mode !== 'dead' || t - c.deadAt > r.memory) continue;
+        const p = world.toLocal([c.x, c.z]);
+        const dd = Math.hypot(p.x - at.x, p.z - at.z);
+        if (dd < bd) [best, bd] = [{ enemy: c, pos: p }, dd];
+      }
+      for (const s of fallenSummons) {
+        const dd = Math.hypot(s.x - at.x, s.z - at.z);
+        if (t - s.at <= r.memory && dd < bd) [best, bd] = [{ summon: s, pos: new THREE.Vector3(s.x, 0, s.z) }, dd];
+      }
+      if (!best) {
+        floatText(above(at, 2.4), `рядом нет павших (${r.radius} м)`, '#8b93a7', true);
+        return report;
+      }
+      best.pos.y = world ? world.groundAt(best.pos.x, best.pos.z) : 0;
+      summonReact = findReactions;
+      let e;
+      if (best.enemy) {
+        const spec = specFromFallen(best.enemy.type, r, summonRules);
+        e = addSummon(spec, best.pos, new THREE.Color(result.visual.color), best.enemy.type.parts);
+      } else {
+        const s = best.summon;
+        fallenSummons.splice(fallenSummons.indexOf(s), 1);
+        const spec = { ...s.spec, name: `Дух: ${s.spec.name}`, hp: Math.max(1, Math.round(s.spec.hp * r.hpShare)), lasts: r.seconds };
+        e = addSummon(spec, best.pos, s.color);
+      }
+      e.raised = true;
+      floatText(above(best.pos, 3.2), `встал на ${r.seconds} с`, '#c9a7ff', true);
+      report.summoned = e.name;
+      return report;
+    }
+
+    // «Остановить» на себя (SceneCast.timeStop, radius > 0): волна от мага — все вокруг замирают, сам маг — нет.
+    if (result.timeStop?.radius > 0 && primary === player) {
+      const ts = result.timeStop;
+      const wave = new THREE.Mesh(new THREE.RingGeometry(0.9, 1, 64), glowMat(new THREE.Color(result.visual.color), 0.6));
+      wave.material.side = THREE.DoubleSide;
+      wave.rotation.x = -Math.PI / 2;
+      temp(wave, 0.8, (k, m) => {
+        m.position.copy(above(player.group.position, 0.15));
+        m.scale.setScalar(Math.max(0.01, k * ts.radius));
+        m.material.opacity = 0.6 * (1 - k);
+      });
+      let stopped = 0;
+      for (const f of foes) {
+        if (!canHit(f) || f.group.position.distanceTo(player.group.position) > ts.radius) continue;
+        setState(f, ts.state, ts.seconds);
+        tint(f, 0x9aa8ff, 0.8);
+        stopped++;
+      }
+      floatText(above(player.group.position, 3), `время остановлено · ${ts.seconds} с`, '#9aa8ff', true);
+      report.stopped = stopped;
+      return report;
+    }
+
+    // «Призвать» (SceneCast.summon): в точке попадания появляется существо и дерётся за мага.
+    // На себя — рядом с магом. Цель и место заклинание не трогает: оживлённое — уже не снаряд.
+    if (result.summon) {
+      summonReact = findReactions;
+      let at = (to ?? center).clone();
+      if (primary === player) at = player.group.position.clone().add(new THREE.Vector3(Math.sin(yaw) * -1.6 + 1.2, 0, Math.cos(yaw) * -1.6));
+      else if (primary) at.add(player.group.position.clone().sub(at).setY(0).normalize().multiplyScalar(1.8));
+      if (world) at = world.standNear(world.toArea(at.x, at.z));
+      at.y = world ? world.groundAt(at.x, at.z) : 0;
+      const e = addSummon(result.summon, at, new THREE.Color(result.visual.color));
+      report.summoned = e.name;
+      return report;
+    }
+
+    // «Переместить» (SceneCast.teleport): маг переносится в точку попадания, к цели — на шаг перед ней.
+    // В долине — на ближайшее место, где можно стоять (правила шага walk.ts).
+    if (result.teleport) {
+      const dest = (to ?? center).clone().setY(0);
+      if (primary && primary !== player) dest.add(player.group.position.clone().sub(dest).setY(0).normalize().multiplyScalar(1.5));
+      particles(above(player.group.position, 1), new THREE.Color(result.visual.color), { n: 40, speed: 3, up: 2 });
+      if (world) {
+        airborne = false;
+        moveTo(world.standNear(world.toArea(dest.x, dest.z)));
+      } else moveTo(new THREE.Vector3(THREE.MathUtils.clamp(dest.x, -WORLD_EDGE, WORLD_EDGE), 0, THREE.MathUtils.clamp(dest.z, -WORLD_EDGE, WORLD_EDGE)));
+      particles(above(player.group.position, 1), new THREE.Color(result.visual.color), { n: 40, speed: 3, up: 2 });
+      floatText(above(player.group.position, 2.6), 'перенос', result.visual.color, true);
+      if (view !== 'overview') updateCamera(1, true);
+    }
 
     const color = new THREE.Color(result.visual.color);
     const support = kinds.length > 0 && kinds.every((k) => k === 'support');
@@ -1151,13 +1476,22 @@ export function createScene(container, labelsEl, { onSelect, onStrike, onCast, o
       if (support) {
         floatText(above(e.group.position, 2.4), `+${amount}`, healsEnemy ? '#ffd84a' : '#6fe07a');
         setHp(e, e.hp + amount);
-      } else if (harm) {
+      } else if (harm && amount > 0) {
         floatText(above(e.group.position, 2.4), `−${amount}`, '#ff8a5a');
         setHp(e, e.hp - amount);
       }
       // Действия кроме силы: путы и замедление — состояние, толчок — враг правда отлетает (по правилам шага).
       for (const a of result.applies) {
-        if (a.state) setState(e, a.state);
+        // Подчинение: сильный (здоровья больше, чем берёт заклинание) сопротивляется — сначала ранить.
+        if (result.charm && a.state === result.charm.state) {
+          if (e.hp > result.charm.maxHp) {
+            floatText(above(e.group.position, 3.4), `сопротивляется (≤ ${result.charm.maxHp} здоровья)`, '#8b93a7', true);
+            continue;
+          }
+          floatText(above(e.group.position, 3.4), 'подчинён!', '#c9a7ff', true);
+        }
+        // Остановка времени на цель — на столько секунд, сколько дала сила заклинания.
+        if (a.state) setState(e, a.state, result.timeStop && a.state === result.timeStop.state ? result.timeStop.seconds : undefined);
         if (a.push && e.core) combat.enemies.push(e.core, ...areaOf(player.group.position), a.push);
       }
 
@@ -1173,6 +1507,7 @@ export function createScene(container, labelsEl, { onSelect, onStrike, onCast, o
   }
 
   function reset() {
+    handleAllies(allies.clear());
     combat?.reset();
     for (const e of entities) {
       if (e.kind === 'enemy') {
@@ -1235,16 +1570,53 @@ export function createScene(container, labelsEl, { onSelect, onStrike, onCast, o
     });
   }
 
+  /** Стрела: тонкая линия от мага к цели, гаснет за 0,3 с. */
+  function arrowTrail(color, from, to) {
+    const geo = new THREE.BufferGeometry().setFromPoints([from, to]);
+    const line = new THREE.Line(geo, new THREE.LineBasicMaterial({ color, transparent: true, opacity: 0.9 }));
+    scene.add(line);
+    return tween(0.3, (k) => (line.material.opacity = 0.9 * (1 - k))).then(() => {
+      scene.remove(line);
+      geo.dispose();
+      line.material.dispose();
+    });
+  }
+
+  /** Цель стрелы: выбранная, если она впереди и в пределах reach, иначе ближайшая в конусе arc. */
+  function arrowTarget(reach, arcDeg) {
+    const facing = new THREE.Vector3(-Math.sin(yaw), 0, -Math.cos(yaw));
+    const ok = (d) => {
+      if (!canHit(d)) return false;
+      const to = d.group.position.clone().sub(player.group.position).setY(0);
+      return to.length() <= reach && facing.angleTo(to) <= Math.max(THREE.MathUtils.degToRad(arcDeg) / 2, 0.8);
+    };
+    if (selected && ok(selected)) return selected;
+    let best = null;
+    let bestDist = Infinity;
+    for (const d of foes) {
+      if (!ok(d)) continue;
+      const to = d.group.position.clone().sub(player.group.position).setY(0);
+      if (facing.angleTo(to) > THREE.MathUtils.degToRad(arcDeg) / 2) continue;
+      if (to.length() < bestDist) {
+        bestDist = to.length();
+        best = d;
+      }
+    }
+    return best;
+  }
+
   /**
-   * Удар мечом. computeStrike(targetTags) — правило из ядра (strike): урон, метки, реакции.
-   * Задевает манекены в пределах reach и ширины arc перед магом. Возвращает отчёт для журнала.
+   * Приём оружия. use — приём из ядра (kit.weapon(id).move): time, reach, arc, ranged, push и hit(targetTags) —
+   * урон, метки, реакции. Ближний — задевает всех в пределах reach и ширины arc перед магом (360° — вокруг);
+   * стрела — одну цель впереди. Возвращает отчёт для журнала и мастерства: кого задели (target, what).
    */
-  async function playStrike(computeStrike) {
-    if (!weapon || striking || castingNow || heroBlocked()) return null;
+  async function playStrike(use) {
+    if (!weapon || striking || castingNow || heroBlocked() || defense?.blocking()) return null;
+    const computeStrike = use.hit;
     striking = true;
     pulseCrosshair();
     const report = { hits: [] };
-    const dur = weapon.swingTime + 0.3;
+    const dur = use.time + 0.3;
     const hitAt = 0.48;
     let done = false;
     const color = new THREE.Color(enchant?.color ?? weapon.glow ?? '#e7e9ee');
@@ -1252,14 +1624,25 @@ export function createScene(container, labelsEl, { onSelect, onStrike, onCast, o
       pose.strike = k;
       if (done || k < hitAt) return;
       done = true;
-      slashTrail(color, weapon.reach, weapon.arc);
       const facing = new THREE.Vector3(-Math.sin(yaw), 0, -Math.cos(yaw));
-      for (const d of foes) {
-        if (!canHit(d)) continue;
+      let targets;
+      if (use.ranged) {
+        const t = arrowTarget(use.reach, use.arc);
+        targets = t ? [t] : [];
+        const from = above(player.group.position, 1.4);
+        arrowTrail(color, from, t ? chest(t.group.position) : from.clone().addScaledVector(facing, use.reach));
+      } else {
+        slashTrail(color, use.reach, Math.min(use.arc, 359));
+        targets = foes.filter((d) => {
+          if (!canHit(d)) return false;
+          const to = d.group.position.clone().sub(player.group.position).setY(0);
+          const dist = to.length();
+          if (dist > use.reach + 0.45) return false;
+          return dist <= 0.3 || use.arc >= 360 || facing.angleTo(to) <= THREE.MathUtils.degToRad(use.arc) / 2;
+        });
+      }
+      for (const d of targets) {
         const to = d.group.position.clone().sub(player.group.position).setY(0);
-        const dist = to.length();
-        if (dist > weapon.reach + 0.45) continue;
-        if (dist > 0.3 && facing.angleTo(to) > THREE.MathUtils.degToRad(weapon.arc) / 2) continue;
         const res = computeStrike(effectiveTags(d));
         const at = chest(d.group.position);
         particles(at, color, { n: 18, speed: 3 });
@@ -1274,17 +1657,21 @@ export function createScene(container, labelsEl, { onSelect, onStrike, onCast, o
         // Отдача: манекен качается от удара.
         const tilt = to.normalize();
         tween(0.5, (q) => d.group.rotation.set(tilt.z * Math.sin(q * Math.PI) * 0.25 * (1 - q), 0, -tilt.x * Math.sin(q * Math.PI) * 0.25 * (1 - q)));
-        report.hits.push({ name: d.name, surface: d.surfaceName, damage: res.damage, parts: res.parts, reactions: res.reactions.map((r) => r.id) });
+        // Отбросить (удар щитом, размах): враг — по правилам шага, манекен стоит на месте.
+        if (use.push && d.core) combat.enemies.push(d.core, ...areaOf(player.group.position), use.push);
+        const target = d.core ? 'enemy' : 'dummy';
+        const what = d.core ? d.core.type.id : d.name;
+        report.hits.push({ name: d.name, surface: d.surfaceName, damage: res.damage, parts: res.parts, reactions: res.reactions.map((r) => r.id), target, what });
       }
-      // Объекты долины перед магом: заросли рубятся (прочность), пламенный клинок поджигает дерево.
-      if (world) {
-        const hit = world.strikeAt(player.group.position, facing, weapon.reach, weapon.arc, computeStrike, now());
+      // Объекты долины перед магом: заросли рубятся (прочность), пламенный клинок поджигает дерево. Стрела — нет.
+      if (world && !use.ranged) {
+        const hit = world.strikeAt(player.group.position, facing, use.reach, Math.min(use.arc, 359), computeStrike, now());
         if (hit.object) {
           const at = above(player.group.position, 1.2).addScaledVector(facing, weapon.reach * 0.7);
           particles(at, color, { n: 18, speed: 3 });
           for (const r of hit.reactions) floatText(above(at, 1.4), `${r.name}!`, '#f0b85a', true);
           for (const c of hit.changes) floatText(above(at, 2), c.state, '#ffffff', true);
-          report.hits.push({ name: hit.surface, surface: `объект: ${hit.surface}`, damage: computeStrike(hit.tags).damage, parts: [], reactions: hit.reactions.map((r) => r.id) });
+          report.hits.push({ name: hit.surface, surface: `объект: ${hit.surface}`, damage: computeStrike(hit.tags).damage, parts: [], reactions: hit.reactions.map((r) => r.id), target: 'object', what: hit.surface });
         }
       }
     });
@@ -1414,7 +1801,8 @@ export function createScene(container, labelsEl, { onSelect, onStrike, onCast, o
     const move = new THREE.Vector3(-Math.sin(base) * fwd + Math.cos(base) * side, 0, -Math.cos(base) * fwd - Math.sin(base) * side).normalize();
     const speed = world?.params.walkSpeed ?? WALK_SPEED; // в долине — из data/terrain.json
     // Замедлен, опутан, ускорен — combat.json → states.
-    const status = combat ? combat.hero.status.move : 1;
+    // Броня и поднятый блок — warrior.json (defense.moveMul).
+    const status = (combat ? combat.hero.status.move : 1) * (defense ? defense.moveMul() : 1);
     const step = move.clone().multiplyScalar(speed * dt * (striking ? 0.4 : 1) * status);
     if (world) walkOnTerrain(step);
     else {
@@ -1439,6 +1827,46 @@ export function createScene(container, labelsEl, { onSelect, onStrike, onCast, o
     const tries = [step, new THREE.Vector3(step.x, 0, 0), new THREE.Vector3(0, 0, step.z)];
     const ok = tries.map((s) => from.clone().add(s)).find((to) => world.canStep(from, to, airborne));
     if (ok) moveTo(ok);
+  }
+
+  // ---------- рывок и блок (выносливость — src/world/defense.ts, числа — data/warrior.json) ----------
+  /**
+   * Рывок по WASD (без направления — назад): distance м за time с по правилам шага. Пока длится
+   * неуязвимость (dodge.invuln), удары по магу проходят мимо. Возвращает '' или почему нельзя.
+   */
+  function dodge() {
+    if (!defense || !warrior) return '';
+    const params = warrior.dodge;
+    const blocked = heroBlocked();
+    if (blocked) return blocked;
+    if (castingNow) return 'Маг колдует';
+    const r = defense.dodge(now());
+    if (!r.ok) return r.why;
+    const fwd = (keys.has('KeyW') || keys.has('ArrowUp') ? 1 : 0) - (keys.has('KeyS') || keys.has('ArrowDown') ? 1 : 0);
+    const side = (keys.has('KeyD') || keys.has('ArrowRight') ? 1 : 0) - (keys.has('KeyA') || keys.has('ArrowLeft') ? 1 : 0);
+    const base = view === 'overview' && (fwd || side) ? Math.atan2(camera.position.x - controls.target.x, camera.position.z - controls.target.z) : yaw;
+    const f = fwd || side ? fwd : -1;
+    const dir = new THREE.Vector3(-Math.sin(base) * f + Math.cos(base) * side, 0, -Math.cos(base) * f - Math.sin(base) * side).normalize();
+    let done = 0;
+    tween(params.time, (k) => {
+      const want = params.distance * ease(k);
+      const step = dir.clone().multiplyScalar(want - done);
+      done = want;
+      if (world) walkOnTerrain(step);
+      else {
+        const p = player.group.position.add(step);
+        p.x = THREE.MathUtils.clamp(p.x, -WORLD_EDGE, WORLD_EDGE);
+        p.z = THREE.MathUtils.clamp(p.z, -WORLD_EDGE, WORLD_EDGE);
+      }
+    });
+    particles(above(player.group.position, 0.2), 0xd8dde6, { n: 16, speed: 2, up: 0.5, spread: 1, life: 0.5, size: 0.12 });
+    return '';
+  }
+  /** Поднять или опустить блок (держать клавишу). Оглушённый и мёртвый не держит. */
+  function setBlock(on) {
+    if (!defense) return;
+    if (on && !heroBlocked() && !castingNow && !striking) defense.blockUp(now());
+    else if (!on) defense.blockDown(now());
   }
 
   // ---------- прыжок (только в долине; высота и падение — data/terrain.json → jump) ----------
@@ -1629,14 +2057,19 @@ export function createScene(container, labelsEl, { onSelect, onStrike, onCast, o
     autoLock();
     crosshair?.classList.toggle('moving', t - lastLookMove < 0.12 || pose.walk > 0.5);
     updateBlade(t);
+    // Блок: оглушили — опускается сам; поза догоняет за ~0,1 с.
+    if (defense?.blocking() && heroBlocked()) defense.blockDown(t);
+    pose.block += ((defense?.blocking() ? 1 : 0) - pose.block) * Math.min(1, dt * 14);
     if (world) {
       // Тени считаются в квадрате вокруг мага (render.json → shadow.radius) — солнце ходит за ним.
       sun.position.copy(player.group.position).add(SUN_OFFSET);
       sun.target.position.copy(player.group.position);
       // Бой: враги думают и ходят, огонь жжёт, маг получает удары — до отрисовки, чтобы враги стояли где надо.
-      if (combat) handleCombat(combat.update(t, dt, ...areaOf(player.group.position)));
+      // Куда смотрит маг — для блока спереди (src/world/defense.ts).
+      if (combat) handleCombat(combat.update(t, dt, ...areaOf(player.group.position), -Math.sin(yaw), -Math.cos(yaw), decoys));
       world.update(camera, player.group.position, t);
     }
+    if (allies.list.length) updateAllies(t, dt);
     renderer.render(scene, camera);
     world?.updateLabels(project, player.group.position);
 
@@ -1733,6 +2166,10 @@ export function createScene(container, labelsEl, { onSelect, onStrike, onCast, o
     respawnHero,
     /** Прыжок (Пробел в долине). На полигоне ничего не делает. */
     jump,
+    /** Рывок (warrior.json → dodge): '' или почему нельзя. */
+    dodge,
+    /** Блок оружием: держать — true, отпустить — false. */
+    setBlock,
     /** Перенести мага в точку (мини-карта, «Перейти к…»). Только в долине. */
     teleport(pos) {
       if (!world || castingNow || striking) return;
