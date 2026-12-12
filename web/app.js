@@ -2,7 +2,7 @@
 // Вся логика магии — в ядре (src/spell/, в браузере — /spell/*.js), здесь только интерфейс.
 // Сборка заклинаний — web/grimoire.js.
 
-import { createCaster, describeWeapon, fetchMagic, sceneCondition, sceneKinds } from './spell/browser.js';
+import { createArmsMastery, createCaster, describeWeapon, fetchMagic, sceneCondition, sceneKinds } from './spell/browser.js';
 import { createGrimoire } from './grimoire.js';
 import { createScene } from './scene.js';
 import { loadValley } from './valley.js';
@@ -27,6 +27,18 @@ let grimoire = null;
 /** Выносливость и защита (data/warrior.json, src/world/defense.ts): удары, рывок, блок, броня. */
 let warrior = null;
 let defense = null;
+/** Мастерство по виду оружия (weapons.json → mastery, src/spell/weapon-mastery.ts), хранится в localStorage. */
+const ARMS_KEY = 'openfw.armsMastery';
+let arms = null;
+function saveArms() {
+  try {
+    localStorage.setItem(ARMS_KEY, JSON.stringify(arms));
+  } catch {
+    /* без сохранения */
+  }
+}
+/** «KeyF» → «F». */
+const keyLabel = (code) => code.replace(/^Key|^Digit/, '');
 const reactionName = (id) => kit.reactionById(id)?.name ?? id;
 let setViewMode = () => {};
 
@@ -134,7 +146,7 @@ async function doCast(chainText = grimoire.chain, { ready = false } = {}) {
     }
     // Прокачка: настоящая ситуация — попали в цель или в мир; в пустоту — опыта нет.
     const hit = report.hits[0];
-    const target = hit?.name ?? report.ground?.surface ?? '';
+    const target = hit?.name ?? report.summoned ?? report.ground?.surface ?? '';
     const place = scene.world ? (scene.groundInfo().surface.name) : (hit?.surface ?? 'полигон');
     const before = grimoire.mastery(chainText);
     const pr = grimoire.practice(chainText, { place, target: target || 'воздух', empty: !target || sc.empty });
@@ -200,12 +212,39 @@ function setWeapon(w) {
     /* без сохранения */
   }
   renderWeapons();
-  $('weaponInfo').textContent = describeWeapon(weapon, kit.tagName);
+  renderWeaponInfo();
   $('hudWeapon').textContent = `⚔ ${weapon.name}`;
 }
 
-async function doStrike() {
+/** Оружие, его вид, мастерство вида и приёмы с клавишами (числа — с бонусом мастерства). */
+function renderWeaponInfo() {
+  const kind = weapon.kindDef;
+  const level = arms.level(kind.id);
+  const next = arms.next(kind.id);
+  const box = $('weaponInfo');
+  box.innerHTML = '';
+  const head = document.createElement('div');
+  head.textContent = describeWeapon(weapon, kit.tagName);
+  const mastery = document.createElement('div');
+  mastery.className = 'w-mastery';
+  mastery.textContent = `${kind.name}: мастерство ${level} · опыт ${Math.floor(arms.xp(kind.id))}${next === null ? ' (предел)' : ` · до следующего ${Math.ceil(next)}`}`;
+  mastery.title = 'Мастерство — одно на вид оружия. Бой с врагами учит больше, полигон меньше, воздух — нисколько; разные цели и приёмы — больше, чем одно и то же. Ржавчины нет.';
+  box.append(head, mastery);
+  kind.moves.forEach((m, i) => {
+    const use = weapon.move(i, arms.bonus(kind.id));
+    const row = document.createElement('div');
+    row.className = 'w-move';
+    row.textContent = `${keyLabel(warrior.keys.moves[i] ?? '?')} — ${m.name}: урон ${use.damage}, сил ${use.stamina}, ${use.time} с${use.ranged ? `, стрела ${use.reach} м` : use.arc >= 360 ? ', вокруг' : ''}${use.push ? `, отбрасывает ${use.push} м` : ''}${use.state ? `, ${kit.tagName(use.state)}` : ''}`;
+    row.title = m.text;
+    box.appendChild(row);
+  });
+}
+
+/** Приём оружия номер slot (warrior.json → keys.moves): 0 — обычный удар. */
+async function doStrike(slot = 0) {
   if (!weapon || casting || scene.busy) return;
+  const use = weapon.move(slot, arms.bonus(weapon.kind));
+  if (!use) return;
   const blocked = scene.heroBlocked();
   if (blocked) {
     toast(blocked, 'Сейчас бить нельзя');
@@ -213,20 +252,26 @@ async function doStrike() {
   }
   if (defense.blocking()) return;
   // Удар стоит выносливости (weapons.json → stamina).
-  const tired = defense.spend(weapon.stamina, performance.now() / 1000);
+  const tired = defense.spend(use.stamina, performance.now() / 1000);
   if (!tired.ok) {
     toast('Нет сил', tired.why);
     return;
   }
-  const report = await scene.playStrike(weapon.hit);
+  const report = await scene.playStrike(use);
   if (!report) return;
   pulse();
+  // Мастерство вида: опыт за попадания (по воздуху — ноль), разные задачи — больше.
+  const kind = weapon.kindDef;
+  const rec = arms.record(kind.id, report.hits.map((h) => ({ target: h.target, what: h.what, move: use.move.id })));
+  saveArms();
+  if (rec.levelUp) toast(`${kind.name}: мастерство ${rec.level}`, 'Приёмы сильнее, дешевле и быстрее', 'good');
+  renderWeaponInfo();
   const world = [...new Set(report.hits.flatMap((h) => h.reactions))];
   if (world.length) toast('Удар: реакция', world.map(reactionName).join(', '), 'react');
   for (const h of report.hits) {
     log.push({
       t: new Date().toISOString(),
-      chain: `⚔ ${weapon.id}`,
+      chain: `⚔ ${weapon.id} · ${use.name}`,
       ok: true, clean: true, empty: false, cost: 0, power: h.damage,
       backfires: [], reactions: [], world: h.reactions, condition: '', target: h.surface, isNew: false,
     });
@@ -314,7 +359,7 @@ function setupPlace(place, world) {
   $('stage').classList.add('valley'); // в долине тосты уходят под строку «Под ногами»
   // В долине пробел — прыжок (решено 10 дек 2026), заклинание — Enter или ПКМ.
   document.querySelector('.hud-keys').textContent =
-    'ЛКМ — удар · ПКМ / Enter — заклинание · Q E R T G — слоты · Tab — круг · Пробел — прыжок · WASD — идти · 1–5 — оружие · Shift — выйти';
+    'ЛКМ — удар · ПКМ / Enter — заклинание · Q E R T G — слоты · Tab — круг · Пробел — прыжок · WASD — идти · 1–7 — оружие · Shift — выйти';
 
   const travel = $('travel');
   travel.hidden = false;
@@ -445,6 +490,13 @@ async function main() {
     const problems = validateWarrior(warrior, new Set(Object.keys(states.states)), new Set(Object.keys(tags.names)));
     if (problems.length) throw new Error(`data/warrior.json:\n${problems.join('\n')}`);
     defense = createDefense(warrior);
+    let savedArms = null;
+    try {
+      savedArms = JSON.parse(localStorage.getItem(ARMS_KEY) ?? 'null');
+    } catch {
+      /* начать заново */
+    }
+    arms = createArmsMastery(kit.armsMastery, savedArms);
     try {
       defense.setArmor(localStorage.getItem('openfw.sandbox.armor') ?? warrior.armor.default);
     } catch {
@@ -484,7 +536,7 @@ async function main() {
   }
 
   scene = createScene($('scene'), $('labels'), {
-    onStrike: doStrike,
+    onStrike: () => doStrike(0),
     onCast: () => doCast(),
     onCombat,
     tagLabel: kit.tagName,
@@ -492,6 +544,7 @@ async function main() {
     world,
     defense,
     warrior,
+    summonLimit: magic.world.summon.limit,
   });
   grimoire = createGrimoire($('grimoire'), magic, {
     onCast: doCast,
@@ -551,9 +604,9 @@ async function main() {
   // Вид: обзор, от 3-го лица, от 1-го лица.
   const VIEWS = ['overview', 'third', 'first'];
   const HELP = {
-    overview: 'Клик по манекену — цель · по земле — точка · WASD — идти · F — удар · C — рывок · X — блок · B — броня · 1–5 — оружие · V — вид · Shift — полный экран',
-    third: 'WASD — идти · тянуть мышью — осмотреться · цель — по прицелу · F — удар · C — рывок · X — блок · B — броня · V — вид · Shift — полный экран',
-    first: 'WASD — идти · тянуть мышью — осмотреться · цель — по прицелу · F — удар · C — рывок · X — блок · B — броня · V — вид · Shift — полный экран',
+    overview: 'Клик по манекену — цель · по земле — точка · WASD — идти · F Z H — приёмы · C — рывок · X — блок · B — броня · 1–7 — оружие · V — вид · Shift — полный экран',
+    third: 'WASD — идти · тянуть мышью — осмотреться · цель — по прицелу · F Z H — приёмы · C — рывок · X — блок · B — броня · V — вид · Shift — полный экран',
+    first: 'WASD — идти · тянуть мышью — осмотреться · цель — по прицелу · F Z H — приёмы · C — рывок · X — блок · B — броня · V — вид · Shift — полный экран',
   };
   const setView = (mode) => {
     scene.setView(mode);
@@ -590,8 +643,9 @@ async function main() {
       doCast();
     } else if (e.key === 'Escape') {
       if (fullMode) setFullMode(false);
-    } else if (e.code === 'KeyF') {
-      doStrike();
+    } else if (warrior.keys.moves.includes(e.code)) {
+      // Приёмы вида оружия: F — обычный удар, дальше — по weapons.json → kinds → moves.
+      if (!e.repeat) doStrike(warrior.keys.moves.indexOf(e.code));
     } else if (e.code === warrior.keys.dodge) {
       if (!e.repeat) {
         const why = scene.dodge();

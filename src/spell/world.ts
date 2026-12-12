@@ -8,6 +8,8 @@
 
 import type { SpellCast } from './cast.ts';
 import type { BlockBook, Props, Thing } from './types.ts';
+import { checkSummonRules } from './summon.ts';
+import type { SummonRules } from './summon.ts';
 
 export interface PropRule {
   prop: string;
@@ -24,9 +26,13 @@ export interface MagicWorldRules {
   };
   places: { list: { material: string; shape?: string; reaction: string }[] };
   geometry: { shapes: Record<string, string>; self: string; thrown: string; none: string };
-  harm: { per: Record<string, number>; states: Record<string, number> };
+  harm: { motions: string[]; per: Record<string, number>; states: Record<string, number> };
   applies: { list: (Partial<PropRule> & { material?: string; motion?: string; thingState?: string; state: string })[] };
   lifetime: { base: number; manaExp: number };
+  /** Подчинение: какое состояние и до какого здоровья цели. */
+  charm: { state: string; hpPerPower: number };
+  /** Призванное существо (src/spell/summon.ts). */
+  summon: SummonRules;
 }
 
 /** Реакция мира — как в src/world/effects.ts (WorldReaction): тип повторён, чтобы ядро не зависело от мира. */
@@ -92,11 +98,26 @@ export function createMagicWorldRules(raw: any, book: BlockBook, known: { tags: 
     mat(a.material, 'applies');
     if (!cstates.has(a.state)) problems.push(`applies: состояния «${a.state}» нет в combat.json → states`);
   }
+  if (!Array.isArray(raw?.harm?.motions)) problems.push('harm.motions: список движений, которые бьют');
   for (const k of ['self', 'thrown', 'none']) if (typeof raw?.geometry?.[k] !== 'string') problems.push(`geometry.${k}: нужна форма следа`);
   if (!(raw?.lifetime?.base > 0)) problems.push('lifetime.base: > 0');
   if (!(raw?.lifetime?.manaExp > 0 && raw?.lifetime?.manaExp <= 1)) problems.push('lifetime.manaExp: от 0 до 1');
+  problems.push(...checkSummonRules(raw?.summon, book));
+  if (!cstates.has(raw?.charm?.state)) problems.push('charm.state: состояние из combat.json → states');
+  if (!(raw?.charm?.hpPerPower > 0)) problems.push('charm.hpPerPower: > 0');
   if (problems.length) throw new Error(`Ошибки в data/magic/world.json:\n- ${problems.join('\n- ')}`);
   return raw as MagicWorldRules;
+}
+
+/**
+ * Подчинение (явление «Подчинить»): какое состояние ставит и до какого здоровья цель не сопротивляется —
+ * сила явления × charm.hpPerPower. null — в заклинании нет подчинения.
+ */
+export function charmFromSpell(c: SpellCast, w: MagicWorldRules): { state: string; maxHp: number } | null {
+  if (c.fizzled || !c.run.things.some((t) => t.states.includes('charming'))) return null;
+  const ps = c.phenomena.filter((p) => p.id === 'CHARM');
+  const power = ps.length ? Math.max(...ps.map((p) => p.power)) : c.power;
+  return { state: w.charm.state, maxHp: Math.round(power * w.charm.hpPerPower) };
 }
 
 /** Метки одной вещи: свойства (у вещи мира — только сдвиги), состояния, движение, вещество. */
@@ -114,10 +135,10 @@ export function thingTags(t: Thing, w: MagicWorldRules): string[] {
 const landed = (c: SpellCast) => c.run.things.filter((t) => t.material !== 'nothing');
 
 /** Сила явления движения (бросить, притянуть) — ею бьёт вещь; нет движения — 0. */
-function motionPower(c: SpellCast, book: BlockBook): number {
+function motionPower(c: SpellCast, book: BlockBook, w: MagicWorldRules): number {
   const ps = c.phenomena.filter((p) => {
     const b = book.byId.get(p.id);
-    return b?.stage === 'phenomenon' && b.effect.motion && b.effect.motion !== 'held';
+    return b?.stage === 'phenomenon' && !!b.effect.motion && w.harm.motions.includes(b.effect.motion);
   });
   return ps.length ? Math.max(...ps.map((p) => p.power)) : 0;
 }
@@ -135,12 +156,12 @@ export function lifetime(c: SpellCast, book: BlockBook, w: MagicWorldRules): num
 export function hitTarget(c: SpellCast, book: BlockBook, w: MagicWorldRules): TargetHit {
   const why: string[] = [];
   const things = landed(c);
-  const base = motionPower(c, book);
+  const base = motionPower(c, book, w);
   let damage = 0;
   if (base > 0) {
     // Бьёт самая тяжёлая из летящих вещей.
     let best = 0;
-    for (const t of things.filter((x) => x.motion && x.motion !== 'held')) {
+    for (const t of things.filter((x) => x.motion && w.harm.motions.includes(x.motion))) {
       let mul = 1;
       for (const [p, k] of Object.entries(w.harm.per)) mul += Math.max(0, t.props[p] ?? 0) * k;
       let bonus = 0;

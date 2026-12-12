@@ -65,6 +65,11 @@ export function loadMagicKit(dir: string = DEFAULT_MAGIC_DIR): MagicKit {
   const book = loadBlockBook(dir);
   return createMagicKit(
     { book, world: loadMagicWorldRules(book, dir), visual: loadVisualRules(readJson(dir, 'visual.json'), book), mastery: loadMasteryRules(dir) },
-    { reactions: readJson(data, 'reactions.json'), weapons: readJson(data, 'weapons.json'), tags: readJson(data, 'tags.json') },
+    {
+      reactions: readJson(data, 'reactions.json'),
+      weapons: readJson(data, 'weapons.json'),
+      tags: readJson(data, 'tags.json'),
+      states: Object.keys(readJson(data, 'combat.json').states),
+    },
   );
 }

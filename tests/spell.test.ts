@@ -195,14 +195,15 @@ test('модификатор добавляет состояние объект�
   assert.deepEqual(final(run('GUST-STONE-SHARP-THROW-FORWARD')).states, ['sharp']);
 });
 
-test('окружение: природная рядом с аспектом дешевле, без него дороже; чистая рядом сильнее', () => {
+test('окружение: природная рядом с аспектом дешевле, без него дороже; чистая всегда сильнее, а рядом — ещё', () => {
   const e = book.rules.environment;
   assert.equal(run('MOIST-WATER-THROW', { near: ['water'] }).energy[0].costMul, e.naturalNearCostMul);
   assert.equal(run('MOIST-WATER-THROW', { absent: ['water'] }).energy[0].costMul, e.naturalAbsentCostMul);
-  assert.equal(run('FLAME-THROW', { near: ['heat'] }).energy[0].powerMul, e.pureNearPowerMul);
+  assert.equal(run('FLAME-THROW', { near: ['heat'] }).energy[0].powerMul, e.pureBasePowerMul * e.pureNearPowerMul);
   const plain = run('FLAME-THROW').energy[0];
   assert.equal(plain.costMul, 1);
-  assert.equal(plain.powerMul, 1);
+  assert.equal(plain.powerMul, e.pureBasePowerMul);
+  assert.equal(run('MOIST-WATER-THROW').energy[0].powerMul, 1);
 });
 
 test('вторая энергия начинает новую часть заклинания', () => {

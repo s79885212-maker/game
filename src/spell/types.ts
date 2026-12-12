@@ -20,7 +20,10 @@ interface BlockBase {
 export interface EnergyBlock extends BlockBase {
   stage: 'energy';
   source: 'pure' | 'natural';
-  /** Аспект: что это за энергия (жар, вода, воздух). Рядом с тем же аспектом чистая сильнее, природная дешевле. */
+  /**
+   * Аспект: что это за энергия (жар, вода, молния, пространство…; none — без типа). Чистая — любой аспект,
+   * природная — только встречающийся в природе (materials.json → aspects → natural).
+   */
   aspect: string;
 }
 
@@ -97,8 +100,8 @@ export type Block =
 export interface MagicRules {
   mana: { default: number; min: number; max: number };
   levels: { min: number; max: number };
-  environment: { pureNearPowerMul: number; naturalNearCostMul: number; naturalAbsentCostMul: number };
-  power: { base: number; manaExp: number; perLevel: number; weakFloor: number };
+  environment: { pureBasePowerMul: number; pureNearPowerMul: number; naturalNearCostMul: number; naturalAbsentCostMul: number };
+  power: { base: number; manaExp: number; perLevel: number; weakFloor: number; affinityMul: number };
   scale: { perLevel: number; floor: number };
   cost: { pureCreateMul: number; weakenDiscountPerLevel: number; maxDiscount: number };
   mastery: { powerBonus: number; costDiscount: number; speedBonus: number };
@@ -162,6 +165,10 @@ export interface Material {
 
 export interface Aspect {
   name: string;
+  /** Встречается в природе: природная энергия бывает только таких аспектов; чистая — любого (и none — без типа). */
+  natural: boolean;
+  /** Явления, которые с этим аспектом сильнее (rules.json → power.affinityMul). */
+  affinity?: string[];
   /** Чем становится сама энергия, если перед явлением нет объекта. */
   material: string;
   /** Какие свойства энергия добавляет созданному веществу. */

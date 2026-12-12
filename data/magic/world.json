@@ -13,11 +13,12 @@
       { "prop": "hardness", "min": 1, "tag": "solid" },
       { "prop": "flammability", "min": 1, "tag": "flammable" }
     ],
-    "states": { "burning": ["hot", "burning"], "mending": ["living"] },
-    "motion": { "thrown": ["force"], "pulled": ["force"], "held": [] },
+    "states": { "burning": ["hot", "burning"], "mending": ["living"], "quickened": [], "sluggish": [], "veiled": ["obscured"], "warded": [], "animated": [], "charming": [] },
+    "motion": { "thrown": ["force"], "pulled": ["force"], "held": [], "spun": ["force"], "blinked": [] },
     "materials": {
       "water": ["liquid"], "steam": ["gas"], "air": ["gas"], "dense_air": ["gas", "force"],
-      "ice": ["brittle"], "lava": ["molten"], "mud": ["wet"], "wood": ["organic"], "earth": ["granular"]
+      "ice": ["brittle"], "lava": ["molten"], "mud": ["wet"], "wood": ["organic"], "earth": ["granular"],
+      "light": ["light", "radiant"], "shadow": ["obscured"], "life": ["living"], "force": ["force"], "mana": ["force"]
     }
   },
 
@@ -40,7 +41,8 @@
   },
 
   "harm": {
-    "_": "Урон тому, во что попали: только вещь, которая летит или притягивается (движение), бьёт. Урон = сила явления движения × (1 + Σ ступень свойства × per) × (1 + бонус состояний). Камень бьёт сильнее воды, раскалённое — сильнее холодного; острое — ещё сильнее.",
+    "_": "Урон тому, во что попали: только вещь, которая летит или притягивается (движение), бьёт. Урон = сила явления движения × (1 + Σ ступень свойства × per) × (1 + бонус состояний). Камень бьёт сильнее воды, раскалённое — сильнее холодного; острое — ещё сильнее. motions — какие движения бьют (бросить, притянуть, вращать); удержать и переместить — нет.",
+    "motions": ["thrown", "pulled", "spun"],
     "per": { "weight": 0.2, "hardness": 0.2, "temp": 0.1 },
     "states": { "sharp": 0.5 }
   },
@@ -56,8 +58,33 @@
       { "material": "mud", "state": "stuck" },
       { "motion": "held", "state": "rooted" },
       { "material": "dense_air", "state": "knocked_down" },
-      { "thingState": "mending", "state": "shielded" }
+      { "thingState": "mending", "state": "shielded" },
+      { "material": "light", "state": "blinded" },
+      { "motion": "spun", "state": "knocked_down" },
+      { "thingState": "quickened", "state": "hasted" },
+      { "thingState": "sluggish", "state": "slowed" },
+      { "thingState": "veiled", "state": "obscured" },
+      { "thingState": "warded", "state": "shielded" },
+      { "thingState": "charming", "state": "charmed" }
     ]
+  },
+
+  "summon": {
+    "_": "Призванное существо (явление «Призвать», vision §5): из свойств вещества. Здоровье = сила явления × hp.perPower × max(minMul, 1 + Σ ступень × hp.per) — камень крепче огня. Урон удара = сила × damage.perPower × (1 + Σ положительная ступень × harm.per) — как бьёт брошенное. Скорость = speed.base + вес × speed.perWeight (в пределах min…max). Метки и состояния цели — от вещества (огненный дух поджигает). Живёт столько, сколько созданное (lifetime). sight — замечает врагов, follow — держится у мага, leash — дальше от мага не уходит. limit — сколько существ сразу: новое вытесняет самое старое.",
+    "hp": { "perPower": 4, "per": { "hardness": 0.35, "weight": 0.2 }, "minMul": 0.4 },
+    "damage": { "perPower": 0.5 },
+    "speed": { "base": 4.5, "perWeight": -0.8, "min": 1.5, "max": 7 },
+    "reach": 1.8, "windup": 0.45, "cooldown": 1.4, "sight": 14, "follow": 3, "leash": 22, "limit": 3,
+    "names": { "stone": "Каменный голем", "earth": "Земляной голем", "mud": "Грязевик", "wood": "Древень", "fire": "Огненный дух", "lava": "Лавовый голем",
+      "water": "Водный дух", "ice": "Ледяной страж", "steam": "Паровой дух", "air": "Дух ветра", "dense_air": "Дух ветра", "lightning": "Грозовой дух",
+      "light": "Светлячок-страж", "shadow": "Тень-двойник", "life": "Дух леса", "force": "Страж силы", "mana": "Дух маны" },
+    "unnamed": "Оживлённое: {material}"
+  },
+
+  "charm": {
+    "_": "Подчинение (явление «Подчинить»): цель получает состояние state (combat.json → states, turned: true — дерётся за мага), только если её здоровье сейчас не больше силы явления × hpPerPower. Иначе — сопротивляется: сильного сначала ранить.",
+    "state": "charmed",
+    "hpPerPower": 3
   },
 
   "lifetime": {

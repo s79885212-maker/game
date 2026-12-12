@@ -14,7 +14,7 @@ export interface RawMagic {
 }
 
 const STAGES: readonly Stage[] = ['energy', 'object', 'phenomenon', 'direction', 'amplifier', 'modifier', 'condition'];
-const MOTIONS = ['thrown', 'pulled', 'held'];
+const MOTIONS = ['thrown', 'pulled', 'held', 'spun', 'blinked'];
 /** Ступени свойства (решение М0 №4). */
 export const PROP_MIN = -2;
 export const PROP_MAX = 2;
@@ -90,6 +90,8 @@ function checkWorld(raw: any, problems: string[]): MagicWorld {
   const aspects = isObj(raw?.aspects) ? raw.aspects : {};
   for (const [k, a] of Object.entries<any>(aspects)) {
     if (!materials.has(a?.material)) problems.push(`materials.json, аспект ${k}: вещества «${a?.material}» нет`);
+    if (typeof a?.natural !== 'boolean') problems.push(`materials.json, аспект ${k}: natural — true или false (встречается ли в природе)`);
+    if (a?.affinity !== undefined && !Array.isArray(a.affinity)) problems.push(`materials.json, аспект ${k}: affinity — список явлений`);
     checkProps(a?.adds ?? {}, props, `materials.json, аспект ${k}`, problems, true);
   }
 
@@ -143,6 +145,10 @@ export function createBlockBook(raw: RawMagic): BlockBook {
     }
     // Связи с миром.
     if (item.stage === 'energy' && !(item.aspect in world.aspects)) problems.push(`${where}: аспекта «${item.aspect}» нет в materials.json → aspects`);
+    // Природная энергия берётся из мира — только то, что в нём встречается (vision §3).
+    if (item.stage === 'energy' && item.source === 'natural' && world.aspects[item.aspect]?.natural === false) {
+      problems.push(`${where}: природная энергия аспекта «${item.aspect}» невозможна — его нет в природе (сделайте её чистой)`);
+    }
     if (item.stage === 'object' && item.kind === 'material' && !world.materials.has(item.material)) {
       problems.push(`${where}: material — вещество из materials.json`);
     }
@@ -181,8 +187,11 @@ export function createBlockBook(raw: RawMagic): BlockBook {
     problems.push('rules.json: levels — целые min < 0 < max');
   }
   const env = rules?.environment;
-  if (!env || !['pureNearPowerMul', 'naturalNearCostMul', 'naturalAbsentCostMul'].every((k) => isNum(env[k]) && env[k] > 0)) {
-    problems.push('rules.json: environment — pureNearPowerMul, naturalNearCostMul, naturalAbsentCostMul > 0');
+  if (!env || !['pureBasePowerMul', 'pureNearPowerMul', 'naturalNearCostMul', 'naturalAbsentCostMul'].every((k) => isNum(env[k]) && env[k] > 0)) {
+    problems.push('rules.json: environment — pureBasePowerMul, pureNearPowerMul, naturalNearCostMul, naturalAbsentCostMul > 0');
+  }
+  for (const [k, a] of Object.entries(world.aspects)) {
+    for (const id of a.affinity ?? []) if (byId.get(id)?.stage !== 'phenomenon') problems.push(`materials.json, аспект ${k}: affinity — «${id}» не явление`);
   }
   const need = (path: string, ok: (v: number) => boolean, what: string) => {
     const v = path.split('.').reduce<any>((o, k) => o?.[k], rules);
@@ -192,6 +201,7 @@ export function createBlockBook(raw: RawMagic): BlockBook {
   need('power.manaExp', (v) => v > 0 && v <= 1, 'от 0 до 1 (больше маны — сильнее, но с отдачей)');
   need('power.perLevel', (v) => v > 0, 'число > 0');
   need('power.weakFloor', (v) => v > 0 && v < 1, 'от 0 до 1');
+  need('power.affinityMul', (v) => v >= 1, 'число ≥ 1');
   need('scale.perLevel', (v) => v > 0, 'число > 0');
   need('scale.floor', (v) => v > 0 && v < 1, 'от 0 до 1');
   need('cost.pureCreateMul', (v) => v >= 1, 'число ≥ 1');

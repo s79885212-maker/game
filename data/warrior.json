@@ -31,5 +31,5 @@
     ]
   },
 
-  "keys": { "dodge": "KeyC", "block": "KeyX", "armor": "KeyB" }
+  "keys": { "dodge": "KeyC", "block": "KeyX", "armor": "KeyB", "moves": ["KeyF", "KeyZ", "KeyH"], "_moves": "приёмы вида оружия по порядку (weapons.json → kinds → moves)" }
 }

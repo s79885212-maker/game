@@ -14,7 +14,7 @@
   },
 
   "_states": "Состояния вещей словами: их добавляют ответы веществ (adds), модификаторы и явления.",
-  "states": { "burning": "горит", "sharp": "острое", "mending": "лечит" },
+  "states": { "burning": "горит", "sharp": "острое", "mending": "лечит", "quickened": "ускорено", "sluggish": "замедлено", "veiled": "скрыто", "warded": "под защитой", "animated": "оживлено", "charming": "подчиняет" },
 
   "materials": [
     { "id": "fire", "name": "Огонь", "props": { "temp": 2, "weight": -2, "flammability": -2 },
@@ -48,14 +48,32 @@
         { "when": { "temp": { "min": 2 } }, "adds": "burning", "text": "дерево загорелось" },
         { "when": { "temp": { "max": 0 } }, "removes": "burning", "text": "огонь на дереве погас" }
       ] },
-    { "id": "nothing", "name": "Ничто", "props": {}, "responses": [] }
+    { "id": "nothing", "name": "Ничто", "props": {}, "responses": [] },
+    { "id": "lightning", "name": "Молния", "props": { "charge": 2, "temp": 1, "weight": -2, "hardness": -2 }, "responses": [] },
+    { "id": "light", "name": "Свет", "props": { "temp": 1, "weight": -2, "hardness": -2 }, "responses": [] },
+    { "id": "shadow", "name": "Тень", "props": { "temp": -1, "weight": -2, "hardness": -2 }, "responses": [] },
+    { "id": "life", "name": "Сила жизни", "props": { "moisture": 1, "weight": -2, "hardness": -2 }, "responses": [] },
+    { "id": "force", "name": "Напор", "props": { "hardness": 1, "weight": -1 }, "responses": [] },
+    { "id": "rift", "name": "Разрыв", "props": { "weight": -2, "hardness": -2 }, "responses": [] },
+    { "id": "mana", "name": "Сырая мана", "props": { "weight": -2 }, "responses": [] }
   ],
 
-  "_aspects": "Во что превращается сама энергия, если перед явлением нет объекта (FLAME-THROW — сгусток огня), и какие свойства энергия добавляет созданному веществу (FLAME-WATER — горячая вода → пар).",
+  "_aspects": "Во что превращается сама энергия, если перед явлением нет объекта (FLAME-THROW — сгусток огня), и какие свойства энергия добавляет созданному веществу (FLAME-WATER — горячая вода → пар). natural — встречается ли аспект в природе: природная энергия бывает только таких аспектов, чистая — любого или без типа (none: сырая мана — основа телепорта, лечения, щитов). affinity — явления, которые с этим аспектом сильнее (rules.json → power.affinityMul): пространство — переместить, время — ускорить и замедлить, разум — обмануть.",
   "aspects": {
-    "heat":  { "name": "жар",    "material": "fire",  "adds": { "temp": 2 } },
-    "water": { "name": "вода",   "material": "water", "adds": {} },
-    "air":   { "name": "воздух", "material": "air",   "adds": {} }
+    "heat":      { "name": "жар",          "natural": true,  "material": "fire",      "adds": { "temp": 2 } },
+    "cold":      { "name": "холод",        "natural": true,  "material": "ice",       "adds": { "temp": -2 } },
+    "water":     { "name": "вода",         "natural": true,  "material": "water",     "adds": {} },
+    "air":       { "name": "воздух",       "natural": true,  "material": "air",       "adds": {} },
+    "earth":     { "name": "земля",        "natural": true,  "material": "earth",     "adds": { "weight": 1 } },
+    "lightning": { "name": "молния",       "natural": true,  "material": "lightning", "adds": { "charge": 2 } },
+    "light":     { "name": "свет",         "natural": true,  "material": "light",     "adds": { "temp": 1 } },
+    "shadow":    { "name": "тень",         "natural": true,  "material": "shadow",    "adds": { "temp": -1 } },
+    "life":      { "name": "жизнь",        "natural": true,  "material": "life",      "adds": {}, "affinity": ["MEND", "HASTE", "SUMMON"] },
+    "force":     { "name": "напор",        "natural": false, "material": "force",     "adds": { "hardness": 1 }, "affinity": ["THROW", "PULL", "HOLD", "SPIN", "WARD"] },
+    "space":     { "name": "пространство", "natural": false, "material": "rift",      "adds": {}, "affinity": ["TELEPORT", "PULL"] },
+    "time":      { "name": "время",        "natural": false, "material": "mana",      "adds": {}, "affinity": ["HASTE", "SLOW"] },
+    "mind":      { "name": "разум",        "natural": false, "material": "mana",      "adds": {}, "affinity": ["DECEIVE", "SLOW", "CHARM"] },
+    "none":      { "name": "без типа",     "natural": false, "material": "mana",      "adds": {} }
   },
 
   "_mixes": "Смеси (vision §4): два вещества в одном объекте дают третье. Порядок в of не важен. Нет правила — вещества остаются рядом, а заклинание помечает это странностью (М3: нестабильность).",

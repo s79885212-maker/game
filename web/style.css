@@ -357,6 +357,7 @@ h2 { margin: 0 0 8px; font-size: 12px; text-transform: uppercase; letter-spacing
 .vitals.arena .hp { display: none; }
 .stage.full .vitals, .stage:fullscreen .vitals { bottom: 18px; }
 .lbl.enemy .name { color: #ff9a8a; }
+.lbl.summon .name { color: #8cff9a; }
 .stage.hurt::after {
   content: ''; position: absolute; inset: 0; pointer-events: none; z-index: 3;
   box-shadow: inset 0 0 120px #d0202080; animation: hurt .35s ease-out forwards;
@@ -406,6 +407,8 @@ h2 { margin: 0 0 8px; font-size: 12px; text-transform: uppercase; letter-spacing
 .weapon .key { color: var(--muted); font-size: 10px; }
 .weapon.on { background: #222836; border-color: var(--blade); box-shadow: 0 0 10px -4px var(--blade); }
 .weapon-info { font-size: 12px; color: var(--muted); }
+.weapon-info .w-mastery { color: #f0c75a; margin-top: 3px; }
+.weapon-info .w-move { margin-top: 2px; }
 .enchant { font-size: 12px; color: var(--muted); padding: 6px 8px; border-radius: 6px; background: #13171f; }
 .enchant.on { color: var(--text); border-left: 3px solid var(--glow); box-shadow: inset 0 0 18px -10px var(--glow); }
 
@@ -481,6 +484,8 @@ body.full .panel { visibility: hidden; }
 .g-block { background: #11141c; border: 1px solid var(--line); border-left: 3px solid var(--c); border-radius: 5px; color: var(--text); font: inherit; font-size: 12px; padding: 3px 6px; cursor: pointer; }
 .g-block:hover { border-color: var(--c); }
 .g-block small { color: var(--muted); margin-left: 4px; }
+.g-source { background: #11141c; border: 1px solid var(--line); border-radius: 10px; color: var(--muted); font: inherit; font-size: 11px; padding: 2px 8px; cursor: pointer; }
+.g-source.on { color: var(--text); border-color: var(--c, #ff7a45); background: #222836; }
 .g-sub { margin: 4px 0 0; font-size: 11px; text-transform: uppercase; letter-spacing: .08em; color: var(--muted); }
 .g-saved { display: flex; flex-direction: column; gap: 4px; font-size: 12px; }
 .g-saved-row { display: flex; justify-content: space-between; gap: 6px; align-items: center; border-top: 1px solid var(--line); padding-top: 4px; }

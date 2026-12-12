@@ -130,16 +130,21 @@ export function paperSpell(chain: string, book: BlockBook, env: { near?: string[
   const dead = run.oddities.some((o) => o.code === 'no_energy' || o.code === 'empty');
   const basePower = dead || !spell.mana ? 0 : manaPower(book, spell.mana);
   const powerMuls: Line[] = [];
-  if (!dead && e && e.powerMul !== 1) powerMuls.push({ what: 'чистая, аспект рядом', value: e.powerMul });
+  if (!dead && e && e.powerMul !== 1) powerMuls.push({ what: e.powerMul > rules.environment.pureBasePowerMul ? 'чистая, аспект рядом' : 'чистая энергия', value: e.powerMul });
   const power = powerMuls.reduce((p, l) => p * l.value, basePower);
 
   // Шаг 4. Явления.
   const phenomena: Line[] = [];
+  let aspect: string | null = null;
   for (const s of spell.steps) {
+    if (s.kind === 'energy' && s.energy.block.stage === 'energy') aspect = s.energy.block.aspect;
     if (s.kind !== 'phenomenon') continue;
     const lvl = s.amplifiers.reduce((a, p) => a + (p.block.stage === 'amplifier' && p.block.affects === 'power' ? (p.amount ?? 1) : 0), 0);
-    const m = levelMul(rules.power.perLevel, rules.power.weakFloor, lvl);
-    phenomena.push({ what: lvl ? `${s.phenomenon.block.name}: сила × ${t(m)}` : s.phenomenon.block.name, value: Math.round(power * m * 10) / 10 });
+    // Склонность аспекта: явление «своего» аспекта сильнее (пространство → переместить).
+    const aff = aspect && book.world.aspects[aspect]?.affinity?.includes(s.phenomenon.block.id) ? rules.power.affinityMul : 1;
+    const m = levelMul(rules.power.perLevel, rules.power.weakFloor, lvl) * aff;
+    const what = [s.phenomenon.block.name, lvl ? `сила × ${t(levelMul(rules.power.perLevel, rules.power.weakFloor, lvl))}` : '', aff !== 1 ? `склонность × ${t(aff)}` : ''].filter(Boolean).join(': ');
+    phenomena.push({ what, value: Math.round(power * m * 10) / 10 });
   }
 
   // Шаг 5. Стабильность, в процентах.

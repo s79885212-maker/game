@@ -11,7 +11,7 @@
 import type { Area } from './area.ts';
 import type { Walker } from './walk.ts';
 import { createEnemies } from './enemies.ts';
-import type { AiParams, Camp, EnemyEvent, EnemyKind, EnemySpell, EnemyTools } from './enemies.ts';
+import type { AiParams, Camp, EnemyEvent, EnemyKind, EnemySpell, EnemyTools, HeroView } from './enemies.ts';
 import { createHero } from './hero.ts';
 import type { HeroEvent, HeroParams } from './hero.ts';
 import type { StateDefs } from './status.ts';
@@ -131,6 +131,20 @@ export function createCombat(area: Area, data: CombatData, walker: Walker, tools
     events.push({ type: 'heroHit', amount: taken, from: e.enemy.type.name, reactions, states, push, fromX: e.enemy.x, fromZ: e.enemy.z, defense: outcome, stamina, parts });
   }
 
+  /** Враг попал во врага: урон (с учётом щита цели), состояния заклинания, цель просыпается. */
+  function hitEnemy(e: EnemyEvent & { type: 'attack' | 'cast' }, now: number) {
+    const v = e.victim!;
+    if (v.mode === 'dead') return;
+    let amount = e.type === 'attack' ? e.damage : e.spell.support ? 0 : e.spell.power;
+    if (e.type === 'cast') {
+      const found = tools.react(e.spell.tags, [...v.tags, ...v.states.keys()]);
+      amount += found.reduce((s, r) => s + r.powerBonus, 0);
+      for (const s of [...e.spell.states, ...found.flatMap((r) => r.adds)]) enemies.addState(v, s, now);
+    }
+    v.hp -= amount * v.status.damage;
+    if (!v.status.turned) enemies.provoke(v);
+  }
+
   return {
     hero,
     enemies,
@@ -141,9 +155,10 @@ export function createCombat(area: Area, data: CombatData, walker: Walker, tools
      * Возвращает события по порядку.
      * dt дробится на шаги не длиннее 0,1 с, чтобы враги не перепрыгивали препятствия.
      */
-    update(now: number, dt: number, x: number, z: number, faceX = facing.x, faceZ = facing.z): CombatEvent[] {
+    update(now: number, dt: number, x: number, z: number, faceX = facing.x, faceZ = facing.z, decoys?: readonly { id: string; x: number; z: number }[]): CombatEvent[] {
       facing.x = faceX;
       facing.z = faceZ;
+      (view as HeroView).decoys = decoys;
       const events: CombatEvent[] = [];
       const steps = Math.max(1, Math.ceil(dt / 0.1));
       const h = dt / steps;
@@ -158,7 +173,10 @@ export function createCombat(area: Area, data: CombatData, walker: Walker, tools
         for (const e of enemies.update(t, h, view)) {
           events.push(e);
           const atHero = e.type === 'attack' || (e.type === 'cast' && e.spell.aim !== 'self');
-          if (atHero && e.hit) hitHero(events, e as EnemyEvent & { type: 'attack' | 'cast' }, t);
+          // Враг ударил врага (подчинённый — своих или свои — подчинённого): урон и состояния сразу здесь.
+          if (atHero && e.hit && e.victim) hitEnemy(e as EnemyEvent & { type: 'attack' | 'cast' }, t);
+          // Удар по существу-приманке (e.decoy) показывает и считает вызывающий — у него союзники.
+          else if (atHero && e.hit && !e.decoy) hitHero(events, e as EnemyEvent & { type: 'attack' | 'cast' }, t);
         }
         // Герой погиб (от огня под ногами или от удара) — враги успокаиваются и идут домой.
         if (wasAlive && !hero.alive) enemies.calmDown();

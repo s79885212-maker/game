@@ -3,7 +3,7 @@
 
   "start": {
     "_": "Что маг знает с самого начала.",
-    "blocks": ["GUST", "MOIST", "WATER", "STONE", "ORB", "THROW", "COOL", "SELF", "FORWARD", "CHOSEN"],
+    "blocks": ["GUST", "MOIST", "PURE", "WATER", "STONE", "ORB", "THROW", "COOL", "SELF", "FORWARD", "CHOSEN"],
     "ready": ["spark", "ice_ball"]
   },
 
@@ -12,20 +12,20 @@
   "teach": {
     "_": "Учёба у NPC (vision §13 «учился»): подойти к точке — выучить. text — что говорит.",
     "list": [
-      { "point": "mentor", "blocks": ["FLAME", "HEAT", "WALL", "POWER"], "text": "Наставница показывает огонь, жар и стену — и как вложить в явление больше силы." },
-      { "point": "tarmaker", "blocks": ["WOOD", "EARTH", "COMPRESS"], "text": "Дегтярь учит работать с деревом и землёй и сжимать их." },
-      { "point": "smith", "blocks": ["SHARP", "CHARGE"], "text": "Кузнец учит заострять и заряжать: металл и мокрое проводят ток." },
-      { "point": "elder", "blocks": ["THING", "HOLD"], "text": "Староста: «Магия — не только то, что создаёшь. Возьми то, что вокруг, — и удержи»." }
+      { "point": "mentor", "blocks": ["FLAME", "EMBER", "WIND", "HEAT", "WALL", "POWER", "WARD"], "text": "Наставница показывает огонь, ветер, жар, стену и щит — и как вложить в явление больше силы." },
+      { "point": "tarmaker", "blocks": ["WOOD", "EARTH", "COMPRESS", "SOIL", "TERRA"], "text": "Дегтярь учит работать с деревом и землёй, брать силу у почвы и сжимать." },
+      { "point": "smith", "blocks": ["SHARP", "CHARGE", "STATIC", "BOLT", "FORCE"], "text": "Кузнец учит заострять и заряжать: металл и мокрое проводят ток, а молния — это та же сила, только чистая." },
+      { "point": "elder", "blocks": ["THING", "HOLD", "GROWTH", "VITA", "HASTE", "SLOW", "SUMMON"], "text": "Староста (жизнь, рост, время и призыв): «Магия — не только то, что создаёшь. Возьми то, что вокруг, — и удержи»." }
     ]
   },
 
   "find": {
     "_": "Находки в мире (vision §13 «нашёл»): подойти к точке. Награды за места — тоже здесь, с «блоками на вырост» (§15).",
     "list": [
-      { "point": "waterfall", "blocks": ["PULL"], "text": "У водопада на камне выбита руна притяжения." },
-      { "point": "ruins_gate", "blocks": ["WIDE"], "ready": ["ice_wall"], "text": "На воротах руин — руна ширины и свиток ледяной стены." },
-      { "point": "p6_marsh", "ready": ["stone_causeway"], "text": "В тайнике — свиток каменной гати." },
-      { "point": "rune_shrine", "blocks": ["DELAY", "IF_WET"], "ready": ["storm_ball"], "text": "Святилище: руны отсрочки и условия — и свиток грозового шара, сильнее всего, что вы знаете." }
+      { "point": "waterfall", "blocks": ["PULL", "SPRING", "CHILL", "FROST"], "text": "У водопада на камне выбиты руны притяжения, родника и холода." },
+      { "point": "ruins_gate", "blocks": ["WIDE", "SUN", "GLOW", "SPIN"], "ready": ["ice_wall"], "text": "На воротах руин — руны ширины, света и вихря и свиток ледяной стены." },
+      { "point": "p6_marsh", "blocks": ["SHADOW", "GLOOM", "DECEIVE"], "ready": ["stone_causeway"], "text": "В тайнике среди тумана — руны тени и обмана и свиток каменной гати." },
+      { "point": "rune_shrine", "blocks": ["DELAY", "IF_WET", "SPACE", "TELEPORT", "TIME", "MIND", "CHARM"], "ready": ["storm_ball"], "text": "Святилище: руны отсрочки и условия, высшие руны пространства, времени и разума — и свиток грозового шара, сильнее всего, что вы знаете." }
     ]
   },
 

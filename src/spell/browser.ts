@@ -8,8 +8,12 @@ export { runSpell, describeThing, propWord } from './run.ts';
 export { castSpell, conditionMul, rng } from './cast.ts';
 export { castAsMage, createMasteryRules, fingerprint, mageStats, newMage, practice, spellMastery } from './mastery.ts';
 export { createMagicWorldRules, hitTarget, impactFromSpell, lifetime, thingTags } from './world.ts';
+export { summonFromSpell } from './summon.ts';
+export { charmFromSpell } from './world.ts';
 export { checkVisual, loadVisualRules, sceneCondition, sceneKinds, toSceneCast } from './scene.ts';
 export { createReactions, createWeapons, describeWeapon, findReactions, strike } from './weapon.ts';
+export { createKinds, useMove } from './weapon.ts';
+export { createArmsMastery, validateArmsMastery } from './weapon-mastery.ts';
 export { createCaster } from './caster.ts';
 export { createMagicKit } from './kit.ts';
 export { allKnowledge, createLearningRules, experiment, howToGet, newKnowledge, peek, readySpell, unknownBlocks, visit } from './learning.ts';
@@ -75,7 +79,7 @@ export async function fetchMagic(baseUrl: string): Promise<MagicData> {
   };
   return {
     ...parts,
-    kit: createMagicKit(parts, { reactions, weapons, tags }),
+    kit: createMagicKit(parts, { reactions, weapons, tags, states: Object.keys(combat.states) }),
     learning: createLearningRules(learning, book, {
       points: area.points.map((p: { id: string }) => p.id),
       enemies: combat.enemies.map((e: { id: string }) => e.id),

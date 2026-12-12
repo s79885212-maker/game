@@ -37,7 +37,7 @@ const STAGE_COLOR = {
   energy: '#ff7a45', object: '#c9a27a', phenomenon: '#7fb8ff', direction: '#6fe0a8',
   amplifier: '#f0c75a', modifier: '#c3a6ff', condition: '#ff8fb1',
 };
-const KEY = { saved: 'openfw.grimoire.saved', slots: 'openfw.grimoire.slots', mage: 'openfw.mage', chain: 'openfw.grimoire.chain', know: 'openfw.knowledge' };
+const KEY = { source: 'openfw.grimoire.source', saved: 'openfw.grimoire.saved', slots: 'openfw.grimoire.slots', mage: 'openfw.mage', chain: 'openfw.grimoire.chain', know: 'openfw.knowledge' };
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
 const num = (n) => String(Math.round(n * 10) / 10).replace('.', ',');
 const load = (k, d) => {
@@ -100,17 +100,40 @@ export function createGrimoire(root, magic, { onCast, toast, progress = false, n
 
   // ---------- палитра блоков-заготовок ----------
   const pal = $('palette');
+  /** Какой источник энергии показан в палитре: pure или natural. */
+  let energySource = load(KEY.source, 'pure');
   for (const [stage, name] of STAGES) {
     const blocks = book.blocks.filter((b) => b.stage === stage);
     if (!blocks.length) continue;
     const row = document.createElement('div');
     row.className = 'g-row';
     row.innerHTML = `<span class="g-stage" style="--c:${STAGE_COLOR[stage]}">${name}</span>`;
+    // Энергия — сначала выбор источника (vision §3): чистая (из ничего, любой аспект или без типа)
+    // или природная (из мира, только то, что есть в природе). Блоки другого источника скрыты.
+    if (stage === 'energy') {
+      for (const [src, label, tip] of [
+        ['pure', 'Чистая', 'Из ничего: любой аспект или без типа. Немного сильнее, вещество из неё дороже.'],
+        ['natural', 'Природная', 'Из мира: только то, что есть в природе. Дешевле рядом со своим аспектом.'],
+      ]) {
+        const t = document.createElement('button');
+        t.className = 'g-source';
+        t.dataset.source = src;
+        t.textContent = label;
+        t.title = tip;
+        t.onclick = () => {
+          energySource = src;
+          save(KEY.source, src);
+          renderPalette();
+        };
+        row.appendChild(t);
+      }
+    }
     for (const b of blocks) {
       const btn = document.createElement('button');
       btn.className = 'g-block';
       btn.style.setProperty('--c', STAGE_COLOR[stage]);
       btn.dataset.id = b.id;
+      if (b.stage === 'energy') btn.dataset.source = b.source;
       btn.onclick = () => {
         if (!knows(b.id)) {
           toast(`«${b.name}» ещё не изучен`, hint(b.id));
@@ -125,14 +148,17 @@ export function createGrimoire(root, magic, { onCast, toast, progress = false, n
     pal.appendChild(row);
   }
 
-  /** Закрытые блоки — с замком и подсказкой, где взять (vision §13). */
+  /** Закрытые блоки — с замком и подсказкой, где взять (vision §13). Энергия — только выбранного источника. */
   function renderPalette() {
+    for (const t of pal.querySelectorAll('.g-source')) t.classList.toggle('on', t.dataset.source === energySource);
     for (const btn of pal.querySelectorAll('.g-block')) {
+      btn.hidden = !!btn.dataset.source && btn.dataset.source !== energySource;
       const b = blockOf(btn.dataset.id);
       const open = knows(b.id);
       btn.classList.toggle('locked', !open);
       btn.innerHTML = `${open ? '' : '🔒 '}${esc(b.name)}<small>${b.cost}</small>`;
-      btn.title = open ? `${b.id} — ${b.text}` : `Не изучен. Где взять: ${hint(b.id)}`;
+      const aspect = b.stage === 'energy' ? ` [${book.world.aspects[b.aspect]?.name ?? b.aspect}]` : '';
+      btn.title = open ? `${b.id}${aspect} — ${b.text}` : `Не изучен. Где взять: ${hint(b.id)}`;
     }
   }
 

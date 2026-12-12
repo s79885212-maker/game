@@ -1,11 +1,16 @@
 {
   "_": "Как новая магия выглядит в песочнице (этап М7, vision §11, §14; правило проекта: визуал собирается из параметров, никаких эффектов «под конкретное заклинание»). Цвет — от аспекта энергии и вещества, геометрия — от следа в мире (world.json → geometry), движение — от явлений, сбой — своей анимацией. Признаки нестабильности: чем ниже стабильность, тем сильнее дрожит круг и рвутся искры.",
 
-  "aspectColor": { "heat": "#ff7a3d", "water": "#4fa3ff", "air": "#cfe7f2" },
+  "aspectColor": {
+    "heat": "#ff7a3d", "cold": "#bfe8ff", "water": "#4fa3ff", "air": "#cfe7f2", "earth": "#a7835a", "lightning": "#c9a7ff",
+    "light": "#fff3b0", "shadow": "#3a3550", "life": "#6fe07a", "force": "#9fb8ff", "space": "#b48cff", "time": "#e0c36a",
+    "mind": "#ff8ad8", "none": "#e7e9ee"
+  },
   "materialColor": {
     "_": "Если создано вещество — цвет его, а не энергии.",
     "fire": "#ff7a3d", "water": "#4fa3ff", "ice": "#bfe8ff", "steam": "#e6eef2", "air": "#cfe7f2", "dense_air": "#a9c8d6",
-    "stone": "#8d8b86", "lava": "#ff5a1f", "earth": "#a7835a", "mud": "#6f5a3c", "wood": "#7a9a4a"
+    "stone": "#8d8b86", "lava": "#ff5a1f", "earth": "#a7835a", "mud": "#6f5a3c", "wood": "#7a9a4a",
+    "lightning": "#c9a7ff", "light": "#fff3b0", "shadow": "#3a3550", "life": "#6fe07a", "force": "#9fb8ff", "rift": "#b48cff", "mana": "#e7e9ee"
   },
 
   "geometry": {
@@ -15,7 +20,8 @@
 
   "motion": {
     "_": "Явление → движение цели после попадания (web/scene.js → playMotion). Нет записи — без движения.",
-    "PULL": "pull-in", "HOLD": "float-up", "COOL": "crystallize", "HEAT": "flicker", "CHARGE": "zigzag", "MEND": "rise", "COMPRESS": "wrap"
+    "PULL": "pull-in", "HOLD": "float-up", "COOL": "crystallize", "HEAT": "flicker", "CHARGE": "zigzag", "MEND": "rise", "COMPRESS": "wrap",
+    "TELEPORT": "blink", "HASTE": "streak", "SLOW": "drag", "DECEIVE": "flicker", "WARD": "wrap", "SPIN": "burst", "SUMMON": "rise", "CHARM": "wrap"
   },
 
   "failure": {

@@ -132,9 +132,13 @@ export function runSpell(input: string | ParsedSpell, book: BlockBook, env: Cast
         const absent = env.absent?.includes(b.aspect) ?? false;
         const use: EnergyUse = { block: b, mana: step.energy.amount ?? rules.mana.default, costMul: 1, powerMul: 1 };
         let note = '';
+        // Чистая всегда немного сильнее (vision §3), а рядом со своим аспектом — ещё сильнее.
+        if (b.source === 'pure') use.powerMul = rules.environment.pureBasePowerMul;
         if (b.source === 'pure' && near) {
-          use.powerMul = rules.environment.pureNearPowerMul;
+          use.powerMul = rules.environment.pureBasePowerMul * rules.environment.pureNearPowerMul;
           note = ` — рядом ${world.aspects[b.aspect].name}: сильнее ×${num(use.powerMul)}`;
+        } else if (b.source === 'pure') {
+          note = ` — чистая: сильнее ×${num(use.powerMul)}`;
         } else if (b.source === 'natural' && near) {
           use.costMul = rules.environment.naturalNearCostMul;
           note = ` — рядом ${world.aspects[b.aspect].name}: дешевле ×${num(use.costMul)}`;

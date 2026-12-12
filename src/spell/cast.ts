@@ -158,7 +158,9 @@ export function castSpell(input: string | ParsedSpell | SpellRun, book: BlockBoo
     const envPower = avg('powerMul');
     if (envPower !== 1) {
       power *= envPower;
-      powerParts.push({ text: `окружение ×${r2(envPower)}`, value: r1(power) });
+      // Чистая энергия всегда немного сильнее; рядом со своим аспектом — ещё (vision §3).
+      const pure = run.energy.some((e) => e.block.source === 'pure');
+      powerParts.push({ text: `${pure ? 'чистая энергия' : 'окружение'} ×${r2(envPower)}`, value: r1(power) });
     }
     if (penalty && penalty.powerMul !== 1) {
       power *= penalty.powerMul;
@@ -170,14 +172,19 @@ export function castSpell(input: string | ParsedSpell | SpellRun, book: BlockBoo
     }
   }
   const mul = (lvl: number, per: number, floor: number) => Math.max(floor, 1 + per * lvl);
+  // Склонность аспекта (materials.json → aspects → affinity): пространство усиливает «Переместить» и т. п.
+  // Аспект — у последней энергии перед явлением.
+  let aspect: string | null = null;
   const phenomena: PhenomenonPower[] = spell.steps.flatMap((s) => {
+    if (s.kind === 'energy' && s.energy.block.stage === 'energy') aspect = s.energy.block.aspect;
     if (s.kind !== 'phenomenon') return [];
+    const affinity = aspect && book.world.aspects[aspect]?.affinity?.includes(s.phenomenon.block.id) ? rules.power.affinityMul : 1;
     return [
       {
         at: s.phenomenon.index,
         id: s.phenomenon.block.id,
         name: s.phenomenon.block.name,
-        power: r1(power * mul(levels(s.amplifiers, 'power'), rules.power.perLevel, rules.power.weakFloor)),
+        power: r1(power * affinity * mul(levels(s.amplifiers, 'power'), rules.power.perLevel, rules.power.weakFloor)),
         size: r2(mul(levels(s.amplifiers, 'size'), rules.scale.perLevel, rules.scale.floor)),
         duration: r2(mul(levels(s.amplifiers, 'duration'), rules.scale.perLevel, rules.scale.floor)),
       },

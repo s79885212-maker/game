@@ -12,8 +12,10 @@ import type { BlockBook } from './types.ts';
 import type { MasteryRules } from './mastery.ts';
 import { impactFromSpell } from './world.ts';
 import type { MagicWorldRules, WorldImpact } from './world.ts';
-import { createReactions, createWeapons, findReactions, strike } from './weapon.ts';
-import type { StrikeResult, TagReaction, Weapon } from './weapon.ts';
+import { createKinds, createReactions, createWeapons, findReactions, strike, useMove } from './weapon.ts';
+import type { ArmsBonus, MoveUse, StrikeResult, TagReaction, Weapon, WeaponKind } from './weapon.ts';
+import { validateArmsMastery } from './weapon-mastery.ts';
+import type { ArmsMasteryRules } from './weapon-mastery.ts';
 import type { PoolRules } from './caster.ts';
 
 export interface MagicKit {
@@ -23,6 +25,10 @@ export interface MagicKit {
   mastery: MasteryRules;
   reactions: TagReaction[];
   weapons: Weapon[];
+  /** Виды оружия и их приёмы (weapons.json → kinds). */
+  kinds: WeaponKind[];
+  /** Правила мастерства оружия (weapons.json → mastery) — для createArmsMastery. */
+  armsMastery: ArmsMasteryRules;
   /** Название метки для текстов (data/tags.json → names). */
   tagName(tag: string): string;
   /** Реакции двух наборов меток. */
@@ -41,15 +47,26 @@ export interface MagicKit {
    */
   forEnemy(text: string): { result: SceneCast; target: { side: string; aim?: string }; kinds: string[] } | string;
   /** Оружие для мира: удар по меткам цели. */
-  weapon(id: string): (Weapon & { hit(tags: string[]): StrikeResult }) | null;
+  weapon(id: string): KitWeapon | null;
   /** Запас маны мага уровня level (враги-маги — 0). */
   pool(level?: number): PoolRules;
 }
+
+/** Оружие для мира: обычный удар hit, вид оружия, приём по номеру или id с бонусом мастерства. */
+export type KitWeapon = Weapon & {
+  hit(tags: string[]): StrikeResult;
+  kindDef: WeaponKind;
+  /** Как выглядит в песочнице (вид оружия → model). */
+  model: string;
+  move(which: number | string, bonus?: ArmsBonus): MoveUse | null;
+};
 
 export interface KitRaw {
   reactions: any;
   weapons: any;
   tags: any;
+  /** id состояний combat.json → states — проверить state у приёмов. */
+  states?: string[];
 }
 
 export function createMagicKit(
@@ -60,6 +77,10 @@ export function createMagicKit(
   const known = Object.keys(names);
   const reactions = createReactions(raw.reactions, known);
   const weapons = createWeapons(raw.weapons, known);
+  const kinds = createKinds(raw.weapons, raw.states);
+  const armsMastery: ArmsMasteryRules = raw.weapons.mastery;
+  const armsProblems = validateArmsMastery(armsMastery);
+  if (armsProblems.length) throw new Error(`Ошибки в data/weapons.json → mastery:\n- ${armsProblems.join('\n- ')}`);
   const byId = new Map(reactions.map((r) => [r.id, r]));
   const reactionById = (id: string) => byId.get(id);
   const scene = (c: SpellCast) => toSceneCast(c, parts.book, parts.world, parts.visual, reactionById);
@@ -67,6 +88,8 @@ export function createMagicKit(
     ...parts,
     reactions,
     weapons,
+    kinds,
+    armsMastery,
     tagName: (t) => names[t] ?? t,
     react: (a, b) => findReactions(a, b, reactions),
     reactionById,
@@ -86,7 +109,18 @@ export function createMagicKit(
     },
     weapon(id) {
       const w = weapons.find((x) => x.id === id);
-      return w ? { ...w, hit: (tags: string[]) => strike(w, tags, reactions) } : null;
+      if (!w) return null;
+      const kindDef = kinds.find((k) => k.id === w.kind)!;
+      return {
+        ...w,
+        kindDef,
+        model: kindDef.model,
+        hit: (tags: string[]) => strike(w, tags, reactions),
+        move(which, bonus) {
+          const m = typeof which === 'number' ? kindDef.moves[which] : kindDef.moves.find((x) => x.id === which);
+          return m ? useMove(w, m, reactions, bonus) : null;
+        },
+      };
     },
     pool(level = 0) {
       const p = parts.mastery.mage.pool;

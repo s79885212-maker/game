@@ -1,6 +1,9 @@
 // Точка входа магии для Node (тесты, инструменты). В браузере — browser.ts.
 export * from './types.ts';
 export { createBlockBook, MAGIC_FILES } from './book.ts';
+export { summonFromSpell } from './summon.ts';
+export { charmFromSpell } from './world.ts';
+export type { Summon, SummonRules } from './summon.ts';
 export type { RawMagic } from './book.ts';
 export { loadBlockBook, loadLearningRules, loadMagicKit, loadMagicWorldRules, loadMasteryRules, DEFAULT_MAGIC_DIR } from './load.ts';
 export { castAsMage, createMasteryRules, fingerprint, mageStats, newMage, practice, spellMastery } from './mastery.ts';
@@ -19,6 +22,10 @@ export { allKnowledge, createLearningRules, experiment, howToGet, newKnowledge, 
 export type { CastFacts, KnowledgeState, Learned, LearningRules } from './learning.ts';
 export { createReactions, createWeapons, describeWeapon, findReactions, strike } from './weapon.ts';
 export type { StrikeResult, TagReaction, Weapon } from './weapon.ts';
+export { createKinds, useMove } from './weapon.ts';
+export type { ArmsBonus, Move, MoveUse, WeaponKind } from './weapon.ts';
+export { createArmsMastery, validateArmsMastery } from './weapon-mastery.ts';
+export type { ArmsMastery, ArmsMasteryRules, ArmsMasterySave, HitRecord, HitTarget } from './weapon-mastery.ts';
 export { createCaster } from './caster.ts';
 export type { CastCheck, CastCost, Caster, PoolRules } from './caster.ts';
 export { createMagicKit } from './kit.ts';

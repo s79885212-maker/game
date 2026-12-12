@@ -26,7 +26,7 @@ export interface WarriorParams {
   parry: { window: number; cost: number; stun: string };
   physicalTags: string[];
   armor: { default: string; list: ArmorDef[] };
-  keys: { dodge: string; block: string; armor: string };
+  keys: { dodge: string; block: string; armor: string; moves: string[] };
 }
 
 /** Чем держат блок: доля урона спереди (weapons.json → guard). */

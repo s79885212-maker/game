@@ -6,7 +6,9 @@
 
 import type { SpellCast } from './cast.ts';
 import type { BlockBook } from './types.ts';
-import { hitTarget, impactFromSpell } from './world.ts';
+import { charmFromSpell, hitTarget, impactFromSpell } from './world.ts';
+import { summonFromSpell } from './summon.ts';
+import type { Summon } from './summon.ts';
 import type { MagicWorldRules, Reaction, WorldImpact } from './world.ts';
 
 export interface MagicVisualRules {
@@ -59,6 +61,12 @@ export interface SceneCast {
   backfires: { id: string; name: string }[];
   /** null — ничего не вышло (не хватило маны): сцена показывает рассыпавшиеся руны. */
   visual: { color: string; geometry: string; scale: number; motion: string[]; amplifiers: { level: number }[]; unstable: number } | null;
+  /** Переместить мага (явление «Переместить»): сцена переносит мага в точку попадания. */
+  teleport: boolean;
+  /** Призванное существо (явление «Призвать»): сцена ставит его в точку попадания, оно дерётся за мага. */
+  summon: Summon | null;
+  /** Подчинение: state ставится цели, только если её здоровье ≤ maxHp (иначе сопротивляется). */
+  charm: { state: string; maxHp: number } | null;
   /** Готовый след для мира долины — valley.js берёт его вместо старого impactFromCast. */
   impact: WorldImpact | null;
   form: null;
@@ -102,6 +110,9 @@ export function toSceneCast(c: SpellCast, book: BlockBook, w: MagicWorldRules, v
       ? { color, geometry: v.geometry[impact.geometry] ?? v.geometry.default ?? 'sphere', scale: c.phenomena.length ? Math.max(...c.phenomena.map((p) => p.size)) : 1, motion, amplifiers, unstable: Math.max(0, (v.unstableFrom - c.stability) / v.unstableFrom) }
       : null,
     impact,
+    teleport: things.some((t) => t.motion === 'blinked'),
+    summon: summonFromSpell(c, book, w),
+    charm: charmFromSpell(c, w),
     form: null,
     cooldown: 0,
     aim,
@@ -111,7 +122,11 @@ export function toSceneCast(c: SpellCast, book: BlockBook, w: MagicWorldRules, v
 
 /** Какие «виды действий» у заклинания — для сцены (лечит союзника, бьёт врага, сковывает). */
 export function sceneKinds(s: SceneCast): string[] {
+  // Призыв — своё действие: существо само выбирает, кого бить.
+  if (s.summon) return ['summon'];
   if (s.spell.run.things.some((t) => t.states.includes('mending'))) return ['support'];
+  // Ускорить, защитить, обмануть на себя — тоже поддержка (враг-маг кастует это на себя).
+  if (s.aim.targetSide === 'self' && s.spell.run.things.some((t) => ['quickened', 'warded', 'veiled'].some((x) => t.states.includes(x)))) return ['support'];
   const out: string[] = [];
   if (s.powerPerTarget > 0) out.push('harm');
   if (s.applies.length) out.push('control');
