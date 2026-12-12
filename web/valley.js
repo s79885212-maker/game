@@ -351,6 +351,8 @@ function createValley(area, params, t, propsParams, render, effects, react, comb
   /**
    * Вид объекта — одна склеенная геометрия (3D-модель из webModel или фигуры с цветом в вершинах) и один InstancedMesh на все
    * экземпляры: вид рисуется одним вызовом. Какие экземпляры рисовать, решает cullProps.
+   * Уровни подробности (props.json → webLods: дом вблизи, упрощённый, коробка вдали) — свой InstancedMesh на уровень,
+   * у каждого — промежуток расстояний [near, until): экземпляр рисует тот уровень, в чей промежуток он попал.
    * Тень отбрасывают высокие твёрдые виды (render.shadow.casterHeight, radius > 0).
    */
   function buildProps() {
@@ -371,12 +373,23 @@ function createValley(area, params, t, propsParams, render, effects, react, comb
     }
     const units = {};
     const unit = (shape) => (units[shape] ??= UNIT_GEOMETRY[shape]());
-    const geoByKind = new Map();
-    const kindGeometry = (kind) => {
-      if (!geoByKind.has(kind.id)) geoByKind.set(kind.id, propModels.get(kind.id) ?? partsGeometry(kind.parts, unit));
-      return geoByKind.get(kind.id);
+    // Вид → уровни подробности [{ geometry, map, from }]: из моделей, а нет моделей — фигуры одним уровнем.
+    const levelsByKind = new Map();
+    const kindLevels = (kind) => {
+      if (!levelsByKind.has(kind.id)) {
+        levelsByKind.set(kind.id, propModels.get(kind.id) ?? [{ geometry: partsGeometry(kind.parts, unit), map: null, from: 0 }]);
+      }
+      return levelsByKind.get(kind.id);
     };
     const material = vertexColorMaterial();
+    // Модели с текстурой (атлас набора зданий): один материал на текстуру — все дома с атласом одним материалом.
+    const textured = new Map();
+    const materialFor = (map) => {
+      if (!map) return material;
+      if (!textured.has(map)) textured.set(map, new THREE.MeshLambertMaterial({ map, vertexColors: true, side: THREE.DoubleSide }));
+      return textured.get(map);
+    };
+    const offset = new THREE.Vector3();
     const m = new THREE.Matrix4();
     const q = new THREE.Quaternion();
     const up = new THREE.Vector3(0, 1, 0);
@@ -386,38 +399,48 @@ function createValley(area, params, t, propsParams, render, effects, react, comb
     let n = 0;
     for (const { kindId, list, alt } of byKind.values()) {
       const kind = kindById.get(kindId);
-      const geo = kindGeometry(kind);
-      const mesh = new THREE.InstancedMesh(geo, material, list.length);
-      // Сфера вокруг экземпляра — для проверки «в кадре ли он».
-      if (!geo.boundingBox) geo.computeBoundingBox();
-      const box = geo.boundingBox;
-      const half = box.getSize(new THREE.Vector3()).multiplyScalar(0.5);
-      const spheres = list.map((p) => ({ x: p.x - ax, y: p.y - ay + half.y * p.scale, z: p.z - az, r: half.length() * p.scale }));
-      list.forEach((p, i) => {
-        q.setFromAxisAngle(up, p.rot);
-        m.compose(at.set(p.x - ax, p.y - ay, p.z - az), q, scale.setScalar(p.scale));
-        mesh.setMatrixAt(i, m);
-        mesh.setColorAt(i, tint.setScalar(0.88 + speckle(n++, 7) * 0.22));
+      const levels = kindLevels(kind);
+      const tintBase = n; // оттенок экземпляра — один на всех уровнях, иначе дом меняет цвет при смене уровня
+      n += list.length;
+      levels.forEach(({ geometry: geo, map, from }, level) => {
+        const mesh = new THREE.InstancedMesh(geo, materialFor(map), list.length);
+        // Сфера вокруг экземпляра — для проверки «в кадре ли он». Модель «как сделана» (modelFit: origin) может
+        // стоять не серединой над точкой (кузня с навесом), поэтому центр сферы — свой у модели, с поворотом.
+        if (!geo.boundingSphere) geo.computeBoundingSphere();
+        const bs = geo.boundingSphere;
+        const spheres = list.map((p) => {
+          offset.copy(bs.center).multiplyScalar(p.scale).applyAxisAngle(up, p.rot);
+          return { x: p.x - ax + offset.x, y: p.y - ay + offset.y, z: p.z - az + offset.z, r: bs.radius * p.scale };
+        });
+        list.forEach((p, i) => {
+          q.setFromAxisAngle(up, p.rot);
+          m.compose(at.set(p.x - ax, p.y - ay, p.z - az), q, scale.setScalar(p.scale));
+          mesh.setMatrixAt(i, m);
+          mesh.setColorAt(i, tint.setScalar(0.88 + speckle(tintBase + i, 7) * 0.22));
+        });
+        const height = kindTop.get(kind.id);
+        // Тень — только от высокого и твёрдого (radius > 0): тростник и кусты тень почти не дают.
+        mesh.castShadow = height >= render.shadow.casterHeight && kind.radius > 0;
+        mesh.receiveShadow = true;
+        mesh.computeBoundingSphere(); // по всем экземплярам — для луча клика
+        mesh.frustumCulled = false; // отбор — свой, по экземплярам (cullProps)
+        mesh.userData = {
+          props: list, // клик по объекту → точка у его основания (propBase)
+          spheres,
+          far: height < smallHeight ? smallFar : far,
+          // Уровень подробности: рисует экземпляры от near до until метров (от камеры до точки объекта).
+          near: from,
+          until: levels[level + 1]?.from ?? Infinity,
+          all: { matrix: mesh.instanceMatrix.array.slice(), color: mesh.instanceColor.array.slice() },
+          slots: Int32Array.from(list, (_, i) => i), // ячейка буфера → номер экземпляра в list
+          tinted: new Uint8Array(list.length), // в ячейке лежит цвет состояния (горит, лёд) — при смене переписать
+          kindId,
+          alt, // запасной меш: рисует только объекты, которые магия превратила в этот вид
+        };
+        if (alt) mesh.count = 0;
+        propMeshes.push(freeze(mesh));
+        g.add(mesh);
       });
-      const height = kindTop.get(kind.id);
-      // Тень — только от высокого и твёрдого (radius > 0): тростник и кусты тень почти не дают.
-      mesh.castShadow = height >= render.shadow.casterHeight && kind.radius > 0;
-      mesh.receiveShadow = true;
-      mesh.computeBoundingSphere(); // по всем экземплярам — для луча клика
-      mesh.frustumCulled = false; // отбор — свой, по экземплярам (cullProps)
-      mesh.userData = {
-        props: list, // клик по объекту → точка у его основания (propBase)
-        spheres,
-        far: height < smallHeight ? smallFar : far,
-        all: { matrix: mesh.instanceMatrix.array.slice(), color: mesh.instanceColor.array.slice() },
-        slots: Int32Array.from(list, (_, i) => i), // ячейка буфера → номер экземпляра в list
-        tinted: new Uint8Array(list.length), // в ячейке лежит цвет состояния (горит, лёд) — при смене переписать
-        kindId,
-        alt, // запасной меш: рисует только объекты, которые магия превратила в этот вид
-      };
-      if (alt) mesh.count = 0;
-      propMeshes.push(freeze(mesh));
-      g.add(mesh);
     }
     for (const geo of Object.values(units)) geo.dispose();
     return freeze(g);
@@ -452,7 +475,8 @@ function createValley(area, params, t, propsParams, render, effects, react, comb
     // Пока магия ничего не изменила (почти всегда), вид объекта не спрашиваем: запасные меши пусты.
     const changed = magic.activeProps.size > 0;
     for (const mesh of propMeshes) {
-      const { spheres, far, all, slots, tinted, kindId, alt, props: list } = mesh.userData;
+      const { spheres, far, all, slots, tinted, kindId, alt, props: list, near, until } = mesh.userData;
+      const lods = near > 0 || until < Infinity;
       const mat = mesh.instanceMatrix.array;
       const col = mesh.instanceColor.array;
       let n = 0;
@@ -463,6 +487,12 @@ function createValley(area, params, t, propsParams, render, effects, react, comb
           const now = magic.kindOf(list[i]);
           if (!now || now.id !== kindId) continue; // сгорело, раскололось или стало другим видом
           state = magic.propState(list[i]);
+        }
+        if (lods) {
+          // Не свой уровень подробности — экземпляр рисует соседний меш того же вида.
+          const p = list[i];
+          const dl = Math.hypot(p.x - ax - camera.position.x, p.y - ay - camera.position.y, p.z - az - camera.position.z);
+          if (dl < near || dl >= until) continue;
         }
         const s = spheres[i];
         sphere.center.set(s.x, s.y, s.z);

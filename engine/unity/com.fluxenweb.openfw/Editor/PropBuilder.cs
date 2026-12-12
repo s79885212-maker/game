@@ -110,7 +110,8 @@ namespace OpenFW.Import
         }
 
         /// <summary>
-        /// Ставит 3D-модель вида в root: высота — как у фигур, основание на земле, центр над точкой.
+        /// Ставит 3D-модель вида в root: высота — как у фигур, основание на земле, центр над точкой
+        /// (modelFit "origin" — как сделана).
         /// false — модели нет (или она пустая), тогда вызывающий строит фигуры.
         /// </summary>
         bool AddModel(GameObject root, PropKind kind, float height, bool castsShadow, List<Renderer> renderers)
@@ -137,9 +138,13 @@ namespace OpenFW.Import
                 Object.DestroyImmediate(pivot);
                 return false;
             }
-            model.transform.localScale = model.transform.localScale * (height / Measure(own).size.y);
-            Bounds b = Measure(own);
-            model.transform.localPosition -= new Vector3(b.center.x, b.min.y, b.center.z);
+            // "origin" — модель как сделана (метры, ноль на земле): дом из набора зданий не поднимаем и не растягиваем.
+            if (kind.modelFit != "origin")
+            {
+                model.transform.localScale = model.transform.localScale * (height / Measure(own).size.y);
+                Bounds b = Measure(own);
+                model.transform.localPosition -= new Vector3(b.center.x, b.min.y, b.center.z);
+            }
             // modelYaw — против часовой сверху, а в Unity плюс по Y — по часовой.
             pivot.transform.localRotation = Quaternion.Euler(0f, -kind.modelYaw, 0f);
 

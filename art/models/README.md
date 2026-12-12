@@ -29,6 +29,20 @@ Head, Left/Right Arm, ForeArm, Hand, UpLeg, Leg, Foot; каждый кусок �
    что и Unity (`web/prop-models.js`), и рисует фигуры, если файл не загрузился (например, Git LFS его не скачал).
 3. `npm test && npm run terrain`, затем в Unity — **OpenFW → Переимпортировать долину**.
 
+**Дома из набора зданий** (`buildings/`, описание — `buildings/README.md`) ставятся иначе: `"modelFit": "origin"` —
+модель как сделана, в метрах, её ноль — точка на земле (фундамент уходит на 1 м в землю и прячет склон). Фигуры вида
+сделаны в размер дома — по ним высота, тень и попадания. В песочнице у них три уровня подробности:
+
+```json
+"webModel": "buildings/houses/lod/cottage_lod0.glb",
+"webLods": [{ "model": "buildings/houses/lod/cottage_lod1.glb", "from": 25 },
+            { "model": "buildings/houses/lod/cottage_lod2.glb", "from": 60 }]
+```
+
+Текстура — общий атлас `buildings/textures/` (`.glb` ссылаются на него относительным путём, папки держать рядом):
+песочница грузит его один раз на все дома. `tests/buildings.test.ts` проверяет, что файлы на месте, фигуры в размер
+модели и уровни подробности совпадают.
+
 ## Что делает импорт
 
 - Копирует эту папку в `Assets/OpenFW/Models/` проекта Unity (только новое и изменённое). Копию не правят.

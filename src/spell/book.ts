@@ -196,7 +196,7 @@ export function createBlockBook(raw: RawMagic): BlockBook {
   }
   const need = (path: string, ok: (v: number) => boolean, what: string) => {
     const v = path.split('.').reduce<any>((o, k) => o?.[k], rules);
-    if (!isNum(v) || !ok(v)) problems.push(`rules.json:  — `);
+    if (!isNum(v) || !ok(v)) problems.push(`rules.json: ${path} — ${what}`);
   };
   need('power.base', (v) => v > 0, 'число > 0');
   need('power.manaExp', (v) => v > 0 && v <= 1, 'от 0 до 1 (больше маны — сильнее, но с отдачей)');

@@ -17,9 +17,9 @@ for (const prefix of Object.keys(BROWSER_SOURCES)) {
   }
 }
 cpSync(DATA_DIR, join(DIST, 'data'), { recursive: true });
-// Модели для webModel (data/props.json): только .glb — .obj/.fbx нужны одному Unity.
+// Модели для webModel и webLods (data/props.json): .glb и их текстуры .png (атлас набора зданий) — .obj/.fbx нужны одному Unity.
 const models = join(ART_DIR, 'models');
 if (existsSync(models)) {
-  cpSync(models, join(DIST, 'art', 'models'), { recursive: true, filter: (src) => !/\.[^/\\]+$/.test(src) || src.endsWith('.glb') });
+  cpSync(models, join(DIST, 'art', 'models'), { recursive: true, filter: (src) => !/\.[^/\\]+$/.test(src) || src.endsWith('.glb') || src.endsWith('.png') });
 }
 console.log(`Готово: ${DIST}`);

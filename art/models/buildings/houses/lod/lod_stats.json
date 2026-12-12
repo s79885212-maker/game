@@ -1,0 +1,37 @@
+[
+ {
+  "id": "cottage",
+  "parts": 49,
+  "lod0": 25352,
+  "lod1": 7529,
+  "lod2": 28
+ },
+ {
+  "id": "tavern",
+  "parts": 106,
+  "lod0": 77742,
+  "lod1": 23000,
+  "lod2": 28
+ },
+ {
+  "id": "smithy",
+  "parts": 50,
+  "lod0": 25240,
+  "lod1": 7487,
+  "lod2": 74
+ },
+ {
+  "id": "manor",
+  "parts": 92,
+  "lod0": 69768,
+  "lod1": 20706,
+  "lod2": 36
+ },
+ {
+  "id": "farmhouse",
+  "parts": 87,
+  "lod0": 57452,
+  "lod1": 17021,
+  "lod2": 28
+ }
+]

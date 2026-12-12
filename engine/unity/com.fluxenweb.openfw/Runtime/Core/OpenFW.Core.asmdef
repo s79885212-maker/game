@@ -1,0 +1,7 @@
+{
+  "name": "OpenFW.Core",
+  "rootNamespace": "OpenFW",
+  "references": [],
+  "noEngineReferences": true,
+  "autoReferenced": true
+}

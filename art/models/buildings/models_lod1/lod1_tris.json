@@ -1,0 +1,330 @@
+{
+ "found_tile": [
+  364,
+  364
+ ],
+ "found_edge": [
+  440,
+  200
+ ],
+ "found_corner": [
+  132,
+  132
+ ],
+ "found_steps": [
+  88,
+  88
+ ],
+ "stone_wall": [
+  1420,
+  426
+ ],
+ "stone_wall_window": [
+  1424,
+  426
+ ],
+ "stone_wall_door": [
+  1224,
+  364
+ ],
+ "stone_wall_gate": [
+  1048,
+  312
+ ],
+ "stone_wall_half": [
+  540,
+  200
+ ],
+ "stone_corner": [
+  352,
+  352
+ ],
+ "stone_corner_in": [
+  352,
+  352
+ ],
+ "stone_corner_half": [
+  132,
+  132
+ ],
+ "stone_gable_4m_30": [
+  660,
+  198
+ ],
+ "stone_gable_4m_40": [
+  872,
+  260
+ ],
+ "stone_gable_6m_30": [
+  1700,
+  508
+ ],
+ "stone_gable_6m_40": [
+  1904,
+  570
+ ],
+ "timber_wall": [
+  496,
+  200
+ ],
+ "timber_wall_window": [
+  984,
+  294
+ ],
+ "timber_wall_door": [
+  564,
+  194
+ ],
+ "timber_wall_gate": [
+  564,
+  194
+ ],
+ "timber_wall_half": [
+  320,
+  320
+ ],
+ "timber_corner": [
+  44,
+  44
+ ],
+ "timber_corner_in": [
+  44,
+  44
+ ],
+ "timber_corner_half": [
+  44,
+  44
+ ],
+ "timber_gable_4m_30": [
+  464,
+  196
+ ],
+ "timber_gable_4m_40": [
+  464,
+  196
+ ],
+ "timber_gable_6m_30": [
+  464,
+  196
+ ],
+ "timber_gable_6m_40": [
+  464,
+  196
+ ],
+ "wood_wall": [
+  540,
+  200
+ ],
+ "wood_wall_window": [
+  1336,
+  400
+ ],
+ "wood_wall_door": [
+  960,
+  284
+ ],
+ "wood_wall_gate": [
+  916,
+  272
+ ],
+ "wood_wall_half": [
+  496,
+  200
+ ],
+ "wood_corner": [
+  44,
+  44
+ ],
+ "wood_corner_in": [
+  44,
+  44
+ ],
+ "wood_corner_half": [
+  44,
+  44
+ ],
+ "wood_gable_4m_30": [
+  860,
+  256
+ ],
+ "wood_gable_4m_40": [
+  860,
+  256
+ ],
+ "wood_gable_6m_30": [
+  1256,
+  374
+ ],
+ "wood_gable_6m_40": [
+  1256,
+  374
+ ],
+ "roof_thatch_mid_4m": [
+  1212,
+  363
+ ],
+ "roof_thatch_end_4m": [
+  1546,
+  463
+ ],
+ "roof_thatch_hip_4m": [
+  2879,
+  792
+ ],
+ "roof_thatch_mid_6m": [
+  1660,
+  497
+ ],
+ "roof_thatch_end_6m": [
+  2090,
+  627
+ ],
+ "roof_thatch_hip_6m": [
+  6310,
+  1725
+ ],
+ "roof_thatch_lean": [
+  542,
+  199
+ ],
+ "roof_tile_mid_4m": [
+  2146,
+  642
+ ],
+ "roof_tile_end_4m": [
+  2736,
+  820
+ ],
+ "roof_tile_hip_4m": [
+  3504,
+  1051
+ ],
+ "roof_tile_mid_6m": [
+  2914,
+  874
+ ],
+ "roof_tile_end_6m": [
+  3696,
+  1108
+ ],
+ "roof_tile_hip_6m": [
+  7478,
+  2243
+ ],
+ "roof_tile_lean": [
+  866,
+  258
+ ],
+ "roof_shingle_mid_4m": [
+  1492,
+  437
+ ],
+ "roof_shingle_end_4m": [
+  1862,
+  544
+ ],
+ "roof_shingle_hip_4m": [
+  2137,
+  625
+ ],
+ "roof_shingle_mid_6m": [
+  1836,
+  539
+ ],
+ "roof_shingle_end_6m": [
+  2350,
+  689
+ ],
+ "roof_shingle_hip_6m": [
+  4463,
+  1304
+ ],
+ "roof_shingle_lean": [
+  558,
+  195
+ ],
+ "roof_slate_mid_4m": [
+  1400,
+  412
+ ],
+ "roof_slate_end_4m": [
+  1754,
+  514
+ ],
+ "roof_slate_hip_4m": [
+  2029,
+  591
+ ],
+ "roof_slate_mid_6m": [
+  1824,
+  537
+ ],
+ "roof_slate_end_6m": [
+  2250,
+  661
+ ],
+ "roof_slate_hip_6m": [
+  4235,
+  1238
+ ],
+ "roof_slate_lean": [
+  522,
+  199
+ ],
+ "door": [
+  1032,
+  308
+ ],
+ "gate_leaf": [
+  988,
+  296
+ ],
+ "shutters_open_red": [
+  640,
+  200
+ ],
+ "shutters_closed_red": [
+  640,
+  200
+ ],
+ "shutters_open_green": [
+  640,
+  200
+ ],
+ "shutters_closed_blue": [
+  640,
+  200
+ ],
+ "flower_box": [
+  186,
+  186
+ ],
+ "chimney": [
+  672,
+  196
+ ],
+ "balcony": [
+  1760,
+  528
+ ],
+ "sign_tavern": [
+  472,
+  190
+ ],
+ "sign_smith": [
+  472,
+  190
+ ],
+ "post": [
+  176,
+  176
+ ],
+ "beam": [
+  44,
+  44
+ ],
+ "floor_2x2": [
+  440,
+  200
+ ]
+}

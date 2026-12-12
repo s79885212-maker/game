@@ -85,15 +85,22 @@
 4. **Объекты в стиле**: дома, деревья, камни сейчас — фигуры в простом освещении. Перевести на toon-материал и
    сделать модели по `docs/art/style-guide.md`; кто что делает (код / Meshy / Blender) — `docs/art/asset-plan.md`.
 5. **Модульный набор домов и город** — предложение в `docs/art/building-kit.md` (формат `data/buildings.json`, `settlements`).
+   13 дек пришёл набор (`art/models/buildings/`): 5 домов стоят в долине как виды `cottage`…`farmhouse` с `model` = LOD0 `.obj`
+   и `modelFit: "origin"` (импорт ставит дом как сделан, не подгоняя под фигуры). **Не сделано в Unity:** уровни
+   подробности (LODGroup из `_lod1`/`_lod2`), проверка, что `.mtl` находит атлас `textures/town_atlas.png` после копии.
 6. ~~Предупреждения устаревшего API (раздел 1).~~ Исправлено 11 дек через `#if UNITY_6000_7_OR_NEWER`
    (в 6000.0 — старые вызовы). **Проверить на Mac:** Console после компиляции — 0 предупреждений.
 7. Персонажи и NPC — через Meshy + доводка, правила в `style-guide.md`.
+8. **Перенос ядра на C#** (с 13 дек, `docs/engine/csharp-port.md`): сборка `Runtime/Core/` (`OpenFW.Core`, без UnityEngine,
+   C# 9) — проверена `dotnet build`/`dotnet test` на Windows, в Unity ещё не открывалась. **Проверить на Mac:** пакет
+   компилируется (0 ошибок в Console), у новых файлов `.meta` уже есть (сделаны вручную — Unity их примет как есть).
 
 ## 6. Правила, которые важно не нарушить
 
 - Все числа — в `data/*.json`; в C# и шейдерах только правила. Новый параметр вида → поле в `look.json`,
   проверка в `src/world/look.ts`, класс в `Editor/LookFiles.cs`.
-- C# совместим с C# 5 (без `$""`, `?.`, `=>`-членов, `nameof`, `out var`).
+- C# — версии 9, как в Unity 6 (с 13 дек; раньше было C# 5 ради проверки `csc` без Unity). Ядро `Runtime/Core/` — без UnityEngine,
+  проверяется `dotnet test engine/dotnet/OpenFW.Core.Tests`.
 - `.meta`-файлы пакета коммитить отдельным коммитом. Изменения — через ветку и PR.
 - После правок `data/` — `npm test && npm run terrain`, потом переимпорт в Unity.
 

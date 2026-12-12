@@ -55,6 +55,19 @@ test('объекты: webModel — только .glb внутри art/models', (
   assert.ok(withWeb('../barrel.glb').some((p) => p.includes('без ..')));
 });
 
+test('объекты: modelFit и webLods — уровни подробности по возрастанию, .glb внутри art/models', () => {
+  const withLods = (patch: object) => {
+    const p = structuredClone(props);
+    Object.assign(p.kinds[0], { webModel: 'a/b.glb' }, patch);
+    return validateProps(p, area, loadKnownTags());
+  };
+  assert.deepEqual(withLods({ modelFit: 'origin', webLods: [{ model: 'a/b1.glb', from: 25 }, { model: 'a/b2.glb', from: 60 }] }), []);
+  assert.ok(withLods({ modelFit: 'stretch' }).some((p) => p.includes('modelFit')));
+  assert.ok(withLods({ webLods: [{ model: 'a/b1.glb', from: 60 }, { model: 'a/b2.glb', from: 25 }] }).some((p) => p.includes('from')));
+  assert.ok(withLods({ webLods: [{ model: 'a/b1.obj', from: 25 }] }).some((p) => p.includes('webLods 1')));
+  assert.ok(withLods({ webModel: undefined, webLods: [{ model: 'a/b1.glb', from: 25 }] }).some((p) => p.includes('без webModel')));
+});
+
 test('объекты: одинаковый seed — те же объекты, другой — другие', () => {
   assert.deepEqual(placeProps(area, t, props), all);
   const other = placeProps(area, t, { ...props, seed: props.seed + 1 }).filter((p) => p.from === 'scatter');
