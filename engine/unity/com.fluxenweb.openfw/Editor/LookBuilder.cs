@@ -144,23 +144,10 @@ namespace OpenFW.Import
             return GeneratedAssets.Save(tex, "Layers", name);
         }
 
-        /// <summary>Высота земли в точке Unity (x, z): билинейно по карте высот.</summary>
+        /// <summary>Высота земли в точке Unity (x, z; z — на север): билинейно по карте высот.</summary>
         static float GroundHeight(ValleyFiles f, float x, float z)
         {
-            TerrainMeta m = f.terrain;
-            int res = m.resolution;
-            float gx = Mathf.Clamp((x + m.size / 2f) / m.cellSize, 0f, res - 1.001f);
-            float gz = Mathf.Clamp((m.size / 2f - z) / m.cellSize, 0f, res - 1.001f);
-            int x0 = (int)gx;
-            int z0 = (int)gz;
-            float fx = gx - x0;
-            float fz = gz - z0;
-            float h00 = f.heights[x0 + z0 * res];
-            float h10 = f.heights[x0 + 1 + z0 * res];
-            float h01 = f.heights[x0 + (z0 + 1) * res];
-            float h11 = f.heights[x0 + 1 + (z0 + 1) * res];
-            float h = Mathf.Lerp(Mathf.Lerp(h00, h10, fx), Mathf.Lerp(h01, h11, fx), fz);
-            return h / 65535f * m.heightScale;
+            return f.GroundHeight(x, -z); // в файлах z — на юг
         }
 
         // ---------- Вода ----------
@@ -178,7 +165,9 @@ namespace OpenFW.Import
             mat.SetColor("_Foam", ValleyFiles.ParseColor(w.foam.color));
             mat.SetVector("_FoamParams", new Vector4(w.foam.width / w.deepAt, w.foam.strength, 0f, 0f));
             mat.SetVector("_Ripple", new Vector4(w.ripple.size, w.ripple.speed, w.ripple.strength, w.sparkle));
-            water.GetComponent<MeshRenderer>().sharedMaterial = GeneratedAssets.Save(mat, "Materials", "Water");
+            mat = GeneratedAssets.Save(mat, "Materials", "Water");
+            // Вода — несколько квадратов-кусков (TerrainBuilder.BuildWater): материал всем.
+            foreach (MeshRenderer r in water.GetComponentsInChildren<MeshRenderer>()) r.sharedMaterial = mat;
         }
 
         /// <summary>Высоты земли в метрах (строка 0 — юг), без сжатия и гаммы — для глубины воды.</summary>

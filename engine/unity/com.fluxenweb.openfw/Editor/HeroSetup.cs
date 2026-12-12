@@ -58,6 +58,8 @@ namespace OpenFW.Import
             HeroCamera follow = cam.GetComponent<HeroCamera>();
             if (follow == null) follow = Undo.AddComponent<HeroCamera>(cam.gameObject);
             follow.target = hero.transform;
+            Undo.RecordObject(cam, Title);
+            follow.FitFarClip(); // новая камера — с дальностью 1000 м, а дымка в мире 2 км кончается дальше
             follow.Place();
 
             Selection.activeGameObject = hero;

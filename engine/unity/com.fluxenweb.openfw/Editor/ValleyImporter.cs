@@ -4,8 +4,10 @@
 // В сцене появляется объект Valley:
 //   Terrain — земля с коллайдером и слоями-поверхностями;
 //   Water   — гладь воды (без коллайдера: глубину считает ValleyData.DepthAt);
-//   Props   — деревья, камни, дома по видам (префабы в Assets/OpenFW/Generated/Props);
-//   Points  — точки области (AreaPoint): старт, NPC, враги, головоломки.
+//   Props   — дома, стены, объекты на точках — объекты сцены по видам (префабы в Assets/OpenFW/Generated/Props);
+//             россыпь (лес, кусты, камни) — деревья Terrain, их виды — ScatterProps на Props;
+//   Points  — точки области (AreaPoint): старт, NPC, враги, головоломки;
+//   Settlements — поселения (SettlementInfo) и участки под постройки (LotInfo), если в выгрузке есть settlements.json.
 // На самом Valley — ValleyRoot со ссылкой на ValleyData (поверхности, вода, правила ходьбы, квесты).
 using System;
 using UnityEditor;
@@ -96,15 +98,21 @@ namespace OpenFW.Import
                 Progress("Объекты: префабы видов", 0.55f);
                 ModelLibrary models = new ModelLibrary(files.modelsDir);
                 int copiedModels = models.Sync();
-                PropBuilder props = new PropBuilder(files.props.draw, models);
+                PropBuilder props = new PropBuilder(files.props.draw, models, files.terrain.walk.climbTag);
                 props.BuildPrefabs(files.props.kinds);
 
-                Progress("Объекты: расстановка", 0.7f);
+                Progress("Объекты: расстановка (россыпь — деревьями земли)", 0.7f);
                 int skipped;
-                props.PlaceInstances(files.props.instances, out skipped).transform.SetParent(root.transform, false);
+                props.PlaceInstances(files.props.instances, terrainGo.GetComponent<Terrain>(), out skipped).transform.SetParent(root.transform, false);
 
-                Progress("Точки", 0.95f);
+                Progress("Точки", 0.9f);
                 PropBuilder.PlacePoints(files.points.points).transform.SetParent(root.transform, false);
+
+                Progress("Поселения и участки", 0.95f);
+                int linkedLots;
+                GameObject settlements = SettlementBuilder.Build(files, props, out linkedLots);
+                if (settlements != null) settlements.transform.SetParent(root.transform, false);
+                else Debug.Log("OpenFW: в выгрузке нет settlements.json — поселения и участки не созданы (выгрузка старее поселений).");
 
                 AssetDatabase.SaveAssets();
                 Undo.RegisterCreatedObjectUndo(root, Title);
@@ -112,9 +120,15 @@ namespace OpenFW.Import
                 EditorSceneManager.MarkSceneDirty(root.scene);
 
                 string summary = string.Format(
-                    "OpenFW: долина {0} импортирована за {1:0.0} с — {2}×{2} м, объектов {3}, точек {4}, квестов {5}.",
+                    "OpenFW: долина {0} импортирована за {1:0.0} с — {2}×{2} м, объектов {3} (россыпь деревьями земли {6}, объектами сцены {7}), точек {4}, квестов {5}.",
                     files.terrain.area, (float)EditorApplication.timeSinceStartup - started, files.terrain.size,
-                    files.props.instances.Length - skipped, files.points.points.Length, files.points.quests.Length);
+                    files.props.instances.Length - skipped, files.points.points.Length, files.points.quests.Length,
+                    props.ScatterCount, props.ObjectCount);
+                if (files.settlements != null)
+                {
+                    summary += string.Format(" Поселений {0}, участков {1} (свободных под постройку {2}, домов найдено {3}).",
+                        files.settlements.settlements.Length, files.settlements.lots.Length, ReservedLots(files.settlements), linkedLots);
+                }
                 if (copiedModels > 0) summary += " Скопировано файлов моделей: " + copiedModels + ".";
                 if (props.ModelsUsed > 0) summary += " Видов с 3D-моделью: " + props.ModelsUsed + ".";
                 if (skipped > 0) summary += " Пропущено объектов неизвестных видов: " + skipped + ".";
@@ -130,6 +144,13 @@ namespace OpenFW.Import
             {
                 EditorUtility.ClearProgressBar();
             }
+        }
+
+        static int ReservedLots(SettlementsFile s)
+        {
+            int n = 0;
+            foreach (LotMeta l in s.lots) if (l.status == "reserved") n++;
+            return n;
         }
 
         static void Progress(string step, float t)
@@ -178,6 +199,7 @@ namespace OpenFW.Import
                 d.quests[i] = q;
             }
 
+            d.lotUses = SettlementBuilder.Uses(f);
             d.surfaceMap = f.surfaces;
             d.waterMap = f.waterRaw;
             return d;
