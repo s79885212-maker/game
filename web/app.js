@@ -8,7 +8,7 @@ import { createGrimoire } from './grimoire.js';
 import { createScene } from './scene.js';
 import { loadValley } from './valley.js';
 import { enemySpellFrom } from './world/combat.js';
-import { createDefense, innerBody, innerPower, validateWarrior } from './world/defense.js';
+import { createDefense, innerBody, innerDrain, innerPower, validateWarrior } from './world/defense.js';
 
 const $ = (id) => document.getElementById(id);
 
@@ -37,9 +37,20 @@ let arms = null;
 const ITEMS_KEY = 'openfw.sandbox.items';
 let items = [];
 let gear = null;
-/** Мана воина (этап О4, warrior.json → inner): вкл — удары и тело сильнее за ману; выкл — хардкор без магии. */
-const INNER_KEY = 'openfw.sandbox.inner';
-let innerOn = true;
+/**
+ * Усиление воина (этап О4, warrior.json → inner): включается кнопкой, пока включено — мана тратится каждую
+ * секунду, а воин быстрее, лечится и восстанавливает выносливость, удары сильнее. Кончилась мана — гаснет.
+ */
+let innerOn = false;
+/** Когда последний раз считали расход маны усиления (renderVitals, 10 раз в секунду). */
+let innerTick = 0;
+/** Включить или выключить усиление воина; why — почему (для сообщения), пусто — без сообщения. */
+function setInner(on, why = '') {
+  if (innerOn === on) return;
+  innerOn = on;
+  if (why) toast('Усиление воина', why, on ? 'good' : '');
+  refreshBody();
+}
 /** Стиль, тело и общий уровень (data/growth.json, этапы К1–К2), хранится в localStorage. */
 const GROWTH_KEY = 'openfw.growth';
 let growth = null;
@@ -59,6 +70,8 @@ function saveArms() {
     /* без сохранения */
   }
 }
+/** 1.25 → «1,25». */
+const num2 = (x) => String(Math.round(x * 100) / 100).replace('.', ',');
 /** «KeyF» → «F». */
 const keyLabel = (code) => code.replace(/^Key|^Digit/, '');
 const reactionName = (id) => kit.reactionById(id)?.name ?? id;
@@ -313,6 +326,8 @@ function refreshBody() {
   const s = bodyStats(growth, kit.growth, warrior.stamina.max);
   const power = innerPower(warrior, s.level);
   body = { level: s.level, stamina: s.stamina, power, boost: innerBody(warrior, power) };
+  // Ярость вокруг воина — пока горит усиление; сильнее тело — ярче.
+  scene.setRage(innerOn ? power : 0);
   defense.setMax(s.stamina, performance.now() / 1000);
   const profile = styleProfile(growth, kit.growth);
   const hero = heroStats(grimoire.stats().xp, growth, kit.growth);
@@ -321,7 +336,7 @@ function refreshBody() {
   $('growthInfo').innerHTML =
     `Стиль: <b class="g-style">${esc(profile.title)}</b>${shares ? ` (${esc(shares)})` : ''}<br>` +
     `Герой <b>${hero.level}</b> ур. · тело <b>${s.level}</b> ур. (выносливость ${s.stamina}) · талант ×${String(talent).replace('.', ',')}<br>` +
-    `Мана воина (${keyLabel(warrior.keys.inner)}): ${innerOn ? `<b>вкл</b> · сила ${String(Math.round(power * 100) / 100).replace('.', ',')}` : 'выкл — без магии'}`;
+    `Усиление воина (${keyLabel(warrior.keys.inner)}): ${innerOn ? `<b>вкл</b> · −${warrior.inner.drain} маны/с` : 'выкл'} · сила ${String(Math.round(power * 100) / 100).replace('.', ',')}`;
 }
 
 /** Опыт мастерства оружия и телу — с талантом и стилем вида оружия. */
@@ -373,7 +388,7 @@ async function doStrike(slot = 0) {
   const plain = use.damage;
   // Зачарование клинка (направление «На оружие»): метки и состояния вещества, удар сильнее.
   if (enchant && scene.enchantLeft > 0) use = enchantMove(use, enchant, kit.reactions);
-  // Мана воина (О4): без гримуара мана сама усиливает удар и эффекты оружия; маны мало — удар обычный.
+  // Усиление воина (О4) включено: удар и эффекты оружия сильнее за ману; маны мало — удар обычный.
   const t0 = performance.now() / 1000;
   if (innerOn) {
     const strong = empowerMove(use, warrior.inner.strike, body.power, plain);
@@ -547,6 +562,16 @@ function renderVitals() {
   if (!scene) return;
   const now = performance.now() / 1000;
   const hero = scene.combat?.hero;
+  // Усиление воина (О4): мана тратится каждую секунду; кончилась или маг повержен — гаснет. Пока горит —
+  // тело сильнее (defense.setBoost: скорость, выносливость, физический урон) и здоровье возвращается.
+  const dt = innerTick ? Math.min(0.5, now - innerTick) : 0;
+  innerTick = now;
+  if (innerOn && hero && !hero.alive) setInner(false);
+  const drain = innerDrain(warrior, innerOn, caster.energy(now), dt);
+  if (drain.spend) caster.spend({ cost: drain.spend }, now);
+  if (innerOn && !drain.on) setInner(false, drain.why);
+  defense.setBoost(innerOn ? body.boost : null, now);
+  if (innerOn && hero) hero.heal(body.boost.hp * dt);
   if (hero) {
     const hp = Math.round(hero.hp);
     if (hp !== vitalsShown.hp) {
@@ -568,8 +593,7 @@ function renderVitals() {
     $('stText').textContent = `${st} / ${defense.max}`;
   }
   // Мана воина (О4) держит тело, пока в запасе есть немного маны: выносливость растёт быстрее, физический урон меньше.
-  defense.setBoost(innerOn && caster.energy(now) >= warrior.inner.body.minMana ? body.boost : null, now);
-  const armor = `🛡 ${defense.armor.name}${defense.blocking() ? ' · блок' : ''}${defense.boost.physical < 1 ? ' · ✦ мана тела' : ''}`;
+  const armor = `🛡 ${defense.armor.name}${defense.blocking() ? ' · блок' : ''}${innerOn ? ' · ✦ усиление' : ''}`;
   if (armor !== vitalsShown.armor) $('armorText').textContent = vitalsShown.armor = armor;
   const cds = caster
     .cooldowns(now)
@@ -621,6 +645,7 @@ function respawn() {
   if (!p) return;
   caster.reset();
   defense.reset();
+  setInner(false);
   $('death').hidden = true;
   toast('Маг снова в строю', p.name, 'good');
 }
@@ -639,7 +664,6 @@ async function main() {
     defense = createDefense(warrior, { tagsOf: kit.propTags });
     try {
       items = JSON.parse(localStorage.getItem(ITEMS_KEY) ?? '[]');
-      innerOn = JSON.parse(localStorage.getItem(INNER_KEY) ?? 'true');
       growth = JSON.parse(localStorage.getItem(GROWTH_KEY) ?? 'null');
     } catch {
       /* начать заново */
@@ -733,6 +757,7 @@ async function main() {
     scene.reset();
     caster.reset();
     defense.reset();
+    setInner(false);
     $('death').hidden = true;
   };
   $('respawnBtn').onclick = respawn;
@@ -824,10 +849,14 @@ async function main() {
       toast('Броня', `${next.name}: физический урон ×${next.physical}, скорость ×${next.move}, выносливость растёт ×${next.staminaRegen}${armorTags.length ? ` · ${armorTags.map(kit.tagName).join(', ')}` : ''}`);
     } else if (e.code === warrior.keys.inner && !e.repeat) {
       // Мана воина вкл/выкл (warrior.json → inner): выкл — хардкор, совсем без магии.
-      innerOn = !innerOn;
-      store(INNER_KEY, innerOn);
-      refreshBody();
-      toast('Мана воина', innerOn ? `Мана сама усиливает удары (${warrior.inner.strike.mana} маны за удар) и тело` : 'Выключена: удары и тело без магии');
+      // Усиление воина вкл/выкл (warrior.json → inner): пока горит — мана тратится каждую секунду.
+      const b = body.boost;
+      setInner(
+        !innerOn,
+        innerOn
+          ? 'Погасло: мана больше не тратится'
+          : `−${warrior.inner.drain} маны/с · скорость ×${num2(b.move)} · здоровье +${num2(b.hp)}/с · выносливость ×${num2(b.staminaRegen)} · удары сильнее`,
+      );
     } else if (e.key === 'Shift' && !e.repeat) {
       toggleFullscreen();
     } else if (/^Digit[1-9]$/.test(e.code) && kit.weapons[Number(e.code.slice(5)) - 1]) {

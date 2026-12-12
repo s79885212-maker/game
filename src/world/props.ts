@@ -21,6 +21,8 @@ export type Shape = 'cylinder' | 'cone' | 'sphere' | 'rock' | 'box' | 'roof';
 export const SHAPES: ReadonlySet<string> = new Set(['cylinder', 'cone', 'sphere', 'rock', 'box', 'roof']);
 /** Форматы моделей, которые Unity открывает без дополнительных пакетов. */
 export const MODEL_FORMATS: readonly string[] = ['.fbx', '.obj'];
+/** Формат моделей веб-песочницы (three.js читает его без конвертации). */
+export const WEB_MODEL_FORMATS: readonly string[] = ['.glb'];
 
 /** Фигура объекта. size — [ширина по x, высота, глубина по z]; y — низ над землёй; x, z — сдвиг. */
 export interface PropPart {
@@ -61,6 +63,12 @@ export interface PropKind {
   model?: string;
   /** Поворот модели вокруг вертикали, градусы против часовой сверху, — если модель «смотрит» не туда. */
   modelYaw?: number;
+  /**
+   * 3D-модель для веб-песочницы: .glb внутри art/models (например "props/barrel.glb"). Ставится так же, как
+   * model в Unity: высота — как у фигур, основание на земле, середина над точкой, поворот modelYaw.
+   * Не загрузилась — рисуются фигуры.
+   */
+  webModel?: string;
 }
 
 export interface ScatterRule {
@@ -134,6 +142,11 @@ export function validateProps(p: PropsParams, area: Area, knownTags: Iterable<st
       if (m.startsWith('/') || m.includes('..') || m.includes('\\')) problems.push(`${where}: model — путь внутри art/models через /, без .. и без / в начале`);
     }
     if (k.modelYaw !== undefined && !num(k.modelYaw)) problems.push(`${where}: modelYaw — число градусов`);
+    if (k.webModel !== undefined) {
+      const m = String(k.webModel);
+      if (!WEB_MODEL_FORMATS.some((ext) => m.toLowerCase().endsWith(ext))) problems.push(`${where}: webModel — файл ${WEB_MODEL_FORMATS.join(' или ')} (сейчас «${m}»)`);
+      if (m.startsWith('/') || m.includes('..') || m.includes('\\')) problems.push(`${where}: webModel — путь внутри art/models через /, без .. и без / в начале`);
+    }
   }
   // becomes ссылается на виды — проверяем, когда все виды уже известны.
   for (const k of p.kinds ?? []) {

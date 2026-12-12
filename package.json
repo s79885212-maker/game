@@ -17,6 +17,7 @@
     "area:map": "node tools/area-map.ts",
     "terrain": "node tools/terrain.ts",
     "walk": "node tools/walk.ts",
-    "paper": "node tools/magic-paper.ts"
+    "paper": "node tools/magic-paper.ts",
+    "models": "node tools/models.ts"
   }
 }

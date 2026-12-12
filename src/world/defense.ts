@@ -6,7 +6,8 @@
 // (guard) за выносливость, кончилась — защита пробита; блок, поднятый перед самым ударом, — парирование;
 // броня снижает физический урон. Числа — data/warrior.json и weapons.json (stamina, guard).
 // Броня реагирует на магию по свойствам (этап О3): её метки (armorTags) добавляются к меткам героя в combat.ts.
-// Мана воина (этап О4) усиливает тело: выносливость растёт быстрее, физический урон меньше (setBoost);
+// Мана воина (этап О4) — усиление по кнопке: пока включено, мана тратится каждую секунду (innerDrain), а воин
+// быстрее двигается, быстрее восстанавливает здоровье и выносливость, получает меньше физического урона (setBoost);
 // выносливость растёт с уровнем тела (этап К2, setMax).
 //
 // Время и положение передаются снаружи — модуль не зависит от движка. Без Node API.
@@ -24,17 +25,30 @@ export interface ArmorDef {
   props?: Record<string, number>;
 }
 
-/** Мана воина (этап О4, warrior.json → inner): сила от уровня тела, удар (src/spell/inner.ts) и тело. */
+/** Мана воина (этап О4, warrior.json → inner): усиление по кнопке, сила от уровня тела, удар (src/spell/inner.ts) и тело. */
 export interface InnerParams {
   power: { base: number; perLevel: number };
+  /** Сколько маны в секунду тратит включённое усиление. */
+  drain: number;
   strike: { mana: number; damage: number; effects: number };
-  body: { minMana: number; staminaRegen: number; physical: number; physicalFloor: number };
+  body: { move: number; hp: number; staminaRegen: number; physical: number; physicalFloor: number };
+  /** Ярость — как усиление выглядит в песочнице (web/rage.js). */
+  look: {
+    color: string; core: string; embers: number; emberSize: number; rise: number;
+    radius: number; height: number; aura: number; pulse: number; fade: number; maxGlow: number;
+  };
 }
 
-/** Чем мана воина усиливает тело: множители роста выносливости и физического урона. */
+/** Чем включённое усиление воина помогает телу. */
 export interface BodyBoost {
+  /** Множитель роста выносливости. */
   staminaRegen: number;
+  /** Множитель физического урона. */
   physical: number;
+  /** Множитель скорости. */
+  move: number;
+  /** Сколько здоровья в секунду возвращается сверх обычного (и в бою — без паузы). */
+  hp: number;
 }
 
 export interface WarriorParams {
@@ -112,9 +126,16 @@ export function validateWarrior(w: WarriorParams, states: Set<string>, tags: Set
   const i = w.inner;
   if (!(i?.power?.base >= 0) || !(i.power.perLevel >= 0)) problems.push('inner.power: base и perLevel ≥ 0');
   if (!(i?.strike?.mana >= 0) || !(i.strike.damage >= 0) || !(i.strike.effects >= 0)) problems.push('inner.strike: mana, damage, effects ≥ 0');
-  if (!(i?.body?.minMana >= 0) || !(i.body.staminaRegen >= 0) || !(i.body.physical >= 0)) problems.push('inner.body: minMana, staminaRegen, physical ≥ 0');
+  if (!(i?.drain > 0)) problems.push('inner.drain > 0 (усиление тратит ману каждую секунду)');
+  if (!(i?.body?.move >= 0) || !(i.body.hp >= 0) || !(i.body.staminaRegen >= 0) || !(i.body.physical >= 0)) problems.push('inner.body: move, hp, staminaRegen, physical ≥ 0');
   if (!(i?.body?.physicalFloor > 0 && i.body.physicalFloor <= 1)) problems.push('inner.body.physicalFloor: от 0 до 1 (мана не делает неуязвимым)');
   if (typeof w.keys?.inner !== 'string') problems.push('keys.inner: клавиша маны воина');
+  const l = i?.look;
+  const hex = (c: unknown) => typeof c === 'string' && /^#[0-9a-f]{6}$/i.test(c);
+  if (!hex(l?.color) || !hex(l?.core)) problems.push('inner.look: color и core — цвета #rrggbb');
+  if (!(Number.isInteger(l?.embers) && l.embers >= 0 && l.embers <= 300)) problems.push('inner.look.embers: целое от 0 до 300 (частицы каждый кадр)');
+  for (const k of ['emberSize', 'rise', 'radius', 'height', 'pulse', 'fade', 'maxGlow'] as const) if (!(l?.[k] > 0)) problems.push(`inner.look.${k} > 0`);
+  if (!(l?.aura >= 0 && l.aura <= 1)) problems.push('inner.look.aura: от 0 до 1');
   if (!ids.has(w.armor?.default)) problems.push(`armor.default: нет брони «${w.armor?.default}»`);
   return problems;
 }
@@ -132,13 +153,29 @@ export function innerPower(w: WarriorParams, bodyLevel: number): number {
   return w.inner.power.base + w.inner.power.perLevel * Math.max(0, bodyLevel);
 }
 
-/** Чем мана воина силы power усиливает тело (пока в запасе не меньше inner.body.minMana). */
+/** Чем включённое усиление воина силы power помогает телу. */
 export function innerBody(w: WarriorParams, power: number): BodyBoost {
   const b = w.inner.body;
-  return { staminaRegen: 1 + b.staminaRegen * power, physical: Math.max(b.physicalFloor, 1 - b.physical * power) };
+  return {
+    staminaRegen: 1 + b.staminaRegen * power,
+    physical: Math.max(b.physicalFloor, 1 - b.physical * power),
+    move: 1 + b.move * power,
+    hp: b.hp * power,
+  };
 }
 
-const NO_BOOST: BodyBoost = { staminaRegen: 1, physical: 1 };
+/**
+ * Усиление воина за dt секунд: включено и маны mana хватает — тратит drain × dt и держится; не хватает —
+ * выключается само (on: false, why — почему). Время передаётся снаружи, как везде в бою.
+ */
+export function innerDrain(w: WarriorParams, on: boolean, mana: number, dt: number): { on: boolean; spend: number; why: string } {
+  if (!on || dt <= 0) return { on, spend: 0, why: '' };
+  const cost = w.inner.drain * dt;
+  if (mana < cost) return { on: false, spend: 0, why: 'Мана кончилась — усиление воина погасло' };
+  return { on: true, spend: cost, why: '' };
+}
+
+const NO_BOOST: BodyBoost = { staminaRegen: 1, physical: 1, move: 1, hp: 0 };
 
 /**
  * Защита героя. tagsOf — метки по свойствам (src/spell/world.ts → propTags, этап О3): с ним броня
@@ -161,7 +198,7 @@ export function createDefense(w: WarriorParams, opts: { tagsOf?: (props: Record<
     const growing = Math.max(0, now - from);
     return Math.min(max, stored + growing * w.stamina.regen * armor.staminaRegen * boost.staminaRegen);
   };
-  /** Скорость роста меняется (броня, мана тела, запас): запомнить, сколько есть, и расти дальше от сейчас. */
+  /** Скорость роста меняется (броня, усиление воина, запас): запомнить, сколько есть, и расти дальше от сейчас. */
   const rebase = (now: number) => {
     const growingFrom = lastSpend + w.stamina.regenDelay;
     stored = stamina(now);
@@ -190,10 +227,10 @@ export function createDefense(w: WarriorParams, opts: { tagsOf?: (props: Record<
       if (!t) tagCache.set(armor.id, (t = opts.tagsOf(armor.props)));
       return t;
     },
-    /** Мана воина усиливает тело (null — нет: маны мало или выключена). Меняет только при изменении. */
+    /** Усиление воина помогает телу (null — выключено). Меняет только при изменении. */
     setBoost(next: BodyBoost | null, now: number) {
       const b = next ?? NO_BOOST;
-      if (b.staminaRegen === boost.staminaRegen && b.physical === boost.physical) return;
+      if (b === boost) return;
       rebase(now);
       boost = b;
     },
@@ -213,9 +250,9 @@ export function createDefense(w: WarriorParams, opts: { tagsOf?: (props: Record<
       armor = w.armor.list.find((a) => a.id === id) ?? armor;
       return armor;
     },
-    /** Множитель скорости: броня и поднятый блок. */
+    /** Множитель скорости: броня, поднятый блок и усиление воина. */
     moveMul() {
-      return armor.move * (blockSince !== null ? w.block.move : 1);
+      return armor.move * (blockSince !== null ? w.block.move : 1) * boost.move;
     },
     /** Потратить выносливость (удар оружием). Не хватает — нельзя, why объясняет. */
     spend(cost: number, now: number, what = 'удар'): { ok: boolean; why: string } {
@@ -306,7 +343,7 @@ export function createDefense(w: WarriorParams, opts: { tagsOf?: (props: Record<
       amount *= armor.physical;
     }
     if (boost.physical < 1) {
-      parts.push(`мана тела ×${num(boost.physical)}`);
+      parts.push(`усиление воина ×${num(boost.physical)}`);
       amount *= boost.physical;
     }
     return amount;

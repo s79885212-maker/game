@@ -4,7 +4,7 @@
 import { createServer } from 'node:http';
 import { existsSync, readFileSync, statSync } from 'node:fs';
 import { extname, join, normalize } from 'node:path';
-import { BROWSER_SOURCES, compileModule, DATA_DIR, MIME, WEB_DIR } from './web.ts';
+import { ART_DIR, BROWSER_SOURCES, compileModule, DATA_DIR, MIME, WEB_DIR } from './web.ts';
 
 const PORT = Number(process.env.PORT ?? 5173);
 
@@ -28,7 +28,11 @@ const server = createServer((req, res) => {
       const js = compileModule(prefix, path.slice(prefix.length + 2));
       return js === null ? send(404, 'Нет такого модуля') : send(200, js, MIME['.js']);
     }
-    const [base, rel] = path.startsWith('/data/') ? [DATA_DIR, path.slice(6)] : [WEB_DIR, path === '/' ? 'index.html' : path];
+    const [base, rel] = path.startsWith('/data/')
+      ? [DATA_DIR, path.slice(6)]
+      : path.startsWith('/art/')
+        ? [ART_DIR, path.slice(5)]
+        : [WEB_DIR, path === '/' ? 'index.html' : path];
     const file = safeJoin(base, rel);
     if (!file || !existsSync(file) || !statSync(file).isFile()) return send(404, 'Не найдено');
     send(200, readFileSync(file), MIME[extname(file)] ?? 'application/octet-stream');

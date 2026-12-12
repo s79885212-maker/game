@@ -1,9 +1,9 @@
 // Статическая сборка песочницы в dist/ — для выкладки (itch.io, свой сайт, любой хостинг).
 //   npm run build:web
 
-import { cpSync, mkdirSync, rmSync, writeFileSync } from 'node:fs';
+import { cpSync, existsSync, mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { BROWSER_SOURCES, browserModules, compileModule, DATA_DIR, ROOT, WEB_DIR } from './web.ts';
+import { ART_DIR, BROWSER_SOURCES, browserModules, compileModule, DATA_DIR, ROOT, WEB_DIR } from './web.ts';
 
 const DIST = join(ROOT, 'dist');
 rmSync(DIST, { recursive: true, force: true });
@@ -17,4 +17,9 @@ for (const prefix of Object.keys(BROWSER_SOURCES)) {
   }
 }
 cpSync(DATA_DIR, join(DIST, 'data'), { recursive: true });
+// Модели для webModel (data/props.json): только .glb — .obj/.fbx нужны одному Unity.
+const models = join(ART_DIR, 'models');
+if (existsSync(models)) {
+  cpSync(models, join(DIST, 'art', 'models'), { recursive: true, filter: (src) => !/\.[^/\\]+$/.test(src) || src.endsWith('.glb') });
+}
 console.log(`Готово: ${DIST}`);

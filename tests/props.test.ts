@@ -44,6 +44,17 @@ test('объекты: model — только .fbx/.obj внутри art/models',
   assert.ok(withModel('pine.fbx', NaN).some((p) => p.includes('modelYaw')));
 });
 
+test('объекты: webModel — только .glb внутри art/models', () => {
+  const withWeb = (webModel: string) => {
+    const p = structuredClone(props);
+    p.kinds[0].webModel = webModel;
+    return validateProps(p, area, loadKnownTags());
+  };
+  assert.deepEqual(withWeb('props/barrel.glb'), []);
+  assert.ok(withWeb('props/barrel.obj').some((p) => p.includes('webModel')));
+  assert.ok(withWeb('../barrel.glb').some((p) => p.includes('без ..')));
+});
+
 test('объекты: одинаковый seed — те же объекты, другой — другие', () => {
   assert.deepEqual(placeProps(area, t, props), all);
   const other = placeProps(area, t, { ...props, seed: props.seed + 1 }).filter((p) => p.from === 'scatter');

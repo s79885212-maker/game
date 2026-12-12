@@ -5,6 +5,7 @@ import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { makeHumanoid, makeMannequin, partsGeometry, UNIT_GEOMETRY } from './models.js';
 import { applyPose, createPose, equip, setSword } from './equipment.js';
+import { createRage } from './rage.js';
 import { placeLabel } from './labels.js';
 import { addState } from './world/status.js';
 import { createAllies, specFromFallen } from './world/allies.js';
@@ -260,6 +261,9 @@ export function createScene(container, labelsEl, { onSelect, onStrike, onCast, o
   }
 
   const player = addEntity({ kind: 'player', name: 'Маг', pos: PLAYER_HOME, color: 0x4d7cff });
+  // Ярость воина (warrior.json → inner.look): видна, пока горит усиление (setRage из app.js).
+  const rage = warrior?.inner?.look ? createRage(warrior.inner.look) : null;
+  if (rage) player.group.add(rage.group);
   const ally = addEntity({ kind: 'ally', name: 'Союзник', pos: ALLY_HOME, color: 0x3fae6a });
   const dummies = SURFACES.map((s, i) => {
     const x = -12.5 + i * 5;
@@ -2057,6 +2061,7 @@ export function createScene(container, labelsEl, { onSelect, onStrike, onCast, o
     autoLock();
     crosshair?.classList.toggle('moving', t - lastLookMove < 0.12 || pose.walk > 0.5);
     updateBlade(t);
+    rage?.update(t, dt);
     // Блок: оглушили — опускается сам; поза догоняет за ~0,1 с.
     if (defense?.blocking() && heroBlocked()) defense.blockDown(t);
     pose.block += ((defense?.blocking() ? 1 : 0) - pose.block) * Math.min(1, dt * 14);
@@ -2154,6 +2159,10 @@ export function createScene(container, labelsEl, { onSelect, onStrike, onCast, o
     get selected() { return selected; },
     get point() { return point; },
     get enchantLeft() { return enchant ? Math.max(0, enchantUntil - now()) : 0; },
+    /** Ярость воина: сила усиления (warrior.json → inner) или 0 — погасить. */
+    setRage(power) {
+      rage?.set(power);
+    },
     dummies,
     world,
     /** Бой долины (или null на полигоне): герой, враги. */

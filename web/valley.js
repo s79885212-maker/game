@@ -26,6 +26,7 @@ import { createCombat, validateCombat } from './world/combat.js';
 import { createEnemyView } from './valley-enemies.js';
 import { makeHumanoid, makeMannequin, mergeColored, meshColor, partsGeometry, UNIT_GEOMETRY, vertexColorMaterial } from './models.js';
 import { placeLabel } from './labels.js';
+import { loadPropModels } from './prop-models.js';
 
 /** Как выглядят точки интереса из area.json (цвет маркера и подпись типа). */
 const POI_STYLE = {
@@ -93,8 +94,10 @@ export async function loadValley(base, { react, reactionIds, enemySpell, pool, d
   if (effectProblems.length) throw new Error('В data/effects.json есть ошибки:\n- ' + effectProblems.join('\n- '));
   const combatProblems = validateCombat(combat, area, new Set(known));
   if (combatProblems.length) throw new Error('В data/combat.json есть ошибки:\n- ' + combatProblems.join('\n- '));
-  const terrain = await buildTerrain(area, params);
-  return createValley(area, params, terrain, propsParams, render, effects, react, { data: combat, enemySpell, pool, defense, guard });
+  // Модели объектов (webModel в props.json) грузятся, пока строится рельеф. Папка art/models лежит рядом с data.
+  const artBase = `${base.replace(/\/?data\/?$/, '') || '.'}/art/models`;
+  const [terrain, propModels] = await Promise.all([buildTerrain(area, params), loadPropModels(artBase, propsParams.kinds)]);
+  return createValley(area, params, terrain, propsParams, render, effects, react, { data: combat, enemySpell, pool, defense, guard }, propModels);
 }
 
 /** Псевдослучайный разброс 0..1 для оттенка травы — чтобы земля не была плоской заливкой. */
@@ -118,7 +121,7 @@ function freeze(o) {
   return o;
 }
 
-function createValley(area, params, t, propsParams, render, effects, react, combatSetup) {
+function createValley(area, params, t, propsParams, render, effects, react, combatSetup, propModels = new Map()) {
   const anchor = area.points.find((p) => p.id === area.arena) ?? area.points.find((p) => p.kind === 'start');
   const [ax, az] = anchor.pos;
   const ay = heightAt(t, ax, az);
@@ -346,7 +349,7 @@ function createValley(area, params, t, propsParams, render, effects, react, comb
   const propMeshes = [];
 
   /**
-   * Вид объекта — одна склеенная геометрия (фигуры с цветом в вершинах) и один InstancedMesh на все
+   * Вид объекта — одна склеенная геометрия (3D-модель из webModel или фигуры с цветом в вершинах) и один InstancedMesh на все
    * экземпляры: вид рисуется одним вызовом. Какие экземпляры рисовать, решает cullProps.
    * Тень отбрасывают высокие твёрдые виды (render.shadow.casterHeight, radius > 0).
    */
@@ -370,7 +373,7 @@ function createValley(area, params, t, propsParams, render, effects, react, comb
     const unit = (shape) => (units[shape] ??= UNIT_GEOMETRY[shape]());
     const geoByKind = new Map();
     const kindGeometry = (kind) => {
-      if (!geoByKind.has(kind.id)) geoByKind.set(kind.id, partsGeometry(kind.parts, unit));
+      if (!geoByKind.has(kind.id)) geoByKind.set(kind.id, propModels.get(kind.id) ?? partsGeometry(kind.parts, unit));
       return geoByKind.get(kind.id);
     };
     const material = vertexColorMaterial();

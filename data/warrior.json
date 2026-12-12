@@ -32,11 +32,17 @@
   },
 
   "inner": {
-    "_": "Мана воина (этап О4, vision §19): мана есть у всех, и без гримуара она сама усиливает тело и оружие. Сила = power.base + power.perLevel × уровень тела (growth.json → body). Удар: тратит strike.mana маны из запаса; урон оружия ×(1 + strike.damage × сила), а прибавки эффектов оружия (реакции меток клинка и зачарование) ×(1 + strike.effects × сила). Маны не хватило — удар обычный. Тело: пока в запасе не меньше body.minMana, выносливость растёт ×(1 + body.staminaRegen × сила), физический урон ×(1 − body.physical × сила), но не меньше body.physicalFloor. Выключить (хардкор: совсем без магии) — клавиша keys.inner. Правила — src/spell/inner.ts.",
+    "_": "Мана воина (этап О4, vision §19): усиление по кнопке keys.inner, без гримуара. Пока включено, тратит drain маны в секунду (кончилась — гаснет само), и воин сильнее; сила = power.base + power.perLevel × уровень тела (growth.json → body). Тело: скорость ×(1 + body.move × сила), здоровье +body.hp × сила в секунду (и в бою, без паузы), выносливость растёт ×(1 + body.staminaRegen × сила), физический урон ×(1 − body.physical × сила), но не меньше body.physicalFloor. Удар: тратит ещё strike.mana маны; урон оружия ×(1 + strike.damage × сила), прибавки эффектов оружия (реакции меток клинка и зачарование) ×(1 + strike.effects × сила). Выключено — ни расхода, ни усиления. Правила — src/world/defense.ts (innerDrain, innerBody) и src/spell/inner.ts.",
     "power": { "base": 1, "perLevel": 0.15 },
+    "drain": 4,
     "strike": { "mana": 2, "damage": 0.12, "effects": 0.4 },
-    "body": { "minMana": 5, "staminaRegen": 0.25, "physical": 0.08, "physicalFloor": 0.75 }
+    "body": { "move": 0.2, "hp": 3, "staminaRegen": 0.5, "physical": 0.08, "physicalFloor": 0.75 },
+    "look": {
+      "_": "Ярость — вид усиления в песочнице (web/rage.js): пока горит, от воина постоянно исходит жар. color — аура, core — угли и кольцо у ног; embers — сколько углей (один набор частиц), emberSize — их размер, м; rise — скорость подъёма, м/с; radius и height — размер ауры, м; aura — её яркость (0…1); pulse — частота пульсации, рад/с; fade — как быстро разгорается и гаснет; maxGlow — предел яркости от силы усиления.",
+      "color": "#ff3b1f", "core": "#ffb347", "embers": 60, "emberSize": 0.09, "rise": 1.8,
+      "radius": 0.75, "height": 2.2, "aura": 0.45, "pulse": 7, "fade": 6, "maxGlow": 1.6
+    }
   },
 
-  "keys": { "dodge": "KeyC", "block": "KeyX", "armor": "KeyB", "inner": "KeyM", "moves": ["KeyF", "KeyZ", "KeyH"], "_moves": "приёмы вида оружия по порядку (weapons.json → kinds → moves)", "_inner": "мана воина вкл/выкл (inner)" }
+  "keys": { "dodge": "KeyC", "block": "KeyX", "armor": "KeyB", "inner": "KeyM", "moves": ["KeyF", "KeyZ", "KeyH"], "_moves": "приёмы вида оружия по порядку (weapons.json → kinds → moves)", "_inner": "усиление воина вкл/выкл (inner)" }
 }

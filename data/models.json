@@ -1,0 +1,66 @@
+{
+  "_note": "Рецепты 3D-моделей, которые строит код (npm run models → art/models/). Размеры — метры, цвета — только из палитры docs/art/style-guide.md (раздел 4). Поправили число — npm run models, и модель пересобрана. Форма деталей — в tools/models/recipes.ts.",
+  "_file": "file — путь без расширения внутри art/models: рядом появятся .glb (веб-песочница, Blender, Meshy) и .obj + .mtl (Unity). budget — предел треугольников (style-guide, раздел 5), тест падает, если модель толще.",
+  "models": {
+    "barrel": {
+      "name": "Бочка дёгтя",
+      "file": "props/barrel",
+      "budget": 500,
+      "height": 1.0,
+      "radius": 0.3,
+      "bulge": 0.08,
+      "staves": 16,
+      "hoops": [0.14, 0.86],
+      "drips": 3,
+      "seed": 7,
+      "colors": { "staves": ["#5e4029", "#6b4a2b", "#4a3b2e", "#5e4029"], "rim": "#4a3b2e", "hoop": "#4b5568", "tar": "#1d1915" }
+    },
+    "lantern": {
+      "name": "Фонарь на столбе",
+      "file": "props/lantern",
+      "budget": 500,
+      "height": 2.32,
+      "reach": 0.42,
+      "lampBottom": 1.78,
+      "colors": { "base": "#8a8780", "post": "#5e4029", "metal": "#353c4a", "frame": "#4b5568", "light": "#ffd76a" }
+    },
+    "path": {
+      "name": "Каменная дорожка",
+      "file": "props/path",
+      "budget": 300,
+      "length": 1.0,
+      "width": 1.4,
+      "height": 0.08,
+      "gap": 0.035,
+      "seed": 11,
+      "colors": ["#c9bda2", "#b8ac92", "#ddd2b8", "#a89c83"]
+    },
+    "bench": {
+      "name": "Скамейка",
+      "file": "props/bench",
+      "budget": 500,
+      "length": 1.5,
+      "seat": 0.45,
+      "depth": 0.4,
+      "height": 0.86,
+      "seed": 5,
+      "colors": { "legs": "#5e4029", "planks": ["#8a6a3a", "#6b4a2b", "#8a6a3a"] }
+    },
+    "mannequin": {
+      "name": "Манекен на подставке",
+      "file": "props/mannequin",
+      "budget": 6000,
+      "height": 1.75,
+      "plinth": 0.05,
+      "armDown": 68,
+      "colors": { "body": "#ddd2b8", "joint": "#4b5568", "plinth": "#6b4a2b" }
+    },
+    "mannequin_rig": {
+      "name": "Манекен в T-позе со скелетом",
+      "file": "chars/mannequin_tpose",
+      "budget": 6000,
+      "height": 1.75,
+      "colors": { "body": "#ddd2b8", "joint": "#4b5568" }
+    }
+  }
+}
