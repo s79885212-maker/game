@@ -92,6 +92,29 @@ export function polylineDistance(x: number, z: number, pts: Vec2[]): number {
   return d;
 }
 
+/** Прямоугольник [minX, minZ, maxX, maxZ] вокруг точек, расширенный на pad метров. */
+export type Box = [number, number, number, number];
+export function boxOf(pts: Vec2[], pad = 0): Box {
+  let x0 = Infinity, z0 = Infinity, x1 = -Infinity, z1 = -Infinity;
+  for (const [x, z] of pts) {
+    if (x < x0) x0 = x;
+    if (z < z0) z0 = z;
+    if (x > x1) x1 = x;
+    if (z > z1) z1 = z;
+  }
+  return [x0 - pad, z0 - pad, x1 + pad, z1 + pad];
+}
+/** Прямоугольник вокруг зоны: снаружи него зона точно не действует (быстрый отсев на большой карте). */
+export function zoneBox(zone: Zone, pad = 0): Box {
+  if (zone.circle) {
+    const [cx, cz] = zone.circle.center;
+    const r = zone.circle.radius + pad;
+    return [cx - r, cz - r, cx + r, cz + r];
+  }
+  return boxOf(zone.polygon ?? [], pad);
+}
+const inBox = (b: Box, x: number, z: number) => x >= b[0] && z >= b[1] && x <= b[2] && z <= b[3];
+
 /** Насколько глубоко точка внутри зоны, в метрах: > 0 внутри, < 0 снаружи. */
 export function insideDistance(zone: Zone, x: number, z: number): number {
   if (zone.circle) return zone.circle.radius - Math.hypot(x - zone.circle.center[0], z - zone.circle.center[1]);
@@ -118,6 +141,8 @@ type Segment = [Vec2, Vec2];
 /** Зона, подготовленная к расчёту: рёбра многоугольника разделены на пологие и обрывы. */
 interface ZoneShape {
   zone: Zone;
+  /** Снаружи этого прямоугольника вес зоны — ноль. */
+  box: Box;
   blend: number;
   slopeEdges: Segment[];
   cliffEdges: Segment[];
@@ -138,12 +163,13 @@ function prepareZone(zone: Zone, area: Area, p: TerrainParams): ZoneShape {
     if (zone.relief === 'plateau' && nearCliff(edge[0]) && nearCliff(edge[1])) cliffEdges.push(edge);
     else slopeEdges.push(edge);
   }
-  return { zone, blend, slopeEdges, cliffEdges };
+  return { zone, box: zoneBox(zone), blend, slopeEdges, cliffEdges };
 }
 
 /** Насколько точка «внутри» зоны: 0 — снаружи или на краю, 1 — полностью во власти зоны. */
 function zoneWeight(s: ZoneShape, x: number, z: number, p: TerrainParams): number {
   const { zone } = s;
+  if (!inBox(s.box, x, z)) return 0;
   if (zone.circle) {
     const inside = zone.circle.radius - Math.hypot(x - zone.circle.center[0], z - zone.circle.center[1]);
     return inside <= 0 ? 0 : smooth01(inside / s.blend);
@@ -222,30 +248,36 @@ function gradeRoad(h: Float32Array, res: number, cell: number, road: { width: nu
   }
 
   // Клетки рядом с тропой: высота ближайшей точки профиля, к краю откоса — обратно к рельефу.
+  // Каждая точка профиля «штампует» клетки в квадрате reach вокруг себя и запоминает, ближе ли она
+  // прежней лучшей (при равенстве — более ранняя, как при переборе всех точек). Так работа растёт
+  // с длиной тропы, а не с площадью её прямоугольника — на большой карте это в сотни раз быстрее.
   const half = road.width / 2;
   const reach = half + p.roads.shoulder;
-  const xs = samples.map((q) => q.x);
-  const zs = samples.map((q) => q.z);
-  const lo = (v: number[]) => Math.max(0, Math.floor((Math.min(...v) - reach) / cell));
-  const hi = (v: number[]) => Math.min(res - 1, Math.ceil((Math.max(...v) + reach) / cell));
-  for (let iz = lo(zs); iz <= hi(zs); iz++) {
-    for (let ix = lo(xs); ix <= hi(xs); ix++) {
-      const x = ix * cell;
-      const z = iz * cell;
-      let best = Infinity;
-      let bestK = 0;
-      for (let k = 0; k < samples.length; k++) {
-        const d = (samples[k].x - x) ** 2 + (samples[k].z - z) ** 2;
-        if (d < best) {
-          best = d;
-          bestK = k;
+  const best = new Map<number, { d2: number; k: number }>();
+  for (let k = 0; k < samples.length; k++) {
+    const q = samples[k];
+    const ix0 = Math.max(0, Math.floor((q.x - reach) / cell));
+    const ix1 = Math.min(res - 1, Math.ceil((q.x + reach) / cell));
+    const iz0 = Math.max(0, Math.floor((q.z - reach) / cell));
+    const iz1 = Math.min(res - 1, Math.ceil((q.z + reach) / cell));
+    for (let iz = iz0; iz <= iz1; iz++) {
+      for (let ix = ix0; ix <= ix1; ix++) {
+        const d2 = (q.x - ix * cell) ** 2 + (q.z - iz * cell) ** 2;
+        if (d2 >= reach * reach) continue;
+        const i = ix + iz * res;
+        const b = best.get(i);
+        if (!b) best.set(i, { d2, k });
+        else if (d2 < b.d2) {
+          b.d2 = d2;
+          b.k = k;
         }
       }
-      const d = Math.sqrt(best);
-      if (d >= reach) continue;
-      const i = ix + iz * res;
-      h[i] = lerp(prof[bestK], h[i], smooth01((d - half) / p.roads.shoulder));
     }
+  }
+  for (const [i, { d2, k }] of best) {
+    const d = Math.sqrt(d2);
+    if (d >= reach) continue;
+    h[i] = lerp(prof[k], h[i], smooth01((d - half) / p.roads.shoulder));
   }
 }
 
@@ -361,7 +393,14 @@ export function generateTerrain(area: Area, p: TerrainParams): Terrain {
     const level = river.waterLevel ?? area.waterLevel;
     const half = river.width / 2;
     const reach = half + p.river.bank;
-    for (let i = 0; i < n; i++) {
+    // Только клетки в прямоугольнике русла с берегами — остальным река ничего не делает.
+    const [bx0, bz0, bx1, bz1] = boxOf(river.points, reach);
+    const ix0 = Math.max(0, Math.floor(bx0 / cell));
+    const ix1 = Math.min(res - 1, Math.ceil(bx1 / cell));
+    const iz0 = Math.max(0, Math.floor(bz0 / cell));
+    const iz1 = Math.min(res - 1, Math.ceil(bz1 / cell));
+    for (let iz = iz0; iz <= iz1; iz++) for (let ix = ix0; ix <= ix1; ix++) {
+      const i = ix + iz * res;
       const [x, z] = coord(i);
       const d = polylineDistance(x, z, river.points);
       if (d >= reach) continue;
@@ -384,9 +423,13 @@ export function generateTerrain(area: Area, p: TerrainParams): Terrain {
   }
   for (const zone of area.zones) {
     if (zone.relief !== 'water') continue;
-    for (let i = 0; i < n; i++) {
-      const [x, z] = coord(i);
-      if (heights[i] < area.waterLevel && insideDistance(zone, x, z) > 0) water[i] = area.waterLevel;
+    const [bx0, bz0, bx1, bz1] = zoneBox(zone);
+    for (let iz = Math.max(0, Math.floor(bz0 / cell)); iz <= Math.min(res - 1, Math.ceil(bz1 / cell)); iz++) {
+      for (let ix = Math.max(0, Math.floor(bx0 / cell)); ix <= Math.min(res - 1, Math.ceil(bx1 / cell)); ix++) {
+        const i = ix + iz * res;
+        const [x, z] = coord(i);
+        if (heights[i] < area.waterLevel && insideDistance(zone, x, z) > 0) water[i] = area.waterLevel;
+      }
     }
   }
   limitShores(area, heights, water, res, cell, p, coord);
@@ -400,6 +443,8 @@ export function generateTerrain(area: Area, p: TerrainParams): Terrain {
   const waterSurf = ids.get('water');
   const js = p.surfaces.jitterScale;
   const t: Terrain = { size, res, cell, heights, water, surface };
+  const zoneBoxes = area.zones.map((zone) => zoneBox(zone));
+  const roadBoxes = area.roads.map((road) => boxOf(road.points, road.width / 2));
   for (let i = 0; i < n; i++) {
     const [x, z] = coord(i);
     // Рваные края зон: проверяем зону в слегка сдвинутой точке.
@@ -407,15 +452,19 @@ export function generateTerrain(area: Area, p: TerrainParams): Terrain {
     const jz = z + (valueNoise(x / js, z / js, p.seed * 31 + RELIEF_SEED.jitterZ) - 0.5) * 2 * p.surfaces.jitter;
     let s = ids.get(area.base.surface)!;
     let top: Zone | null = null;
-    for (const zone of area.zones) {
-      if (inZone([jx, jz], zone)) {
+    for (let k = 0; k < area.zones.length; k++) {
+      const zone = area.zones[k];
+      if (inBox(zoneBoxes[k], jx, jz) && inZone([jx, jz], zone)) {
         s = ids.get(zone.surface)!;
         top = zone;
       }
     }
     if (top?.relief !== 'keep' && (slopeAtIndex(t, i) > p.surfaces.rockSlope || borderWeight(area, x, z) > 0.5)) s = rock;
     if (earth !== undefined) {
-      for (const road of area.roads) if (polylineDistance(x, z, road.points) < road.width / 2) s = earth;
+      for (let k = 0; k < area.roads.length; k++) {
+        const road = area.roads[k];
+        if (inBox(roadBoxes[k], x, z) && polylineDistance(x, z, road.points) < road.width / 2) s = earth;
+      }
     }
     if (waterSurf !== undefined) {
       if (!Number.isNaN(water[i])) s = waterSurf;
