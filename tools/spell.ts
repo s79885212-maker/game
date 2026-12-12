@@ -3,9 +3,12 @@
 //   npm run spell -- "MOIST-WATER-ORB-THROW-FORWARD" --near=water --absent=heat   — окружение мага
 //   npm run spell -- "FLAME:30-ORB-POWER:2-THROW-FORWARD" --mastery=0.5 --control=0.8 --available=40 --seed=7
 //      мастерство и контроль 0…1, сколько маны у мага, seed — бросок на сбой
+//   npm run spell -- "FLAME:10-ORB-THROW-FORWARD" --weapon=GREATSWORD --items=EMBER_WAND,TIDE_RING
+//      оружие в руках (weapons.json) и предметы мага (magic/items.json): руки, стабильность, склонность (этап О3)
 //   npm run spell -- --blocks        — список всех блоков
 
-import { castSpell, describeSteps, describeThing, loadBlockBook, parseSpell } from '../src/spell/index.ts';
+import { castSpell, describeSteps, describeThing, loadBlockBook, loadMagicKit, parseSpell } from '../src/spell/index.ts';
+import type { Gear } from '../src/spell/index.ts';
 import type { Stage } from '../src/spell/index.ts';
 
 const STAGE_NAMES: Record<Stage, string> = {
@@ -41,7 +44,21 @@ const num = (name: string) => {
   const v = args.find((a) => a.startsWith(name + '='))?.slice(name.length + 1);
   return v === undefined ? undefined : Number(v);
 };
+// Оружие и предметы мага (этап О3): kit нужен только для них — без флагов не грузится.
+const weaponArg = args.find((a) => a.startsWith('--weapon='))?.slice(9);
+const itemsArg = listArg('--items');
+let gear: Gear | undefined;
+if (weaponArg || itemsArg) {
+  const kit = loadMagicKit();
+  if (weaponArg && !kit.weapons.some((w) => w.id === weaponArg)) {
+    console.log(`Нет оружия ${weaponArg}. Есть: ${kit.weapons.map((w) => w.id).join(', ')}`);
+    process.exit(1);
+  }
+  for (const id of itemsArg ?? []) if (!kit.items.items.some((it) => it.id === id)) console.log(`Нет предмета ${id}. Есть: ${kit.items.items.map((it) => it.id).join(', ')}`);
+  gear = kit.gear(weaponArg ?? null, itemsArg ?? []);
+}
 const c = castSpell(s, book, {
+  gear,
   env: { near: listArg('--near'), absent: listArg('--absent') },
   mastery: num('--mastery'),
   control: num('--control'),
@@ -51,6 +68,10 @@ const c = castSpell(s, book, {
 const run = c.run;
 const parts = (ps: { text: string; value: number }[]) => ps.map((p) => (p.value ? `${p.text} ${p.value}` : p.text)).join(', ');
 console.log(`\n✦ ${s.canonical || '(пусто)'}`);
+if (gear) {
+  console.log(`  в руках: ${weaponArg ?? 'ничего'}${gear.busyHands ? ' — обе руки заняты' : ''}; действуют: ${gear.items.map((it) => it.name).join(', ') || '—'}${gear.mana ? ` (мана +${gear.mana})` : ''}`);
+  for (const o of gear.off) console.log(`    не действует ${o.item.name}: ${o.why}`);
+}
 console.log(`  шаги: ${describeSteps(s) || '—'}`);
 console.log('  по шагам:');
 for (const e of run.events) console.log(`    ${e.step + 1}. ${e.text}`);

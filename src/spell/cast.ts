@@ -7,12 +7,15 @@
 //   стабильность = 1 − сумма штрафов (много блоков, усилители, новое заклинание, слабый маг, окружение,
 //           сильное влияние на мир, странности порядка и состава); шанс сбоя = 1 − стабильность;
 //   сбой  — вид выбирается по весу среди подходящих этому заклинанию и описывается его же вещами;
-//   условие — ставка: сработало — сильнее, нет — слабее, но не ноль.
+//   условие — ставка: сработало — сильнее, нет — слабее, но не ноль;
+//   снаряжение (этап О3, gear.ts) — обе руки заняты оружием: стабильность ниже; предметы мага: стабильность
+//           и контроль выше, заклинание их аспекта сильнее.
 // Каждое слагаемое попадает в разбивку (parts) — её показывают гримуар и бумажный лист расчёта.
 // Все числа — data/magic/rules.json и stability.json. Случайность — только через seed: тот же seed → тот же исход.
 
 import { runSpell } from './run.ts';
 import type { BlockBook, CastEnv, ConditionBlock, FailureKind, ParsedSpell, Placed, Props, SpellRun, Thing } from './types.ts';
+import type { Gear } from './gear.ts';
 
 export interface CastOptions {
   env?: CastEnv;
@@ -31,6 +34,8 @@ export interface CastOptions {
   penalty?: { powerMul: number; costMul: number; stability: number; text: string };
   /** Уровень мага: высшие блоки ниже penalties.high.minLevel — штраф стабильности. Нет — 0 (новичок). */
   level?: number;
+  /** Что маг держит (этап О3, gearFor из gear.ts): занятые руки и предметы мага. Нет — руки свободны, предметов нет. */
+  gear?: Pick<Gear, 'busyHands' | 'items'>;
 }
 
 /** Слагаемое расчёта — для разбивки «откуда это число». */
@@ -101,7 +106,10 @@ export function castSpell(input: string | ParsedSpell | SpellRun, book: BlockBoo
   const { rules } = book;
   const pen = book.stability.penalties;
   const mastery = Math.min(1, Math.max(0, options.mastery ?? 0));
-  const control = Math.min(1, Math.max(0, options.control ?? 0.5));
+  const gear = options.gear;
+  // Предметы мага прибавляют контроль (точность) к контролю самого мага.
+  const gearControl = gear ? gear.items.reduce((s, it) => s + it.control, 0) : 0;
+  const control = Math.min(1, Math.max(0, (options.control ?? 0.5) + gearControl));
   const codes = new Set(run.oddities.map((o) => o.code));
 
   // --- Цена (vision §8) ---
@@ -172,6 +180,12 @@ export function castSpell(input: string | ParsedSpell | SpellRun, book: BlockBoo
       power *= 1 + rules.mastery.powerBonus * mastery;
       powerParts.push({ text: `мастерство ×${r2(1 + rules.mastery.powerBonus * mastery)}`, value: r1(power) });
     }
+    // Склонность предмета мага к аспекту: энергия заклинания этого аспекта — сильнее (vision §22).
+    for (const it of gear?.items ?? []) {
+      if (!it.aspect || it.aspectPower === 1 || !run.energy.some((e) => e.block.aspect === it.aspect)) continue;
+      power *= it.aspectPower;
+      powerParts.push({ text: `${it.name}: склонность к аспекту «${book.world.aspects[it.aspect]?.name ?? it.aspect}» ×${r2(it.aspectPower)}`, value: r1(power) });
+    }
   }
   const mul = (lvl: number, per: number, floor: number) => Math.max(floor, 1 + per * lvl);
   // Склонность аспекта (materials.json → aspects → affinity): пространство усиливает «Переместить» и т. п.
@@ -219,7 +233,10 @@ export function castSpell(input: string | ParsedSpell | SpellRun, book: BlockBoo
   addPen(`усилители: +${plus} ступ.`, plus * pen.perPositiveLevel);
   addPen(`ослабление: −${minus} ступ. стабилизирует`, minus * pen.perNegativeLevel);
   addPen('новое заклинание (мало мастерства)', pen.unmastered * (1 - mastery));
-  addPen('контроль мага', pen.weakMage * (1 - control));
+  addPen(gearControl ? `контроль мага (предметы +${Math.round(gearControl * 100)}%)` : 'контроль мага', pen.weakMage * (1 - control));
+  // Руки (vision §22): одноручное — свободно, обе руки заняты оружием без предмета мага — труднее.
+  if (gear?.busyHands) addPen(`руки заняты: ${gear.busyHands}`, pen.hands.busy);
+  for (const it of gear?.items ?? []) addPen(it.name, -it.stability);
   if (penalty) addPen(penalty.text, penalty.stability);
   // Высшие блоки (Остановить, Воскресить) слабому магу даются тяжело.
   const high = spell.placed.filter((p) => p.block.high);

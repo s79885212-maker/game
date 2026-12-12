@@ -21,15 +21,22 @@
   "physicalTags": ["solid", "heavy"],
 
   "armor": {
-    "_": "Броня сама снижает урон (vision §20): physical — множитель физического урона (удары и заклинания с physicalTags). Тяжёлая броня защищает лучше, но замедляет (move) и мешает выносливости расти (staminaRegen). Как броня реагирует на магию (металл греется, проводит ток) — этап О3.",
+    "_": "Броня сама снижает урон (vision §20): physical — множитель физического урона (удары и заклинания с physicalTags). Тяжёлая броня защищает лучше, но замедляет (move) и мешает выносливости расти (staminaRegen). props — свойства брони ступенями −2…+2, как у веществ (materials.json → props): из них метки (magic/world.json → tags.props), и броня реагирует на магию по reactions.json вместе с метками героя (этап О3, vision §22): металл проводит ток (charge ≥ 1 → проводимость: молния бьёт сильнее) и греется (жар + проводимость → расплав: жжёт носящего).",
     "default": "leather",
     "list": [
-      { "id": "none",    "name": "Без брони",   "physical": 1,    "move": 1,    "staminaRegen": 1 },
-      { "id": "leather", "name": "Кожаная",     "physical": 0.85, "move": 1,    "staminaRegen": 1 },
-      { "id": "chain",   "name": "Кольчуга",    "physical": 0.7,  "move": 0.92, "staminaRegen": 0.85 },
-      { "id": "plate",   "name": "Латы",        "physical": 0.5,  "move": 0.8,  "staminaRegen": 0.65 }
+      { "id": "none",    "name": "Без брони",   "physical": 1,    "move": 1,    "staminaRegen": 1,    "props": {} },
+      { "id": "leather", "name": "Кожаная",     "physical": 0.85, "move": 1,    "staminaRegen": 1,    "props": {} },
+      { "id": "chain",   "name": "Кольчуга",    "physical": 0.7,  "move": 0.92, "staminaRegen": 0.85, "props": { "charge": 1, "hardness": 1 } },
+      { "id": "plate",   "name": "Латы",        "physical": 0.5,  "move": 0.8,  "staminaRegen": 0.65, "props": { "charge": 1, "hardness": 2, "weight": 1 } }
     ]
   },
 
-  "keys": { "dodge": "KeyC", "block": "KeyX", "armor": "KeyB", "moves": ["KeyF", "KeyZ", "KeyH"], "_moves": "приёмы вида оружия по порядку (weapons.json → kinds → moves)" }
+  "inner": {
+    "_": "Мана воина (этап О4, vision §19): мана есть у всех, и без гримуара она сама усиливает тело и оружие. Сила = power.base + power.perLevel × уровень тела (growth.json → body). Удар: тратит strike.mana маны из запаса; урон оружия ×(1 + strike.damage × сила), а прибавки эффектов оружия (реакции меток клинка и зачарование) ×(1 + strike.effects × сила). Маны не хватило — удар обычный. Тело: пока в запасе не меньше body.minMana, выносливость растёт ×(1 + body.staminaRegen × сила), физический урон ×(1 − body.physical × сила), но не меньше body.physicalFloor. Выключить (хардкор: совсем без магии) — клавиша keys.inner. Правила — src/spell/inner.ts.",
+    "power": { "base": 1, "perLevel": 0.15 },
+    "strike": { "mana": 2, "damage": 0.12, "effects": 0.4 },
+    "body": { "minMana": 5, "staminaRegen": 0.25, "physical": 0.08, "physicalFloor": 0.75 }
+  },
+
+  "keys": { "dodge": "KeyC", "block": "KeyX", "armor": "KeyB", "inner": "KeyM", "moves": ["KeyF", "KeyZ", "KeyH"], "_moves": "приёмы вида оружия по порядку (weapons.json → kinds → moves)", "_inner": "мана воина вкл/выкл (inner)" }
 }

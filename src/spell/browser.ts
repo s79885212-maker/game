@@ -15,6 +15,10 @@ export { checkVisual, loadVisualRules, sceneCondition, sceneKinds, toSceneCast }
 export { createReactions, createWeapons, describeWeapon, findReactions, strike } from './weapon.ts';
 export { createKinds, useMove } from './weapon.ts';
 export { createArmsMastery, validateArmsMastery } from './weapon-mastery.ts';
+export { createItemRules, describeItem, gearFor } from './gear.ts';
+export { empowerMove } from './inner.ts';
+export { addBodyXp, bodyStats, createGrowthRules, defenseXp, heroStats, learnBoost, newGrowth, recordStyle, styleFor, styleProfile } from './growth.ts';
+export { propTags } from './world.ts';
 export { createCaster } from './caster.ts';
 export { createMagicKit } from './kit.ts';
 export { allKnowledge, createLearningRules, experiment, howToGet, newKnowledge, peek, readySpell, unknownBlocks, visit } from './learning.ts';
@@ -52,7 +56,7 @@ export async function fetchMagic(baseUrl: string): Promise<MagicData> {
     if (!res.ok) throw new Error(`Не удалось загрузить ${path}: ${res.status}`);
     return res.json();
   };
-  const [blocks, rules, materials, stability, mastery, world, visual, learning, tags, reactions, combat, area, weapons] = await Promise.all([
+  const [blocks, rules, materials, stability, mastery, world, visual, learning, tags, reactions, combat, area, weapons, items, growth] = await Promise.all([
     get(`magic/${MAGIC_FILES.blocks}`),
     get(`magic/${MAGIC_FILES.rules}`),
     get(`magic/${MAGIC_FILES.materials}`),
@@ -66,6 +70,8 @@ export async function fetchMagic(baseUrl: string): Promise<MagicData> {
     get('combat.json'),
     get('area.json'),
     get('weapons.json'),
+    get('magic/items.json'),
+    get('growth.json'),
   ]);
   const book = createBlockBook({ blocks, rules, materials, stability });
   const parts = {
@@ -80,7 +86,7 @@ export async function fetchMagic(baseUrl: string): Promise<MagicData> {
   };
   return {
     ...parts,
-    kit: createMagicKit(parts, { reactions, weapons, tags, states: Object.keys(combat.states) }),
+    kit: createMagicKit(parts, { reactions, weapons, tags, states: Object.keys(combat.states), items, growth }),
     learning: createLearningRules(learning, book, {
       points: area.points.map((p: { id: string }) => p.id),
       enemies: combat.enemies.map((e: { id: string }) => e.id),

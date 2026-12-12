@@ -3,7 +3,8 @@
 // Опыт даёт попадание, и только оно: враг в бою — много, манекен на полигоне — меньше, объект — мало,
 // удар по воздуху — ноль. Разные задачи ценнее: попадание по той же цели тем же приёмом, что уже было
 // среди последних попаданий этим видом, даёт меньше опыта. Ржавчины нет — опыт только растёт.
-// Уровень даёт урон, экономию выносливости и скорость удара. Числа — data/weapons.json → mastery.
+// Уровень даёт урон, экономию выносливости и скорость удара. Талант и стиль героя (этапы К1–К2,
+// growth.ts → learnBoost) умножают опыт. Числа — data/weapons.json → mastery.
 // Без Node API: модуль работает и в браузере.
 
 import type { ArmsBonus } from './weapon.ts';
@@ -72,9 +73,9 @@ export function createArmsMastery(rules: ArmsMasteryRules, saved?: Partial<ArmsM
     },
     /**
      * Удар видом kind: попадания hits (пусто — по воздуху). Возвращает опыт и новый уровень, если вырос.
-     * why — короткое объяснение для игрока (почему опыта мало или нет).
+     * why — короткое объяснение для игрока (почему опыта мало или нет). boost — талант и стиль (К1–К2).
      */
-    record(kind: string, hits: HitRecord[]): { gained: number; level: number; levelUp: boolean; why: string } {
+    record(kind: string, hits: HitRecord[], boost?: { mul: number; text: string }): { gained: number; level: number; levelUp: boolean; why: string } {
       const before = m.level(kind);
       const list = (recent[kind] ??= []);
       let gained = 0;
@@ -88,6 +89,7 @@ export function createArmsMastery(rules: ArmsMasteryRules, saved?: Partial<ArmsM
         list.push(key);
       }
       while (list.length > rules.variety.window) list.shift();
+      if (boost) gained *= boost.mul;
       gained = Math.round(gained * 100) / 100;
       xp[kind] = (xp[kind] ?? 0) + gained;
       const level = m.level(kind);

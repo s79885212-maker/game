@@ -2,7 +2,7 @@
 // кадр (или шаг) и показывают события.
 //
 // Здесь сходится то, что касается обоих: враг ударил или заколдовал героя — урон с учётом реакций
-// заклинания с метками героя (как у манекенов), состояния и толчки; место горит — жжёт и героя, и
+// заклинания с метками героя и его брони (как у манекенов; металл проводит ток и греется), состояния и толчки; место горит — жжёт и героя, и
 // врагов; герой погиб — враги успокаиваются, герой возрождается у последней значимой точки.
 // Заклинания героя по врагам считает песочница — тем же кодом, что по манекенам.
 //
@@ -94,11 +94,19 @@ export function createCombat(area: Area, data: CombatData, walker: Walker, tools
     let reactions: string[] = [];
     let states: string[] = [];
     let push = 0;
+    /** Что добавила броня (этап О3): реакции заклинания с её метками — для подсказки. */
+    const armorParts: string[] = [];
     const support = e.type === 'cast' && e.spell.support;
     if (e.type === 'attack') amount = e.damage;
     else {
-      // Заклинание реагирует с метками героя и его состояниями — как заклинание героя с манекеном.
-      const found = tools.react(e.spell.tags, [...hero.tags, ...hero.states.keys()]);
+      // Заклинание реагирует с метками героя, его состояниями и бронёй — как заклинание героя с манекеном.
+      const body = [...hero.tags, ...hero.states.keys()];
+      const armorTags = tools.defense?.armorTags() ?? [];
+      const found = tools.react(e.spell.tags, [...body, ...armorTags]);
+      if (armorTags.length) {
+        const own = new Set(tools.react(e.spell.tags, body).map((r) => r.id));
+        for (const r of found) if (!own.has(r.id)) armorParts.push(`${tools.defense!.armor.name}: ${r.name} +${r.powerBonus}`);
+      }
       amount = e.spell.power + found.reduce((s, r) => s + r.powerBonus, 0);
       reactions = found.map((r) => r.name);
       states = [...e.spell.states, ...found.flatMap((r) => r.adds)];
@@ -110,6 +118,7 @@ export function createCombat(area: Area, data: CombatData, walker: Walker, tools
         states = [];
         reactions = [];
         push = 0;
+        armorParts.length = 0;
       }
     }
     // Защита: рывок — мимо; парирование, блок спереди и броня — меньше урона (src/world/defense.ts).
@@ -122,7 +131,7 @@ export function createCombat(area: Area, data: CombatData, walker: Walker, tools
       const r = d.resolveHit({ amount, physical, melee: e.type === 'attack', fromX: e.enemy.x, fromZ: e.enemy.z }, view.x, view.z, facing.x, facing.z, tools.guard?.() ?? null, now);
       outcome = r.outcome;
       stamina = r.stamina;
-      parts = r.parts;
+      parts = r.outcome === 'dodged' ? r.parts : [...armorParts, ...r.parts];
       amount = r.amount;
       if (outcome === 'dodged') {
         // Увернулся — ни урона, ни состояний, ни толчка.
@@ -132,7 +141,7 @@ export function createCombat(area: Area, data: CombatData, walker: Walker, tools
       }
       if (r.heroState) states.push(r.heroState);
       if (r.attackerState) enemies.addState(e.enemy, r.attackerState, now);
-    }
+    } else parts = armorParts;
     const taken = hero.hurt(amount, now);
     for (const s of states) hero.addState(s, now);
     events.push({ type: 'heroHit', amount: taken, from: e.enemy.type.name, reactions, states, push, fromX: e.enemy.x, fromZ: e.enemy.z, defense: outcome, stamina, parts });

@@ -5,6 +5,9 @@
 // Удар по герою проходит через resolveHit: рывок — неуязвим; блок спереди — держит долю урона оружием
 // (guard) за выносливость, кончилась — защита пробита; блок, поднятый перед самым ударом, — парирование;
 // броня снижает физический урон. Числа — data/warrior.json и weapons.json (stamina, guard).
+// Броня реагирует на магию по свойствам (этап О3): её метки (armorTags) добавляются к меткам героя в combat.ts.
+// Мана воина (этап О4) усиливает тело: выносливость растёт быстрее, физический урон меньше (setBoost);
+// выносливость растёт с уровнем тела (этап К2, setMax).
 //
 // Время и положение передаются снаружи — модуль не зависит от движка. Без Node API.
 
@@ -17,6 +20,21 @@ export interface ArmorDef {
   move: number;
   /** Множитель роста выносливости. */
   staminaRegen: number;
+  /** Свойства брони ступенями −2…+2 (materials.json → props): из них метки, и броня реагирует на магию. */
+  props?: Record<string, number>;
+}
+
+/** Мана воина (этап О4, warrior.json → inner): сила от уровня тела, удар (src/spell/inner.ts) и тело. */
+export interface InnerParams {
+  power: { base: number; perLevel: number };
+  strike: { mana: number; damage: number; effects: number };
+  body: { minMana: number; staminaRegen: number; physical: number; physicalFloor: number };
+}
+
+/** Чем мана воина усиливает тело: множители роста выносливости и физического урона. */
+export interface BodyBoost {
+  staminaRegen: number;
+  physical: number;
 }
 
 export interface WarriorParams {
@@ -26,7 +44,8 @@ export interface WarriorParams {
   parry: { window: number; cost: number; stun: string };
   physicalTags: string[];
   armor: { default: string; list: ArmorDef[] };
-  keys: { dodge: string; block: string; armor: string; moves: string[] };
+  inner: InnerParams;
+  keys: { dodge: string; block: string; armor: string; inner: string; moves: string[] };
 }
 
 /** Чем держат блок: доля урона спереди (weapons.json → guard). */
@@ -63,8 +82,11 @@ export interface HitResult {
   parts: string[];
 }
 
-/** Проверка data/warrior.json: числа и ссылки на состояния и метки. */
-export function validateWarrior(w: WarriorParams, states: Set<string>, tags: Set<string>): string[] {
+/**
+ * Проверка data/warrior.json: числа и ссылки на состояния и метки. props — свойства веществ
+ * (materials.json → props): нет — свойства брони не проверяются.
+ */
+export function validateWarrior(w: WarriorParams, states: Set<string>, tags: Set<string>, props?: Set<string>): string[] {
   const problems: string[] = [];
   const pos = (v: unknown) => typeof v === 'number' && Number.isFinite(v) && v > 0;
   const share = (v: unknown) => typeof v === 'number' && v >= 0 && v <= 1;
@@ -82,7 +104,17 @@ export function validateWarrior(w: WarriorParams, states: Set<string>, tags: Set
     ids.add(a.id);
     if (!(a.physical > 0 && a.physical <= 1)) problems.push(`броня ${a.id}: physical от 0 до 1 (броня не усиливает урон)`);
     if (!(a.move > 0 && a.move <= 1) || !(a.staminaRegen > 0 && a.staminaRegen <= 1)) problems.push(`броня ${a.id}: move и staminaRegen от 0 до 1`);
+    for (const [k, v] of Object.entries(a.props ?? {})) {
+      if (props && !props.has(k)) problems.push(`броня ${a.id}: свойства «${k}» нет в materials.json → props`);
+      if (!(Number.isInteger(v) && v >= -2 && v <= 2)) problems.push(`броня ${a.id}: ${k} — ступень от −2 до 2`);
+    }
   }
+  const i = w.inner;
+  if (!(i?.power?.base >= 0) || !(i.power.perLevel >= 0)) problems.push('inner.power: base и perLevel ≥ 0');
+  if (!(i?.strike?.mana >= 0) || !(i.strike.damage >= 0) || !(i.strike.effects >= 0)) problems.push('inner.strike: mana, damage, effects ≥ 0');
+  if (!(i?.body?.minMana >= 0) || !(i.body.staminaRegen >= 0) || !(i.body.physical >= 0)) problems.push('inner.body: minMana, staminaRegen, physical ≥ 0');
+  if (!(i?.body?.physicalFloor > 0 && i.body.physicalFloor <= 1)) problems.push('inner.body.physicalFloor: от 0 до 1 (мана не делает неуязвимым)');
+  if (typeof w.keys?.inner !== 'string') problems.push('keys.inner: клавиша маны воина');
   if (!ids.has(w.armor?.default)) problems.push(`armor.default: нет брони «${w.armor?.default}»`);
   return problems;
 }
@@ -95,9 +127,30 @@ export function isPhysical(tags: Iterable<string>, w: WarriorParams): boolean {
 
 const num = (x: number) => (Math.round(x * 10) / 10).toString().replace('.', ',');
 
-export function createDefense(w: WarriorParams) {
+/** Сила маны воина: растёт с уровнем тела (growth.json → body). */
+export function innerPower(w: WarriorParams, bodyLevel: number): number {
+  return w.inner.power.base + w.inner.power.perLevel * Math.max(0, bodyLevel);
+}
+
+/** Чем мана воина силы power усиливает тело (пока в запасе не меньше inner.body.minMana). */
+export function innerBody(w: WarriorParams, power: number): BodyBoost {
+  const b = w.inner.body;
+  return { staminaRegen: 1 + b.staminaRegen * power, physical: Math.max(b.physicalFloor, 1 - b.physical * power) };
+}
+
+const NO_BOOST: BodyBoost = { staminaRegen: 1, physical: 1 };
+
+/**
+ * Защита героя. tagsOf — метки по свойствам (src/spell/world.ts → propTags, этап О3): с ним броня
+ * реагирует на магию (armorTags). Нет — у брони нет меток.
+ */
+export function createDefense(w: WarriorParams, opts: { tagsOf?: (props: Record<string, number>) => string[] } = {}) {
   let armor = w.armor.list.find((a) => a.id === w.armor.default)!;
-  let stored = w.stamina.max;
+  let max = w.stamina.max;
+  let boost: BodyBoost = NO_BOOST;
+  /** Метки брони считаются один раз на броню, а не на каждый удар. */
+  const tagCache = new Map<string, string[]>();
+  let stored = max;
   let lastSpend = -Infinity;
   let dodgeAt = -Infinity;
   /** Когда поднят блок; null — не держит. */
@@ -106,7 +159,13 @@ export function createDefense(w: WarriorParams) {
   const stamina = (now: number) => {
     const from = blockSince !== null ? now : lastSpend + w.stamina.regenDelay;
     const growing = Math.max(0, now - from);
-    return Math.min(w.stamina.max, stored + growing * w.stamina.regen * armor.staminaRegen);
+    return Math.min(max, stored + growing * w.stamina.regen * armor.staminaRegen * boost.staminaRegen);
+  };
+  /** Скорость роста меняется (броня, мана тела, запас): запомнить, сколько есть, и расти дальше от сейчас. */
+  const rebase = (now: number) => {
+    const growingFrom = lastSpend + w.stamina.regenDelay;
+    stored = stamina(now);
+    if (blockSince === null && now > growingFrom) lastSpend = now - w.stamina.regenDelay;
   };
   const take = (cost: number, now: number) => {
     stored = Math.max(0, stamina(now) - cost);
@@ -115,16 +174,42 @@ export function createDefense(w: WarriorParams) {
 
   const defense = {
     get max() {
-      return w.stamina.max;
+      return max;
     },
     get armor() {
       return armor;
+    },
+    /** Чем мана воина усиливает тело сейчас. */
+    get boost() {
+      return boost;
+    },
+    /** Метки брони по её свойствам (этап О3): реагируют с заклинаниями врагов вместе с метками героя. */
+    armorTags(): string[] {
+      if (!opts.tagsOf || !armor.props) return [];
+      let t = tagCache.get(armor.id);
+      if (!t) tagCache.set(armor.id, (t = opts.tagsOf(armor.props)));
+      return t;
+    },
+    /** Мана воина усиливает тело (null — нет: маны мало или выключена). Меняет только при изменении. */
+    setBoost(next: BodyBoost | null, now: number) {
+      const b = next ?? NO_BOOST;
+      if (b.staminaRegen === boost.staminaRegen && b.physical === boost.physical) return;
+      rebase(now);
+      boost = b;
+    },
+    /** Новый запас выносливости (тело выросло, этап К2): выносливость растёт на ту же величину. */
+    setMax(next: number, now: number) {
+      if (next === max) return;
+      rebase(now);
+      stored = Math.max(0, Math.min(next, stored + (next - max)));
+      max = next;
     },
     stamina,
     /** Физическое ли (метки из physicalTags): такое держат блок и броня. */
     isPhysical: (tags: Iterable<string>) => isPhysical(tags, w),
     /** Сменить броню (id из warrior.json → armor.list). */
-    setArmor(id: string) {
+    setArmor(id: string, now = 0) {
+      rebase(now);
       armor = w.armor.list.find((a) => a.id === id) ?? armor;
       return armor;
     },
@@ -207,7 +292,7 @@ export function createDefense(w: WarriorParams) {
 
     /** Полный запас, блок опущен (возрождение, сброс сцены). */
     reset() {
-      stored = w.stamina.max;
+      stored = max;
       lastSpend = -Infinity;
       dodgeAt = -Infinity;
       blockSince = null;
@@ -215,9 +300,16 @@ export function createDefense(w: WarriorParams) {
   };
 
   function physicalArmor(amount: number, parts: string[]) {
-    if (armor.physical >= 1 || amount <= 0) return amount;
-    parts.push(`${armor.name} ×${num(armor.physical)}`);
-    return amount * armor.physical;
+    if (amount <= 0) return amount;
+    if (armor.physical < 1) {
+      parts.push(`${armor.name} ×${num(armor.physical)}`);
+      amount *= armor.physical;
+    }
+    if (boost.physical < 1) {
+      parts.push(`мана тела ×${num(boost.physical)}`);
+      amount *= boost.physical;
+    }
+    return amount;
   }
 
   return defense;

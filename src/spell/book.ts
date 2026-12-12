@@ -234,6 +234,7 @@ function checkStability(raw: any, problems: string[]): { penalties: StabilityRul
   if (isNum(p.perNegativeLevel) && p.perNegativeLevel > 0) problems.push('stability.json: perNegativeLevel ≤ 0 — минус стабилизирует');
   if (!isObj(p.oddities)) problems.push('stability.json: penalties.oddities — { код: штраф }');
   if (!(p.high?.minLevel >= 0) || !isNum(p.high?.perLevelBelow)) problems.push('stability.json: penalties.high — { minLevel, perLevelBelow }');
+  if (!(p.hands?.busy >= 0)) problems.push('stability.json: penalties.hands — { busy ≥ 0 } (обе руки заняты оружием)');
   const failures: FailureKind[] = Array.isArray(raw?.failures) ? raw.failures : [];
   if (!failures.length) problems.push('stability.json: нет failures');
   if (!failures.some((f) => Array.isArray(f.needs) && f.needs.length === 0)) problems.push('stability.json: нужен хотя бы один сбой без needs — он подходит любому заклинанию');

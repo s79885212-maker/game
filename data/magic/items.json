@@ -1,0 +1,13 @@
+{
+  "_": "Предметы мага (этап О3, vision §22): посох, жезл, кольцо. Повышают стабильность и контроль (точность), хранят дополнительную ману (запас больше) и дают склонность к аспекту: заклинание, энергия которого этого аспекта, сильнее. Правила — src/spell/gear.ts, проверка — tests/gear.test.ts. Новый предмет — одна строка.",
+
+  "_fields": "kind — staff (посох), wand (жезл) или ring (кольцо). hands — сколько рук занимает: посох 2, жезл 1, кольцо 0. Предмет в руке не мешает колдовать — наоборот, рука с ним «свободна» для магии (stability.json → penalties.hands). Не влезает в руки вместе с оружием — не действует. Посох держат как оружие: weapons.json → focus. stability — прибавка к стабильности (0…0,3); control — прибавка к контролю мага (0…0,3); mana — сколько маны хранит (прибавка к запасу); aspect — аспект из materials.json → aspects или null; aspectPower — во сколько раз сильнее заклинание этого аспекта (≥ 1).",
+  "maxRings": 2,
+  "items": [
+    { "id": "OAK_STAFF",   "name": "Дубовый посох",         "kind": "staff", "hands": 2, "stability": 0.08, "control": 0.15, "mana": 15, "aspect": "earth",     "aspectPower": 1.15, "text": "Древко из старого дуба: держит магию ровно, земля отзывается охотнее." },
+    { "id": "EMBER_WAND",  "name": "Жезл углей",            "kind": "wand",  "hands": 1, "stability": 0.04, "control": 0.08, "mana": 5,  "aspect": "heat",      "aspectPower": 1.2,  "text": "Тёплый на ощупь: огонь из него злее." },
+    { "id": "TIDE_RING",   "name": "Кольцо прилива",        "kind": "ring",  "hands": 0, "stability": 0,    "control": 0,    "mana": 12, "aspect": "water",     "aspectPower": 1.1,  "text": "Хранит запас маны, вода слушается лучше." },
+    { "id": "FOCUS_RING",  "name": "Кольцо сосредоточения", "kind": "ring",  "hands": 0, "stability": 0.05, "control": 0.1,  "mana": 0,  "aspect": null,        "aspectPower": 1,    "text": "Ничего не усиливает — зато заклинания держатся ровнее." },
+    { "id": "STORM_RING",  "name": "Кольцо грозы",          "kind": "ring",  "hands": 0, "stability": 0,    "control": 0,    "mana": 6,  "aspect": "lightning", "aspectPower": 1.15, "text": "Покалывает палец перед грозой." }
+  ]
+}

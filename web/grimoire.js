@@ -67,6 +67,8 @@ export function createGrimoire(root, magic, { onCast, toast, progress = false, n
   let slots = load(KEY.slots, slotKeys.map(() => null));
   let mage = load(KEY.mage, null) ?? newMage(mrules);
   let slotPick = null; // что кладём в слот: { name, chain, ready? }
+  /** Что маг держит (этап О3, kit.gear): занятые руки и предметы мага — в каждый каст и предпросмотр. */
+  let gear = undefined;
 
   root.innerHTML = `
     <div class="g-head"><h2>Гримуар</h2><span class="g-mage" data-r="mage"></span></div>
@@ -244,7 +246,7 @@ export function createGrimoire(root, magic, { onCast, toast, progress = false, n
   /** Что получится — считает ядро с мастерством этого заклинания и контролем мага. */
   function preview() {
     if (!tokens.length) return null;
-    return castAsMage(chain(), mage, book, mrules);
+    return castAsMage(chain(), mage, book, mrules, { gear });
   }
 
   function render() {
@@ -430,7 +432,12 @@ export function createGrimoire(root, magic, { onCast, toast, progress = false, n
     },
     /** Каст с мастерством и контролем этого мага; seed — бросок на сбой; ready — готовое (со штрафом). */
     cast(text, seed, { ready = false, available } = {}) {
-      return castAsMage(text, mage, book, mrules, { seed, available, penalty: ready ? learning.ready.penalty : undefined });
+      return castAsMage(text, mage, book, mrules, { seed, available, gear, penalty: ready ? learning.ready.penalty : undefined });
+    },
+    /** Оружие и предметы мага в руках (kit.gear) — шкала стабильности и сила пересчитываются. */
+    setGear(next) {
+      gear = next;
+      render();
     },
     /** Незнакомые блоки цепочки — своё с ними не собрать. */
     unknown: (text) => unknownBlocks(know, text, book),
