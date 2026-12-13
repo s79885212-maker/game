@@ -23,7 +23,7 @@ test('объекты: проверка ловит ошибки в данных',
   broken.kinds[0].parts[0].shape = 'pyramid' as never;
   broken.scatter.forest.items.ghost = 0.1;
   broken.scatter.forest.items.pine = 0.9;
-  const placed = [{ kind: 'castle', pos: [500, 10] as [number, number] }, { kind: 'hedge', along: [[10, 10] as [number, number]] }];
+  const placed = [{ kind: 'castle', pos: [5000, 10] as [number, number] }, { kind: 'hedge', along: [[10, 10] as [number, number]] }];
   const problems = validateProps(broken, { ...area, placed }, loadKnownTags());
   for (const part of ['no_such_tag', 'pyramid', 'нет вида ghost', 'сумма вероятностей', 'castle', 'вне карты', 'две точки', 'spacing']) {
     assert.ok(problems.some((p) => p.includes(part)), `нет проблемы про «${part}»:\n${problems.join('\n')}`);
@@ -150,5 +150,5 @@ test('объекты: solidAt находит ствол и не находит �
   const index = indexProps(all);
   const reach = maxSolidRadius(props);
   assert.equal(solidAt(index, kinds, tree.x, tree.z, 0.1, reach), tree);
-  assert.equal(solidAt(index, kinds, 146, 314, props.heroRadius, reach), null, 'на тренировочной площадке пусто');
+  assert.equal(solidAt(index, kinds, 846, 504, props.heroRadius, reach), null, 'на тренировочной площадке пусто');
 });

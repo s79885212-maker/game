@@ -94,6 +94,7 @@
   "_camps": "Лагеря врагов на точках area.json (kind: enemy). units — кто и сколько, spread — в каком радиусе (м) стоят. respawn — через сколько секунд после того, как пал последний, лагерь оживает, но только если герой дальше respawnFar м.",
   "camps": [
     { "point": "wolves",     "spread": 6, "units": [{ "kind": "wolf", "count": 3 }],      "respawn": 180, "respawnFar": 60 },
+    { "point": "forest_wolves", "spread": 7, "units": [{ "kind": "wolf", "count": 4 }],   "respawn": 200, "respawnFar": 60 },
     { "point": "bandits",    "spread": 5, "units": [{ "kind": "bandit", "count": 3 }],    "respawn": 240, "respawnFar": 60 },
     { "point": "rune_mage",  "spread": 0, "units": [{ "kind": "rune_mage", "count": 1 }], "respawn": 300, "respawnFar": 60 },
     { "point": "bog_things", "spread": 7, "units": [{ "kind": "bog_thing", "count": 3 }], "respawn": 180, "respawnFar": 50 }

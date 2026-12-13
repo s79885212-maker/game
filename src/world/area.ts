@@ -3,7 +3,8 @@
 // Координаты в метрах: x — на восток, z — на юг, (0,0) — северо-западный угол карты.
 
 export type Vec2 = [number, number];
-export type Relief = 'flat' | 'gentle' | 'hills' | 'plateau' | 'water' | 'keep';
+/** mountains — горы: гребни (ridged-шум), острые хребты и долины между ними; остальное — как раньше. */
+export type Relief = 'flat' | 'gentle' | 'hills' | 'mountains' | 'plateau' | 'water' | 'keep';
 
 export interface Surface {
   id: string;
@@ -25,6 +26,8 @@ export interface Zone {
   labelAt?: Vec2;
   /** Своя ширина перехода от края внутрь, м (иначе terrain.json → blend по relief): маленькой зоне — короткий. */
   blend?: number;
+  /** Россыпь (деревья, камни) сюда не ставится: улицы, площади, участки города (как props.json → clear.zones). */
+  clear?: boolean;
 }
 
 export interface River {
@@ -50,6 +53,13 @@ export interface Road {
   name: string;
   width: number;
   points: Vec2[];
+  /** Чем покрыта (id из surfaces); по умолчанию — утоптанная земля earth. Улицы города — мостовая. */
+  surface?: string;
+  /**
+   * Мост: там, где дорога пересекает реку, русло под полотном не прорезается — получается насыпь-настил
+   * на высоте дороги, а вода обтекает её с двух сторон. Сверху ставится модель моста (placed).
+   */
+  bridge?: boolean;
 }
 
 export interface Solution {
@@ -130,16 +140,62 @@ export interface Area {
   placed?: Placed[];
 }
 
-const RELIEFS: ReadonlySet<string> = new Set(['flat', 'gentle', 'hills', 'plateau', 'water', 'keep']);
+const RELIEFS: ReadonlySet<string> = new Set(['flat', 'gentle', 'hills', 'mountains', 'plateau', 'water', 'keep']);
 const POINT_KINDS: ReadonlySet<string> = new Set(['start', 'npc', 'enemy', 'puzzle', 'landmark']);
 /** Сколько решений должно быть у головоломки (docs/ideas.md: «3+ решения у каждой»). */
 export const MIN_PUZZLE_SOLUTIONS = 3;
 
 // ---------- геометрия ----------
 
+/**
+ * Рёбра многоугольника по горизонтальным полосам: луч из точки пересекают только рёбра её полосы.
+ * Для рваных контуров (лес, озеро — сотни вершин) это в десятки раз быстрее, ответ тот же.
+ */
+interface PolygonBands {
+  z0: number;
+  h: number;
+  bands: number[][];
+}
+const bandCache = new WeakMap<Vec2[], PolygonBands>();
+
+function polygonBands(poly: Vec2[]): PolygonBands {
+  let b = bandCache.get(poly);
+  if (b) return b;
+  let z0 = Infinity;
+  let z1 = -Infinity;
+  for (const [, z] of poly) {
+    z0 = Math.min(z0, z);
+    z1 = Math.max(z1, z);
+  }
+  const count = Math.max(1, Math.min(256, poly.length));
+  const h = Math.max((z1 - z0) / count, 1e-6);
+  const bands: number[][] = Array.from({ length: count }, () => []);
+  for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) {
+    const lo = Math.min(poly[i][1], poly[j][1]);
+    const hi = Math.max(poly[i][1], poly[j][1]);
+    const a = Math.max(0, Math.floor((lo - z0) / h));
+    const c = Math.min(count - 1, Math.floor((hi - z0) / h));
+    for (let k = a; k <= c; k++) bands[k].push(i);
+  }
+  b = { z0, h, bands };
+  bandCache.set(poly, b);
+  return b;
+}
+
 /** Точка внутри многоугольника (правило чётности пересечений). */
 export function pointInPolygon([x, z]: Vec2, poly: Vec2[]): boolean {
   let inside = false;
+  if (poly.length > 16) {
+    const { z0, h, bands } = polygonBands(poly);
+    const k = Math.floor((z - z0) / h);
+    if (k < 0 || k >= bands.length) return false;
+    for (const i of bands[k]) {
+      const [xi, zi] = poly[i];
+      const [xj, zj] = poly[i === 0 ? poly.length - 1 : i - 1];
+      if (zi > z !== zj > z && x < ((xj - xi) * (z - zi)) / (zj - zi) + xi) inside = !inside;
+    }
+    return inside;
+  }
   for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) {
     const [xi, zi] = poly[i];
     const [xj, zj] = poly[j];
@@ -239,8 +295,11 @@ export function validateArea(area: Area, knownTags: Iterable<string>): string[] 
     if (c.points.length < 2) problems.push(`Обрыв «${c.id}»: меньше 2 точек`);
     checkPoints(`Обрыв «${c.id}»`, c.points);
   }
+  unique('Тропы', area.roads.map((r) => r.id));
   for (const r of area.roads) {
     if (r.points.length < 2) problems.push(`Тропа «${r.id}»: меньше 2 точек`);
+    if (!(r.width > 0)) problems.push(`Тропа «${r.id}»: width должна быть больше нуля`);
+    if (r.surface !== undefined) needSurface(`Тропа «${r.id}»`, r.surface);
     checkPoints(`Тропа «${r.id}»`, r.points);
   }
 

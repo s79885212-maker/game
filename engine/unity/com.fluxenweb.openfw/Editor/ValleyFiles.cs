@@ -85,6 +85,11 @@ namespace OpenFW.Import
         /// "origin" — как сделана, в метрах, её ноль — точка на земле (дома из набора зданий: фундамент в земле).
         /// </summary>
         public string modelFit;
+        /// <summary>
+        /// Вид из россыпи (лес, кусты, камни): рисуется деревьями Terrain, а не объектами сцены.
+        /// Поля пока нет в выгрузке — тогда решает список PropBuilder.ScatterKinds.
+        /// </summary>
+        public bool scatter;
     }
 
     /// <summary>Фигура вида: size — [x, высота, z], y — низ над основанием, x/z — сдвиг (z — на юг).</summary>
@@ -151,6 +156,64 @@ namespace OpenFW.Import
         public string note;
     }
 
+    /// <summary>
+    /// settlements.json: города и деревни, участки под постройки (стоят и зарезервированные).
+    /// Координаты — как в props.json: x — на восток, z — на юг от центра карты, rotY — против часовой сверху.
+    /// </summary>
+    [Serializable]
+    public class SettlementsFile
+    {
+        public LotUseMeta[] uses;
+        public SettlementMeta[] settlements;
+        public LotMeta[] lots;
+    }
+
+    /// <summary>Назначение участка (замок, лекарь, лавка…) и его обычный размер [ширина по фасаду, глубина], м.</summary>
+    [Serializable]
+    public class LotUseMeta
+    {
+        public string id;
+        public string name;
+        public string group;
+        public float[] size;
+        public string note;
+    }
+
+    [Serializable]
+    public class SettlementMeta
+    {
+        public string id;
+        public string name;
+        public float x;
+        public float z;
+        public float rotY;
+        public string note;
+    }
+
+    /// <summary>Участок: status "built" — дом уже стоит (building — его вид в props.json), "reserved" — место оставлено пустым.</summary>
+    [Serializable]
+    public class LotMeta
+    {
+        public string settlement;
+        public string id;
+        public string use;
+        public string useName;
+        public string group;
+        public string name;
+        public string status;
+        public string building;
+        public string district;
+        public float x;
+        public float y;
+        public float z;
+        /// <summary>Вдоль фасада, м (локальная ось x).</summary>
+        public float width;
+        /// <summary>Вглубь от фасада, м (локальная ось z; фасад при rotY = 0 смотрит на юг).</summary>
+        public float depth;
+        public float rotY;
+        public string note;
+    }
+
     /// <summary>Всё содержимое build/terrain/ в памяти.</summary>
     public class ValleyFiles
     {
@@ -165,6 +228,8 @@ namespace OpenFW.Import
         public byte[] surfaces;
         /// <summary>Полный путь к art/models на диске (папки может не быть).</summary>
         public string modelsDir;
+        /// <summary>Поселения и участки; null — в выгрузке нет settlements.json (она старее поселений).</summary>
+        public SettlementsFile settlements;
 
         static readonly string[] Required =
         {
@@ -205,6 +270,18 @@ namespace OpenFW.Import
                 throw new Exception("В props.json нет дальности прорисовки (draw) — файл от старой версии. Запустите npm run terrain.");
             }
             f.modelsDir = string.IsNullOrEmpty(f.props.modelsDir) ? null : Path.GetFullPath(Path.Combine(dir, f.props.modelsDir));
+            // Необязательный файл: старые выгрузки без поселений импортируются как раньше.
+            string settlementsPath = Path.Combine(dir, "settlements.json");
+            if (File.Exists(settlementsPath))
+            {
+                f.settlements = JsonUtility.FromJson<SettlementsFile>(File.ReadAllText(settlementsPath));
+                if (f.settlements != null)
+                {
+                    if (f.settlements.uses == null) f.settlements.uses = new LotUseMeta[0];
+                    if (f.settlements.settlements == null) f.settlements.settlements = new SettlementMeta[0];
+                    if (f.settlements.lots == null) f.settlements.lots = new LotMeta[0];
+                }
+            }
             return f;
         }
 
@@ -224,6 +301,25 @@ namespace OpenFW.Import
         public float Height(int ix, int iz)
         {
             return heights[ix + iz * terrain.resolution] / 65535f * terrain.heightScale;
+        }
+
+        /// <summary>
+        /// Высота земли в метрах под точкой (x — на восток, z — на юг от центра карты, как в props.json):
+        /// билинейно по карте высот, за краем — высота края.
+        /// </summary>
+        public float GroundHeight(float x, float z)
+        {
+            int res = terrain.resolution;
+            float half = terrain.size / 2f;
+            float gx = Mathf.Clamp((x + half) / terrain.cellSize, 0f, res - 1.001f);
+            float gz = Mathf.Clamp((z + half) / terrain.cellSize, 0f, res - 1.001f);
+            int x0 = (int)gx;
+            int z0 = (int)gz;
+            float fx = gx - x0;
+            float fz = gz - z0;
+            float h0 = Mathf.Lerp(heights[x0 + z0 * res], heights[x0 + 1 + z0 * res], fx);
+            float h1 = Mathf.Lerp(heights[x0 + (z0 + 1) * res], heights[x0 + 1 + (z0 + 1) * res], fx);
+            return Mathf.Lerp(h0, h1, fz) / 65535f * terrain.heightScale;
         }
 
         /// <summary>Уровень воды узла в метрах или NaN, если там суша.</summary>

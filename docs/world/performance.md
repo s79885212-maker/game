@@ -118,3 +118,16 @@ Culling и Static Batching; в Godot — Terrain3D/HTerrain, MultiMeshInstance3D
 - [Unity: GPU optimization](https://unity.com/how-to/gpu-optimization) — batching, LOD, culling, тени.
 - [Android: Game optimization tips](https://developer.android.com/games/optimize/optimization-tips) — меньше вызовов отрисовки, меньше перерисовки пикселей.
 - [Unreal Engine 4.27: Performance Guidelines](https://docs.unrealengine.com:443/4.27/en-US/TestingAndOptimization/PerformanceAndProfiling/Guidelines) — сначала профилировать, бюджет кадра.
+
+## Карта 2048 м (декабрь 2026)
+
+- Земля и вода: подробные уровни квадратов считаются при первой нужде и остаются в памяти, сразу —
+  только самый грубый (он же говорит, есть ли в квадрате вода). Квадраты дальше тумана не рисуются.
+  Раньше все уровни всех квадратов считались при загрузке — на 2048 м это сотни мегабайт.
+- Генератор рельефа: зоны с длинными границами ищутся через корзины рёбер и полосы многоугольника
+  (src/world/terrain.ts, area.ts) — 1025×1025 узлов за ~2,7 с вместо 6,8 с, результат тот же.
+- Проверка пешком (`npm run walk`): обход головоломок ограничен длиной обхода, а не всей картой — ~30 с.
+- Unity: деревья, кусты, камни и тростник — деревья Terrain (около 25,7 тыс.), а не отдельные объекты;
+  вода — плитками по 256 м и только там, где она есть (engine/unity/com.fluxenweb.openfw/README.md).
+- Не сделано: отбор объектов в песочнице всё ещё проходит по всем экземплярам вида при движении камеры
+  (сосен ~14 тыс.) — если на слабой машине будет дёргаться, следующий шаг — корзины по 64 м.

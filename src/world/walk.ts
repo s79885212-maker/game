@@ -217,9 +217,12 @@ export interface Reach {
 /**
  * Дейкстра по сетке. reverse: искать, ОТКУДА можно дойти до sources (шаги проверяются в обратную сторону).
  * goals: остановиться на первой достигнутой клетке из этого набора.
+ * maxDist: дальше этого пути (м) не искать — для вопроса «дойти ли короче N метров» хватает пятачка вокруг,
+ * а не всей карты (на 2 км карте это в сотни раз быстрее).
  */
-export function reach(g: WalkGrid, sources: number[], opts: { reverse?: boolean; goals?: Set<number> } = {}): Reach {
+export function reach(g: WalkGrid, sources: number[], opts: { reverse?: boolean; goals?: Set<number>; maxDist?: number } = {}): Reach {
   const { n, step, walker } = g;
+  const maxDist = opts.maxDist ?? Infinity;
   // Float64, не Float32: при округлении вверх путь той же длины казался бы короче, и клетки
   // раскрывались бы заново по каждому из равных путей (а в сетке их комбинаторно много).
   const dist = new Float64Array(n * n).fill(Infinity);
@@ -242,7 +245,7 @@ export function reach(g: WalkGrid, sources: number[], opts: { reverse?: boolean;
       if (jx < 0 || jz < 0 || jx >= n || jz >= n) continue;
       const j = jx + jz * n;
       const nd = d + len * step;
-      if (nd >= dist[j]) continue;
+      if (nd >= dist[j] || nd > maxDist) continue;
       const tx = (jx + 0.5) * step;
       const tz = (jz + 0.5) * step;
       // Ищем пути героя: он лазает и прыгает.

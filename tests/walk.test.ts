@@ -67,7 +67,7 @@ test('лазание: где есть метка climb.tag (лоза, груда
 test('край области: по реке на юг не уйти, даже прыжком', () => {
   const g = report.grid;
   const w = g.walker;
-  const river = area.rivers.find((r) => r.id === 'river_south')!;
+  const river = area.rivers.find((r) => r.id === 'river_gorge')!;
   const exit = river.points[river.points.length - 1];
   assert.ok(river.depth > params.wadeDepth + params.jump.height, 'река на выходе глубже брода и прыжка');
   // Шаг через край: ни пешком, ни в прыжке.
@@ -113,7 +113,7 @@ test('ходьба: сгоревший мост держит путь — обх
 test('ходьба: без магии на плато — только долгим серпантином', () => {
   const g = report.grid;
   const serpentine = area.roads.find((r) => r.id === 'serpentine')!;
-  const r = reach(g, [...cellsNear(g, [170, 124], 3)], { goals: cellsNear(g, area.points.find((p) => p.id === 'ruins_gate')!.pos, 3) });
+  const r = reach(g, [...cellsNear(g, [870, 324], 3)], { goals: cellsNear(g, area.points.find((p) => p.id === 'ruins_gate')!.pos, 3) });
   const walk = r.dist[r.reached];
   assert.ok(walk >= pathLength(serpentine.points) * 0.8, `от подножия у p2 до ворот руин ${Math.round(walk)} м пешком`);
 });

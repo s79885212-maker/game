@@ -176,6 +176,8 @@ npm run build:web                             # статическая сбор�
 npm run area:map                              # карта области из data/area.json → docs/world/area-map.svg
 npm run terrain                               # рельеф области → build/terrain/ (+ превью в docs/world/)
 npm run walk                                  # проверка области пешком → reports/area-walk.md + docs/world/walk-map.png
+npm run city:gen                              # план Рунгарда (улицы, кварталы, дома) → data/settlements.json
+npm run city:map                              # картинка плана → docs/world/city-plan.svg
 npm run paper                                 # бумажный тест → docs/paper/magic-paper.html (печать A4, 100%)
 npm run models                                # модели окружения из data/models.json → art/models/ (.glb, .obj)
 npm run golden                                # эталон магии для C# → build/golden/spell.json, book.json

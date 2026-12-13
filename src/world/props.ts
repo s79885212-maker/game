@@ -14,7 +14,8 @@
 import type { Area, Vec2 } from './area.ts';
 import { inZone } from './area.ts';
 import type { Terrain } from './terrain.ts';
-import { heightAt, polylineDistance, slopeAt, surfaceAt, waterAt } from './terrain.ts';
+import { boxOf, heightAt, polylineDistance, slopeAt, surfaceAt, waterAt, zoneBox } from './terrain.ts';
+import type { Box } from './terrain.ts';
 import { hash, valueNoise } from './noise.ts';
 
 export type Shape = 'cylinder' | 'cone' | 'sphere' | 'rock' | 'box' | 'roof';
@@ -280,11 +281,20 @@ export function placeProps(area: Area, t: Terrain, p: PropsParams): Prop[] {
   }
 
   const surfaceIndex = new Map(area.surfaces.map((s, i) => [s.id, i]));
-  const clearZones = area.zones.filter((z) => p.clear.zones.includes(z.id));
+  const clearZones = area.zones.filter((z) => z.clear || p.clear.zones.includes(z.id));
   const { roadMargin, pointRadius, maxSlope, waterMargin } = p.clear;
   const dry = (x: number, z: number) =>
     waterAt(t, x, z) === null &&
     [[waterMargin, 0], [-waterMargin, 0], [0, waterMargin], [0, -waterMargin]].every(([dx, dz]) => waterAt(t, x + dx, z + dz) === null);
+
+  // Быстрый отсев для большой карты: прямоугольники троп и чистых зон, сетка поставленных объектов.
+  // Результат тот же, что при переборе всего подряд, — просто не проверяем заведомо далёкое.
+  const maxSize = Math.max(0, ...p.kinds.map((k) => k.radius * k.scale[1]));
+  const roadBoxes: Box[] = area.roads.map((road) => boxOf(road.points, road.width / 2 + roadMargin + maxSize));
+  const clearBoxes: Box[] = clearZones.map((zone) => zoneBox(zone));
+  const inBox = (b: Box, x: number, z: number) => x >= b[0] && z >= b[1] && x <= b[2] && z <= b[3];
+  const fixedIndex = indexProps(fixed, 16);
+  const fixedReach = Math.max(0, ...fixed.map((f) => kinds.get(f.kind)!.radius * f.scale)) + maxSize + 1.5;
 
   const scattered: Prop[] = [];
   Object.entries(p.scatter).forEach(([surface, rule], r) => {
@@ -311,10 +321,10 @@ export function placeProps(area: Area, t: Terrain, p: PropsParams): Prop[] {
         const size = k.radius * scale;
 
         if (slopeAt(t, x, z) > maxSlope || !dry(x, z)) continue;
-        if (area.roads.some((road) => polylineDistance(x, z, road.points) < road.width / 2 + roadMargin + size)) continue;
+        if (area.roads.some((road, k) => inBox(roadBoxes[k], x, z) && polylineDistance(x, z, road.points) < road.width / 2 + roadMargin + size)) continue;
         if (area.points.some(({ pos: [px, pz] }) => Math.hypot(x - px, z - pz) < pointRadius)) continue;
-        if (clearZones.some((zone) => inZone([x, z] as Vec2, zone))) continue;
-        if (fixed.some((f) => Math.hypot(x - f.x, z - f.z) < kinds.get(f.kind)!.radius * f.scale + size + 1.5)) continue;
+        if (clearZones.some((zone, k) => inBox(clearBoxes[k], x, z) && inZone([x, z] as Vec2, zone))) continue;
+        if (fixedIndex.near(x, z, fixedReach).some((f) => Math.hypot(x - f.x, z - f.z) < kinds.get(f.kind)!.radius * f.scale + size + 1.5)) continue;
 
         scattered.push({
           kind: k.id,

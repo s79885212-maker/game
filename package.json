@@ -13,11 +13,15 @@
     "spell:autocheck": "node tools/spell-autocheck.ts",
     "spell:practice": "node tools/spell-practice.ts",
     "golden": "node tools/golden.ts",
+    "golden:world": "node tools/golden-world.ts",
     "sandbox": "node --disable-warning=ExperimentalWarning tools/serve.ts",
     "build:web": "node --disable-warning=ExperimentalWarning tools/build-web.ts",
     "area:map": "node tools/area-map.ts",
     "terrain": "node tools/terrain.ts",
     "walk": "node tools/walk.ts",
+    "shots": "node tools/shots.ts",
+    "city:map": "node tools/city-map.ts",
+    "city:gen": "node tools/city-gen.ts",
     "paper": "node tools/magic-paper.ts",
     "models": "node tools/models.ts"
   }

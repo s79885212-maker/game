@@ -9,6 +9,7 @@
 //   terrain.json    — размеры, шкала высот, список поверхностей с метками и цветами, правила ходьбы
 //   props.json      — объекты (деревья, камни, дома, объекты на точках) в координатах движка + их виды
 //   points.json     — точки (NPC, враги, головоломки) и квесты в координатах движка
+//   settlements.json — поселения и участки (готовые дома и места под будущие постройки) в координатах движка
 //   look.json       — вид мира в движке (data/look.json, проверенный): cel-shading, трава, вода, горы, небо
 // Сырые .r16/.r8 читает импорт в Unity (engine/unity): 16-bit PNG Unity грузит ненадёжно.
 // И картинка для глаз: docs/world/terrain-preview.png (тени, горизонтали через 5 м, цвета поверхностей).
@@ -19,7 +20,8 @@ import { validateArea } from '../src/world/area.ts';
 import { generateTerrain, heightAt, slopeAt, waterAt } from '../src/world/terrain.ts';
 import { placeProps, validateProps } from '../src/world/props.ts';
 import { validateLook } from '../src/world/look.ts';
-import { loadArea, loadKnownTags, loadLook, loadProps, loadTerrainParams } from '../src/world/load.ts';
+import { loadArea, loadKnownTags, loadLook, loadProps, loadSettlements, loadTerrainParams } from '../src/world/load.ts';
+import { settlementLots } from '../src/world/settlement.ts';
 import { encodePng } from './png.ts';
 import { renderPreview } from './preview.ts';
 
@@ -184,6 +186,44 @@ const pointsOut = {
   quests: area.quests.map((q) => ({ id: q.id, name: q.name, steps: q.steps, note: q.note ?? '' })),
 };
 writeFileSync(join(OUT_DIR, 'points.json'), JSON.stringify(pointsOut, null, 2) + '\n');
+
+// Поселения: участки (готовые и свободные) — Unity ставит на свободные метку ReservedLot с размером и назначением.
+// Координаты движковые, как у props.json: центр карты в (0, 0), y — земля под серединой участка.
+const settlementsData = loadSettlements();
+const settlementsOut = {
+  _note: 'Сгенерировано npm run terrain из data/settlements.json. Не править руками. План — docs/world/city-plan.md.',
+  coordinates: propsOut.coordinates,
+  uses: settlementsData?.uses ?? [],
+  settlements: (settlementsData?.settlements ?? []).map((s) => ({
+    id: s.id,
+    name: s.name,
+    x: round(s.at[0] - half),
+    z: round(s.at[1] - half),
+    rotY: s.rot ?? 0,
+    note: s.note ?? '',
+  })),
+  lots: settlementsData
+    ? settlementLots(settlementsData).map((l) => ({
+        settlement: l.settlement,
+        id: l.id,
+        use: l.use,
+        useName: l.useName,
+        group: l.group,
+        name: l.name,
+        status: l.status,
+        building: l.building ?? '',
+        district: l.district ?? '',
+        x: round(l.center[0] - half),
+        y: round(heightAt(t, l.center[0], l.center[1])),
+        z: round(l.center[1] - half),
+        width: l.size[0],
+        depth: l.size[1],
+        rotY: l.rot,
+        note: l.note ?? '',
+      }))
+    : [],
+};
+writeFileSync(join(OUT_DIR, 'settlements.json'), JSON.stringify(settlementsOut, null, 2) + '\n');
 
 // ---------- превью для глаз ----------
 writeFileSync(PREVIEW, encodePng(res, res, 'rgb8', renderPreview(area, t, props, propsParams)));

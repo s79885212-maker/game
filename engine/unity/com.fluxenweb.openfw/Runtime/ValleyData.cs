@@ -29,6 +29,17 @@ namespace OpenFW
         public string note;
     }
 
+    /// <summary>Назначение участка в поселении (замок, лекарь, лавка…) и его обычный размер.</summary>
+    [Serializable]
+    public class LotUseInfo
+    {
+        public string id;
+        public string name;
+        [Tooltip("Власть, Торговля, Жильё…")] public string group;
+        [Tooltip("Обычный размер: ширина по фасаду, глубина, м")] public Vector2 size;
+        public string note;
+    }
+
     public class ValleyData : ScriptableObject
     {
         [Header("Размеры")]
@@ -50,6 +61,16 @@ namespace OpenFW
 
         public SurfaceInfo[] surfaces;
         public QuestInfo[] quests;
+        [Tooltip("Назначения участков поселений (settlements.json → uses); сами участки — LotInfo в сцене")] public LotUseInfo[] lotUses = new LotUseInfo[0];
+
+        /// <summary>Назначение участка по id или null.</summary>
+        public LotUseInfo LotUse(string id)
+        {
+            if (lotUses == null) return null;
+            foreach (LotUseInfo u in lotUses)
+                if (u.id == id) return u;
+            return null;
+        }
 
         /// <summary>Номер поверхности на узел сетки; строки — с севера на юг, как в surfaces.r8.</summary>
         [HideInInspector] public byte[] surfaceMap;

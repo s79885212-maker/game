@@ -1,6 +1,8 @@
 // Камера от 3-го лица, как в песочнице: висит за героем, правая кнопка мыши — осмотреться,
 // колесо — ближе/дальше. Не проваливается в склон и стволы: если между героем и камерой что-то есть,
 // камера подъезжает ближе.
+// Мир — 2048×2048 м: дальняя плоскость отсечения тянется за конец дымки (look.json → sky.fog.far), иначе
+// горы и дальний берег обрезаются раньше, чем растворяются в тумане.
 using UnityEngine;
 
 namespace OpenFW
@@ -17,6 +19,7 @@ namespace OpenFW
         [Tooltip("Наклон камеры вниз, градусов")] public float pitch = 15f;
         public float minPitch = -30f;
         public float maxPitch = 75f;
+        [Tooltip("Насколько дальняя плоскость отсечения дальше конца дымки, м")] public float farBeyondFog = 200f;
 
         float yaw;
         bool looking;
@@ -24,6 +27,25 @@ namespace OpenFW
         void Start()
         {
             if (target != null) yaw = target.eulerAngles.y;
+            FitFarClip();
+        }
+
+        /// <summary>
+        /// Дальняя плоскость — за концом линейной дымки; без дымки — не ближе стороны долины.
+        /// Только отодвигает: если в камере уже дальше, не трогает.
+        /// </summary>
+        public void FitFarClip()
+        {
+            Camera cam = GetComponent<Camera>();
+            if (cam == null) return;
+            float far = 0f;
+            if (RenderSettings.fog && RenderSettings.fogMode == FogMode.Linear) far = RenderSettings.fogEndDistance + farBeyondFog;
+            else
+            {
+                ValleyRoot valley = FindAnyObjectByType<ValleyRoot>();
+                if (valley != null && valley.data != null) far = valley.data.size;
+            }
+            if (cam.farClipPlane < far) cam.farClipPlane = far;
         }
 
         void LateUpdate()
