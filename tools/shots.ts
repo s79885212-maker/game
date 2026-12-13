@@ -1,5 +1,6 @@
 // Снимки мира без браузера и видеокарты: простой программный растеризатор (рельеф, вода, объекты-фигуры).
-//   npm run shots [-- папка]   → по умолчанию build/shots/*.png
+//   npm run shots [-- папка [часть имени файла…]]   → по умолчанию build/shots/*.png, все ракурсы
+//   npm run shots -- build/shots world   — только ракурсы, в имени файла которых есть «world»
 // Зачем: посмотреть город и карту там, где нет ни Unity, ни браузера (облако, слабый ноутбук).
 // Это не игровая картинка: без теней и моделей (дома — фигуры из props.json), свет — плоский по граням.
 // Ракурсы — список VIEWS ниже (координаты области: x — восток, z — юг, (0,0) — северо-запад).
@@ -35,7 +36,15 @@ const VIEWS: View[] = [
   { file: 'city-street-south.png', name: 'Южная улица от Южных ворот к рынку', eye: [904, 17.8, 1294], at: [884, 18, 1185], fov: 65 },
   { file: 'city-market-square.png', name: 'Рыночная площадь, вид на ратушу', eye: [858, 19, 1182], at: [895, 19, 1138], fov: 65 },
   { file: 'world-from-south.png', name: 'Весь мир с юга', eye: [1024, 900, 2900], at: [1024, 0, 900], fov: 55, far: 4000 },
-  { file: 'old-valley.png', name: 'Старая долина на севере', eye: [760, 120, 620], at: [900, 30, 250], fov: 60, far: 1200 },
+  { file: 'world-from-north.png', name: 'Весь мир с севера, из-за хребта', eye: [1024, 760, -700], at: [1024, 0, 1200], fov: 55, far: 4000 },
+  { file: 'world-valley-spur.png', name: 'Отрог с плато, водопад и деревня из долины Руни', eye: [900, 70, 760], at: [920, 40, 300], fov: 60, far: 1600 },
+  { file: 'world-plateau.png', name: 'Плато руин и хребет за ним', eye: [1010, 110, 470], at: [900, 50, 200], fov: 60, far: 1500 },
+  { file: 'world-trakt-city.png', name: 'Северный тракт: вид на Рунгард от деревни', eye: [800, 40, 600], at: [870, 15, 1100], fov: 60, far: 1600 },
+  { file: 'world-zarechye.png', name: 'Заречье и Восточный тракт', eye: [1180, 45, 1120], at: [1330, 18, 1250], fov: 60, far: 1400 },
+  { file: 'world-polevoe.png', name: 'Полевое с мельницей и Западная дорога', eye: [640, 40, 1060], at: [500, 20, 1220], fov: 60, far: 1400 },
+  { file: 'world-lake-gorge.png', name: 'Озеро Светлое и ущелье Руни', eye: [1380, 90, 1350], at: [1580, 20, 1800], fov: 60, far: 1600 },
+  { file: 'world-fort.png', name: 'Старый форт на холме за рекой', eye: [1380, 50, 900], at: [1540, 30, 1010], fov: 55, far: 1400 },
+  { file: 'old-valley.png', name: 'Верхняя долина Руни под отрогом', eye: [760, 120, 760], at: [900, 30, 390], fov: 60, far: 1200 },
 ];
 
 const W = 1280;
@@ -352,7 +361,9 @@ function speckle(ix: number, iz: number): number {
 }
 
 // ---------- снимки (в конце файла: функциям выше нужны их константы) ----------
+const only = process.argv.slice(3);
 for (const v of VIEWS) {
+  if (only.length && !only.some((part) => v.file.includes(part))) continue;
   const started = performance.now();
   const img = render(v);
   writeFileSync(join(outDir, v.file), encodePng(W, H, 'rgb8', img));

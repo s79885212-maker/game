@@ -202,6 +202,61 @@ namespace OpenFW.World
             }
         }
 
+        /// <summary>Зоны, разложенные по клеткам ZoneBucket м (номера по убыванию): точке нужны только зоны её клетки.</summary>
+        private const double ZoneBucket = 64;
+
+        private static List<int>[] ZoneBuckets(Box[] boxes, double size, out int nb)
+        {
+            int n = (int)Math.Floor(size / ZoneBucket) + 1;
+            nb = n;
+            var list = new List<int>[n * n];
+            for (int k = 0; k < list.Length; k++) list[k] = new List<int>();
+            int Cl(double v) => Math.Min(n - 1, Math.Max(0, (int)Math.Floor(v / ZoneBucket)));
+            for (int k = boxes.Length - 1; k >= 0; k--)
+            {
+                var b = boxes[k];
+                for (int bz = Cl(b.Z0); bz <= Cl(b.Z1); bz++)
+                    for (int bx = Cl(b.X0); bx <= Cl(b.X1); bx++) list[bx + bz * n].Add(k);
+            }
+            return list;
+        }
+
+        /// <summary>Клетка точки (за краем карты — крайняя клетка: туда же попали и зоны, чей прямоугольник выходит за край).</summary>
+        private static int BucketOf(int nb, double x, double z)
+        {
+            int bx = Math.Min(nb - 1, Math.Max(0, (int)Math.Floor(x / ZoneBucket)));
+            int bz = Math.Min(nb - 1, Math.Max(0, (int)Math.Floor(z / ZoneBucket)));
+            return bx + bz * nb;
+        }
+
+        /// <summary>
+        /// Номер последней по списку тропы, под которой узел сетки (ближе width/2 к её ломаной), или −1.
+        /// Тропу «штампуем» по отрезкам: проверяем только узлы рядом с каждым отрезком, а не весь её прямоугольник.
+        /// </summary>
+        private static int[] RoadIndexGrid(Road[] roads, int res, double cell)
+        {
+            var at = new int[res * res];
+            for (int i = 0; i < at.Length; i++) at[i] = -1;
+            for (int k = 0; k < roads.Length; k++)
+            {
+                var pts = roads[k].Points;
+                double half = roads[k].Width / 2;
+                for (int j = 1; j < pts.Length; j++)
+                {
+                    var a = pts[j - 1];
+                    var b = pts[j];
+                    int ix0 = Math.Max(0, (int)Math.Floor((Math.Min(a.X, b.X) - half) / cell));
+                    int ix1 = Math.Min(res - 1, (int)Math.Ceiling((Math.Max(a.X, b.X) + half) / cell));
+                    int iz0 = Math.Max(0, (int)Math.Floor((Math.Min(a.Z, b.Z) - half) / cell));
+                    int iz1 = Math.Min(res - 1, (int)Math.Ceiling((Math.Max(a.Z, b.Z) + half) / cell));
+                    for (int iz = iz0; iz <= iz1; iz++)
+                        for (int ix = ix0; ix <= ix1; ix++)
+                            if (Geo.SegmentDistance(ix * cell, iz * cell, a.X, a.Z, b.X, b.Z) < half) at[ix + iz * res] = k;
+                }
+            }
+            return at;
+        }
+
         /// <summary>6. Поверхности: зоны с рваными краями → крутые склоны и горы в скалу → тропы → вода.</summary>
         private static void PaintSurfaces(Area area, TerrainParams p, Terrain t)
         {
@@ -229,13 +284,13 @@ namespace OpenFW.World
             }
             var roads = area.Roads.ToArray();
             var roadSurface = new int[roads.Length];
-            var roadBoxes = new Box[roads.Length];
             for (int k = 0; k < roads.Length; k++)
             {
                 int rs = roads[k].Surface != null ? Id(roads[k].Surface) : -1;
                 roadSurface[k] = rs >= 0 ? rs : earth;
-                roadBoxes[k] = Geo.BoxOf(roads[k].Points, roads[k].Width / 2);
             }
+            var zoneGrid = ZoneBuckets(zoneBoxes, area.Size, out int nb);
+            var roadAt = RoadIndexGrid(roads, res, cell);
 
             var water = t.Water;
             for (int iz = 0; iz < res; iz++)
@@ -250,22 +305,18 @@ namespace OpenFW.World
                     double jz = z + (Noise.ValueNoise(x / js, z / js, seedZ) - 0.5) * 2 * p.SurfaceJitter;
                     int s = baseSurf;
                     Zone top = null;
-                    for (int k = 0; k < zones.Length; k++)
+                    // Действует последняя по списку зона, в которой точка: перебираем зоны её клетки с конца до первой.
+                    foreach (int k in zoneGrid[BucketOf(nb, jx, jz)])
                     {
                         if (zoneBoxes[k].Contains(jx, jz) && Geo.InZone(jx, jz, zones[k]))
                         {
                             s = zoneSurf[k];
                             top = zones[k];
+                            break;
                         }
                     }
                     if ((top == null || top.Relief != Relief.Keep) && (t.SlopeAtIndex(i) > p.SurfaceRockSlope || BorderWeight(area, x, z) > 0.5)) s = rock;
-                    if (earth >= 0)
-                    {
-                        for (int k = 0; k < roads.Length; k++)
-                        {
-                            if (roadBoxes[k].Contains(x, z) && Geo.PolylineDistance(x, z, roads[k].Points) < roads[k].Width / 2) s = roadSurface[k];
-                        }
-                    }
+                    if (earth >= 0 && roadAt[i] >= 0) s = roadSurface[roadAt[i]];
                     if (waterSurf >= 0)
                     {
                         if (!float.IsNaN(water[i])) s = waterSurf;

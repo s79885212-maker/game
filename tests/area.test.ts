@@ -30,13 +30,13 @@ test('область: заклинания в решениях головоло�
 // а что к шагу квеста головоломку есть чем решить — tests/spell-learning.test.ts.
 
 test('область: верхняя зона перекрывает нижние', () => {
-  assert.equal(zoneAt(area, [815, 342])?.id, 'village');
-  assert.equal(zoneAt(area, [886, 272])?.id, 'pond');
+  assert.equal(zoneAt(area, [815, 482])?.id, 'village');
+  assert.equal(zoneAt(area, [886, 412])?.id, 'pond');
   // Кристальный зал лежит внутри руин, а руины — на плато.
-  assert.equal(zoneAt(area, [922, 132])?.id, 'crystal_hall');
-  assert.equal(zoneAt(area, [880, 140])?.id, 'ruins');
-  // Вне зон — base.
-  assert.equal(zoneAt(area, [880, 400]), null);
+  assert.equal(zoneAt(area, [922, 272])?.id, 'crystal_hall');
+  assert.equal(zoneAt(area, [880, 280])?.id, 'ruins');
+  // Вне зон — base (луг у Северного тракта).
+  assert.equal(zoneAt(area, [760, 700]), null);
 });
 
 test('область: полоса гор по краю', () => {

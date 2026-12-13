@@ -94,7 +94,8 @@ namespace OpenFW.World
 
         /// <summary>
         /// Ребро плато — обрыв, если оба его конца лежат на линии обрыва из area.cliffs (с допуском).
-        /// Остальные рёбра — пологий склон шириной blend[relief].
+        /// Ребро по краю карты (оба конца на одной стороне квадрата) — не край зоны: горы доходят до полосы border
+        /// в полную силу, без канавы вдоль края. Остальные рёбра — пологий склон шириной blend[relief].
         /// </summary>
         public static ZoneShape Prepare(Zone zone, Area area, TerrainParams p)
         {
@@ -107,9 +108,13 @@ namespace OpenFW.World
                 foreach (var c in area.Cliffs) if (Geo.PolylineDistance(pt.X, pt.Z, c.Points) <= p.CliffEdgeTolerance) return true;
                 return false;
             }
+            double size = area.Size;
+            bool OnMapEdge(Vec2 a, Vec2 b) =>
+                (a.X == 0 && b.X == 0) || (a.Z == 0 && b.Z == 0) || (a.X == size && b.X == size) || (a.Z == size && b.Z == size);
             for (int i = 0; i < poly.Length; i++)
             {
                 var edge = new[] { poly[i], poly[(i + 1) % poly.Length] };
+                if (OnMapEdge(edge[0], edge[1])) continue;
                 if (zone.Relief == Relief.Plateau && NearCliff(edge[0]) && NearCliff(edge[1])) cliff.Add(edge);
                 else slope.Add(edge);
             }

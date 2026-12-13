@@ -387,6 +387,15 @@
         { "shape": "box", "size": [9, 1, 0.06], "y": 5.8, "z": 8.42, "color": "#4a3b2e" },
         { "shape": "box", "size": [2, 3, 0.06], "y": 0.6, "z": 8.03, "color": "#5b3d22" },
         { "shape": "roof", "size": [12.8, 5, 17], "y": 8.2, "z": 0.2, "color": "#8a4a2a" } ] },
+    { "id": "waystone", "name": "Путевой камень", "tags": ["solid", "heavy"], "radius": 0.5, "scale": [0.9, 1.1],
+      "parts": [{ "shape": "rock", "size": [1.0, 2.4, 0.8], "y": -0.3, "color": "#8f8a7e" }, { "shape": "box", "size": [0.3, 0.6, 0.06], "y": 1.0, "z": 0.34, "color": "#8fe3ff", "glow": 0.7 }] },
+    { "id": "windmill", "name": "Ветряная мельница", "tags": ["flammable", "solid"], "radius": 2.6, "scale": [1, 1],
+      "parts": [{ "shape": "cylinder", "size": [5.4, 0.6, 5.4], "color": "#9a917f" }, { "shape": "cylinder", "size": [4.6, 7.5, 4.6], "y": 0.6, "color": "#d8c9a3" },
+                { "shape": "cone", "size": [5.4, 3.4, 5.4], "y": 8.1, "color": "#7a4a2a" }, { "shape": "box", "size": [0.5, 0.5, 1.4], "y": 7.6, "z": 2.6, "color": "#5e4029" },
+                { "shape": "box", "size": [0.5, 11, 0.2], "y": 2.4, "z": 3.3, "color": "#cfc6b4" }, { "shape": "box", "size": [11, 0.5, 0.2], "y": 7.65, "z": 3.3, "color": "#cfc6b4" }] },
+    { "id": "fence", "name": "Плетень", "tags": ["flammable", "organic", "dry"], "radius": 0, "scale": [1, 1],
+      "parts": [{ "shape": "box", "size": [2.2, 0.12, 0.08], "y": 0.45, "color": "#7a5a3a" }, { "shape": "box", "size": [2.2, 0.12, 0.08], "y": 0.85, "color": "#7a5a3a" },
+                { "shape": "box", "size": [0.12, 1.1, 0.12], "x": -1, "color": "#5e4029" }] },
     { "id": "cart", "name": "Телега", "tags": ["flammable", "solid"], "radius": 0.9, "scale": [1, 1],
       "parts": [
         { "shape": "box", "size": [2.4, 0.4, 1.4], "y": 0.55, "color": "#8a6440" },
@@ -407,6 +416,7 @@
   "scatter": {
     "forest":  { "cell": 6,  "items": { "pine": 0.5, "oak": 0.25, "bush": 0.12 } },
     "meadow":  { "cell": 10, "items": { "oak": 0.05, "bush": 0.07, "stone": 0.05, "boulder": 0.02 } },
+    "highland": { "cell": 11, "items": { "pine": 0.12, "bush": 0.05, "stone": 0.06, "boulder": 0.04 } },
     "rock":    { "cell": 9,  "items": { "boulder": 0.18, "stone": 0.1, "pine": 0.06 } },
     "marsh":   { "cell": 3,  "items": { "reed": 0.45, "dead_tree": 0.03 } },
     "sand":    { "cell": 4,  "items": { "reed": 0.12, "stone": 0.05 } },

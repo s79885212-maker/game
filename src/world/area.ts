@@ -3,7 +3,8 @@
 // Координаты в метрах: x — на восток, z — на юг, (0,0) — северо-западный угол карты.
 
 export type Vec2 = [number, number];
-export type Relief = 'flat' | 'gentle' | 'hills' | 'plateau' | 'water' | 'keep';
+/** mountains — горы: гребни (ridged-шум), острые хребты и долины между ними; остальное — как раньше. */
+export type Relief = 'flat' | 'gentle' | 'hills' | 'mountains' | 'plateau' | 'water' | 'keep';
 
 export interface Surface {
   id: string;
@@ -139,7 +140,7 @@ export interface Area {
   placed?: Placed[];
 }
 
-const RELIEFS: ReadonlySet<string> = new Set(['flat', 'gentle', 'hills', 'plateau', 'water', 'keep']);
+const RELIEFS: ReadonlySet<string> = new Set(['flat', 'gentle', 'hills', 'mountains', 'plateau', 'water', 'keep']);
 const POINT_KINDS: ReadonlySet<string> = new Set(['start', 'npc', 'enemy', 'puzzle', 'landmark']);
 /** Сколько решений должно быть у головоломки (docs/ideas.md: «3+ решения у каждой»). */
 export const MIN_PUZZLE_SOLUTIONS = 3;

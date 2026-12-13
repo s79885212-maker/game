@@ -16,13 +16,15 @@ import { fbm, ridged, valueNoise } from './noise.ts';
 export interface NoiseLayer {
   scale: number;
   octaves: number;
+  /** Только у mountains: гребни возводятся в эту целую степень (1–4) — хребты острее, долины между ними шире. */
+  power?: number;
 }
 
 export interface TerrainParams {
   resolution: number;
   seed: number;
   maxHeight: number;
-  noise: { gentle: NoiseLayer; hills: NoiseLayer; plateau: NoiseLayer; border: NoiseLayer; contrast: number };
+  noise: { gentle: NoiseLayer; hills: NoiseLayer; mountains: NoiseLayer; plateau: NoiseLayer; border: NoiseLayer; contrast: number };
   blend: Partial<Record<Relief, number>> & { default: number };
   cliff: { blend: number; edgeTolerance: number };
   roads: { maxSlope: number; shoulder: number };
@@ -127,10 +129,19 @@ export function insideDistance(zone: Zone, x: number, z: number): number {
 // ---------- высоты ----------
 
 /** Свой номер шума для каждого типа рельефа, чтобы холмы и плато не повторяли друг друга. */
-const RELIEF_SEED: Record<string, number> = { gentle: 1, hills: 2, plateau: 3, border: 4, jitterX: 5, jitterZ: 6 };
+const RELIEF_SEED: Record<string, number> = { gentle: 1, hills: 2, plateau: 3, border: 4, jitterX: 5, jitterZ: 6, mountains: 7 };
 
 function reliefHeight(relief: Relief, [lo, hi]: [number, number], x: number, z: number, p: TerrainParams): number {
   if (relief === 'flat' || relief === 'water' || relief === 'keep') return (lo + hi) / 2;
+  if (relief === 'mountains') {
+    // Гребни: 1 у линии хребта, вниз к долинам. Степень (целая, умножением — одинаково в TS и C#) прижимает
+    // склоны к низу диапазона: хребты остаются острыми, а между ними — широкие долины, а не сплошное плато.
+    const m = p.noise.mountains;
+    const r = ridged(x / m.scale, z / m.scale, p.seed * 31 + RELIEF_SEED.mountains, m.octaves);
+    let k = 1;
+    for (let i = 0; i < (m.power ?? 1); i++) k *= r;
+    return lo + (hi - lo) * k;
+  }
   const layer = p.noise[relief];
   const n = fbm(x / layer.scale, z / layer.scale, p.seed * 31 + RELIEF_SEED[relief], layer.octaves);
   return lo + (hi - lo) * clamp01((n - 0.5) * p.noise.contrast + 0.5);
@@ -197,7 +208,8 @@ function nearEdgeDistance(index: EdgeIndex, x: number, z: number): number {
 
 /**
  * Ребро плато — обрыв, если оба его конца лежат на линии обрыва из area.cliffs (с допуском).
- * Остальные рёбра — пологий склон шириной blend[relief].
+ * Ребро по краю карты (оба конца на одной стороне квадрата) — не край зоны: горы доходят до полосы border
+ * в полную силу, без канавы-перехода вдоль края. Остальные рёбра — пологий склон шириной blend[relief].
  */
 function prepareZone(zone: Zone, area: Area, p: TerrainParams): ZoneShape {
   const blend = zone.blend ?? p.blend[zone.relief] ?? p.blend.default;
@@ -205,8 +217,12 @@ function prepareZone(zone: Zone, area: Area, p: TerrainParams): ZoneShape {
   const cliffEdges: Segment[] = [];
   const poly = zone.polygon ?? [];
   const nearCliff = (pt: Vec2) => area.cliffs.some((c) => polylineDistance(pt[0], pt[1], c.points) <= p.cliff.edgeTolerance);
+  const size = area.size;
+  const onMapEdge = ([a, b]: Segment) =>
+    (a[0] === 0 && b[0] === 0) || (a[1] === 0 && b[1] === 0) || (a[0] === size && b[0] === size) || (a[1] === size && b[1] === size);
   for (let i = 0; i < poly.length; i++) {
     const edge: Segment = [poly[i], poly[(i + 1) % poly.length]];
+    if (onMapEdge(edge)) continue;
     if (zone.relief === 'plateau' && nearCliff(edge[0]) && nearCliff(edge[1])) cliffEdges.push(edge);
     else slopeEdges.push(edge);
   }
@@ -427,6 +443,52 @@ function bridgeDecks(area: Area, res: number, cell: number, bank: number): Uint8
   return deck;
 }
 
+/** Зоны, разложенные по клеткам ZONE_BUCKET м (номера по убыванию): точке нужны только зоны её клетки. */
+const ZONE_BUCKET = 64;
+interface ZoneGrid { nb: number; list: number[][] }
+function zoneBuckets(boxes: Box[], size: number): ZoneGrid {
+  const nb = Math.floor(size / ZONE_BUCKET) + 1;
+  const list: number[][] = Array.from({ length: nb * nb }, () => []);
+  const cl = (v: number) => Math.min(nb - 1, Math.max(0, Math.floor(v / ZONE_BUCKET)));
+  for (let k = boxes.length - 1; k >= 0; k--) {
+    const [x0, z0, x1, z1] = boxes[k];
+    for (let bz = cl(z0); bz <= cl(z1); bz++) for (let bx = cl(x0); bx <= cl(x1); bx++) list[bx + bz * nb].push(k);
+  }
+  return { nb, list };
+}
+/** Клетка точки (за краем карты — крайняя клетка: туда же попали и зоны, чей прямоугольник выходит за край). */
+function bucketOf(g: ZoneGrid, x: number, z: number): number {
+  const bx = Math.min(g.nb - 1, Math.max(0, Math.floor(x / ZONE_BUCKET)));
+  const bz = Math.min(g.nb - 1, Math.max(0, Math.floor(z / ZONE_BUCKET)));
+  return bx + bz * g.nb;
+}
+
+/**
+ * Номер последней по списку тропы, под которой узел сетки (ближе width/2 к её ломаной), или −1.
+ * Тропу «штампуем» по отрезкам: проверяем только узлы рядом с каждым отрезком, а не весь её прямоугольник.
+ */
+function roadIndexGrid(area: Area, res: number, cell: number): Int32Array {
+  const at = new Int32Array(res * res).fill(-1);
+  for (let k = 0; k < area.roads.length; k++) {
+    const { points, width } = area.roads[k];
+    const half = width / 2;
+    for (let j = 1; j < points.length; j++) {
+      const a = points[j - 1];
+      const b = points[j];
+      const ix0 = Math.max(0, Math.floor((Math.min(a[0], b[0]) - half) / cell));
+      const ix1 = Math.min(res - 1, Math.ceil((Math.max(a[0], b[0]) + half) / cell));
+      const iz0 = Math.max(0, Math.floor((Math.min(a[1], b[1]) - half) / cell));
+      const iz1 = Math.min(res - 1, Math.ceil((Math.max(a[1], b[1]) + half) / cell));
+      for (let iz = iz0; iz <= iz1; iz++) {
+        for (let ix = ix0; ix <= ix1; ix++) {
+          if (segmentDistance(ix * cell, iz * cell, a, b) < half) at[ix + iz * res] = k;
+        }
+      }
+    }
+  }
+  return at;
+}
+
 export function generateTerrain(area: Area, p: TerrainParams): Terrain {
   const res = p.resolution;
   const size = area.size;
@@ -520,8 +582,9 @@ export function generateTerrain(area: Area, p: TerrainParams): Terrain {
   const js = p.surfaces.jitterScale;
   const t: Terrain = { size, res, cell, heights, water, surface };
   const zoneBoxes = area.zones.map((zone) => zoneBox(zone));
+  const zoneGrid = zoneBuckets(zoneBoxes, size);
   const roadSurface = area.roads.map((road) => (road.surface !== undefined ? ids.get(road.surface) : undefined) ?? earth!);
-  const roadBoxes = area.roads.map((road) => boxOf(road.points, road.width / 2));
+  const roadAt = roadIndexGrid(area, res, cell);
   for (let i = 0; i < n; i++) {
     const [x, z] = coord(i);
     // Рваные края зон: проверяем зону в слегка сдвинутой точке.
@@ -529,20 +592,17 @@ export function generateTerrain(area: Area, p: TerrainParams): Terrain {
     const jz = z + (valueNoise(x / js, z / js, p.seed * 31 + RELIEF_SEED.jitterZ) - 0.5) * 2 * p.surfaces.jitter;
     let s = ids.get(area.base.surface)!;
     let top: Zone | null = null;
-    for (let k = 0; k < area.zones.length; k++) {
+    // Действует последняя по списку зона, в которой точка: перебираем зоны её клетки с конца до первой.
+    for (const k of zoneGrid.list[bucketOf(zoneGrid, jx, jz)]) {
       const zone = area.zones[k];
       if (inBox(zoneBoxes[k], jx, jz) && inZone([jx, jz], zone)) {
         s = ids.get(zone.surface)!;
         top = zone;
+        break;
       }
     }
     if (top?.relief !== 'keep' && (slopeAtIndex(t, i) > p.surfaces.rockSlope || borderWeight(area, x, z) > 0.5)) s = rock;
-    if (earth !== undefined) {
-      for (let k = 0; k < area.roads.length; k++) {
-        const road = area.roads[k];
-        if (inBox(roadBoxes[k], x, z) && polylineDistance(x, z, road.points) < road.width / 2) s = roadSurface[k];
-      }
-    }
+    if (earth !== undefined && roadAt[i] >= 0) s = roadSurface[roadAt[i]];
     if (waterSurf !== undefined) {
       if (!Number.isNaN(water[i])) s = waterSurf;
       else if (s === waterSurf) s = ids.get(p.surfaces.shore) ?? ids.get(area.base.surface)!; // зона «вода», а здесь сухо — берег

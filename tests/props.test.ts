@@ -150,5 +150,5 @@ test('объекты: solidAt находит ствол и не находит �
   const index = indexProps(all);
   const reach = maxSolidRadius(props);
   assert.equal(solidAt(index, kinds, tree.x, tree.z, 0.1, reach), tree);
-  assert.equal(solidAt(index, kinds, 146, 314, props.heroRadius, reach), null, 'на тренировочной площадке пусто');
+  assert.equal(solidAt(index, kinds, 846, 504, props.heroRadius, reach), null, 'на тренировочной площадке пусто');
 });

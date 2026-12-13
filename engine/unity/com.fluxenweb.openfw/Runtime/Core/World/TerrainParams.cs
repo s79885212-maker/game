@@ -11,8 +11,15 @@ namespace OpenFW.World
         public double Scale;
         /// <summary>Сколько слоёв мелких деталей.</summary>
         public int Octaves;
+        /// <summary>Только у mountains: целая степень гребней (power в JSON, по умолчанию 1).</summary>
+        public int Power = 1;
 
-        public static NoiseLayer FromJson(Json j) => new NoiseLayer { Scale = JsonGet.Num(j["scale"]), Octaves = (int)JsonGet.Num(j["octaves"]) };
+        public static NoiseLayer FromJson(Json j)
+        {
+            var layer = new NoiseLayer { Scale = JsonGet.Num(j["scale"]), Octaves = (int)JsonGet.Num(j["octaves"]) };
+            if (j["power"].Kind == JsonKind.Number) layer.Power = (int)j["power"].AsNumber;
+            return layer;
+        }
     }
 
     public sealed class TerrainParams
@@ -21,7 +28,7 @@ namespace OpenFW.World
         public int Seed;
         public double MaxHeight;
 
-        public NoiseLayer NoiseGentle, NoiseHills, NoisePlateau, NoiseBorder;
+        public NoiseLayer NoiseGentle, NoiseHills, NoiseMountains, NoisePlateau, NoiseBorder;
         public double NoiseContrast;
 
         /// <summary>Ширина перехода по relief зоны ("default", "flat", "hills"…), м.</summary>
@@ -47,6 +54,7 @@ namespace OpenFW.World
             {
                 case Relief.Gentle: return NoiseGentle;
                 case Relief.Hills: return NoiseHills;
+                case Relief.Mountains: return NoiseMountains;
                 case Relief.Plateau: return NoisePlateau;
                 default: return null;
             }
@@ -69,6 +77,7 @@ namespace OpenFW.World
                 MaxHeight = JsonGet.Num(j["maxHeight"]),
                 NoiseGentle = NoiseLayer.FromJson(n["gentle"]),
                 NoiseHills = NoiseLayer.FromJson(n["hills"]),
+                NoiseMountains = NoiseLayer.FromJson(n["mountains"]),
                 NoisePlateau = NoiseLayer.FromJson(n["plateau"]),
                 NoiseBorder = NoiseLayer.FromJson(n["border"]),
                 NoiseContrast = JsonGet.Num(n["contrast"]),

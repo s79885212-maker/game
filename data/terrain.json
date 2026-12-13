@@ -7,17 +7,18 @@
   "maxHeight": 160,
   "_maxHeight": "Высота, которой соответствует белый цвет в 16-bit карте высот. В движке: Terrain Height = 160.",
 
-  "_noise": "Шум рельефа по типам. scale — размер холма в метрах, octaves — сколько слоёв мелких деталей. contrast растягивает шум, чтобы холмы доходили до краёв диапазона height.",
+  "_noise": "Шум рельефа по типам. scale — размер холма в метрах, octaves — сколько слоёв мелких деталей. contrast растягивает шум, чтобы холмы доходили до краёв диапазона height. mountains — гребни (ridged): power — целая степень 1–4, чем больше, тем острее хребты и шире долины между ними (contrast к горам не применяется).",
   "noise": {
     "gentle":  { "scale": 120, "octaves": 3 },
     "hills":   { "scale": 90,  "octaves": 4 },
+    "mountains": { "scale": 340, "octaves": 4, "power": 2 },
     "plateau": { "scale": 80,  "octaves": 2 },
     "border":  { "scale": 70,  "octaves": 4 },
     "contrast": 1.6
   },
 
   "_blend": "Ширина перехода в метрах от края зоны внутрь: чем больше, тем мягче склон. Ключ — relief зоны.",
-  "blend": { "default": 12, "flat": 8, "hills": 25, "plateau": 35, "water": 10 },
+  "blend": { "default": 12, "flat": 8, "hills": 25, "mountains": 90, "plateau": 35, "water": 10 },
 
   "_cliff": "Ребро плато, оба конца которого лежат на линии обрыва (cliffs в area.json, допуск edgeTolerance метров), становится стеной с переходом blend метров. Остальные края плато — пологий склон.",
   "cliff": { "blend": 2, "edgeTolerance": 6 },

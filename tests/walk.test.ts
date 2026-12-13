@@ -113,7 +113,7 @@ test('ходьба: сгоревший мост держит путь — обх
 test('ходьба: без магии на плато — только долгим серпантином', () => {
   const g = report.grid;
   const serpentine = area.roads.find((r) => r.id === 'serpentine')!;
-  const r = reach(g, [...cellsNear(g, [870, 184], 3)], { goals: cellsNear(g, area.points.find((p) => p.id === 'ruins_gate')!.pos, 3) });
+  const r = reach(g, [...cellsNear(g, [870, 324], 3)], { goals: cellsNear(g, area.points.find((p) => p.id === 'ruins_gate')!.pos, 3) });
   const walk = r.dist[r.reached];
   assert.ok(walk >= pathLength(serpentine.points) * 0.8, `от подножия у p2 до ворот руин ${Math.round(walk)} м пешком`);
 });

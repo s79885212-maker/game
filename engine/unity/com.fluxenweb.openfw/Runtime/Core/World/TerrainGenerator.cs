@@ -19,7 +19,7 @@ namespace OpenFW.World
     public static partial class TerrainGenerator
     {
         /// <summary>Свой номер шума для каждого типа рельефа, чтобы холмы и плато не повторяли друг друга.</summary>
-        private const int SeedGentle = 1, SeedHills = 2, SeedPlateau = 3, SeedBorder = 4, SeedJitterX = 5, SeedJitterZ = 6;
+        private const int SeedGentle = 1, SeedHills = 2, SeedPlateau = 3, SeedBorder = 4, SeedJitterX = 5, SeedJitterZ = 6, SeedMountains = 7;
 
         private static double Clamp01(double v) => v < 0 ? 0 : v > 1 ? 1 : v;
         private static double Smooth01(double v) => ZoneShape.Smooth01(v);
@@ -40,6 +40,15 @@ namespace OpenFW.World
         {
             double lo = range.Min, hi = range.Max;
             if (relief == Relief.Flat || relief == Relief.Water || relief == Relief.Keep) return (lo + hi) / 2;
+            if (relief == Relief.Mountains)
+            {
+                // Гребни в целой степени (умножением, как в TS): острые хребты, широкие долины между ними.
+                var m = p.NoiseMountains;
+                double r = Noise.Ridged(x / m.Scale, z / m.Scale, p.Seed * 31 + SeedMountains, m.Octaves);
+                double k = 1;
+                for (int i = 0; i < m.Power; i++) k *= r;
+                return lo + (hi - lo) * k;
+            }
             var layer = p.Layer(relief);
             if (layer == null) throw new ArgumentException($"Неизвестный relief у зоны: {relief}");
             double n = Noise.Fbm(x / layer.Scale, z / layer.Scale, p.Seed * 31 + ReliefSeed(relief), layer.Octaves);

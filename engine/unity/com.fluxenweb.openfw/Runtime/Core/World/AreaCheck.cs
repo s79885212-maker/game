@@ -11,7 +11,7 @@ namespace OpenFW.World
         /// <summary>Сколько решений должно быть у головоломки (docs/ideas.md: «3+ решения у каждой»).</summary>
         public const int MinPuzzleSolutions = 3;
 
-        private static readonly HashSet<string> Reliefs = new HashSet<string> { "flat", "gentle", "hills", "plateau", "water", "keep" };
+        private static readonly HashSet<string> Reliefs = new HashSet<string> { "flat", "gentle", "hills", "mountains", "plateau", "water", "keep" };
         private static readonly HashSet<string> PointKinds = new HashSet<string> { "start", "npc", "enemy", "puzzle", "landmark" };
 
         /// <summary>

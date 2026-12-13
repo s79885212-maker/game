@@ -6,7 +6,7 @@ using OpenFW.Core;
 
 namespace OpenFW.World
 {
-    public enum Relief { Flat, Gentle, Hills, Plateau, Water, Keep, Unknown }
+    public enum Relief { Flat, Gentle, Hills, Mountains, Plateau, Water, Keep, Unknown }
 
     public static class Reliefs
     {
@@ -17,6 +17,7 @@ namespace OpenFW.World
                 case "flat": return Relief.Flat;
                 case "gentle": return Relief.Gentle;
                 case "hills": return Relief.Hills;
+                case "mountains": return Relief.Mountains;
                 case "plateau": return Relief.Plateau;
                 case "water": return Relief.Water;
                 case "keep": return Relief.Keep;
