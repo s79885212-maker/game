@@ -104,9 +104,11 @@ namespace OpenFW.Import
             if (kind.radius > 0f)
             {
                 CapsuleCollider c = root.AddComponent<CapsuleCollider>();
+                // Нижняя полусфера капсулы уходит в землю (центр на уровне земли): у ног круг полного радиуса,
+                // как в песочнице. Иначе невидимые опоры домов у земли тоньше и между ними протискивается герой.
                 c.radius = kind.radius;
-                c.height = Mathf.Max(height, kind.radius * 2f);
-                c.center = new Vector3(0f, c.height / 2f, 0f);
+                c.height = height + kind.radius * 2f;
+                c.center = new Vector3(0f, height / 2f, 0f);
             }
 
             // Дальность прорисовки: дальше far (мелочь — дальше smallFar) объект не рисуется.

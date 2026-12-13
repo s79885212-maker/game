@@ -21,6 +21,7 @@
     "walk": "node tools/walk.ts",
     "shots": "node tools/shots.ts",
     "city:map": "node tools/city-map.ts",
+    "city:gen": "node tools/city-gen.ts",
     "paper": "node tools/magic-paper.ts",
     "models": "node tools/models.ts"
   }

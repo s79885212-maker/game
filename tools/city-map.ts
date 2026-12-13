@@ -66,9 +66,20 @@ data.settlements.forEach((s, n) => {
     out.push(
       `<path d="${path(c, true)}" fill="${color}" fill-opacity="${reserved ? 0.18 : 0.75}" stroke="${color}" stroke-width="2"${reserved ? ' stroke-dasharray="6 4"' : ''}/>`,
     );
-    const label = lot.name ?? use?.name ?? lot.id;
-    const size = Math.max(8, Math.min(13, Math.min(lot.size[0], lot.size[1]) * k * 0.28));
-    out.push(`<text x="${X(lot.center[0])}" y="${Z(lot.center[1])}" font-size="${size.toFixed(0)}" text-anchor="middle" dominant-baseline="middle" fill="#222">${esc(label)}</text>`);
+    // Фасад — тёмная черта по передней стороне (видно, куда смотрит вход).
+    out.push(`<path d="${path([c[0], c[1]])}" stroke="#3b3326" stroke-width="2"/>`);
+  }
+  // Подписи — только у участков с именем (особые здания, свободные места); рядовые дома без подписей.
+  for (const lot of s.lots ?? []) {
+    if (!lot.name) continue;
+    const size = Math.max(9, Math.min(13, Math.min(lot.size[0], lot.size[1]) * k * 0.28));
+    out.push(`<text x="${X(lot.center[0])}" y="${Z(lot.center[1])}" font-size="${size.toFixed(0)}" text-anchor="middle" dominant-baseline="middle" fill="#111" stroke="#f6f3ea" stroke-width="3" paint-order="stroke">${esc(lot.name)}</text>`);
+  }
+  // Мелочь: деревья, колодцы, лавки рынка, фонари (опоры столкновения не рисуем).
+  const DOT: Record<string, [string, number]> = { oak: ['#5e9c55', 2.2], well: ['#3f7cac', 1.4], market_stall: ['#c4683f', 1.2], lantern: ['#e0a030', 0.5], cart: ['#8a6440', 1], mannequin: ['#777', 0.5] };
+  for (const pl of s.placed ?? []) {
+    const d = pl.pos && DOT[pl.kind];
+    if (d) out.push(`<circle cx="${X(pl.pos![0])}" cy="${Z(pl.pos![1])}" r="${(d[1] * k).toFixed(1)}" fill="${d[0]}"/>`);
   }
   // Стены и ворота
   for (const wall of s.walls ?? []) {
@@ -105,6 +116,14 @@ data.settlements.forEach((s, n) => {
   out.push(`<text x="${lx}" y="${y}" font-size="13" fill="#333">Участков: ${lots.length}</text>`);
   out.push(`<text x="${lx}" y="${y + 20}" font-size="13" fill="#333">построено: ${lots.length - reserved}, свободно: ${reserved}</text>`);
   out.push(`<path d="M${lx},${y + 44}h100" stroke="#222" stroke-width="2"/><text x="${lx + 108}" y="${y + 48}" font-size="12">${Math.round(100 / k)} м</text>`);
+  // Сколько участков каждого назначения.
+  let yy = y + 80;
+  const byUse = new Map<string, number>();
+  for (const l of lots) byUse.set(l.use, (byUse.get(l.use) ?? 0) + 1);
+  for (const [u, n] of [...byUse].sort((a, b) => b[1] - a[1])) {
+    out.push(`<text x="${lx}" y="${yy}" font-size="12" fill="#333">${esc(uses.get(u)?.name ?? u)}: ${n}</text>`);
+    yy += 17;
+  }
   out.push('</svg>');
   const file = join(ROOT, 'docs', 'world', n === 0 ? 'city-plan.svg' : `city-plan-${s.id}.svg`);
   writeFileSync(file, out.join('\n') + '\n');

@@ -31,6 +31,9 @@ const VIEWS: View[] = [
   { file: 'city-castle-hill.png', name: 'Замковый холм и Верхний город', eye: [700, 60, 1040], at: [800, 25, 1080], fov: 60 },
   { file: 'city-market.png', name: 'Рынок и Речные ворота с моста', eye: [1100, 22, 1176], at: [930, 14, 1150], fov: 60 },
   { file: 'city-north-gate.png', name: 'Северные ворота с тракта', eye: [835, 18, 960], at: [850, 14, 1010], fov: 60 },
+  { file: 'city-bird.png', name: 'Рунгард с птичьего полёта: кварталы и дворы', eye: [950, 140, 1345], at: [875, 16, 1150], fov: 55 },
+  { file: 'city-street-south.png', name: 'Южная улица от Южных ворот к рынку', eye: [904, 17.8, 1294], at: [884, 18, 1185], fov: 65 },
+  { file: 'city-market-square.png', name: 'Рыночная площадь, вид на ратушу', eye: [858, 19, 1182], at: [895, 19, 1138], fov: 65 },
   { file: 'world-from-south.png', name: 'Весь мир с юга', eye: [1024, 900, 2900], at: [1024, 0, 900], fov: 55, far: 4000 },
   { file: 'old-valley.png', name: 'Старая долина на севере', eye: [760, 120, 620], at: [900, 30, 250], fov: 60, far: 1200 },
 ];
