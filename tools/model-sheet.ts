@@ -12,6 +12,7 @@ import { bounds } from './models/mesh.ts';
 import { createCanvas, DEFAULT_LIGHT, drawPieces, norm, rgb255 } from './render/raster.ts';
 import type { MeshPiece, V3 } from './render/raster.ts';
 import { encodePng } from './png.ts';
+import { modelPieces } from './render/pieces.ts';
 
 const ROOT = join(import.meta.dirname, '..');
 const args = process.argv.slice(2);
@@ -29,7 +30,7 @@ const SHEETS: Record<string, string[]> = {
   ground: ['grass', 'flowers', 'fern', 'mushroom', 'pebbles'],
 };
 const sheets = only.length ? { [only.join('-')]: only } : SHEETS;
-const pieces = (b: BuiltNature): MeshPiece[] => b.model.pieces.map((p) => ({ p: p.p, n: p.n, i: p.i, color: rgb255(p.paint.color), glow: p.paint.finish === 'glow' }));
+const pieces = (b: BuiltNature): MeshPiece[] => modelPieces(b.model);
 mkdirSync(outDir, { recursive: true });
 
 for (const [sheet, ids] of Object.entries(sheets)) {

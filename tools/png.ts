@@ -28,13 +28,14 @@ function chunk(type: string, data: Buffer): Buffer {
   return Buffer.concat([len, body, crc]);
 }
 
-export type PngKind = 'gray8' | 'gray16' | 'rgb8';
+export type PngKind = 'gray8' | 'gray16' | 'rgb8' | 'rgba8';
 
 /**
- * Кодирует картинку. data: gray8 — Uint8Array (w*h), gray16 — Uint16Array (w*h), rgb8 — Uint8Array (w*h*3).
+ * Кодирует картинку. data: gray8 — Uint8Array (w*h), gray16 — Uint16Array (w*h), rgb8 — Uint8Array (w*h*3),
+ * rgba8 — Uint8Array (w*h*4, прозрачность не умножена на цвет).
  */
 export function encodePng(width: number, height: number, kind: PngKind, data: Uint8Array | Uint16Array): Buffer {
-  const channels = kind === 'rgb8' ? 3 : 1;
+  const channels = kind === 'rgba8' ? 4 : kind === 'rgb8' ? 3 : 1;
   const bytesPerSample = kind === 'gray16' ? 2 : 1;
   const rowBytes = width * channels * bytesPerSample;
   const raw = Buffer.alloc((rowBytes + 1) * height);
@@ -51,7 +52,7 @@ export function encodePng(width: number, height: number, kind: PngKind, data: Ui
   ihdr.writeUInt32BE(width, 0);
   ihdr.writeUInt32BE(height, 4);
   ihdr[8] = bytesPerSample * 8; // глубина цвета
-  ihdr[9] = kind === 'rgb8' ? 2 : 0; // тип: RGB или оттенки серого
+  ihdr[9] = kind === 'rgba8' ? 6 : kind === 'rgb8' ? 2 : 0; // тип: RGBA, RGB или оттенки серого
   ihdr[10] = 0;
   ihdr[11] = 0;
   ihdr[12] = 0;

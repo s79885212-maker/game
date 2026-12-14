@@ -29,5 +29,28 @@
   "clumps": { "scale": 9, "strength": 0.8 },
   "_maxSlope": "На склоне круче (градусы) мелочи нет — там скала.",
   "maxSlope": 32,
-  "seed": 4242
+  "seed": 4242,
+  "_field": "Ковёр травы (стиль Genshin): густые площадки травы ~0,8 м сплошь вокруг героя, ближе и гуще мелочи выше. Пучок подкрашивается под цвет земли: цвет поверхности / tintBase.",
+  "field": {
+    "radius": 26,
+    "rebuild": 3,
+    "cell": 0.62,
+    "tintBase": "#7fb058",
+    "kinds": {
+      "lush": { "modelSet": "nature/grass_patch", "variants": [0], "scale": [0.85, 1.25] },
+      "blooming": { "modelSet": "nature/grass_patch", "variants": [1], "scale": [0.85, 1.15] },
+      "dry": { "modelSet": "nature/grass_patch", "variants": [2], "scale": [0.8, 1.15] }
+    },
+    "surfaces": {
+      "meadow": { "lush": 0.78, "blooming": 0.12 },
+      "forest": { "lush": 0.45 },
+      "highland": { "lush": 0.35, "dry": 0.35 },
+      "field": { "dry": 0.6, "lush": 0.2 },
+      "marsh": { "lush": 0.6 },
+      "earth": { "dry": 0.12 }
+    },
+    "clumps": { "scale": 7, "strength": 0.45 },
+    "maxSlope": 34,
+    "seed": 9191
+  }
 }

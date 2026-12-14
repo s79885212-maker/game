@@ -27,6 +27,22 @@ export interface ClutterParams {
   clumps: { scale: number; strength: number };
   maxSlope: number;
   seed: number;
+  /**
+   * Ковёр травы (стиль Genshin): второй слой мелочи — густо и близко (своя клетка и радиус), чтобы
+   * луг вокруг героя был сплошной травой. Тот же формат; пучок подкрашивается под цвет земли
+   * (tintBase — цвет, при котором подкраска = 1, см. groundTint).
+   */
+  field?: ClutterParams & { tintBase?: string };
+}
+
+/**
+ * Подкраска пучка травы под землю: цвет поверхности / tintBase по каналам (0,6…1,3). На лугу ≈ 1,
+ * на нагорье — желтее, на болоте — темнее: трава у корня сливается с землёй, стыка не видно.
+ */
+export function groundTint(surfaceColor: string, tintBase: string): [number, number, number] {
+  const rgb = (h: string) => [1, 3, 5].map((k) => parseInt(h.slice(k, k + 2), 16) / 255);
+  const s = rgb(surfaceColor), b = rgb(tintBase);
+  return [0, 1, 2].map((k) => Math.min(1.3, Math.max(0.6, s[k] / Math.max(0.05, b[k])))) as [number, number, number];
 }
 
 export interface ClutterItem {
@@ -102,6 +118,11 @@ export function clutterAround(
 /** Проверка data/clutter.json. Пустой список — всё в порядке. */
 export function validateClutter(p: ClutterParams, area: Area): string[] {
   const problems: string[] = [];
+  if (p.field) {
+    problems.push(...validateClutter(p.field, area).map((s) => s.replace(/^clutter:/, 'clutter.field:')));
+    if (p.field.tintBase !== undefined && !/^#[0-9a-f]{6}$/i.test(p.field.tintBase)) problems.push('clutter.field: tintBase — цвет #rrggbb');
+    if (p.field.field) problems.push('clutter.field: вложенный field не нужен');
+  }
   const pos = (v: unknown) => typeof v === 'number' && Number.isFinite(v) && v > 0;
   if (!pos(p.radius) || !pos(p.rebuild) || !pos(p.cell)) problems.push('clutter: radius, rebuild и cell — метры > 0');
   if (!(p.maxSlope > 0 && p.maxSlope <= 90)) problems.push('clutter: maxSlope — градусы от 0 до 90');

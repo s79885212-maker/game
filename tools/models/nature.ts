@@ -10,10 +10,14 @@
 // Ноль модели — точка на земле под стволом (modelFit "origin" в props.json): коллайдер вида стоит
 // у ствола, а не по середине кроны. Низ ствола и камней уходит в землю на sink — на склоне не видно щели.
 
-import type { Mat4, Model, Paint, Vec3 } from './mesh.ts';
-import { compose, createModel, random, rotateY, rotateZ, rotateX, scale, translate, sphere, lathe } from './mesh.ts';
+import type { Geo, Mat4, Model, Paint, Vec3 } from './mesh.ts';
+import { compose, createModel, hexToRgb, random, rotateY, rotateZ, rotateX, scale, translate, sphere, lathe } from './mesh.ts';
 import { topCover } from './organic.ts';
-import { add3, blade, conTier, foliageBlob, frond, lerp3, merge, mul3, petalDisc, rockGeo, spline, TAU, tube, unit3, warp, smoothNormals } from './organic.ts';
+import { clumpCards, clumpCore, frameOf, grassTint, pineTier, softTwoSided, spruceTier } from './foliage.ts';
+import type { Clump, CrownFrame } from './foliage.ts';
+import { ATLAS_FILE, REGIONS, SOLID_UV } from './textures.ts';
+import type { RegionName } from './textures.ts';
+import { add3, blade, chiseledRock, cross3, sub3, conTier, foliageBlob, frond, lerp3, merge, mul3, petalDisc, rockGeo, spline, TAU, tube, unit3, warp, smoothNormals } from './organic.ts';
 
 /** Уровень подробности: 0 — вблизи, 1 — средний план, 2 — вдали (общий на все варианты вида). */
 export type Lod = 0 | 1 | 2;
@@ -39,6 +43,12 @@ type R = Record<string, any>;
 const pick = <T>(rand: () => number, list: T[]) => list[Math.floor(rand() * list.length) % list.length];
 const pal = (c: string | string[], k = 0): string => (Array.isArray(c) ? c[k % c.length] : c);
 const by = <T>(lod: Lod, near: T, mid: T, far: T) => (lod === 0 ? near : lod === 1 ? mid : far);
+
+/**
+ * Краска листвы и хвои: рисованный атлас (tools/models/textures.ts), вырезание по прозрачности,
+ * ветер. Все кроны вида делят один материал — одна отрисовка листвы на дерево.
+ */
+const leafPaint = (color: string): Paint => ({ color, texture: ATLAS_FILE, cutout: true, wind: true });
 
 // ---------- деревья ----------
 
@@ -125,10 +135,31 @@ export function pine(r: R, v: R, lod: Lod): Model {
       color: pal(r.colors.needles, i + (v.colorShift ?? 0)),
     };
   });
-  // Дальний уровень — те же ярусы, но по 5 граней и без зубцов: силуэт тот же, треугольников вдесятеро меньше.
-  for (const tr of plan) {
+  // Ярусы — плоские пушистые «облака» хвои (как рисованные сосны): на ярус — облако посередине и
+  // два-три облака поменьше по краям, из карточек с кистями хвои, повёрнутыми во все стороны.
+  // Свет и тень — по всей кроне: верхние ярусы светлее, нижние в тени верхних.
+  const clumps: (Clump & { color: string })[] = [];
+  plan.forEach((tr) => {
     const c = axisAt(axis, tr.y);
-    add(conTier(tr.r, tr.h, by(lod, 12, 7, 5), random(tr.seed), { droop: 0.28, jag: by(lod, 0.22, 0.16, 0), rows: by(lod, 3, 2, 1) }), { color: tr.color }, compose(translate(c[0], c[1], c[2]), rotateY(tr.spin)));
+    const sr = random(tr.seed + 3);
+    clumps.push({ c: [c[0], c[1] + tr.h * 0.12, c[2]], r: tr.r * 0.78, stretch: 0.42, seed: tr.seed, color: tr.color });
+    const side = tr.r > maxR * 0.45 ? 3 : 2;
+    for (let k = 0; k < side; k++) {
+      const a = tr.spin + (TAU * k) / side + (sr() - 0.5) * 0.8;
+      const d = tr.r * (0.42 + sr() * 0.12);
+      clumps.push({ c: [c[0] + Math.cos(a) * d, c[1] + tr.h * (0.02 + sr() * 0.1), c[2] + Math.sin(a) * d], r: tr.r * (0.5 + sr() * 0.1), stretch: 0.5, seed: tr.seed * 7 + k, color: pal(r.colors.needles, k + 1) });
+    }
+  });
+  // Макушка — небольшое облако на верху ствола (ствол не торчит над кроной).
+  const tipC = axis[axis.length - 1];
+  clumps.push({ c: [tipC[0], tipC[1] - maxR * 0.12, tipC[2]], r: maxR * 0.36, stretch: 0.75, seed: v.seed * 19, color: pal(r.colors.needles, 0) });
+  const frame = frameOf(clumps);
+  const count = by(lod, 22, 10, 4);
+  for (const cl of clumps) {
+    if (lod === 2 && cl.r < maxR * 0.35) continue;
+    const paint = leafPaint(cl.color);
+    add(clumpCore(cl, frame, 0.55, by(lod, 8, 6, 5), by(lod, 4, 3, 3)), paint);
+    add(clumpCards(cl, frame, REGIONS.pine, { count, size: by(lod, 1.05, 1.35, 1.9), chaos: 0.9, inner: 0.3, outer: 0.8, local: 0.5 }), paint);
   }
   return model;
 }
@@ -146,60 +177,122 @@ export function spruce(r: R, v: R, lod: Lod): Model {
   const y0 = H * (v.crownStart ?? 0.12);
   const span = H - y0;
   const tr = random(v.seed + 55);
-  for (let i = 0; i < tiers; i++) {
+  const plan = Array.from({ length: tiers }, (_, i) => {
     const t = i / (tiers - 1);
-    const y = y0 + span * t * 0.86;
-    const c = axisAt(axis, y);
-    const rr = maxR * (1 - 0.82 * t) * (0.92 + tr() * 0.16);
-    const hh = (span / tiers) * 2.1 * (1 - 0.3 * t);
-    const spin = tr() * TAU;
-    // Дальний уровень — только каждый второй ярус, чуть выше: силуэт тот же.
-    if (lod === 2 && i % 2 === 1 && i !== tiers - 1) continue;
-    add(conTier(rr, hh * (lod === 2 && i !== tiers - 1 ? 1.35 : 1), by(lod, 11, 7, 5), random(v.seed * 17 + i), { droop: 0.34, jag: by(lod, 0.2, 0.16, 0), rows: by(lod, 2, 1, 1) }), { color: pal(r.colors.needles, i) }, compose(translate(c[0], c[1], c[2]), rotateY(spin)));
-  }
+    return { y: y0 + span * t * 0.86, r: maxR * (1 - 0.82 * t) * (0.92 + tr() * 0.16), h: (span / tiers) * 2.1 * (1 - 0.3 * t), seed: v.seed * 17 + i, color: pal(r.colors.needles, i) };
+  });
+  // Ель — конус: рамка кроны по всем ярусам (нормали наружу и вверх, низ в тени).
+  const frame = frameOf(plan.map((p) => ({ c: axisAt(axis, p.y), r: p.r, stretch: 0.5, seed: p.seed })));
+  plan.forEach((p, i) => {
+    // Дальний уровень — каждый второй ярус (лапы крупнее): силуэт тот же.
+    if (lod === 2 && i % 2 === 1 && i !== tiers - 1) return;
+    const c = axisAt(axis, p.y);
+    const paint = leafPaint(p.color);
+    add(clumpCore({ c: [c[0], c[1] + p.h * 0.2, c[2]], r: p.r * 0.55, stretch: (p.h * 0.5) / (p.r * 0.55), seed: p.seed }, frame, 1, by(lod, 9, 7, 5), by(lod, 4, 3, 3)), paint);
+    const n = Math.max(5, Math.round(by(lod, 15, 8, 6) * (0.55 + 0.45 * (p.r / maxR))));
+    add(spruceTier([c[0], c[1] + p.h * 0.35, c[2]], p.r, p.h, n, 0.32, random(p.seed + 9), REGIONS.frond, frame, by(lod, 1, 1.1, 1.25)), paint);
+  });
+  // Макушка — две кисти вверх.
+  const tip = axis[axis.length - 1];
+  add(pineTier([tip[0], tip[1] - 0.35, tip[2]], maxR * 0.22, 0.6, by(lod, 6, 4, 3), random(v.seed + 99), REGIONS.pine, frame), leafPaint(pal(r.colors.needles, 2)));
   return model;
 }
 
-/** Крона из комков листвы: центры и радиусы — план, сетка — по уровню. */
-function crown(add: (g: any, p: Paint, m?: Mat4) => void, blobs: { c: Vec3; r: number; seed: number; color: string; stretch?: number }[], lod: Lod, small = false) {
+/** Комок кроны в плане: центр, радиус, вытянутость, цвет листвы. */
+type Blob = { c: Vec3; r: number; seed: number; color: string; stretch?: number };
+
+/**
+ * Крона из облаков листвы (стиль Genshin): на каждый комок — облако карточек с рисованным пучком
+ * листьев и тёмная сердцевина. Свет и тень считаются по всей кроне (frame), поэтому крона читается
+ * одним мягким объёмом. Чем дальше уровень, тем меньше карточек и тем они крупнее — силуэт тот же.
+ * small — кусты и заросли (комки меньше, карточек меньше).
+ */
+function crown(add: (g: any, p: Paint, m?: Mat4) => void, blobs: Blob[], lod: Lod, small = false, region: RegionName = 'broad', o: { aspect?: number; chaos?: number; frame?: CrownFrame; density?: number; sizeK?: number } = {}) {
+  const clumps: Clump[] = blobs.map((b) => ({ c: b.c, r: b.r, stretch: b.stretch, seed: b.seed }));
+  const frame = o.frame ?? frameOf(clumps);
+  const dens = o.density ?? 1;
+  const count = Math.round((small ? by(lod, 20, 9, 4) : by(lod, 34, 15, 6)) * dens);
+  const size = by(lod, 1.25, 1.6, 2.1) * (o.sizeK ?? 1);
+  clumps.forEach((cl, k) => {
+    const paint = leafPaint(blobs[k].color);
+    add(clumpCore(cl, frame, 0.6, small ? by(lod, 7, 6, 5) : by(lod, 9, 7, 5), by(lod, 5, 4, 3)), paint);
+    const cards = clumpCards(cl, frame, REGIONS[region], { count, size, aspect: o.aspect ?? 1, chaos: o.chaos ?? 0.35, inner: 0.4, outer: 0.82 });
+    // Низкий куст: нижние карточки не уходят глубоко в землю (иначе сквозь склон видны листья снизу).
+    for (let i = 1; i < cards.p.length; i += 3) cards.p[i] = Math.max(cards.p[i], -0.12);
+    add(cards, paint);
+  });
+}
+
+/** Тонкие веточки внутри кроны (ближний уровень): от развилки к комкам, чтобы в просветах было дерево. */
+function twigsTo(add: (g: any, p: Paint, m?: Mat4) => void, from: Vec3, blobs: Blob[], r0: number, bark: string, rand: () => number, per = 2) {
   for (const b of blobs) {
-    // small — комки куста и зарослей: меньше граней, на расстоянии куста их не видно.
-    const g = foliageBlob(b.r, small ? by(lod, 9, 6, 5) : by(lod, 12, 8, 6), small ? by(lod, 6, 4, 3) : by(lod, 8, 6, 4), random(b.seed), { lumps: by(lod, 7, 5, 3), amp: by(lod, 0.3, 0.22, 0.12) });
-    add(g, { color: b.color }, compose(translate(b.c[0], b.c[1], b.c[2]), scale(1, b.stretch ?? 1, 1)));
+    for (let k = 0; k < per; k++) {
+      const a = rand() * TAU;
+      const end = add3(b.c, [Math.cos(a) * b.r * 0.5, (rand() - 0.3) * b.r * 0.5, Math.sin(a) * b.r * 0.5]);
+      const mid = add3(lerp3(from, end, 0.5), [0, 0.2, 0]);
+      add(tube([from, mid, end], [r0, r0 * 0.55, r0 * 0.15], 4), { color: bark });
+    }
   }
 }
 
-/** Дуб (лиственное дерево): толстый короткий ствол с корнями, 3 главные ветки, крона из 4–6 комков. */
+/**
+ * Тень у земли на коре и камне: цвет вершин темнеет к низу (от земли отражается мало света) —
+ * ствол «стоит» на земле, а не висит. from..to — высоты, где тень сходит на нет.
+ */
+function groundShade(g: Geo, from = -0.3, to = 1.6, low = 0.58): Geo {
+  const c: number[] = [];
+  for (let v = 0; v < g.p.length; v += 3) {
+    const k = low + (1 - low) * Math.min(1, Math.max(0, (g.p[v + 1] - from) / (to - from)));
+    c.push(k, k, k * 0.97);
+  }
+  return { ...g, c };
+}
+
+/** Дуб (лиственное дерево): толстый ствол с корнями, 2–3 главные ветки, большая крона из 7–9 облаков листвы. */
 export function oak(r: R, v: R, lod: Lod): Model {
   const { model, add } = createModel(`oak_${v.letter}_lod${lod}`);
   const rand = random(v.seed);
   const H = v.height as number;
   const fork = H * (v.fork ?? 0.42);
   const path = trunkPath(rand, fork, v.lean ?? 0.15, 0.1, 0.3);
-  const axis = spline(path, by(lod, 2, 1, 1));
+  const axis = spline(path, by(lod, 3, 2, 1));
   const tr = v.trunk ?? 0.32;
-  add(tube(axis, trunkRadii(axis, tr, 0.8, 1.6), by(lod, 10, 7, 5), { wobble: lod < 2 ? roots(random(v.seed + 7), 5, 2) : undefined }), { color: pal(r.colors.bark) });
-  const top = axis[axis.length - 1];
-  // Главные ветки: из развилки вверх и наружу, к центрам комков.
+  const bark = pal(r.colors.bark);
+  add(groundShade(tube(axis, trunkRadii(axis, tr, 0.62, 1.6), by(lod, 12, 8, 5), { wobble: lod < 2 ? roots(random(v.seed + 7), 5, 2) : undefined, capEnd: true })), { color: bark });
+  // Ветки растут чуть ниже верха ствола — без «манжеты» на развилке.
+  const top = axisAt(axis, fork - tr * 0.6);
+  // План кроны (от уровня не зависит): главные ветки к большим облакам, у каждого — облако поменьше
+  // ниже и снаружи; сверху — шапка, по бокам — 1–2 облака для неровного силуэта.
   const nb = v.branches ?? 3;
-  const blobs: { c: Vec3; r: number; seed: number; color: string }[] = [];
+  const blobs: Blob[] = [];
   const crownR = v.crown ?? 1.5;
+  const ends: Vec3[] = [];
+  const light = pal(r.colors.leaves, 2), mid = pal(r.colors.leaves, 0), deep = pal(r.colors.leaves, 1);
   for (let b = 0; b < nb; b++) {
     const a = (TAU * b) / nb + rand() * 0.8;
-    const out = crownR * (0.75 + rand() * 0.35);
-    const end: Vec3 = [top[0] + Math.cos(a) * out, H * (0.62 + rand() * 0.12), top[2] + Math.sin(a) * out];
-    const mid = add3(lerp3(top, end, 0.5), [0, 0.25, 0]);
-    if (lod < 2) add(tube(spline([top, mid, end], by(lod, 3, 2, 1)), [tr * 0.6, tr * 0.42, tr * 0.22, tr * 0.18, tr * 0.12, tr * 0.08, tr * 0.06].slice(0, by(lod, 7, 5, 3)), by(lod, 6, 5, 4)), { color: pal(r.colors.bark) });
-    blobs.push({ c: add3(end, [0, crownR * 0.3, 0]), r: crownR * (0.62 + rand() * 0.18), seed: v.seed * 31 + b, color: pal(r.colors.leaves, b + 1) });
+    const out = crownR * (0.85 + rand() * 0.35);
+    const end: Vec3 = [top[0] + Math.cos(a) * out, H * (0.64 + rand() * 0.1), top[2] + Math.sin(a) * out];
+    ends.push(end);
+    const midp = add3(lerp3(top, end, 0.5), [0, 0.3, 0]);
+    if (lod < 2) {
+      const pts = spline([top, midp, end], by(lod, 3, 2, 1));
+      const rr = pts.map((_, k) => tr * 0.6 * Math.pow(1 - k / pts.length, 1.3) + tr * 0.05);
+      add(tube(pts, rr, by(lod, 7, 5, 4)), { color: bark });
+    }
+    blobs.push({ c: add3(end, [0, crownR * 0.32, 0]), r: crownR * (0.74 + rand() * 0.16), seed: v.seed * 31 + b, color: mid, stretch: 0.86 });
+    const a2 = a + (rand() - 0.5) * 1.2;
+    blobs.push({ c: add3(end, [Math.cos(a2) * crownR * 0.6, -crownR * 0.12, Math.sin(a2) * crownR * 0.6]), r: crownR * (0.52 + rand() * 0.12), seed: v.seed * 31 + 40 + b, color: deep, stretch: 0.82 });
   }
-  // Средний комок сверху и один-два меньших для неровного силуэта.
-  blobs.push({ c: [top[0], H - crownR * 0.95, top[2]], r: crownR * 0.95, seed: v.seed * 31 + 9, color: pal(r.colors.leaves, 0) });
+  blobs.push({ c: [top[0], H - crownR * 0.95, top[2]], r: crownR * 1.08, seed: v.seed * 31 + 9, color: light, stretch: 0.9 });
   const extra = v.extra ?? 1;
   for (let e = 0; e < extra; e++) {
     const a = rand() * TAU;
-    blobs.push({ c: [top[0] + Math.cos(a) * crownR * 0.6, H - crownR * (0.55 + rand() * 0.3), top[2] + Math.sin(a) * crownR * 0.6], r: crownR * 0.55, seed: v.seed * 31 + 20 + e, color: pal(r.colors.leaves, 2 + e) });
+    blobs.push({ c: [top[0] + Math.cos(a) * crownR * 0.75, H - crownR * (0.6 + rand() * 0.3), top[2] + Math.sin(a) * crownR * 0.75], r: crownR * 0.58, seed: v.seed * 31 + 20 + e, color: light, stretch: 0.9 });
   }
-  crown(add, lod === 2 ? blobs.filter((_, k) => k >= nb || k % 2 === 0) : blobs, lod);
+  if (lod === 0) ends.forEach((e, k) => twigsTo(add, e, blobs.filter((_, j) => j === k * 2 || j === k * 2 + 1), tr * 0.12, bark, random(v.seed + 70 + k), 2));
+  const frame = frameOf(blobs.map((b) => ({ c: b.c, r: b.r, stretch: b.stretch, seed: b.seed })));
+  // Дальний уровень — без мелких облаков (их закрывают соседние), силуэт держат крупные.
+  crown(add, lod === 2 ? blobs.filter((b) => b.r >= crownR * 0.58) : blobs, lod, false, 'broad', { frame });
   return model;
 }
 
@@ -211,7 +304,7 @@ export function birch(r: R, v: R, lod: Lod): Model {
   const path = trunkPath(rand, H * 0.9, v.lean ?? 0.3, v.curve ?? 0.15, 0.25);
   const axis = spline(path, by(lod, 3, 2, 1));
   const tr = v.trunk ?? 0.16;
-  add(tube(axis, trunkRadii(axis, tr, 0.35, 1.3), by(lod, 8, 6, 5)), { color: pal(r.colors.bark) });
+  add(groundShade(tube(axis, trunkRadii(axis, tr, 0.35, 1.3), by(lod, 8, 6, 5))), { color: pal(r.colors.bark) });
   // Тёмные «чечевички» на коре — короткие кольца чуть толще ствола.
   if (lod === 0) {
     const marks = random(v.seed + 3);
@@ -238,7 +331,9 @@ export function birch(r: R, v: R, lod: Lod): Model {
       add(tube([from, lerp3(from, blobs[b].c, 0.7)], [tr * 0.3, tr * 0.1], 4), { color: pal(r.colors.bark) });
     }
   }
-  crown(add, lod === 2 ? blobs.filter((_, k) => k % 2 === 0) : blobs, lod);
+  // Берёза — мелкие листья на свисающих веточках: карточки висят вниз почти без поворота.
+  const frame = frameOf(blobs.map((b) => ({ c: b.c, r: b.r, stretch: b.stretch, seed: b.seed })));
+  crown(add, lod === 2 ? blobs.filter((_, k) => k % 2 === 0) : blobs, lod, false, 'small', { frame, chaos: 0.12, density: 0.9, sizeK: 1.25 });
   return model;
 }
 
@@ -386,7 +481,7 @@ export function reed(r: R, v: R, lod: Lod): Model {
     const tilt = 0.15 + rand() * 0.25;
     const base: Vec3 = [Math.cos(a) * 0.12 * rand(), -0.05, Math.sin(a) * 0.12 * rand()];
     const dir: Vec3 = [Math.cos(a) * tilt, 1, Math.sin(a) * tilt];
-    add(blade(base, dir, [-Math.sin(a), 0, Math.cos(a)], H * (0.6 + rand() * 0.35), 0.07, H * 0.12, by(lod, 3, 2, 1)), { color: pal(r.colors.leaves, k) });
+    add(softTwoSided(blade(base, dir, [-Math.sin(a), 0, Math.cos(a)], H * (0.6 + rand() * 0.35), 0.07, H * 0.12, by(lod, 3, 2, 1)), 0.5, grassTint(H, 0.55, 0.06)), { color: pal(r.colors.leaves, k), wind: true });
   }
   const heads = lod === 2 ? 1 : v.heads ?? 2;
   for (let k = 0; k < heads; k++) {
@@ -401,17 +496,52 @@ export function reed(r: R, v: R, lod: Lod): Model {
 
 // ---------- камни ----------
 
-/** Камень или валун: эллипсоид со сколами, сидит в земле; у мшистого варианта — шапка мха. */
+/**
+ * Раскраска камня по граням (стиль Genshin: крупные чистые плоскости, каждая чуть своего тона):
+ * низ темнее (тень у земли), грани, смотрящие вверх, — под мхом (цвет мха вместо камня, по граням,
+ * без лишней сетки). Множитель цвета вершин = нужный цвет / цвет краски.
+ */
+const frac = (x: number) => x - Math.floor(x);
+function paintRock(g: Geo, stone: string, moss: string | null, mossFrom: number, rand: () => number, top: number): Geo {
+  void rand;
+  const sc = hexToRgb(stone), mc = moss ? hexToRgb(moss) : null;
+  const c: number[] = [];
+  for (let t = 0; t < g.i.length; t += 3) {
+    const ids = [g.i[t], g.i[t + 1], g.i[t + 2]];
+    const P = (k: number): Vec3 => [g.p[k * 3], g.p[k * 3 + 1], g.p[k * 3 + 2]];
+    const fn = unit3(cross3(sub3(P(ids[1]), P(ids[0])), sub3(P(ids[2]), P(ids[0]))));
+    const ny = fn[1];
+    // Свой тон у каждого скола (плоские грани с одной нормалью), гладкие места — без пятен.
+    const flat = [1, 2].every((j) => Math.abs(g.n[ids[j] * 3] - g.n[ids[0] * 3]) + Math.abs(g.n[ids[j] * 3 + 1] - g.n[ids[0] * 3 + 1]) + Math.abs(g.n[ids[j] * 3 + 2] - g.n[ids[0] * 3 + 2]) < 1e-4);
+    const face = flat ? 0.93 + 0.13 * frac(Math.sin(fn[0] * 91.7 + fn[1] * 47.3 + fn[2] * 13.1) * 4375.5) : 1;
+    const yMid = (g.p[ids[0] * 3 + 1] + g.p[ids[1] * 3 + 1] + g.p[ids[2] * 3 + 1]) / 3;
+    const m = mc ? Math.min(1, Math.max(0, (ny - mossFrom) / 0.18)) * Math.min(1, Math.max(0, (yMid / Math.max(0.01, top) - 0.25) / 0.3)) : 0;
+    for (const id of ids) {
+      const y = g.p[id * 3 + 1];
+      const ao = 0.62 + 0.38 * Math.min(1, Math.max(0, (y + 0.1) / Math.max(0.3, top * 0.55)));
+      for (let a = 0; a < 3; a++) {
+        const want = sc[a] * (1 - m) + (mc ? mc[a] * m : 0);
+        // Свет тёплый, тень холодная: грани вверх чуть желтее, вниз — синее.
+        const temp = a === 0 ? 1 + 0.04 * ny : a === 2 ? 1 - 0.05 * ny : 1;
+        c[id * 3 + a] = (want / Math.max(0.01, sc[a])) * face * ao * temp;
+      }
+    }
+  }
+  return { ...g, c };
+}
+
+/** Камень или валун: рубленые грани (срезы плоскостями), сидит в земле; у мшистого — мох на верхних гранях. */
 export function rock(r: R, v: R, lod: Lod): Model {
   const { model, add } = createModel(`${r.kind ?? 'rock'}_${v.letter}_lod${lod}`);
   const size = v.size as Vec3;
   const pieces = (v.pieces as { at: Vec3; size: Vec3; seed: number; color?: number; tilt?: number }[] | undefined) ?? [{ at: [0, 0, 0], size, seed: v.seed }];
   pieces.forEach((pc, k) => {
-    const g = rockGeo(pc.size, random(pc.seed), { segments: by(lod, v.segments ?? 10, 7, 5), rowsN: by(lod, v.rows ?? 6, 4, 3), cuts: by(lod, v.cuts ?? 5, 4, 2), sink: v.sink ?? 0.15, round: 0.12, boxy: v.boxy ?? 0.6 });
+    // Срезов больше, чем сегментов на них: камень читается крупными плоскостями, а не «картошкой».
+    const g = chiseledRock(pc.size, random(pc.seed), { segments: by(lod, (v.segments ?? 10) + 2, 8, 6), rowsN: by(lod, (v.rows ?? 6) + 1, 5, 4), cuts: by(lod, (v.cuts ?? 5) + 3, (v.cuts ?? 5) + 1, 4), sink: v.sink ?? 0.15, round: 0.05, boxy: v.boxy ?? 0.6 });
     const m = compose(translate(pc.at[0], pc.at[1], pc.at[2]), rotateY(random(pc.seed + 1)() * TAU), rotateZ(pc.tilt ?? 0));
-    add(g, { color: pal(r.colors.stone, (pc.color ?? k) + (v.colorShift ?? 0)) }, m);
-    // Мох — по верхним граням главного камня (не на дальнем уровне).
-    if (v.moss && k === 0 && lod < 2) add(topCover(g, 0.55, 0.02), { color: pal(r.colors.moss) }, m);
+    const stone = pal(r.colors.stone, (pc.color ?? k) + (v.colorShift ?? 0));
+    const moss = v.moss && r.colors.moss ? pal(r.colors.moss) : null;
+    add(paintRock(g, stone, moss, k === 0 ? 0.5 : 0.62, random(pc.seed + 77), pc.size[1]), { color: stone }, m);
   });
   return model;
 }
@@ -478,24 +608,58 @@ export function hedge(r: R, v: R, lod: Lod): Model {
 
 // ---------- мелочь под ногами ----------
 
+/**
+ * Травинки пучка: тонкие изогнутые ленты веером от одной точки (или по площадке radius), у корня
+ * темнее, к кончику светлее; нормали смотрят в небо — пучок освещён как земля под ним.
+ */
+function blades(add: (g: any, p: Paint, m?: Mat4) => void, rand: () => number, o: { n: number; H: number; width: number; colors: string[]; radius: number; steps: number; lean: number; low?: number }) {
+  for (let k = 0; k < o.n; k++) {
+    const a = rand() * TAU;
+    const d = o.radius * Math.sqrt(rand());
+    const base: Vec3 = [Math.cos(a) * d, -0.03, Math.sin(a) * d];
+    // Травинки клонятся наружу от середины пучка и немного в случайную сторону.
+    const out = Math.atan2(base[2], base[0]) + (rand() - 0.5) * 1.4;
+    const tilt = o.lean * (0.4 + rand() * 0.8);
+    const h = o.H * (0.55 + rand() * 0.45);
+    const dir: Vec3 = [Math.cos(out) * tilt, 1, Math.sin(out) * tilt];
+    const side: Vec3 = [-Math.sin(out + 0.6), 0, Math.cos(out + 0.6)];
+    const g = blade(base, dir, side, h, o.width * (0.8 + rand() * 0.4), h * (0.15 + rand() * 0.25), o.steps);
+    add(softTwoSided(g, 0.75, grassTint(o.H, o.low ?? 0.62, 0.14)), { color: pal(o.colors, k), wind: true });
+  }
+}
+
 /** Пучок травы: травинки веером, у лугового — метёлки, у сухого — светлый цвет. */
 export function grass(r: R, v: R, lod: Lod): Model {
   const { model, add } = createModel(`grass_${v.letter}_lod${lod}`);
   const rand = random(v.seed);
   const H = v.height as number;
-  const n = v.blades ?? 9;
   const colors = (v.colors ?? r.colors.blades) as string[];
-  for (let k = 0; k < n; k++) {
-    const a = rand() * TAU;
-    const tilt = 0.2 + rand() * 0.45;
-    const base: Vec3 = [Math.cos(a) * 0.08 * rand(), -0.03, Math.sin(a) * 0.08 * rand()];
-    add(blade(base, [Math.cos(a) * tilt, 1, Math.sin(a) * tilt], [-Math.sin(a), 0, Math.cos(a)], H * (0.55 + rand() * 0.45), v.width ?? 0.06, H * 0.18, 2), { color: pal(colors, k) });
-  }
+  blades(add, rand, { n: v.blades ?? 9, H, width: v.width ?? 0.06, colors, radius: 0.08, steps: 3, lean: 0.45 });
   for (let k = 0; k < (v.seedHeads ?? 0); k++) {
     const a = rand() * TAU;
     const top: Vec3 = [Math.cos(a) * 0.1, H * (1.1 + rand() * 0.25), Math.sin(a) * 0.1];
     add(tube([[0, -0.03, 0], top], [0.008, 0.006], 3), { color: pal(colors, 0) });
     add(tube([top, add3(top, [Math.cos(a) * 0.03, 0.14, Math.sin(a) * 0.03])], [0.022, 0], 4), { color: pal(r.colors.seed) });
+  }
+  return model;
+}
+
+/**
+ * Ковёр травы (стиль Genshin): площадка radius с густой травой — из таких площадок сплошь
+ * сложен луг вокруг героя (data/clutter.json → field). Цвет пучка подкрашивается под землю.
+ */
+export function grassPatch(r: R, v: R, lod: Lod): Model {
+  const { model, add } = createModel(`grass_patch_${v.letter}_lod${lod}`);
+  const rand = random(v.seed);
+  const colors = (v.colors ?? r.colors.blades) as string[];
+  blades(add, rand, { n: by(lod, v.blades ?? 30, Math.round((v.blades ?? 30) * 0.45), 8), H: v.height as number, width: (v.width ?? 0.05) * by(lod, 1, 1.4, 1.9), colors, radius: v.radius ?? 0.38, steps: by(lod, 2, 2, 1), lean: 0.55, low: 0.8 });
+  if (lod === 0) {
+    for (let k = 0; k < (v.flowers ?? 0); k++) {
+      const a = rand() * TAU, d = (v.radius ?? 0.38) * Math.sqrt(rand());
+      const top: Vec3 = [Math.cos(a) * d, (v.height as number) * (0.8 + rand() * 0.3), Math.sin(a) * d];
+      add(tube([[top[0], -0.02, top[2]], top], [0.006, 0.005], 3), { color: pal(colors, 0) });
+      add(petalDisc(0.035, 5), { color: pal(r.colors.petal, k) }, compose(translate(top[0], top[1], top[2]), rotateX((rand() - 0.5) * 0.5), rotateY(rand() * TAU)));
+    }
   }
   return model;
 }
@@ -535,7 +699,12 @@ export function fern(r: R, v: R, lod: Lod): Model {
       const out = L * t * (0.55 + 0.45 * t);
       pts.push([Math.cos(a) * out, L * rise * (1.6 * t - 1.2 * t * t) + 0.02, Math.sin(a) * out]);
     }
-    add(frond(pts, [0, 1, 0], v.width ?? 0.22, v.teeth ?? 4), { color: pal(r.colors.leaves, k) });
+    // Лист папоротника темнее к середине куста, светлее к кончику; свет — «как у земли».
+    add(softTwoSided(frond(pts, [0, 1, 0], v.width ?? 0.22, v.teeth ?? 4), 0.45, (p) => {
+      const t = Math.min(1, Math.hypot(p[0], p[2]) / L);
+      const k = 0.68 + 0.4 * t;
+      return [k * (1 + 0.06 * t), k, k * (1 - 0.05 * t)];
+    }), { color: pal(r.colors.leaves, k), wind: true });
   }
   return model;
 }
@@ -576,7 +745,7 @@ export function pebbles(r: R, v: R, lod: Lod): Model {
 
 /** Функции форм по полю shape рецепта. */
 export const NATURE_SHAPES: Record<string, (r: R, v: R, lod: Lod) => Model> = {
-  pine, spruce, oak, birch, dead_tree: deadTree, stump, log, bush, reed, rock, thicket, hedge, grass, flowers, fern, mushroom, pebbles,
+  pine, spruce, oak, birch, dead_tree: deadTree, stump, log, bush, reed, rock, thicket, hedge, grass, grass_patch: grassPatch, flowers, fern, mushroom, pebbles,
 };
 
 void merge;

@@ -14,9 +14,9 @@
 
 import * as THREE from 'three';
 import { naturalPaths, pathPebbles, pathRibbon, ribbonIndex } from './world/paths.js';
-import { clutterAround } from './world/clutter.js';
+import { clutterAround, groundTint } from './world/clutter.js';
 import { hash } from './world/noise.js';
-import { vertexColorMaterial } from './models.js';
+import { grassMaterial } from './models.js';
 
 /** Сэмплов ленты в одном куске (шаг 0,8 м → ~60 м). */
 const PIECE = 76;
@@ -27,13 +27,15 @@ const PIECE = 76;
  */
 export function clutterModelKinds(clutter) {
   if (!clutter) return [];
-  return Object.entries(clutter.kinds).map(([id, k]) => ({
-    id: `clutter:${id}`,
+  const layer = (params, prefix) => Object.entries(params.kinds).map(([id, k]) => ({
+    id: `${prefix}${id}`,
     modelSet: k.modelSet,
     modelVariants: Math.max(...k.variants) + 1,
     modelLods: [],
     modelFit: 'origin',
   }));
+  // Ковёр травы (field) — свои псевдовиды field:<вид>.
+  return [...layer(clutter, 'clutter:'), ...(clutter.field ? layer(clutter.field, 'field:') : [])];
 }
 
 /**
@@ -49,7 +51,9 @@ export function createNatureView(o) {
   const pieces = [];
   const trails = pathParams ? naturalPaths(area, pathParams, seed) : [];
   if (pathParams) buildRibbons();
-  const clutterView = clutter ? buildClutter() : null;
+  const clutterView = clutter ? buildClutter(clutter, 'clutter:', true) : null;
+  // Ковёр травы (clutter.json → field): густые площадки травы ближе к герою, подкрашенные под цвет земли.
+  const fieldView = clutter?.field ? buildClutter(clutter.field, 'field:', false) : null;
 
   // ---------- тропинки ----------
   function buildRibbons() {
@@ -96,13 +100,18 @@ export function createNatureView(o) {
   }
 
   // ---------- мелочь ----------
-  function buildClutter() {
+  // Слой мелочи: params — clutter.json или его field, prefix — псевдовиды моделей (clutterModelKinds),
+  // withPebbles — камешки у троп (только основной слой). У ковра (field) пучок подкрашен цветом поверхности.
+  function buildClutter(clutter, prefix, withPebbles) {
     // Вид → вариант → InstancedMesh. Ёмкость — с запасом на самый густой луг.
     const cap = Math.ceil((Math.PI * clutter.radius * clutter.radius) / (clutter.cell * clutter.cell));
-    const material = vertexColorMaterial();
+    const material = grassMaterial();
     const meshes = new Map();
+    // Цвет поверхности → множитель для ковра (groundTint): трава у корня в тон земле.
+    // Множитель посчитан в sRGB, а цвет экземпляра в three.js линейный — отсюда степень 2,2.
+    const surfTint = clutter.tintBase ? area.surfaces.map((sf) => groundTint(sf.color, clutter.tintBase).map((k) => k ** 2.2)) : null;
     for (const [id, kind] of Object.entries(clutter.kinds)) {
-      const variants = models.get(`clutter:${id}`);
+      const variants = models.get(`${prefix}${id}`);
       if (!variants) continue;
       for (const v of kind.variants) {
         const geo = variants[v]?.[0]?.geometry;
@@ -111,14 +120,14 @@ export function createNatureView(o) {
         mesh.count = 0;
         mesh.receiveShadow = true;
         mesh.frustumCulled = false; // все экземпляры рядом с камерой
-        mesh.name = `clutter:${id}:${v}`;
+        mesh.name = `${prefix}${id}:${v}`;
         group.add(mesh);
         meshes.set(`${id}:${v}`, mesh);
       }
     }
     if (!meshes.size) return null;
-    const pebbles = pathParams ? pathPebbles(trails, pathParams, seed) : [];
-    const pebbleKind = clutter.kinds.pebbles ? 'pebbles' : null;
+    const pebbles = withPebbles && pathParams ? pathPebbles(trails, pathParams, seed) : [];
+    const pebbleKind = withPebbles && clutter.kinds.pebbles ? 'pebbles' : null;
     const last = new THREE.Vector3(NaN, 0, 0);
     const m = new THREE.Matrix4();
     const q = new THREE.Quaternion();
@@ -150,7 +159,12 @@ export function createNatureView(o) {
         // Сам наклон склона не повторяем: пучок травы и так «стоит» — но опускаем на 3 см, чтобы не висел.
         m.compose(at.set(it.x - ax, heightAtArea(it.x, it.z) - ay - 0.03, it.z - az), q, sc.setScalar(it.scale * fade));
         mesh.setMatrixAt(mesh.count, m);
-        mesh.setColorAt(mesh.count, tint.setScalar(0.85 + hash(Math.round(it.x * 7), Math.round(it.z * 7), 31) * 0.25));
+        tint.setScalar(0.85 + hash(Math.round(it.x * 7), Math.round(it.z * 7), 31) * 0.25);
+        if (surfTint) {
+          const g = surfTint[t.surface[Math.round(it.x / t.cell) + Math.round(it.z / t.cell) * t.res]] ?? [1, 1, 1];
+          tint.setRGB(tint.r * g[0], tint.g * g[1], tint.b * g[2]);
+        }
+        mesh.setColorAt(mesh.count, tint);
         mesh.count++;
       }
       for (const mesh of meshes.values()) {
@@ -178,8 +192,9 @@ export function createNatureView(o) {
         p.visible = tmpV.copy(bs.center).distanceTo(cameraPos) - bs.radius < far;
       }
       clutterView?.update(cameraPos);
+      fieldView?.update(cameraPos);
     },
     /** Сколько мелочи сейчас нарисовано (для отладки и тестов). */
-    clutterCount: () => clutterView?.count() ?? 0,
+    clutterCount: () => (clutterView?.count() ?? 0) + (fieldView?.count() ?? 0),
   };
 }

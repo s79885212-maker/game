@@ -65,8 +65,10 @@ const nature = new Map<string, MeshPiece[]>();
 try {
   const build = await import('./models/build.ts');
   if (build.buildNature && modelsData?.nature) {
+    // Листва с рисованным атласом, цвета вершин (tools/render/pieces.ts); на старой ветке — плоский цвет.
+    const pieces = await import('./render/pieces.ts').catch(() => null);
     for (const b of build.buildNature(modelsData.nature)) {
-      nature.set(b.file, b.model.pieces.map((p: any) => ({ p: p.p, n: p.n, i: p.i, color: rgb255(p.paint.color), glow: p.paint.finish === 'glow' })));
+      nature.set(b.file, pieces ? pieces.modelPieces(b.model) : b.model.pieces.map((p: any) => ({ p: p.p, n: p.n, i: p.i, color: rgb255(p.paint.color), glow: p.paint.finish === 'glow' })));
     }
   }
 } catch {
@@ -238,6 +240,30 @@ function render(v: View): Uint8Array {
     peb.forEach((p: any, i: number) => {
       if ((p.x - eye[0]) ** 2 + (p.z - eye[2]) ** 2 < R2) items.push({ kind: 'pebbles', variant: clutterParams.kinds.pebbles.variants[i % clutterParams.kinds.pebbles.variants.length], ...p });
     });
+    // Ковёр травы (clutter.json → field): густые площадки травы, подкрашенные под цвет земли.
+    const field = clutterParams.field;
+    if (field) {
+      const fitems = clutterMod.clutterAround(area, t, field, eye[0], eye[2], field.radius, (i: number) => pg.onPath[i] === 1);
+      const tinted = new Map<string, MeshPiece[]>();
+      for (const it of fitems) {
+        if (!inView(it.x, it.z, 1)) continue;
+        const file = clutterMod.clutterModel(field.kinds[it.kind], it.variant);
+        const base = nature.get(file);
+        if (!base) continue;
+        const node = Math.round(it.x / t.cell) + Math.round(it.z / t.cell) * t.res;
+        const sid = surfaceForColor[node];
+        const key = `${file}|${sid}`;
+        if (!tinted.has(key)) {
+          const tint = clutterMod.groundTint(area.surfaces[sid].color, field.tintBase ?? '#7fb058');
+          tinted.set(key, base.map((pc) => ({ ...pc, color: [pc.color[0] * tint[0], pc.color[1] * tint[1], pc.color[2] * tint[2]] as V3 })));
+        }
+        const d = Math.sqrt((it.x - eye[0]) ** 2 + (it.z - eye[2]) ** 2) / field.radius;
+        const fade = d < 0.75 ? 1 : Math.max(0, (1 - d) / 0.25);
+        if (fade < 0.02) continue;
+        drawPieces(cv, tinted.get(key)!, [it.x, heightAt(t, it.x, it.z) - 0.02, it.z], it.rot, it.scale * fade);
+        small++;
+      }
+    }
     for (const it of items) {
       if (!inView(it.x, it.z, 1)) continue;
       const k = clutterParams.kinds[it.kind];

@@ -68,20 +68,32 @@ export function smoothNormals(g: Geo): Geo {
   }
   const n: number[] = [];
   for (let v = 0; v < g.p.length; v += 3) n.push(...unit3(acc.get(key(v)) ?? [0, 1, 0]));
-  return { p: g.p, n, i: g.i };
+  return extras({ p: g.p, n, i: g.i }, g);
+}
+
+/** Переносит uv и цвета вершин из src в g (число вершин то же). */
+export function extras(g: Geo, src: Geo): Geo {
+  if (src.uv) g.uv = src.uv;
+  if (src.c) g.c = src.c;
+  return g;
 }
 
 /** Нормали граней: у каждого треугольника свои вершины — острые сколы камня. */
 export function flatNormals(g: Geo): Geo {
   const out: Geo = { p: [], n: [], i: [] };
+  if (g.uv) out.uv = [];
+  if (g.c) out.c = [];
   for (let t = 0; t < g.i.length; t += 3) {
-    const [a, b, c] = [g.i[t], g.i[t + 1], g.i[t + 2]].map((v) => [g.p[v * 3], g.p[v * 3 + 1], g.p[v * 3 + 2]] as Vec3);
+    const ids = [g.i[t], g.i[t + 1], g.i[t + 2]];
+    const [a, b, c] = ids.map((v) => [g.p[v * 3], g.p[v * 3 + 1], g.p[v * 3 + 2]] as Vec3);
     const n = unit3(cross3(sub3(b, a), sub3(c, a)));
     const base = out.p.length / 3;
-    for (const v of [a, b, c]) {
+    [a, b, c].forEach((v, j) => {
       out.p.push(...v);
       out.n.push(...n);
-    }
+      if (g.uv) out.uv!.push(g.uv[ids[j] * 2], g.uv[ids[j] * 2 + 1]);
+      if (g.c) out.c!.push(g.c[ids[j] * 3], g.c[ids[j] * 3 + 1], g.c[ids[j] * 3 + 2]);
+    });
     out.i.push(base, base + 1, base + 2);
   }
   return out;
@@ -90,18 +102,24 @@ export function flatNormals(g: Geo): Geo {
 /** Склеивает куски сетки в один. */
 export function merge(...gs: Geo[]): Geo {
   const out: Geo = { p: [], n: [], i: [] };
+  const withUv = gs.some((g) => g.uv), withC = gs.some((g) => g.c);
+  if (withUv) out.uv = [];
+  if (withC) out.c = [];
   for (const g of gs) {
     const base = out.p.length / 3;
-    out.p.push(...g.p);
-    out.n.push(...g.n);
+    const count = g.p.length / 3;
+    for (let k = 0; k < g.p.length; k++) out.p.push(g.p[k]);
+    for (let k = 0; k < g.n.length; k++) out.n.push(g.n[k]);
     for (const i of g.i) out.i.push(base + i);
+    if (withUv) for (let k = 0; k < count * 2; k++) out.uv!.push(g.uv ? g.uv[k] : 0);
+    if (withC) for (let k = 0; k < count * 3; k++) out.c!.push(g.c ? g.c[k] : 1);
   }
   return out;
 }
 
 /** Вторая сторона тонкой формы: те же точки, нормали наружу с обратной стороны. */
 export function doubleSided(g: Geo): Geo {
-  const back: Geo = { p: [...g.p], n: g.n.map((v) => -v), i: [] };
+  const back: Geo = extras({ p: [...g.p], n: g.n.map((v) => -v), i: [] }, g);
   for (let t = 0; t < g.i.length; t += 3) back.i.push(g.i[t], g.i[t + 2], g.i[t + 1]);
   return merge(g, back);
 }
@@ -110,7 +128,7 @@ export function doubleSided(g: Geo): Geo {
 export function warp(g: Geo, f: (v: Vec3) => Vec3): Geo {
   const p: number[] = [];
   for (let k = 0; k < g.p.length; k += 3) p.push(...f([g.p[k], g.p[k + 1], g.p[k + 2]]));
-  return { p, n: g.n, i: g.i };
+  return extras({ p, n: g.n, i: g.i }, g);
 }
 
 // ---------- ствол и ветка ----------
@@ -309,6 +327,63 @@ export function rockGeo(size: Vec3, rand: () => number, { segments = 9, rowsN = 
  * Мох или снег на камне: грани сетки g, что смотрят вверх (нормаль y > minUp), чуть приподнятые
  * над камнем по нормали (lift). Лежит по форме камня, а не шапкой.
  */
+/**
+ * Камень «рубленый»: как rockGeo, но грани, целиком лежащие на плоскости среза, — плоские (чистый скол),
+ * а нетронутые места — гладкие (скругление между сколами). Так камень читается крупными плоскостями
+ * с мягкими рёбрами, а не россыпью мелких треугольников.
+ */
+export function chiseledRock(size: Vec3, rand: () => number, { segments = 9, rowsN = 6, cuts = 8, sink = 0.15, round = 0.05, boxy = 0.6 } = {}): Geo {
+  const sp = (x: number) => Math.sign(x) * Math.pow(Math.abs(x), boxy);
+  const prof: { r: number; y: number }[] = [];
+  for (let k = 0; k <= rowsN; k++) {
+    const a = -Math.PI / 2 + (Math.PI * k) / rowsN;
+    prof.push({ r: k === 0 || k === rowsN ? 0 : sp(Math.cos(a)), y: sp(Math.sin(a)) });
+  }
+  const jitter = Array.from({ length: segments * (rowsN + 1) }, () => 1 - round + rand() * round * 2);
+  const g = latheBent(prof, segments, (sg, row) => jitter[row * segments + sg]);
+  const planes = Array.from({ length: cuts }, () => {
+    const a = rand() * TAU, y = rand() * 1.0 - 0.35;
+    return { n: unit3([Math.cos(a), y, Math.sin(a)]), d: 0.4 + rand() * 0.3 };
+  });
+  // Срез сверху (чуть наклонный): у камня плоская макушка, а не пик, где сходятся боковые сколы.
+  const ta = rand() * TAU;
+  planes.push({ n: unit3([Math.cos(ta) * 0.25, 1, Math.sin(ta) * 0.25]), d: 0.62 + rand() * 0.15 });
+  const half: Vec3 = [size[0] / 2, size[1] / 2, size[2] / 2];
+  const plane: number[] = [];
+  const p: number[] = [];
+  for (let v = 0; v < g.p.length; v += 3) {
+    let q: Vec3 = [g.p[v], g.p[v + 1], g.p[v + 2]];
+    let id = -1;
+    planes.forEach(({ n, d }, k) => {
+      const over = dot3(q, n) - d;
+      if (over > -1e-6) {
+        q = sub3(q, mul3(n, over));
+        id = k;
+      }
+    });
+    let y = q[1] * half[1] + half[1] - sink;
+    if (y <= -sink) (y = -sink), (id = planes.length); // низ — тоже срез (по земле)
+    plane.push(id);
+    p.push(q[0] * half[0], y, q[2] * half[2]);
+  }
+  const smooth = smoothNormals({ p, n: [], i: g.i });
+  const out: Geo = { p: [], n: [], i: [] };
+  for (let t = 0; t < g.i.length; t += 3) {
+    const ids = [g.i[t], g.i[t + 1], g.i[t + 2]];
+    const [A, B, C] = ids.map((k) => [p[k * 3], p[k * 3 + 1], p[k * 3 + 2]] as Vec3);
+    const fn = cross3(sub3(B, A), sub3(C, A));
+    if (len3(fn) < 1e-10) continue;
+    const flat = plane[ids[0]] >= 0 && plane[ids[0]] === plane[ids[1]] && plane[ids[1]] === plane[ids[2]];
+    const base = out.p.length / 3;
+    ids.forEach((k, j) => {
+      out.p.push(...[A, B, C][j]);
+      out.n.push(...(flat ? unit3(fn) : ([smooth.n[k * 3], smooth.n[k * 3 + 1], smooth.n[k * 3 + 2]] as Vec3)));
+    });
+    out.i.push(base, base + 1, base + 2);
+  }
+  return out;
+}
+
 export function topCover(g: Geo, minUp: number, lift: number): Geo {
   const out: Geo = { p: [], n: [], i: [] };
   for (let t = 0; t < g.i.length; t += 3) {

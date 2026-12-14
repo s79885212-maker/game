@@ -23,6 +23,8 @@ Head, Left/Right Arm, ForeArm, Hand, UpLeg, Leg, Foot; каждый кусок �
 (трава, цветы, папоротник, грибы, галька) — тоже из кода: `data/models.json → nature`, форма — `tools/models/nature.ts`.
 У каждого вида несколько вариантов и уровни подробности: `nature/<вид>_<a|b|c>_lod0`, `_lod1` и общий `nature/<вид>_far`.
 Вид в `props.json` подключает весь набор одной строкой `"modelSet": "nature/pine"` (+ `modelVariants`, `modelLods`).
+Листва — карточки с атласом `nature/textures/foliage.png` (тоже рисуется кодом в `npm run models`, лицензия наша,
+сторонних текстур нет): вырез по альфе, цвет и светотень — в вершинах.
 Посмотреть без Unity — `npm run models:sheet`; подробно — `docs/world/nature.md`.
 
 ## Как подключить модель к виду

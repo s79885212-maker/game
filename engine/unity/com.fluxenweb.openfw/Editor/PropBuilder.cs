@@ -53,6 +53,7 @@ namespace OpenFW.Import
         readonly Dictionary<string, Mesh> shapes = new Dictionary<string, Mesh>();
         readonly Dictionary<string, Material> materials = new Dictionary<string, Material>();
         readonly Dictionary<string, GameObject> prefabs = new Dictionary<string, GameObject>();
+        readonly NatureMeshes nature = new NatureMeshes();
 
         /// <summary>Сколько видов получили 3D-модель вместо фигур.</summary>
         public int ModelsUsed { get; private set; }
@@ -143,13 +144,16 @@ namespace OpenFW.Import
                 if (asset == null) continue; // нет уровня — предыдущий виден дальше
                 GameObject level = new GameObject("LOD" + levels.Count);
                 level.transform.SetParent(root.transform, false);
-                GameObject model = (GameObject)PrefabUtility.InstantiatePrefab(asset);
+                // Природа — свой разбор OBJ (цвет вершин, листва из атласа: NatureMeshes); не вышло — обычный импорт Unity.
+                GameObject model = nature.Build(files[i]);
+                bool own3d = model != null;
+                if (!own3d) model = (GameObject)PrefabUtility.InstantiatePrefab(asset);
                 model.transform.SetParent(level.transform, false);
                 List<Renderer> own = new List<Renderer>(model.GetComponentsInChildren<Renderer>());
                 foreach (Renderer r in own)
                 {
                     r.shadowCastingMode = castsShadow ? ShadowCastingMode.On : ShadowCastingMode.Off;
-                    r.sharedMaterials = SharedColors(r.sharedMaterials);
+                    if (!own3d) r.sharedMaterials = SharedColors(r.sharedMaterials);
                 }
                 // Россыпь: уровень — один меш (подмеш на цвет), меньше вызовов отрисовки у дерева Terrain.
                 if (IsScatter(kind)) Flatten(level, kind, castsShadow, own, "scatter_" + kind.id + "_" + letter + "_" + levels.Count);
@@ -343,6 +347,7 @@ namespace OpenFW.Import
             List<Vector3> verts = new List<Vector3>();
             List<Vector3> normals = new List<Vector3>();
             List<Vector2> uvs = new List<Vector2>();
+            List<Color> colors = new List<Color>(); // цвет вершин (природа: светотень кроны, мох) — не терять при слиянии
             List<Material> mats = new List<Material>();
             List<List<int>> trisByMat = new List<List<int>>();
             foreach (Renderer r in renderers)
@@ -361,12 +366,14 @@ namespace OpenFW.Import
                 Vector3[] v = mesh.vertices;
                 Vector3[] n = mesh.normals;
                 Vector2[] uv = mesh.uv;
+                Color[] c = mesh.colors;
                 int start = verts.Count;
                 for (int i = 0; i < v.Length; i++)
                 {
                     verts.Add(m.MultiplyPoint3x4(v[i]));
                     normals.Add(i < n.Length ? nm.MultiplyVector(n[i]).normalized : Vector3.up);
                     uvs.Add(i < uv.Length ? uv[i] : Vector2.zero);
+                    colors.Add(i < c.Length ? c[i] : Color.white);
                 }
                 Material[] own = r.sharedMaterials;
                 for (int sub = 0; sub < mesh.subMeshCount; sub++)
@@ -395,6 +402,7 @@ namespace OpenFW.Import
             flat.SetVertices(verts);
             flat.SetNormals(normals);
             flat.SetUVs(0, uvs);
+            flat.SetColors(colors);
             flat.subMeshCount = mats.Count;
             for (int i = 0; i < mats.Count; i++) flat.SetTriangles(trisByMat[i], i);
             flat.RecalculateBounds();

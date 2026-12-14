@@ -40,6 +40,49 @@ export interface Light {
 
 export const DEFAULT_LIGHT: Light = { sun: norm([-0.45, 0.8, -0.35]), sky: [178, 205, 228], skyTint: 0.16, shadow: 0.62, lit: 1.05 };
 
+/** Текстура для выборки: светлота и прозрачность, с mip-уровнями (сторона уровня k — size >> k). */
+export interface Texture {
+  size: number;
+  levels: { size: number; shade: Float32Array; alpha: Float32Array }[];
+}
+
+/**
+ * Mip-уровни для вырезанной по прозрачности листвы: усреднение 2×2, а прозрачность каждого уровня
+ * подтягивается так, чтобы доля непрозрачного осталась как на нулевом (иначе крона вдали «лысеет»).
+ */
+export function makeTexture(size: number, shade: Float32Array, alpha: Float32Array): Texture {
+  const levels = [{ size, shade, alpha }];
+  const cover = (a: Float32Array, k = 1) => a.reduce((n, v) => n + (v * k >= 0.5 ? 1 : 0), 0) / a.length;
+  const target = cover(alpha);
+  while (levels[levels.length - 1].size > 4) {
+    const prev = levels[levels.length - 1];
+    const n = prev.size >> 1;
+    const sh = new Float32Array(n * n), al = new Float32Array(n * n);
+    for (let y = 0; y < n; y++) {
+      for (let x = 0; x < n; x++) {
+        let s = 0, a = 0;
+        for (const [dx, dy] of [[0, 0], [1, 0], [0, 1], [1, 1]]) {
+          const i = x * 2 + dx + (y * 2 + dy) * prev.size;
+          s += prev.shade[i];
+          a += prev.alpha[i];
+        }
+        sh[x + y * n] = s / 4;
+        al[x + y * n] = a / 4;
+      }
+    }
+    // Подбор множителя прозрачности делением пополам.
+    let lo = 1, hi = 4;
+    for (let it = 0; it < 14; it++) {
+      const mid = (lo + hi) / 2;
+      if (cover(al, mid) < target) lo = mid;
+      else hi = mid;
+    }
+    for (let i = 0; i < al.length; i++) al[i] = Math.min(1, al[i] * hi);
+    levels.push({ size: n, shade: sh, alpha: al });
+  }
+  return { size, levels };
+}
+
 export interface Canvas {
   w: number;
   h: number;
@@ -50,9 +93,24 @@ export interface Canvas {
   light: Light;
   project(p: V3): V3 | null;
   /** Треугольник: вершины, нормали по вершинам (или null — плоская), цвет 0..255; alpha < 1 — полупрозрачный без глубины. */
-  tri(a: V3, b: V3, c: V3, rgb: V3 | [V3, V3, V3], normals?: [V3, V3, V3] | null, opts?: { alpha?: number; alphas?: [number, number, number]; bias?: number; glow?: boolean; light?: boolean }): void;
+  tri(a: V3, b: V3, c: V3, rgb: V3 | [V3, V3, V3], normals?: [V3, V3, V3] | null, opts?: TriOptions): void;
   /** Итоговая картинка RGB 8 бит размером w/ss × h/ss. */
   finish(): Uint8Array;
+}
+
+export interface TriOptions {
+  alpha?: number;
+  alphas?: [number, number, number];
+  bias?: number;
+  glow?: boolean;
+  light?: boolean;
+  /** Текстура (светлота × цвет, прозрачность < 0.5 — дырка) и uv по вершинам. */
+  tex?: Texture;
+  uvs?: [[number, number], [number, number], [number, number]];
+  /** Нормали свои (листва облаком, трава вверх): не разворачивать к камере; изнанку не рисовать. */
+  ownNormals?: boolean;
+  /** Листва: просвечивает на солнце, когда смотришь против света. */
+  foliage?: boolean;
 }
 
 /** Холст w×h (итоговый размер) с камерой; ss — во сколько раз крупнее рисовать для сглаживания. */
@@ -82,7 +140,7 @@ export function createCanvas(w: number, h: number, cam: Camera, light: Light = D
   };
 
   /** Свет в точке: нормаль (к камере), цвет поверхности → цвет. */
-  const shade = (n: V3, view: V3, rgb: V3, dist: number, glow: boolean, lit: boolean): V3 => {
+  const shade = (n: V3, view: V3, rgb: V3, dist: number, glow: boolean, lit: boolean, foliage = false): V3 => {
     let out: V3;
     if (glow || !lit) out = glow ? [rgb[0] * 1.25, rgb[1] * 1.25, rgb[2] * 1.25] : rgb;
     else {
@@ -94,6 +152,11 @@ export function createCanvas(w: number, h: number, cam: Camera, light: Light = D
       // Светлый край по силуэту — чуть заметный, только на освещённой стороне.
       const rim = Math.pow(1 - Math.max(0, -dot(n, view)), 3) * 0.18 * (0.4 + 0.6 * band);
       out = [0, 1, 2].map((c) => rgb[c] * k * (1 - tint) + light.sky[c] * tint * 0.55 + 255 * rim * 0.35) as V3;
+      if (foliage) {
+        // Листва против солнца светится жёлто-зелёным (свет проходит сквозь листья).
+        const tr = Math.pow(Math.max(0, dot(view, light.sun)), 3) * 0.55;
+        out = [out[0] + rgb[0] * tr * 0.9, out[1] + rgb[1] * tr * 1.1, out[2] + rgb[2] * tr * 0.4];
+      }
     }
     const fog = Math.min(1, Math.max(0, (dist - fogNear) / (cam.far - fogNear)));
     return [mix(out[0], light.sky[0], fog), mix(out[1], light.sky[1], fog), mix(out[2], light.sky[2], fog)];
@@ -111,11 +174,13 @@ export function createCanvas(w: number, h: number, cam: Camera, light: Light = D
     const centre: V3 = [(a[0] + b[0] + c[0]) / 3, (a[1] + b[1] + c[1]) / 3, (a[2] + b[2] + c[2]) / 3];
     const view = norm(sub(centre, cam.eye));
     // Грань к камере спиной — лист или травинка с изнанки: нормаль разворачиваем к камере.
-    const flip = dot(fn, view) > 0 ? -1 : 1;
+    // Со своими нормалями (листва) изнанка — отдельная копия в сетке, эту грань не рисуем.
+    if (opts.ownNormals && dot(fn, view) > 0) return;
+    const flip = opts.ownNormals ? 1 : dot(fn, view) > 0 ? -1 : 1;
     const ns: [V3, V3, V3] = normals ? (normals.map((n) => [n[0] * flip, n[1] * flip, n[2] * flip]) as [V3, V3, V3]) : [[fn[0] * flip, fn[1] * flip, fn[2] * flip], [fn[0] * flip, fn[1] * flip, fn[2] * flip], [fn[0] * flip, fn[1] * flip, fn[2] * flip]];
     const cols: [V3, V3, V3] = Array.isArray(rgb[0]) ? (rgb as [V3, V3, V3]) : [rgb as V3, rgb as V3, rgb as V3];
     // Цвет по вершинам (свет считаем в вершинах — так быстро, ступени остаются мягкими).
-    const vs = [a, b, c].map((p, k) => shade(ns[k], norm(sub(p, cam.eye)), cols[k], [pa, pb, pc][k][2], !!opts.glow, opts.light !== false));
+    const vs = [a, b, c].map((p, k) => shade(ns[k], norm(sub(p, cam.eye)), cols[k], [pa, pb, pc][k][2], !!opts.glow, opts.light !== false, !!opts.foliage));
     const minX = Math.max(0, Math.floor(Math.min(pa[0], pb[0], pc[0])));
     const maxX = Math.min(W - 1, Math.ceil(Math.max(pa[0], pb[0], pc[0])));
     const minY = Math.max(0, Math.floor(Math.min(pa[1], pb[1], pc[1])));
@@ -124,6 +189,14 @@ export function createCanvas(w: number, h: number, cam: Camera, light: Light = D
     const area2 = (pb[0] - pa[0]) * (pc[1] - pa[1]) - (pb[1] - pa[1]) * (pc[0] - pa[0]);
     if (Math.abs(area2) < 1e-9) return;
     const ia = 1 / pa[2], ib = 1 / pb[2], ic = 1 / pc[2];
+    // Текстура: mip-уровень на весь треугольник — по отношению площади в текселях к площади на экране.
+    const tex = opts.tex, uvs = opts.uvs;
+    let lvl: Texture['levels'][number] | null = null;
+    if (tex && uvs) {
+      const uvArea = Math.abs((uvs[1][0] - uvs[0][0]) * (uvs[2][1] - uvs[0][1]) - (uvs[1][1] - uvs[0][1]) * (uvs[2][0] - uvs[0][0])) * tex.size * tex.size;
+      const k = Math.max(0, Math.min(tex.levels.length - 1, Math.round(0.5 * Math.log2(Math.max(1e-9, uvArea / Math.abs(area2))) + 0.5)));
+      lvl = tex.levels[k];
+    }
     for (let y = minY; y <= maxY; y++) {
       const py = y + 0.5;
       for (let x = minX; x <= maxX; x++) {
@@ -138,9 +211,21 @@ export function createCanvas(w: number, h: number, cam: Camera, light: Light = D
         if (z - bias >= depth[i]) continue;
         // Перспективно-верная смесь цветов вершин.
         const k0 = (w0 * ia) / iz, k1 = (w1 * ib) / iz, k2 = (w2 * ic) / iz;
-        const r = vs[0][0] * k0 + vs[1][0] * k1 + vs[2][0] * k2;
-        const g = vs[0][1] * k0 + vs[1][1] * k1 + vs[2][1] * k2;
-        const bl = vs[0][2] * k0 + vs[1][2] * k1 + vs[2][2] * k2;
+        let r = vs[0][0] * k0 + vs[1][0] * k1 + vs[2][0] * k2;
+        let g = vs[0][1] * k0 + vs[1][1] * k1 + vs[2][1] * k2;
+        let bl = vs[0][2] * k0 + vs[1][2] * k1 + vs[2][2] * k2;
+        if (lvl && uvs) {
+          const u = uvs[0][0] * k0 + uvs[1][0] * k1 + uvs[2][0] * k2;
+          const v = uvs[0][1] * k0 + uvs[1][1] * k1 + uvs[2][1] * k2;
+          const tx = Math.min(lvl.size - 1, Math.max(0, Math.floor(u * lvl.size)));
+          const ty = Math.min(lvl.size - 1, Math.max(0, Math.floor(v * lvl.size)));
+          const ti = tx + ty * lvl.size;
+          if (lvl.alpha[ti] < 0.5) continue;
+          const sh = lvl.shade[ti];
+          r *= sh;
+          g *= sh;
+          bl *= sh;
+        }
         const al = alphas ? alpha * (alphas[0] * k0 + alphas[1] * k1 + alphas[2] * k2) : alpha;
         if (al <= 0.003) continue;
         if (al >= 1 && !alphas) {
@@ -210,6 +295,12 @@ export interface MeshPiece {
   i: number[];
   color: V3;
   glow?: boolean;
+  /** Множитель цвета по вершинам (rgb 0..1+), uv и текстура (листва). */
+  c?: number[];
+  uv?: number[];
+  tex?: Texture;
+  ownNormals?: boolean;
+  foliage?: boolean;
 }
 
 /** Рисует куски модели, поставленной в точку at с поворотом rot (рад, вокруг y) и масштабом s. */
@@ -220,9 +311,17 @@ export function drawPieces(cv: Canvas, pieces: MeshPiece[], at: V3, rot = 0, s =
   for (const pc of pieces) {
     const P = (k: number) => tp(pc.p[k * 3], pc.p[k * 3 + 1], pc.p[k * 3 + 2]);
     const N = (k: number) => tn(pc.n[k * 3], pc.n[k * 3 + 1], pc.n[k * 3 + 2]);
+    const C = (k: number): V3 => (pc.c ? [pc.color[0] * pc.c[k * 3], pc.color[1] * pc.c[k * 3 + 1], pc.color[2] * pc.c[k * 3 + 2]] : pc.color);
+    const U = (k: number): [number, number] => [pc.uv![k * 2], pc.uv![k * 2 + 1]];
     for (let t = 0; t < pc.i.length; t += 3) {
       const [a, b, d] = [pc.i[t], pc.i[t + 1], pc.i[t + 2]];
-      cv.tri(P(a), P(b), P(d), pc.color, [N(a), N(b), N(d)], { glow: pc.glow });
+      cv.tri(P(a), P(b), P(d), pc.c ? [C(a), C(b), C(d)] : pc.color, [N(a), N(b), N(d)], {
+        glow: pc.glow,
+        ownNormals: pc.ownNormals,
+        foliage: pc.foliage,
+        tex: pc.tex,
+        uvs: pc.tex && pc.uv ? [U(a), U(b), U(d)] : undefined,
+      });
     }
   }
 }

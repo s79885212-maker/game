@@ -105,7 +105,9 @@
 - `data/models.json` — рецепты простых моделей окружения, которые строит код (`npm run models` → `art/models/`
   `.glb` + `.obj`/`.mtl`): бочка, фонарь, плитка дорожки, скамейка, манекен (и манекен в T-позе со скелетом);
   раздел `nature` — природа (форма — `tools/models/nature.ts`, `organic.ts`; витрина — `npm run models:sheet`,
-  снимки вблизи — `npm run shots:nature`, растр без браузера — `tools/render/raster.ts`).
+  снимки вблизи — `npm run shots:nature`, растр без браузера — `tools/render/raster.ts`). Листва в стиле Genshin:
+  атлас `tools/models/textures.ts` → `art/models/nature/textures/foliage.png`, кроны из карточек `tools/models/foliage.ts`;
+  в Unity природа читается своим разбором OBJ (`Runtime/Core/World/ObjModel.cs`, `Editor/NatureMeshes.cs`, шейдер `ToonNature`).
   Числа и цвета палитры — в рецепте, форма деталей — `tools/models/recipes.ts`; ядро сетки — `tools/models/mesh.ts`,
   запись файлов — `tools/models/export.ts`.
 - `data/look.json` — вид мира в Unity в духе Genshin (cel-shading): ступенька света и цветная тень, солнце,

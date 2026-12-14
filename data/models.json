@@ -66,8 +66,8 @@
   "_nature": "Природа: виды деревьев, камней, кустов и мелочи под ногами. variants — свой seed и числа у каждого варианта (в толпе разные силуэты); levels — уровни подробности: _a_lod0, _a_lod1 на вариант и общий дальний _far (levels 1 — только lod0). budget — предел треугольников по уровням. Ноль модели — точка на земле под стволом (modelFit \"origin\" в props.json), низ уходит в землю. Форма — tools/models/nature.ts.",
   "nature": {
     "pine": {
-      "name": "Сосна", "file": "nature/pine", "shape": "pine", "levels": 3, "budget": [1500, 600, 200],
-      "colors": { "bark": "#8a6a3a", "barkTop": "#a8865a", "needles": ["#4a7d4f", "#376b3c", "#2e5b35", "#376b3c"] },
+      "name": "Сосна", "file": "nature/pine", "shape": "pine", "levels": 3, "budget": [3200, 1500, 420],
+      "colors": { "bark": "#8a6a3a", "barkTop": "#a8865a", "needles": ["#4a7d4f", "#5a9744", "#376b3c", "#4a7d4f"] },
       "variants": [
         { "name": "высокая", "seed": 11, "height": 7.4, "trunk": 0.21, "tiers": 4, "crownStart": 0.46, "crown": 1.75, "stubs": 3, "lean": 0.1 },
         { "name": "кривая", "seed": 23, "height": 6.6, "trunk": 0.2, "tiers": 4, "crownStart": 0.5, "crown": 1.6, "stubs": 2, "lean": 1.5, "curve": 0.5, "colorShift": 1 },
@@ -75,15 +75,15 @@
       ]
     },
     "spruce": {
-      "name": "Ель", "file": "nature/spruce", "shape": "spruce", "levels": 3, "budget": [1500, 600, 200],
-      "colors": { "bark": "#4a3b2e", "needles": ["#2e5b35", "#22452a", "#376b3c", "#2e5b35"] },
+      "name": "Ель", "file": "nature/spruce", "shape": "spruce", "levels": 3, "budget": [1500, 600, 280],
+      "colors": { "bark": "#4a3b2e", "needles": ["#376b3c", "#2e5b35", "#4a7d4f", "#376b3c"] },
       "variants": [
         { "name": "высокая", "seed": 41, "height": 8.4, "trunk": 0.24, "tiers": 8, "crownStart": 0.1, "crown": 1.9 },
         { "name": "широкая", "seed": 53, "height": 7.2, "trunk": 0.24, "tiers": 7, "crownStart": 0.08, "crown": 2.1, "lean": 0.15 }
       ]
     },
     "oak": {
-      "name": "Лиственное дерево", "file": "nature/oak", "shape": "oak", "levels": 3, "budget": [1500, 700, 220],
+      "name": "Лиственное дерево", "file": "nature/oak", "shape": "oak", "levels": 3, "budget": [2800, 1200, 320],
       "colors": { "bark": "#5e4029", "leaves": ["#5a9744", "#4f8a3c", "#7fb058", "#5a9744", "#3d5a2a"] },
       "variants": [
         { "name": "раскидистое", "seed": 61, "height": 5.6, "trunk": 0.42, "fork": 0.36, "crown": 1.4, "branches": 3, "extra": 1 },
@@ -125,7 +125,7 @@
       ]
     },
     "bush": {
-      "name": "Куст", "file": "nature/bush", "shape": "bush", "levels": 2, "budget": [400, 140],
+      "name": "Куст", "file": "nature/bush", "shape": "bush", "levels": 2, "budget": [600, 140],
       "colors": { "leaves": ["#5a9744", "#4f8a3c", "#7fb058", "#3d5a2a", "#5a9744"], "stem": "#6b4a2b", "berry": "#c2501a" },
       "variants": [
         { "name": "круглый", "seed": 157, "width": 1.35, "height": 1.0, "blobs": 4 },
@@ -173,7 +173,7 @@
       ]
     },
     "thicket": {
-      "name": "Колючие заросли", "file": "nature/thicket", "shape": "thicket", "levels": 2, "budget": [900, 360],
+      "name": "Колючие заросли", "file": "nature/thicket", "shape": "thicket", "levels": 2, "budget": [1000, 360],
       "colors": { "leaves": ["#3d5a2a", "#2e5b35", "#3d5a2a", "#4f8a3c"], "branch": ["#4a3b2e", "#3a2e24"], "dry": ["#c9c477", "#a3a35a"] },
       "variants": [ { "name": "заросли", "seed": 263, "width": 4.4, "height": 2.0, "twigs": 26 } ]
     },
@@ -183,12 +183,21 @@
       "variants": [ { "name": "секция", "seed": 269, "length": 2.6, "height": 1.6 } ]
     },
     "grass": {
-      "name": "Пучок травы", "file": "nature/grass", "shape": "grass", "levels": 1, "budget": [150],
+      "name": "Пучок травы", "file": "nature/grass", "shape": "grass", "levels": 1, "budget": [170],
       "colors": { "blades": ["#5a9744", "#7fb058", "#4f8a3c"], "seed": "#a3a35a" },
       "variants": [
         { "name": "зелёный", "seed": 271, "height": 0.45, "blades": 16, "width": 0.07 },
         { "name": "луговой", "seed": 277, "height": 0.5, "blades": 12, "width": 0.07, "seedHeads": 3, "colors": ["#7fb058", "#5a9744", "#a3a35a"] },
         { "name": "сухой", "seed": 281, "height": 0.4, "blades": 15, "width": 0.07, "colors": ["#c9c477", "#a3a35a", "#9a9a52"] }
+      ]
+    },
+    "grass_patch": {
+      "name": "Ковёр травы", "file": "nature/grass_patch", "shape": "grass_patch", "levels": 1, "budget": [400],
+      "colors": { "blades": ["#7fb058", "#7fb058", "#5a9744", "#7fb058"], "petal": ["#ddd2b8", "#ffd76a", "#7a6bb0"] },
+      "variants": [
+        { "name": "густой", "seed": 401, "height": 0.3, "blades": 40, "width": 0.07, "radius": 0.42 },
+        { "name": "с цветами", "seed": 409, "height": 0.28, "blades": 34, "width": 0.07, "radius": 0.42, "flowers": 4 },
+        { "name": "сухой", "seed": 419, "height": 0.26, "blades": 34, "width": 0.07, "radius": 0.42, "colors": ["#c9c477", "#a3a35a", "#c9c477", "#7fb058"] }
       ]
     },
     "flowers": {

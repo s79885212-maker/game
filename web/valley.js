@@ -25,7 +25,7 @@ import { createWorldMagic, validateEffects } from './world/effects.js';
 import { createMagicView } from './valley-magic.js';
 import { createCombat, validateCombat } from './world/combat.js';
 import { createEnemyView } from './valley-enemies.js';
-import { makeHumanoid, makeMannequin, mergeColored, meshColor, partsGeometry, UNIT_GEOMETRY, vertexColorMaterial } from './models.js';
+import { makeHumanoid, makeMannequin, mergeColored, meshColor, partsGeometry, UNIT_GEOMETRY, vertexColorMaterial, foliageMaterial, windTime } from './models.js';
 import { placeLabel } from './labels.js';
 import { loadPropModels } from './prop-models.js';
 import { clutterModelKinds, createNatureView } from './valley-nature.js';
@@ -415,10 +415,12 @@ function createValley(area, params, t, propsParams, render, effects, react, comb
     const material = vertexColorMaterial();
     // Модели с текстурой (атлас набора зданий): один материал на текстуру — все дома с атласом одним материалом.
     const textured = new Map();
-    const materialFor = (map) => {
+    // Природа (атлас листвы) — свой материал: вырез по альфе и ветер (foliageMaterial), тоже один на атлас.
+    const materialFor = (map, foliage) => {
       if (!map) return material;
-      if (!textured.has(map)) textured.set(map, new THREE.MeshLambertMaterial({ map, vertexColors: true, side: THREE.DoubleSide }));
-      return textured.get(map);
+      const key = foliage ? `foliage:${map.uuid}` : map.uuid;
+      if (!textured.has(key)) textured.set(key, foliage ? foliageMaterial(map) : new THREE.MeshLambertMaterial({ map, vertexColors: true, side: THREE.DoubleSide }));
+      return textured.get(key);
     };
     const offset = new THREE.Vector3();
     const m = new THREE.Matrix4();
@@ -433,8 +435,8 @@ function createValley(area, params, t, propsParams, render, effects, react, comb
       const levels = kindLevels(kind, variant);
       const tintBase = n; // оттенок экземпляра — один на всех уровнях, иначе дом меняет цвет при смене уровня
       n += list.length;
-      levels.forEach(({ geometry: geo, map, from }, level) => {
-        const mesh = new THREE.InstancedMesh(geo, materialFor(map), list.length);
+      levels.forEach(({ geometry: geo, map, foliage, from }, level) => {
+        const mesh = new THREE.InstancedMesh(geo, materialFor(map, foliage), list.length);
         // Сфера вокруг экземпляра — для проверки «в кадре ли он». Модель «как сделана» (modelFit: origin) может
         // стоять не серединой над точкой (кузня с навесом), поэтому центр сферы — свой у модели, с поворотом.
         if (!geo.boundingSphere) geo.computeBoundingSphere();
@@ -904,6 +906,7 @@ function createValley(area, params, t, propsParams, render, effects, react, comb
       lastUpdate = t;
       magic.tick(t);
       magicView.update(t, dt);
+      windTime.value = t; // ветер в листве и траве
       enemyView.update(t, dt, camera.position);
       ground.update(camera.position);
       water?.update(camera.position);

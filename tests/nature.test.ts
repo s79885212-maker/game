@@ -201,3 +201,67 @@ test('мелочь: проверка ловит ошибки', () => {
   const problems = validateClutter(broken, area);
   assert.ok(problems.length >= 2, problems.join('\n'));
 });
+
+test('листва (стиль Genshin): атлас с вырезом, UV в своих участках, светотень в цвете вершин', async () => {
+  const { foliageAtlas, atlasRgba, REGIONS, SOLID_UV, ATLAS_SIZE } = await import('../tools/models/textures.ts');
+  const atlas = foliageAtlas();
+  const rgba = atlasRgba(atlas);
+  assert.equal(rgba.length, ATLAS_SIZE * ATLAS_SIZE * 4);
+  // Белая сплошная полоса — множитель 1 для коры и сердцевины крон.
+  const sx = Math.round(SOLID_UV[0] * ATLAS_SIZE), sy = Math.round(SOLID_UV[1] * ATLAS_SIZE);
+  const k = (sx + sy * ATLAS_SIZE) * 4;
+  assert.deepEqual([...rgba.slice(k, k + 4)], [255, 255, 255, 255]);
+  // В каждом участке есть и листья (непрозрачное), и просветы (прозрачное) — вырез работает.
+  for (const [name, r] of Object.entries(REGIONS)) {
+    let solid = 0, clear = 0;
+    for (let y = Math.ceil(r.v0 * ATLAS_SIZE); y < r.v1 * ATLAS_SIZE; y += 3)
+      for (let x = Math.ceil(r.u0 * ATLAS_SIZE); x < r.u1 * ATLAS_SIZE; x += 3) (atlas.alpha[x + y * ATLAS_SIZE] >= 0.5 ? solid++ : clear++);
+    assert.ok(solid > 0.08 * (solid + clear) && clear > 0.08 * (solid + clear), `${name}: листья ${solid}, просветы ${clear}`);
+  }
+  let leafy = 0;
+  for (const { id, model } of built) {
+    for (const p of model.pieces) {
+      const n = p.p.length / 3;
+      if (p.c) {
+        assert.equal(p.c.length, n * 3, `${id}: цвет вершин на каждую вершину`);
+        assert.ok(p.c.every((v) => v >= 0 && v <= 1.6), `${id}: множитель цвета в разумных пределах`);
+      }
+      if (p.paint.texture) {
+        leafy++;
+        assert.ok(p.uv && p.uv.length === n * 2, `${id}: у листвы UV на каждую вершину`);
+        assert.ok(p.paint.cutout, `${id}: листва — с вырезом по альфе`);
+        assert.ok(p.uv.every((v) => v >= 0 && v <= 1), `${id}: UV внутри атласа`);
+      }
+    }
+  }
+  assert.ok(leafy > 50, `деталей листвы ${leafy}`);
+  // Кроны — карточки, а не шары: у ближнего дуба листвы большая часть треугольников.
+  const oak = built.find((b) => b.id === 'oak_a_lod0')!;
+  const leafTris = oak.model.pieces.filter((p) => p.paint.texture).reduce((s, p) => s + p.i.length / 3, 0);
+  assert.ok(leafTris > triangleCount(oak.model) * 0.5, `дуб: листвы ${leafTris} из ${triangleCount(oak.model)}`);
+});
+
+test('листва: GLB ссылается на атлас, у всех материалов модели с листвой он есть, кора смотрит в белую полосу', async () => {
+  const { toGlb } = await import('../tools/models/export.ts');
+  const glb = toGlb(built.find((b) => b.id === 'oak_a_lod0')!.model);
+  const len = glb.readUInt32LE(12);
+  const json = JSON.parse(glb.subarray(20, 20 + len).toString('utf8'));
+  assert.deepEqual(json.images, [{ uri: 'textures/foliage.png' }]);
+  assert.ok(json.materials.every((m: { pbrMetallicRoughness: { baseColorTexture?: unknown } }) => m.pbrMetallicRoughness.baseColorTexture), 'атлас у всех материалов');
+  const leaf = json.materials.filter((m: { alphaMode?: string }) => m.alphaMode === 'MASK');
+  assert.ok(leaf.length > 0 && leaf.every((m: { extras?: { foliage?: boolean } }) => m.extras?.foliage), 'листва: вырез и метка ветра');
+  assert.ok(json.meshes[0].primitives.every((p: { attributes: Record<string, number> }) => p.attributes.TEXCOORD_0 !== undefined && p.attributes.COLOR_0 !== undefined));
+});
+
+test('ковёр травы: данные без ошибок, густо на лугу, подкраска под землю в пределах', async () => {
+  const { groundTint } = await import('../src/world/clutter.ts');
+  assert.ok(clutter.field, 'clutter.json → field');
+  assert.deepEqual(validateClutter(clutter, area), []);
+  const field = clutter.field!;
+  for (const k of Object.values(field.kinds)) assert.ok(byFile.has(clutterModel(k, k.variants[0])), `${k.modelSet}: модель есть`);
+  assert.deepEqual(groundTint('#7fb058', '#7fb058'), [1, 1, 1]);
+  for (const s of area.surfaces) for (const v of groundTint(s.color, field.tintBase ?? '#7fb058')) assert.ok(v >= 0.6 && v <= 1.3);
+  const bad = structuredClone(clutter);
+  bad.field!.tintBase = 'green';
+  assert.ok(validateClutter(bad, area).some((e) => e.includes('tintBase')));
+});
