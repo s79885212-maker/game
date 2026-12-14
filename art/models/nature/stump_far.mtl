@@ -1,0 +1,17 @@
+# Материалы — цвета палитры docs/art/style-guide.md
+
+newmtl matte_3a2e24
+Kd 0.2275 0.1804 0.1412
+Ka 0 0 0
+Ks 0 0 0
+Ns 10
+d 1
+illum 2
+
+newmtl matte_1d1915
+Kd 0.1137 0.0980 0.0824
+Ka 0 0 0
+Ks 0 0 0
+Ns 10
+d 1
+illum 2

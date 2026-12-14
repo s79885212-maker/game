@@ -14,6 +14,10 @@
 //     Unity рисует их пачками и сам отсекает дальше treeDistance; коллайдер ствола (radius > 0) становится
 //     коллайдером дерева Terrain, radius 0 — проходимо, как раньше. Метки и вид — в ScatterProps на Props.
 //   остальное (дома, стены, колышки участков, объекты на точках) — объекты сцены из префабов, как раньше.
+//
+// Природа из npm run models (поле modelSet: сосна, ель, дуб, берёза, камни…): префаб на вариант модели с уровнями
+// подробности (LODGroup: ближний, средний, дальний), вариант экземпляра — из выгрузки (variant), как в песочнице.
+// Префаб с LODGroup годится в прототип дерева Terrain. Не проверено в Unity на момент написания.
 using System.Collections.Generic;
 using UnityEditor;
 using UnityEngine;
@@ -38,7 +42,7 @@ namespace OpenFW.Import
         /// Список — одно место, где это решается (пока в выгрузке нет поля scatter у вида).
         /// Экземпляр с точкой (point) и вид с меткой лазания остаются объектами сцены.
         /// </summary>
-        public static readonly string[] ScatterKinds = { "pine", "oak", "dead_tree", "bush", "stone", "boulder", "reed", "haystack" };
+        public static readonly string[] ScatterKinds = { "pine", "spruce", "oak", "birch", "dead_tree", "log", "bush", "stone", "boulder", "crag", "reed", "haystack" };
 
         readonly DrawMeta draw;
         readonly ModelLibrary models;
@@ -49,6 +53,7 @@ namespace OpenFW.Import
         readonly Dictionary<string, Mesh> shapes = new Dictionary<string, Mesh>();
         readonly Dictionary<string, Material> materials = new Dictionary<string, Material>();
         readonly Dictionary<string, GameObject> prefabs = new Dictionary<string, GameObject>();
+        readonly NatureMeshes nature = new NatureMeshes();
 
         /// <summary>Сколько видов получили 3D-модель вместо фигур.</summary>
         public int ModelsUsed { get; private set; }
@@ -72,7 +77,154 @@ namespace OpenFW.Import
             {
                 kindById[kind.id] = kind;
                 prefabs[kind.id] = BuildPrefab(kind);
+                // Набор моделей природы: префаб на вариант (id#0, id#1…) с уровнями подробности.
+                // Нет файлов — у вида остаётся префаб из фигур, как раньше.
+                if (string.IsNullOrEmpty(kind.modelSet) || models == null) continue;
+                int made = 0;
+                for (int v = 0; v < Mathf.Max(1, kind.modelVariants); v++)
+                {
+                    GameObject vp = BuildSetPrefab(kind, v);
+                    if (vp == null) continue;
+                    prefabs[kind.id + "#" + v] = vp;
+                    made++;
+                }
+                if (made > 0) ModelsUsed++;
+                else Debug.LogWarning("OpenFW: у вида " + kind.id + " нет моделей " + ModelLibrary.Root + "/" + kind.modelSet +
+                    "_a_lod0.obj (в репозитории — npm run models) — стоят фигуры.");
             }
+        }
+
+        /// <summary>Префаб, которым ставится экземпляр: вариант набора моделей, если он собран, иначе префаб вида.</summary>
+        GameObject PrefabFor(PropInstance p, PropKind kind, out string key)
+        {
+            key = p.kind;
+            GameObject prefab;
+            if (kind != null && !string.IsNullOrEmpty(kind.modelSet) && prefabs.TryGetValue(p.kind + "#" + p.variant, out prefab))
+            {
+                key = p.kind + "#" + p.variant;
+                return prefab;
+            }
+            return prefabs.TryGetValue(p.kind, out prefab) ? prefab : null;
+        }
+
+        /// <summary>
+        /// Вариант v набора моделей природы: уровни подробности LODGroup — ближний (_lod0), средний (_lod1, если у вида
+        /// две дальности) и общий дальний (_far); переход — на дальностях modelLods, дальше far (мелочь — smallFar) не
+        /// рисуется. Модель ставится как сделана (ноль — земля под стволом), цвета — общими материалами фигур.
+        /// null — нет ближнего уровня. Не проверено в Unity на момент написания.
+        /// </summary>
+        GameObject BuildSetPrefab(PropKind kind, int v)
+        {
+            string letter = ((char)('a' + v)).ToString();
+            float[] lods = kind.modelLods ?? new float[0];
+            List<string> files = new List<string> { kind.modelSet + "_" + letter + "_lod0" };
+            List<float> from = new List<float> { 0f };
+            if (lods.Length >= 2)
+            {
+                files.Add(kind.modelSet + "_" + letter + "_lod1");
+                from.Add(lods[0]);
+            }
+            if (lods.Length >= 1)
+            {
+                files.Add(kind.modelSet + "_far");
+                from.Add(lods[lods.Length - 1]);
+            }
+            if (models.Get(files[0] + ".obj") == null) return null;
+
+            GameObject root = new GameObject(kind.id + "_" + letter);
+            AddInfo(root, kind);
+            float height = KindHeight(kind);
+            bool castsShadow = height >= draw.casterHeight && kind.radius > 0f;
+            float farLimit = height < draw.smallHeight ? draw.smallFar : draw.far;
+            List<Renderer[]> levels = new List<Renderer[]>();
+            List<float> until = new List<float>();
+            for (int i = 0; i < files.Count; i++)
+            {
+                GameObject asset = models.Get(files[i] + ".obj");
+                if (asset == null) continue; // нет уровня — предыдущий виден дальше
+                GameObject level = new GameObject("LOD" + levels.Count);
+                level.transform.SetParent(root.transform, false);
+                // Природа — свой разбор OBJ (цвет вершин, листва из атласа: NatureMeshes); не вышло — обычный импорт Unity.
+                GameObject model = nature.Build(files[i]);
+                bool own3d = model != null;
+                if (!own3d) model = (GameObject)PrefabUtility.InstantiatePrefab(asset);
+                model.transform.SetParent(level.transform, false);
+                List<Renderer> own = new List<Renderer>(model.GetComponentsInChildren<Renderer>());
+                foreach (Renderer r in own)
+                {
+                    r.shadowCastingMode = castsShadow ? ShadowCastingMode.On : ShadowCastingMode.Off;
+                    if (!own3d) r.sharedMaterials = SharedColors(r.sharedMaterials);
+                }
+                // Россыпь: уровень — один меш (подмеш на цвет), меньше вызовов отрисовки у дерева Terrain.
+                if (IsScatter(kind)) Flatten(level, kind, castsShadow, own, "scatter_" + kind.id + "_" + letter + "_" + levels.Count);
+                foreach (Transform t in level.GetComponentsInChildren<Transform>()) GameObjectUtility.SetStaticEditorFlags(t.gameObject, PropFlags);
+                if (levels.Count > 0) until[until.Count - 1] = from[i];
+                levels.Add(own.ToArray());
+                until.Add(farLimit);
+            }
+            AddCollider(root, kind, height);
+
+            LODGroup lod = root.AddComponent<LODGroup>();
+            List<Renderer> all = new List<Renderer>();
+            foreach (Renderer[] l in levels) all.AddRange(l);
+            lod.SetLODs(new[] { new LOD(1f, all.ToArray()) });
+            lod.RecalculateBounds();
+            LOD[] set = new LOD[levels.Count];
+            float last = 1f;
+            for (int i = 0; i < levels.Count; i++)
+            {
+                // Доли экрана должны убывать от уровня к уровню.
+                float h = Mathf.Min(ScreenHeightAt(lod.size, Mathf.Max(1f, until[i])), last * 0.999f);
+                set[i] = new LOD(h, levels[i]);
+                last = h;
+            }
+            lod.SetLODs(set);
+
+            GameObjectUtility.SetStaticEditorFlags(root, PropFlags);
+            string path = GeneratedAssets.Folder("Props") + "/" + kind.id + "_" + letter + ".prefab";
+            GameObject prefab = PrefabUtility.SaveAsPrefabAsset(root, path);
+            Object.DestroyImmediate(root);
+            return prefab;
+        }
+
+        /// <summary>
+        /// Материалы модели (OBJ + MTL: по материалу на цвет) → общие материалы фигур того же цвета: все деревья
+        /// рисуются несколькими материалами на весь лес, и цвет одинаково выглядит в любом конвейере.
+        /// </summary>
+        Material[] SharedColors(Material[] mats)
+        {
+            Material[] outMats = new Material[mats.Length];
+            for (int i = 0; i < mats.Length; i++)
+            {
+                Material m = mats[i];
+                Color c = Color.white;
+                if (m != null && m.HasProperty("_BaseColor")) c = m.GetColor("_BaseColor");
+                else if (m != null && m.HasProperty("_Color")) c = m.color;
+                outMats[i] = PartMaterial("#" + ColorUtility.ToHtmlStringRGB(c), 0f);
+            }
+            return outMats;
+        }
+
+        void AddInfo(GameObject root, PropKind kind)
+        {
+            PropInfo info = root.AddComponent<PropInfo>();
+            info.kind = kind.id;
+            info.displayName = kind.name;
+            info.tags = kind.tags;
+            info.radius = kind.radius;
+            info.climb = kind.climb;
+        }
+
+        /// <summary>Твёрдый объект: ствол или стена не пускают героя и ловят заклинания (как solidAt в песочнице).</summary>
+        static void AddCollider(GameObject root, PropKind kind, float height)
+        {
+            if (kind.radius <= 0f) return;
+            CapsuleCollider c = root.AddComponent<CapsuleCollider>();
+            // Нижняя полусфера капсулы уходит в землю (центр на уровне земли): у ног круг полного радиуса,
+            // как в песочнице. Иначе невидимые опоры домов у земли тоньше и между ними протискивается герой.
+            c.radius = kind.radius;
+            c.height = height + kind.radius * 2f;
+            c.center = new Vector3(0f, height / 2f, 0f);
         }
 
         /// <summary>Вид рисуется деревьями Terrain: из россыпи и без метки лазания (её ищет HeroController среди PropInfo).</summary>
@@ -86,12 +238,7 @@ namespace OpenFW.Import
         GameObject BuildPrefab(PropKind kind)
         {
             GameObject root = new GameObject(kind.id);
-            PropInfo info = root.AddComponent<PropInfo>();
-            info.kind = kind.id;
-            info.displayName = kind.name;
-            info.tags = kind.tags;
-            info.radius = kind.radius;
-            info.climb = kind.climb;
+            AddInfo(root, kind);
 
             float height = KindHeight(kind);
             bool castsShadow = height >= draw.casterHeight && kind.radius > 0f;
@@ -100,16 +247,7 @@ namespace OpenFW.Import
             // Россыпь — деревом Terrain: ему нужен один меш на корне префаба (фигуры-дети он может не понять).
             if (IsScatter(kind)) Flatten(root, kind, castsShadow, renderers);
 
-            // Твёрдый объект: ствол или стена не пускают героя и ловят заклинания (как solidAt в песочнице).
-            if (kind.radius > 0f)
-            {
-                CapsuleCollider c = root.AddComponent<CapsuleCollider>();
-                // Нижняя полусфера капсулы уходит в землю (центр на уровне земли): у ног круг полного радиуса,
-                // как в песочнице. Иначе невидимые опоры домов у земли тоньше и между ними протискивается герой.
-                c.radius = kind.radius;
-                c.height = height + kind.radius * 2f;
-                c.center = new Vector3(0f, height / 2f, 0f);
-            }
+            AddCollider(root, kind, height);
 
             // Дальность прорисовки: дальше far (мелочь — дальше smallFar) объект не рисуется.
             LODGroup lod = root.AddComponent<LODGroup>();
@@ -203,12 +341,13 @@ namespace OpenFW.Import
         /// Так префаб годится в прототип дерева Terrain и рисуется меньшим числом вызовов.
         /// Если слить нельзя (скин, нечитаемый меш модели) — префаб остаётся как был, с предупреждением.
         /// </summary>
-        void Flatten(GameObject root, PropKind kind, bool castsShadow, List<Renderer> renderers)
+        void Flatten(GameObject root, PropKind kind, bool castsShadow, List<Renderer> renderers, string meshName = null)
         {
             Matrix4x4 toRoot = root.transform.worldToLocalMatrix;
             List<Vector3> verts = new List<Vector3>();
             List<Vector3> normals = new List<Vector3>();
             List<Vector2> uvs = new List<Vector2>();
+            List<Color> colors = new List<Color>(); // цвет вершин (природа: светотень кроны, мох) — не терять при слиянии
             List<Material> mats = new List<Material>();
             List<List<int>> trisByMat = new List<List<int>>();
             foreach (Renderer r in renderers)
@@ -227,12 +366,14 @@ namespace OpenFW.Import
                 Vector3[] v = mesh.vertices;
                 Vector3[] n = mesh.normals;
                 Vector2[] uv = mesh.uv;
+                Color[] c = mesh.colors;
                 int start = verts.Count;
                 for (int i = 0; i < v.Length; i++)
                 {
                     verts.Add(m.MultiplyPoint3x4(v[i]));
                     normals.Add(i < n.Length ? nm.MultiplyVector(n[i]).normalized : Vector3.up);
                     uvs.Add(i < uv.Length ? uv[i] : Vector2.zero);
+                    colors.Add(i < c.Length ? c[i] : Color.white);
                 }
                 Material[] own = r.sharedMaterials;
                 for (int sub = 0; sub < mesh.subMeshCount; sub++)
@@ -261,10 +402,11 @@ namespace OpenFW.Import
             flat.SetVertices(verts);
             flat.SetNormals(normals);
             flat.SetUVs(0, uvs);
+            flat.SetColors(colors);
             flat.subMeshCount = mats.Count;
             for (int i = 0; i < mats.Count; i++) flat.SetTriangles(trisByMat[i], i);
             flat.RecalculateBounds();
-            flat = GeneratedAssets.Save(flat, "Meshes", "scatter_" + kind.id);
+            flat = GeneratedAssets.Save(flat, "Meshes", meshName ?? "scatter_" + kind.id);
 
             for (int i = root.transform.childCount - 1; i >= 0; i--) Object.DestroyImmediate(root.transform.GetChild(i).gameObject);
             root.AddComponent<MeshFilter>().sharedMesh = flat;
@@ -337,8 +479,11 @@ namespace OpenFW.Import
             placed.Clear();
             foreach (PropInstance p in instances)
             {
-                GameObject prefab;
-                if (!prefabs.TryGetValue(p.kind, out prefab))
+                PropKind kind;
+                kindById.TryGetValue(p.kind, out kind);
+                string key;
+                GameObject prefab = PrefabFor(p, kind, out key);
+                if (prefab == null)
                 {
                     skipped++;
                     continue;
@@ -346,8 +491,6 @@ namespace OpenFW.Import
                 float scale = p.scale > 0f ? p.scale : 1f;
                 Vector3 pos = new Vector3(p.x, p.y, -p.z); // z в файле — на юг
 
-                PropKind kind;
-                kindById.TryGetValue(p.kind, out kind);
                 if (td != null && string.IsNullOrEmpty(p.point) && IsScatter(kind))
                 {
                     Vector3 local = pos - origin;
@@ -357,10 +500,11 @@ namespace OpenFW.Import
                     if (u >= 0f && u <= 1f && v >= 0f && v <= 1f)
                     {
                         int index;
-                        if (!prototypeOf.TryGetValue(p.kind, out index))
+                        // Прототип — на префаб: у вида с набором моделей по прототипу на вариант.
+                        if (!prototypeOf.TryGetValue(key, out index))
                         {
                             index = prototypes.Count;
-                            prototypeOf[p.kind] = index;
+                            prototypeOf[key] = index;
                             TreePrototype proto = new TreePrototype();
                             proto.prefab = prefab;
                             proto.bendFactor = 0f;

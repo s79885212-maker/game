@@ -13,37 +13,52 @@
   "_city": "Дома города (townhouse_a/b/c, shop_house, corner_house, poor_house, workshop, warehouse, temple, town_hall, barracks, castle_keep, guild_hall) — временные фигуры вместо моделей; ставит их tools/city-gen.ts в data/settlements.json. Столкновение у объекта — круг, а дом прямоугольный, поэтому radius у домов — по короткой стороне, остальное тело дома закрывают невидимые collider_post (r 1,6) и collider_core (r 3): фигура у них — точка 5 см на высоте 4 м (задаёт высоту), меток нет. Модель дома придёт — фигуры заменит model, опоры остаются.",
   "_parts": "Фигуры: cylinder, cone, sphere, rock (угловатый камень), box, roof (четырёхскатная крыша под box). size — [ширина по x, высота, глубина по z] в метрах; y — высота низа фигуры над землёй; x, z — сдвиг; glow — свечение 0..1. Объект смотрит лицом на юг (+z), rot в area.json — поворот в градусах против часовой стрелки.",
   "kinds": [
-    { "id": "pine", "name": "Сосна", "tags": ["flammable", "organic"], "radius": 0.3, "scale": [0.8, 1.4], "becomes": { "scorched": "stump" },
+    { "id": "pine", "name": "Сосна", "tags": ["flammable", "organic"], "radius": 0.3, "scale": [0.8, 1.4], "modelSet": "nature/pine", "modelVariants": 3, "modelLods": [40, 110], "modelFit": "origin", "becomes": { "scorched": "stump" },
       "parts": [
         { "shape": "cylinder", "size": [0.35, 2.2, 0.35], "color": "#5e4029" },
         { "shape": "cone", "size": [2.8, 4.4, 2.8], "y": 1.3, "color": "#2e5b35" },
         { "shape": "cone", "size": [1.9, 3.2, 1.9], "y": 3.6, "color": "#376b3c" } ] },
-    { "id": "oak", "name": "Лиственное дерево", "tags": ["flammable", "organic"], "radius": 0.35, "scale": [0.8, 1.3], "becomes": { "scorched": "stump" },
+    { "id": "oak", "name": "Лиственное дерево", "tags": ["flammable", "organic"], "radius": 0.35, "scale": [0.8, 1.3], "modelSet": "nature/oak", "modelVariants": 3, "modelLods": [40, 110], "modelFit": "origin", "becomes": { "scorched": "stump" },
       "parts": [
         { "shape": "cylinder", "size": [0.45, 2.6, 0.45], "color": "#6b4a2b" },
         { "shape": "sphere", "size": [3.4, 2.8, 3.4], "y": 2.0, "color": "#4f8a3c" },
         { "shape": "sphere", "size": [2.2, 2.0, 2.2], "x": 0.7, "y": 3.4, "z": 0.3, "color": "#5a9744" } ] },
-    { "id": "dead_tree", "name": "Сухое дерево", "tags": ["flammable", "dead", "dry"], "radius": 0.3, "scale": [0.8, 1.2], "becomes": { "scorched": "stump" },
+    { "id": "dead_tree", "name": "Сухое дерево", "tags": ["flammable", "dead", "dry"], "radius": 0.3, "scale": [0.8, 1.2], "modelSet": "nature/dead_tree", "modelVariants": 3, "modelLods": [40, 110], "modelFit": "origin", "becomes": { "scorched": "stump" },
       "parts": [
         { "shape": "cylinder", "size": [0.4, 3.4, 0.4], "color": "#4a3b2e" },
         { "shape": "cylinder", "size": [0.18, 1.4, 0.18], "x": 0.35, "y": 2.4, "color": "#4a3b2e" } ] },
-    { "id": "bush", "name": "Куст", "tags": ["flammable", "organic"], "radius": 0, "scale": [0.6, 1.3], "becomes": { "scorched": "" },
+    { "id": "bush", "name": "Куст", "tags": ["flammable", "organic"], "radius": 0, "scale": [0.6, 1.3], "modelSet": "nature/bush", "modelVariants": 3, "modelLods": [45], "modelFit": "origin", "becomes": { "scorched": "" },
       "parts": [
         { "shape": "sphere", "size": [1.6, 1.1, 1.6], "y": -0.15, "color": "#4c7f3a" } ] },
-    { "id": "stump", "name": "Обгоревший пень", "tags": ["dead", "dry"], "radius": 0.25, "scale": [0.8, 1.4],
+    { "id": "stump", "name": "Обгоревший пень", "tags": ["dead", "dry"], "radius": 0.25, "scale": [0.8, 1.4], "modelSet": "nature/stump", "modelVariants": 2, "modelLods": [30], "modelFit": "origin",
       "parts": [
         { "shape": "cylinder", "size": [0.42, 0.55, 0.42], "color": "#2b2420" } ] },
-    { "id": "boulder", "name": "Валун", "tags": ["solid", "heavy"], "radius": 0.9, "scale": [0.6, 1.8],
+    { "id": "boulder", "name": "Валун", "tags": ["solid", "heavy"], "radius": 0.9, "scale": [0.6, 1.8], "modelSet": "nature/boulder", "modelVariants": 3, "modelLods": [60], "modelFit": "origin",
       "parts": [
         { "shape": "rock", "size": [2.2, 1.6, 1.8], "y": -0.35, "color": "#8a8780" } ] },
-    { "id": "stone", "name": "Камень", "tags": ["solid", "heavy"], "radius": 0, "scale": [0.6, 1.4],
+    { "id": "stone", "name": "Камень", "tags": ["solid", "heavy"], "radius": 0, "scale": [0.6, 1.4], "modelSet": "nature/stone", "modelVariants": 3, "modelLods": [], "modelFit": "origin",
       "parts": [
         { "shape": "rock", "size": [0.8, 0.5, 0.7], "y": -0.1, "color": "#96928a" } ] },
-    { "id": "reed", "name": "Тростник", "tags": ["flammable", "organic"], "radius": 0, "scale": [0.7, 1.3],
+    { "id": "reed", "name": "Тростник", "tags": ["flammable", "organic"], "radius": 0, "scale": [0.7, 1.3], "modelSet": "nature/reed", "modelVariants": 3, "modelLods": [], "modelFit": "origin",
       "parts": [
         { "shape": "cone", "size": [0.14, 1.7, 0.14], "color": "#9a9a52" },
         { "shape": "cone", "size": [0.12, 1.4, 0.12], "x": 0.25, "z": 0.1, "color": "#8c8c48" },
         { "shape": "cone", "size": [0.12, 1.5, 0.12], "x": -0.15, "z": 0.25, "color": "#a3a35a" } ] },
+    { "id": "spruce", "name": "Ель", "tags": ["flammable", "organic"], "radius": 0.3, "scale": [0.8, 1.3], "becomes": { "scorched": "stump" }, "modelSet": "nature/spruce", "modelVariants": 2, "modelLods": [40, 110], "modelFit": "origin",
+      "parts": [
+        { "shape": "cylinder", "size": [0.4, 1.4, 0.4], "color": "#4a3b2e" },
+        { "shape": "cone", "size": [3.6, 5.2, 3.6], "y": 0.6, "color": "#22452a" },
+        { "shape": "cone", "size": [2.2, 3.4, 2.2], "y": 4.4, "color": "#2e5b35" } ] },
+    { "id": "birch", "name": "Берёза", "tags": ["flammable", "organic"], "radius": 0.25, "scale": [0.85, 1.2], "becomes": { "scorched": "stump" }, "modelSet": "nature/birch", "modelVariants": 2, "modelLods": [40, 110], "modelFit": "origin",
+      "parts": [
+        { "shape": "cylinder", "size": [0.3, 3.6, 0.3], "color": "#ddd2b8" },
+        { "shape": "sphere", "size": [2.4, 3.2, 2.4], "y": 3.4, "color": "#7fb058" } ] },
+    { "id": "log", "name": "Упавшее бревно", "tags": ["flammable", "dead", "dry"], "radius": 0.45, "scale": [0.8, 1.2], "modelSet": "nature/log", "modelVariants": 2, "modelLods": [35], "modelFit": "origin",
+      "parts": [
+        { "shape": "box", "size": [2.4, 0.55, 0.55], "color": "#5e4029" } ] },
+    { "id": "crag", "name": "Скальный выступ", "tags": ["solid", "heavy"], "radius": 2.0, "scale": [0.8, 1.3], "modelSet": "nature/crag", "modelVariants": 2, "modelLods": [50, 140], "modelFit": "origin",
+      "parts": [
+        { "shape": "rock", "size": [3.6, 3.4, 3.0], "y": -0.4, "color": "#8a8780" } ] },
     { "id": "rubble", "name": "Обломки кладки", "tags": ["solid", "heavy"], "radius": 0.6, "scale": [0.7, 1.3],
       "parts": [
         { "shape": "box", "size": [1.2, 0.6, 0.9], "color": "#b5a98f" },
@@ -118,13 +133,13 @@
         { "shape": "box", "size": [2.4, 2.8, 0.25], "y": 0.2, "color": "#7fd0e6", "glow": 0.8 },
         { "shape": "cone", "size": [0.6, 3, 0.6], "x": -1.5, "color": "#9fe6f5", "glow": 0.5 },
         { "shape": "cone", "size": [0.6, 3, 0.6], "x": 1.5, "color": "#9fe6f5", "glow": 0.5 } ] },
-    { "id": "thicket", "name": "Колючие заросли", "tags": ["flammable", "organic"], "radius": 2.4, "scale": [1, 1], "hp": 60,
+    { "id": "thicket", "name": "Колючие заросли", "tags": ["flammable", "organic"], "radius": 2.4, "scale": [1, 1], "modelSet": "nature/thicket", "modelVariants": 1, "modelLods": [50], "modelFit": "origin", "hp": 60,
       "becomes": { "scorched": "", "shattered": "", "cut": "" },
       "parts": [
         { "shape": "sphere", "size": [2.6, 1.9, 2.6], "x": -1.4, "y": -0.2, "color": "#3d5a2a" },
         { "shape": "sphere", "size": [2.8, 2.2, 2.8], "x": 1.2, "y": -0.2, "z": 0.4, "color": "#36522a" },
         { "shape": "sphere", "size": [2.2, 1.7, 2.2], "z": -1.3, "y": -0.2, "color": "#425f2c" } ] },
-    { "id": "hedge", "name": "Колючая изгородь", "tags": ["flammable", "organic"], "radius": 1.3, "scale": [1, 1],
+    { "id": "hedge", "name": "Колючая изгородь", "tags": ["flammable", "organic"], "radius": 1.3, "scale": [1, 1], "modelSet": "nature/hedge", "modelVariants": 1, "modelLods": [50], "modelFit": "origin",
       "parts": [
         { "shape": "sphere", "size": [2.6, 1.8, 2], "x": -0.5, "y": -0.2, "color": "#36522a" },
         { "shape": "sphere", "size": [2, 1.5, 1.7], "x": 0.8, "y": -0.2, "z": 0.2, "color": "#3d5a2a" } ] },
@@ -414,11 +429,11 @@
 
   "_scatter": "Россыпь по поверхностям (id из area.json surfaces). Карта бьётся на клетки cell×cell м, в каждой — не больше одного объекта, в случайном месте клетки. items — вероятность каждого вида на клетку (сумма ≤ 1, остаток — пусто).",
   "scatter": {
-    "forest":  { "cell": 6,  "items": { "pine": 0.5, "oak": 0.25, "bush": 0.12 } },
-    "meadow":  { "cell": 10, "items": { "oak": 0.05, "bush": 0.07, "stone": 0.05, "boulder": 0.02 } },
-    "highland": { "cell": 11, "items": { "pine": 0.12, "bush": 0.05, "stone": 0.06, "boulder": 0.04 } },
-    "rock":    { "cell": 9,  "items": { "boulder": 0.18, "stone": 0.1, "pine": 0.06 } },
-    "marsh":   { "cell": 3,  "items": { "reed": 0.45, "dead_tree": 0.03 } },
+    "forest":  { "cell": 6,  "items": { "pine": 0.3, "spruce": 0.18, "oak": 0.17, "birch": 0.08, "bush": 0.12, "log": 0.025, "stone": 0.015 } },
+    "meadow":  { "cell": 10, "items": { "oak": 0.04, "birch": 0.02, "bush": 0.07, "stone": 0.05, "boulder": 0.02 } },
+    "highland": { "cell": 11, "items": { "pine": 0.06, "spruce": 0.06, "bush": 0.05, "stone": 0.06, "boulder": 0.04, "crag": 0.012 } },
+    "rock":    { "cell": 9,  "items": { "boulder": 0.16, "stone": 0.1, "crag": 0.04, "pine": 0.03, "spruce": 0.03 } },
+    "marsh":   { "cell": 3,  "items": { "reed": 0.45, "dead_tree": 0.03, "log": 0.004 } },
     "sand":    { "cell": 4,  "items": { "reed": 0.12, "stone": 0.05 } },
     "ruins":   { "cell": 7,  "items": { "rubble": 0.2, "column": 0.08 } },
     "crystal": { "cell": 2.5, "items": { "crystal": 0.45 } },

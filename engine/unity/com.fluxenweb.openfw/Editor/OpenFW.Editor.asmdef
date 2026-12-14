@@ -1,7 +1,7 @@
 {
   "name": "OpenFW.Editor",
   "rootNamespace": "OpenFW.Import",
-  "references": ["OpenFW.Runtime"],
+  "references": ["OpenFW.Runtime", "OpenFW.Core"],
   "includePlatforms": ["Editor"],
   "autoReferenced": false
 }

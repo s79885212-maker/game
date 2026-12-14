@@ -82,6 +82,53 @@ export interface PropKind {
    * (.glb). По возрастанию from. Дом вблизи — полная модель, на среднем плане — упрощённая, вдали — коробка.
    */
   webLods?: { model: string; from: number }[];
+  /**
+   * Набор моделей из кода (data/models.json → nature, npm run models): путь без расширения внутри art/models,
+   * например "nature/pine". Вместо model/webModel: у вида modelVariants вариантов (разные силуэты в толпе —
+   * nature/pine_a…, _b…) и уровни подробности — _a_lod0 вблизи, _a_lod1 дальше modelLods[0] м, общий _far
+   * дальше последнего modelLods. Ставится как modelFit (у природы — "origin": ноль модели — земля под стволом).
+   */
+  modelSet?: string;
+  /** Сколько вариантов в наборе modelSet (1–26). */
+  modelVariants?: number;
+  /** С каких расстояний (м) включаются следующие уровни набора: [] — один уровень, [40] — lod0 и _far, [40, 110] — lod0, lod1, _far. */
+  modelLods?: number[];
+}
+
+/** Уровень модели вида: файл без расширения (внутри art/models) и с какого расстояния он виден. */
+export interface ModelLevel {
+  file: string;
+  from: number;
+}
+
+/**
+ * Модели вида по вариантам: [вариант][уровень]. Набор modelSet раскрывается в файлы (имена — как пишет
+ * npm run models), а одиночная модель (webModel + webLods) — один вариант. Нет моделей — пустой список.
+ * Расширение не пишется: песочница берёт .glb, Unity — .obj рядом (у одиночной модели — как в model).
+ */
+export function kindModelVariants(kind: PropKind): ModelLevel[][] {
+  if (kind.modelSet) {
+    const lods = kind.modelLods ?? [];
+    return Array.from({ length: kind.modelVariants ?? 1 }, (_, v) => {
+      const letter = String.fromCharCode(97 + v);
+      const levels: ModelLevel[] = [{ file: `${kind.modelSet}_${letter}_lod0`, from: 0 }];
+      if (lods.length >= 2) levels.push({ file: `${kind.modelSet}_${letter}_lod1`, from: lods[0] });
+      if (lods.length >= 1) levels.push({ file: `${kind.modelSet}_far`, from: lods[lods.length - 1] });
+      return levels;
+    });
+  }
+  if (!kind.webModel) return [];
+  const strip = (f: string) => f.replace(/\.[a-z0-9]+$/i, '');
+  return [[{ file: strip(kind.webModel), from: 0 }, ...(kind.webLods ?? []).map((l) => ({ file: strip(l.model), from: l.from }))]];
+}
+
+/**
+ * Какой вариант модели у объекта: по его месту (не по порядку в списке) — тот же объект на любой машине,
+ * в песочнице и в Unity, и после того как магия сожгла соседа. n — число вариантов.
+ */
+export function propVariant(p: { x: number; z: number }, n: number): number {
+  if (n <= 1) return 0;
+  return Math.floor(hash(Math.round(p.x * 10), Math.round(p.z * 10), 7177) * n) % n;
 }
 
 /** Способы поставить модель вида (PropKind.modelFit). */
@@ -162,6 +209,14 @@ export function validateProps(p: PropsParams, area: Area, knownTags: Iterable<st
       const m = String(k.webModel);
       if (!WEB_MODEL_FORMATS.some((ext) => m.toLowerCase().endsWith(ext))) problems.push(`${where}: webModel — файл ${WEB_MODEL_FORMATS.join(' или ')} (сейчас «${m}»)`);
       if (m.startsWith('/') || m.includes('..') || m.includes('\\')) problems.push(`${where}: webModel — путь внутри art/models через /, без .. и без / в начале`);
+    }
+    if (k.modelSet !== undefined) {
+      const m = String(k.modelSet);
+      if (m.startsWith('/') || m.includes('..') || m.includes('\\') || /\.[a-z0-9]+$/i.test(m)) problems.push(`${where}: modelSet — путь без расширения внутри art/models через /, без ..`);
+      if (k.webModel || k.model) problems.push(`${where}: modelSet вместе с model/webModel — оставьте что-то одно`);
+      if (!(Number.isInteger(k.modelVariants) && k.modelVariants! >= 1 && k.modelVariants! <= 26)) problems.push(`${where}: modelVariants — целое от 1 до 26`);
+      const lods = k.modelLods ?? [];
+      if (!Array.isArray(lods) || lods.length > 2 || lods.some((d, i) => !num(d) || d <= (i ? lods[i - 1] : 0))) problems.push(`${where}: modelLods — 0–2 расстояния в метрах по возрастанию`);
     }
     if (k.modelFit !== undefined && !MODEL_FITS.includes(k.modelFit)) problems.push(`${where}: modelFit — ${MODEL_FITS.join(' или ')}`);
     if (k.webLods !== undefined) {

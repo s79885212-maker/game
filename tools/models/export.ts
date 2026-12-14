@@ -4,6 +4,7 @@
 
 import type { Finish, Model, Piece } from './mesh.ts';
 import { hexToRgb, toLinear } from './mesh.ts';
+import { SOLID_UV } from './textures.ts';
 
 /** Свойства материала glTF для отделки (docs/art/style-guide.md: мокрое и дёготь блестят, металл — металл). */
 const FINISH: Record<Finish, { metallic: number; roughness: number }> = {
@@ -13,10 +14,15 @@ const FINISH: Record<Finish, { metallic: number; roughness: number }> = {
   glow: { metallic: 0, roughness: 0.6 },
 };
 
-/** Ключ материала: у светящегося — свой цвет свечения, остальные делят материал по отделке. */
+/**
+ * Ключ материала: у светящегося — свой цвет свечения, остальные делят материал по отделке.
+ * Листва и трава — отдельные материалы: текстура, вырезание по прозрачности, две стороны, ветер.
+ */
 const materialKey = (p: Piece) => {
   const f = p.paint.finish ?? 'matte';
-  return f === 'glow' ? `glow_${p.paint.color.slice(1)}` : f;
+  if (f === 'glow') return `glow_${p.paint.color.slice(1)}`;
+  const tex = p.paint.texture ? `_${p.paint.texture.replace(/^.*\//, '').replace(/\.\w+$/, '')}` : '';
+  return `${f}${tex}${p.paint.cutout ? '_cut' : ''}${p.paint.twoSided ? '_2s' : ''}${p.paint.wind ? '_wind' : ''}`;
 };
 
 /** Куски, сгруппированные по материалу, в порядке первого появления. */
@@ -50,23 +56,49 @@ export function toGlb(m: Model): Buffer {
 
   const materials: object[] = [];
   const primitives: object[] = [];
+  const images: { uri: string }[] = [];
+  const textures: { source: number; sampler: number }[] = [];
+  /** Номер текстуры glTF для файла (одна картинка — одна текстура на всю модель). */
+  const textureFor = (uri: string) => {
+    let k = images.findIndex((im) => im.uri === uri);
+    if (k < 0) {
+      images.push({ uri });
+      textures.push({ source: images.length - 1, sampler: 0 });
+      k = images.length - 1;
+    }
+    return k;
+  };
   const skinned = !!m.bones?.length;
+  // Модель с атласом листвы (дерево, куст): атлас получают ВСЕ её материалы, а детали без UV (кора, ветки)
+  // смотрят в белую сплошную полосу атласа — множитель 1. Тогда модель в движке — одна геометрия с одним
+  // материалом (один вызов отрисовки на вид), а в Blender кора выглядит так же, как без атласа.
+  const atlas = m.pieces.find((p) => p.paint.texture)?.paint.texture;
   for (const [key, pieces] of groupByMaterial(m)) {
     const finish = (pieces[0].paint.finish ?? 'matte') as Finish;
     const lin = hexToRgb(pieces[0].paint.color).map(toLinear);
+    const paint = pieces[0].paint;
+    const pbr: Record<string, unknown> = { baseColorFactor: [1, 1, 1, 1], metallicFactor: FINISH[finish].metallic, roughnessFactor: FINISH[finish].roughness };
+    if (atlas) pbr.baseColorTexture = { index: textureFor(paint.texture ?? atlas) };
     materials.push({
       name: key,
-      pbrMetallicRoughness: { baseColorFactor: [1, 1, 1, 1], metallicFactor: FINISH[finish].metallic, roughnessFactor: FINISH[finish].roughness },
+      pbrMetallicRoughness: pbr,
       ...(finish === 'glow' ? { emissiveFactor: lin } : {}),
+      ...(paint.cutout ? { alphaMode: 'MASK', alphaCutoff: 0.5 } : {}),
+      ...(paint.twoSided ? { doubleSided: true } : {}),
+      ...(paint.wind ? { extras: { foliage: true } } : {}),
     });
-    const pos: number[] = [], nor: number[] = [], col: number[] = [], idx: number[] = [], joints: number[] = [], weights: number[] = [];
+    const withUv = !!atlas || pieces.some((p) => p.uv);
+    const pos: number[] = [], nor: number[] = [], col: number[] = [], uvs: number[] = [], idx: number[] = [], joints: number[] = [], weights: number[] = [];
     for (const p of pieces) {
       const base = pos.length / 3;
-      const c = hexToRgb(p.paint.color).map(toLinear);
-      pos.push(...p.p);
-      nor.push(...p.n);
-      for (let k = 0; k < p.p.length / 3; k++) {
-        col.push(...c);
+      const c = hexToRgb(p.paint.color);
+      const count = p.p.length / 3;
+      for (let k = 0; k < p.p.length; k++) pos.push(p.p[k]);
+      for (let k = 0; k < p.n.length; k++) nor.push(p.n[k]);
+      for (let k = 0; k < count; k++) {
+        // Цвет вершины = цвет краски × множитель вершины (в sRGB), в файл — линейный.
+        for (let a = 0; a < 3; a++) col.push(toLinear(c[a] * (p.c ? p.c[k * 3 + a] : 1)));
+        if (withUv) uvs.push(...(p.uv ? [p.uv[k * 2], p.uv[k * 2 + 1]] : atlas ? SOLID_UV : [0, 0]));
         if (skinned) {
           joints.push(p.bone, 0, 0, 0);
           weights.push(1, 0, 0, 0);
@@ -75,13 +107,17 @@ export function toGlb(m: Model): Buffer {
       for (const i of p.i) idx.push(base + i);
     }
     const count = pos.length / 3;
-    const min = [0, 1, 2].map((a) => Math.min(...pos.filter((_, k) => k % 3 === a)));
-    const max = [0, 1, 2].map((a) => Math.max(...pos.filter((_, k) => k % 3 === a)));
+    const min = [Infinity, Infinity, Infinity], max = [-Infinity, -Infinity, -Infinity];
+    for (let k = 0; k < pos.length; k++) {
+      min[k % 3] = Math.min(min[k % 3], pos[k]);
+      max[k % 3] = Math.max(max[k % 3], pos[k]);
+    }
     const attributes: Record<string, number> = {
       POSITION: push(new Float32Array(pos), { componentType: 5126, count, type: 'VEC3', min, max }, 34962),
       NORMAL: push(new Float32Array(nor), { componentType: 5126, count, type: 'VEC3' }, 34962),
       COLOR_0: push(new Float32Array(col), { componentType: 5126, count, type: 'VEC3' }, 34962),
     };
+    if (withUv) attributes.TEXCOORD_0 = push(new Float32Array(uvs), { componentType: 5126, count, type: 'VEC2' }, 34962);
     if (skinned) {
       attributes.JOINTS_0 = push(new Uint8Array(joints), { componentType: 5121, count, type: 'VEC4' }, 34962);
       attributes.WEIGHTS_0 = push(new Float32Array(weights), { componentType: 5126, count, type: 'VEC4' }, 34962);
@@ -103,6 +139,12 @@ export function toGlb(m: Model): Buffer {
     accessors,
     bufferViews,
   };
+  if (images.length) {
+    json.images = images;
+    json.textures = textures;
+    // Пиксельный край листьев не нужен: линейная выборка с mip-уровнями, повтор не нужен.
+    json.samplers = [{ magFilter: 9729, minFilter: 9987, wrapS: 33071, wrapT: 33071 }];
+  }
   if (skinned) {
     // Кости: узел на каждую, сдвиг — от начала родителя. Поза привязки — без поворотов (T-поза),
     // поэтому обратная матрица привязки — просто сдвиг на −head.
@@ -144,7 +186,8 @@ export function toGlb(m: Model): Buffer {
 // ---------- OBJ + MTL ----------
 
 /** Материал OBJ — по цвету и отделке: Unity делает из каждого свой материал. */
-const objMaterial = (p: Piece) => `${p.paint.finish ?? 'matte'}_${p.paint.color.slice(1).toLowerCase()}`;
+const objMaterial = (p: Piece) =>
+  `${p.paint.finish ?? 'matte'}_${p.paint.color.slice(1).toLowerCase()}${p.paint.texture ? '_' + p.paint.texture.replace(/^.*\//, '').replace(/\.\w+$/, '') : ''}`;
 
 export function toObj(m: Model, mtlFile: string): { obj: string; mtl: string } {
   const f = (v: number) => (Math.abs(v) < 5e-7 ? '0' : v.toFixed(5).replace(/\.?0+$/, ''));
@@ -154,12 +197,19 @@ export function toObj(m: Model, mtlFile: string): { obj: string; mtl: string } {
   for (const p of m.pieces) {
     const name = objMaterial(p);
     if (!mats.has(name)) mats.set(name, p);
-    for (let k = 0; k < p.p.length; k += 3) lines.push(`v ${f(p.p[k])} ${f(p.p[k + 1])} ${f(p.p[k + 2])}`);
+    // Цвет вершины (множитель светотени) — по-расширенному «v x y z r g b»: Blender и Unity его читают,
+    // остальные просто пропускают.
+    for (let k = 0; k < p.p.length; k += 3) {
+      const tint = p.c ? ` ${f(p.c[k])} ${f(p.c[k + 1])} ${f(p.c[k + 2])}` : '';
+      lines.push(`v ${f(p.p[k])} ${f(p.p[k + 1])} ${f(p.p[k + 2])}${tint}`);
+    }
     for (let k = 0; k < p.n.length; k += 3) lines.push(`vn ${f(p.n[k])} ${f(p.n[k + 1])} ${f(p.n[k + 2])}`);
+    // В OBJ v снизу вверх, у нас (как в glTF) — сверху вниз.
+    if (p.uv) for (let k = 0; k < p.uv.length; k += 2) lines.push(`vt ${f(p.uv[k])} ${f(1 - p.uv[k + 1])}`);
     lines.push(`usemtl ${name}`);
     for (let k = 0; k < p.i.length; k += 3) {
       const [a, b, c] = [p.i[k] + base, p.i[k + 1] + base, p.i[k + 2] + base];
-      lines.push(`f ${a}//${a} ${b}//${b} ${c}//${c}`);
+      lines.push(p.uv ? `f ${a}/${a}/${a} ${b}/${b}/${b} ${c}/${c}/${c}` : `f ${a}//${a} ${b}//${b} ${c}//${c}`);
     }
     base += p.p.length / 3;
   }
@@ -170,6 +220,7 @@ export function toObj(m: Model, mtlFile: string): { obj: string; mtl: string } {
     const shiny = finish === 'gloss' || finish === 'metal';
     mtl.push('', `newmtl ${name}`, `Kd ${r} ${g} ${b}`, 'Ka 0 0 0', shiny ? 'Ks 0.5 0.5 0.5' : 'Ks 0 0 0', `Ns ${shiny ? 120 : 10}`);
     if (finish === 'glow') mtl.push(`Ke ${r} ${g} ${b}`);
+    if (p.paint.texture) mtl.push(`map_Kd ${p.paint.texture}`, ...(p.paint.cutout ? [`map_d ${p.paint.texture}`] : []));
     mtl.push('d 1', 'illum 2');
   }
   return { obj: lines.join('\n') + '\n', mtl: mtl.join('\n') + '\n' };

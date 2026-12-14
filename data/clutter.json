@@ -1,0 +1,56 @@
+{
+  "_note": "Мелочь под ногами вокруг камеры (src/world/clutter.ts): пучки травы, цветы, папоротник, грибы, галька. Не объекты мира (не в бюджете props.json, не мешают ходить, магия их не трогает) — только картинка. Модели — набор природы из npm run models (data/models.json → nature).",
+  "_radius": "Видно до, м от камеры. Пересчёт — когда камера сдвинулась на rebuild м.",
+  "radius": 45,
+  "rebuild": 6,
+  "_cell": "Карта бьётся на клетки cell×cell м, в клетке — не больше одной штуки (в случайном месте клетки).",
+  "cell": 1.25,
+  "_kinds": "Что ставится: набор моделей (modelSet) и какие его варианты (буквы a, b, c… по номеру с 0). scale — размер, мин и макс.",
+  "kinds": {
+    "grass": { "modelSet": "nature/grass", "variants": [0, 1], "scale": [0.9, 1.6] },
+    "dry_grass": { "modelSet": "nature/grass", "variants": [2], "scale": [0.8, 1.3] },
+    "flowers": { "modelSet": "nature/flowers", "variants": [0, 1], "scale": [0.85, 1.2] },
+    "fern": { "modelSet": "nature/fern", "variants": [0, 1], "scale": [0.8, 1.3] },
+    "mushroom": { "modelSet": "nature/mushroom", "variants": [0, 1], "scale": [0.8, 1.3] },
+    "pebbles": { "modelSet": "nature/pebbles", "variants": [0, 1], "scale": [0.7, 1.3] }
+  },
+  "_surfaces": "Поверхность (id из area.json) → вид → вероятность на клетку (сумма ≤ 1).",
+  "surfaces": {
+    "meadow": { "grass": 0.5, "flowers": 0.08, "pebbles": 0.01 },
+    "forest": { "grass": 0.28, "fern": 0.16, "mushroom": 0.02, "pebbles": 0.01 },
+    "highland": { "dry_grass": 0.3, "grass": 0.18, "flowers": 0.02, "pebbles": 0.03 },
+    "field": { "dry_grass": 0.12 },
+    "marsh": { "grass": 0.3, "fern": 0.04 },
+    "rock": { "pebbles": 0.06, "dry_grass": 0.04 },
+    "sand": { "pebbles": 0.04, "dry_grass": 0.03 },
+    "earth": { "pebbles": 0.02, "dry_grass": 0.04 }
+  },
+  "_clumps": "Пятна погуще и пореже: вероятность умножается на шум от 1 − strength до 1 + strength, размер пятен scale м.",
+  "clumps": { "scale": 9, "strength": 0.8 },
+  "_maxSlope": "На склоне круче (градусы) мелочи нет — там скала.",
+  "maxSlope": 32,
+  "seed": 4242,
+  "_field": "Ковёр травы (стиль Genshin): густые площадки травы ~0,8 м сплошь вокруг героя, ближе и гуще мелочи выше. Пучок подкрашивается под цвет земли: цвет поверхности / tintBase.",
+  "field": {
+    "radius": 26,
+    "rebuild": 3,
+    "cell": 0.62,
+    "tintBase": "#7fb058",
+    "kinds": {
+      "lush": { "modelSet": "nature/grass_patch", "variants": [0], "scale": [0.85, 1.25] },
+      "blooming": { "modelSet": "nature/grass_patch", "variants": [1], "scale": [0.85, 1.15] },
+      "dry": { "modelSet": "nature/grass_patch", "variants": [2], "scale": [0.8, 1.15] }
+    },
+    "surfaces": {
+      "meadow": { "lush": 0.78, "blooming": 0.12 },
+      "forest": { "lush": 0.45 },
+      "highland": { "lush": 0.35, "dry": 0.35 },
+      "field": { "dry": 0.6, "lush": 0.2 },
+      "marsh": { "lush": 0.6 },
+      "earth": { "dry": 0.12 }
+    },
+    "clumps": { "scale": 7, "strength": 0.45 },
+    "maxSlope": 34,
+    "seed": 9191
+  }
+}

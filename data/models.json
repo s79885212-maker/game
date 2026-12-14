@@ -62,5 +62,172 @@
       "height": 1.75,
       "colors": { "body": "#ddd2b8", "joint": "#4b5568" }
     }
+  },
+  "_nature": "Природа: виды деревьев, камней, кустов и мелочи под ногами. variants — свой seed и числа у каждого варианта (в толпе разные силуэты); levels — уровни подробности: _a_lod0, _a_lod1 на вариант и общий дальний _far (levels 1 — только lod0). budget — предел треугольников по уровням. Ноль модели — точка на земле под стволом (modelFit \"origin\" в props.json), низ уходит в землю. Форма — tools/models/nature.ts.",
+  "nature": {
+    "pine": {
+      "name": "Сосна", "file": "nature/pine", "shape": "pine", "levels": 3, "budget": [3200, 1500, 420],
+      "colors": { "bark": "#8a6a3a", "barkTop": "#a8865a", "needles": ["#4a7d4f", "#5a9744", "#376b3c", "#4a7d4f"] },
+      "variants": [
+        { "name": "высокая", "seed": 11, "height": 7.4, "trunk": 0.21, "tiers": 4, "crownStart": 0.46, "crown": 1.75, "stubs": 3, "lean": 0.1 },
+        { "name": "кривая", "seed": 23, "height": 6.6, "trunk": 0.2, "tiers": 4, "crownStart": 0.5, "crown": 1.6, "stubs": 2, "lean": 1.5, "curve": 0.5, "colorShift": 1 },
+        { "name": "молодая", "seed": 37, "height": 5.4, "trunk": 0.15, "tiers": 5, "crownStart": 0.16, "crown": 1.5, "stubs": 0, "lean": 0.05 }
+      ]
+    },
+    "spruce": {
+      "name": "Ель", "file": "nature/spruce", "shape": "spruce", "levels": 3, "budget": [1500, 600, 280],
+      "colors": { "bark": "#4a3b2e", "needles": ["#376b3c", "#2e5b35", "#4a7d4f", "#376b3c"] },
+      "variants": [
+        { "name": "высокая", "seed": 41, "height": 8.4, "trunk": 0.24, "tiers": 8, "crownStart": 0.1, "crown": 1.9 },
+        { "name": "широкая", "seed": 53, "height": 7.2, "trunk": 0.24, "tiers": 7, "crownStart": 0.08, "crown": 2.1, "lean": 0.15 }
+      ]
+    },
+    "oak": {
+      "name": "Лиственное дерево", "file": "nature/oak", "shape": "oak", "levels": 3, "budget": [2800, 1200, 320],
+      "colors": { "bark": "#5e4029", "leaves": ["#5a9744", "#4f8a3c", "#7fb058", "#5a9744", "#3d5a2a"] },
+      "variants": [
+        { "name": "раскидистое", "seed": 61, "height": 5.6, "trunk": 0.42, "fork": 0.36, "crown": 1.4, "branches": 3, "extra": 1 },
+        { "name": "высокое", "seed": 73, "height": 6.0, "trunk": 0.38, "fork": 0.42, "crown": 1.3, "branches": 3, "extra": 2, "lean": 0.3 },
+        { "name": "низкое", "seed": 89, "height": 4.6, "trunk": 0.42, "fork": 0.33, "crown": 1.3, "branches": 2, "extra": 1 }
+      ]
+    },
+    "birch": {
+      "name": "Берёза", "file": "nature/birch", "shape": "birch", "levels": 3, "budget": [1500, 600, 200],
+      "colors": { "bark": "#ddd2b8", "marks": "#2b2520", "leaves": ["#7fb058", "#5a9744", "#7fb058", "#4f8a3c"] },
+      "variants": [
+        { "name": "стройная", "seed": 97, "height": 6.8, "trunk": 0.15, "crown": 1.15, "blobs": 5, "lean": 0.2 },
+        { "name": "наклонная", "seed": 109, "height": 6.0, "trunk": 0.14, "crown": 1.05, "blobs": 4, "lean": 0.8, "curve": 0.3 }
+      ]
+    },
+    "dead_tree": {
+      "name": "Сухое дерево", "file": "nature/dead_tree", "shape": "dead_tree", "levels": 3, "budget": [900, 400, 100],
+      "colors": { "bark": "#6e6b65", "branch": ["#6e6b65", "#8a8780", "#6e6b65"] },
+      "variants": [
+        { "name": "три ветки", "seed": 113, "height": 3.9, "trunk": 0.3, "branches": 4, "lean": 0.25 },
+        { "name": "кривое", "seed": 127, "height": 3.5, "trunk": 0.28, "branches": 3, "lean": 0.7 },
+        { "name": "высокое", "seed": 131, "height": 4.2, "trunk": 0.32, "branches": 5, "lean": 0.15 }
+      ]
+    },
+    "stump": {
+      "name": "Обгоревший пень", "file": "nature/stump", "shape": "stump", "levels": 2, "budget": [400, 120],
+      "colors": { "bark": "#3a2e24", "char": "#1d1915", "ember": "#f08a2a" },
+      "variants": [
+        { "name": "широкий", "seed": 137, "height": 0.55, "radius": 0.3 },
+        { "name": "высокий", "seed": 139, "height": 0.7, "radius": 0.26 }
+      ]
+    },
+    "log": {
+      "name": "Упавшее бревно", "file": "nature/log", "shape": "log", "levels": 2, "budget": [500, 160],
+      "colors": { "bark": "#5e4029", "cut": "#c9bda2", "moss": ["#4f8a3c", "#5a9744"] },
+      "variants": [
+        { "name": "длинное", "seed": 149, "length": 2.6, "radius": 0.3, "bend": 0.12, "moss": 2 },
+        { "name": "короткое", "seed": 151, "length": 1.9, "radius": 0.26, "bend": -0.08, "moss": 1 }
+      ]
+    },
+    "bush": {
+      "name": "Куст", "file": "nature/bush", "shape": "bush", "levels": 2, "budget": [600, 140],
+      "colors": { "leaves": ["#5a9744", "#4f8a3c", "#7fb058", "#3d5a2a", "#5a9744"], "stem": "#6b4a2b", "berry": "#c2501a" },
+      "variants": [
+        { "name": "круглый", "seed": 157, "width": 1.35, "height": 1.0, "blobs": 4 },
+        { "name": "ягодный", "seed": 163, "width": 1.2, "height": 0.95, "blobs": 3, "berries": 9 },
+        { "name": "низкий", "seed": 167, "width": 1.5, "height": 0.8, "blobs": 4 }
+      ]
+    },
+    "reed": {
+      "name": "Тростник", "file": "nature/reed", "shape": "reed", "levels": 1, "budget": [150],
+      "colors": { "leaves": ["#9a9a52", "#a3a35a", "#8c8c48", "#5a9744"], "head": "#5e4029" },
+      "variants": [
+        { "name": "густой", "seed": 173, "height": 1.7, "leaves": 7, "heads": 2 },
+        { "name": "редкий", "seed": 179, "height": 1.5, "leaves": 6, "heads": 1 },
+        { "name": "высокий", "seed": 181, "height": 1.9, "leaves": 6, "heads": 2 }
+      ]
+    },
+    "stone": {
+      "name": "Камень", "file": "nature/stone", "shape": "rock", "kind": "stone", "levels": 1, "budget": [300],
+      "colors": { "stone": ["#96928a", "#8a8780", "#b0ada6", "#6e6b65"] },
+      "variants": [
+        { "name": "плоский", "seed": 191, "size": [0.75, 0.42, 0.55], "sink": 0.06, "segments": 9, "rows": 5, "cuts": 4 },
+        { "name": "круглый", "seed": 193, "size": [0.55, 0.48, 0.5], "sink": 0.07, "segments": 9, "rows": 5, "cuts": 4, "colorShift": 1 },
+        { "name": "два камня", "seed": 197, "size": [0.6, 0.4, 0.5], "sink": 0.06, "segments": 8, "rows": 4, "cuts": 3,
+          "pieces": [ { "at": [0, 0, 0], "size": [0.6, 0.42, 0.5], "seed": 197 }, { "at": [0.42, 0, 0.22], "size": [0.32, 0.24, 0.3], "seed": 199, "color": 2 } ] }
+      ]
+    },
+    "boulder": {
+      "name": "Валун", "file": "nature/boulder", "shape": "rock", "kind": "boulder", "levels": 2, "budget": [600, 200],
+      "colors": { "stone": ["#8a8780", "#96928a", "#6e6b65", "#b0ada6"], "moss": "#4f8a3c" },
+      "variants": [
+        { "name": "мшистый", "seed": 211, "size": [1.9, 1.5, 1.6], "sink": 0.22, "segments": 12, "rows": 7, "cuts": 6, "moss": true },
+        { "name": "угловатый", "seed": 223, "size": [1.7, 1.4, 1.5], "sink": 0.2, "segments": 11, "rows": 6, "cuts": 8, "colorShift": 1 },
+        { "name": "с осколком", "seed": 227, "size": [1.8, 1.4, 1.5], "sink": 0.2, "segments": 10, "rows": 6, "cuts": 6, "colorShift": 2,
+          "pieces": [ { "at": [0, 0, 0], "size": [1.7, 1.45, 1.5], "seed": 227 }, { "at": [1.05, 0, 0.55], "size": [0.6, 0.45, 0.55], "seed": 229, "color": 1 } ] }
+      ]
+    },
+    "crag": {
+      "name": "Скальный выступ", "file": "nature/crag", "shape": "rock", "kind": "crag", "levels": 3, "budget": [900, 360, 120],
+      "colors": { "stone": ["#8a8780", "#6e6b65", "#96928a", "#8a8780"], "moss": "#376b3c" },
+      "variants": [
+        { "name": "гребень", "seed": 233, "sink": 0.4, "segments": 10, "rows": 7, "cuts": 6, "moss": true,
+          "pieces": [ { "at": [0, 0, 0], "size": [2.6, 3.6, 2.2], "seed": 233 }, { "at": [1.5, 0, 0.6], "size": [1.6, 2.2, 1.5], "seed": 239, "color": 1 }, { "at": [-1.3, 0, -0.5], "size": [1.4, 1.5, 1.3], "seed": 241, "color": 2 } ] },
+        { "name": "глыба", "seed": 251, "sink": 0.4, "segments": 10, "rows": 7, "cuts": 7,
+          "pieces": [ { "at": [0, 0, 0], "size": [3.2, 3.0, 2.6], "seed": 251 }, { "at": [-1.6, 0, 0.9], "size": [1.2, 1.1, 1.1], "seed": 257, "color": 2 } ] }
+      ]
+    },
+    "thicket": {
+      "name": "Колючие заросли", "file": "nature/thicket", "shape": "thicket", "levels": 2, "budget": [1000, 360],
+      "colors": { "leaves": ["#3d5a2a", "#2e5b35", "#3d5a2a", "#4f8a3c"], "branch": ["#4a3b2e", "#3a2e24"], "dry": ["#c9c477", "#a3a35a"] },
+      "variants": [ { "name": "заросли", "seed": 263, "width": 4.4, "height": 2.0, "twigs": 26 } ]
+    },
+    "hedge": {
+      "name": "Колючая изгородь", "file": "nature/hedge", "shape": "hedge", "levels": 2, "budget": [700, 260],
+      "colors": { "stake": ["#6b4a2b", "#5e4029"], "leaves": ["#3d5a2a", "#4f8a3c"], "branch": ["#4a3b2e", "#3a2e24"], "dry": ["#c9c477"] },
+      "variants": [ { "name": "секция", "seed": 269, "length": 2.6, "height": 1.6 } ]
+    },
+    "grass": {
+      "name": "Пучок травы", "file": "nature/grass", "shape": "grass", "levels": 1, "budget": [170],
+      "colors": { "blades": ["#5a9744", "#7fb058", "#4f8a3c"], "seed": "#a3a35a" },
+      "variants": [
+        { "name": "зелёный", "seed": 271, "height": 0.45, "blades": 16, "width": 0.07 },
+        { "name": "луговой", "seed": 277, "height": 0.5, "blades": 12, "width": 0.07, "seedHeads": 3, "colors": ["#7fb058", "#5a9744", "#a3a35a"] },
+        { "name": "сухой", "seed": 281, "height": 0.4, "blades": 15, "width": 0.07, "colors": ["#c9c477", "#a3a35a", "#9a9a52"] }
+      ]
+    },
+    "grass_patch": {
+      "name": "Ковёр травы", "file": "nature/grass_patch", "shape": "grass_patch", "levels": 1, "budget": [400],
+      "colors": { "blades": ["#7fb058", "#7fb058", "#5a9744", "#7fb058"], "petal": ["#ddd2b8", "#ffd76a", "#7a6bb0"] },
+      "variants": [
+        { "name": "густой", "seed": 401, "height": 0.3, "blades": 40, "width": 0.07, "radius": 0.42 },
+        { "name": "с цветами", "seed": 409, "height": 0.28, "blades": 34, "width": 0.07, "radius": 0.42, "flowers": 4 },
+        { "name": "сухой", "seed": 419, "height": 0.26, "blades": 34, "width": 0.07, "radius": 0.42, "colors": ["#c9c477", "#a3a35a", "#c9c477", "#7fb058"] }
+      ]
+    },
+    "flowers": {
+      "name": "Цветы", "file": "nature/flowers", "shape": "flowers", "levels": 1, "budget": [150],
+      "colors": { "leaves": ["#5a9744", "#4f8a3c"], "petal": "#ddd2b8", "center": "#ffd76a" },
+      "variants": [
+        { "name": "ромашки", "seed": 283, "height": 0.36, "count": 4, "petals": 5, "petal": 0.07 },
+        { "name": "колокольчики", "seed": 293, "height": 0.32, "count": 4, "petals": 5, "petal": 0.06, "petalColor": "#7a6bb0", "centerColor": "#e8f3fa" }
+      ]
+    },
+    "fern": {
+      "name": "Папоротник", "file": "nature/fern", "shape": "fern", "levels": 1, "budget": [150],
+      "colors": { "leaves": ["#5a9744", "#4f8a3c", "#7fb058"] },
+      "variants": [
+        { "name": "раскидистый", "seed": 307, "length": 0.75, "fronds": 5, "width": 0.24 },
+        { "name": "высокий", "seed": 311, "length": 0.6, "fronds": 5, "width": 0.2 }
+      ]
+    },
+    "mushroom": {
+      "name": "Грибы", "file": "nature/mushroom", "shape": "mushroom", "levels": 1, "budget": [150],
+      "colors": { "stem": "#ddd2b8", "cap": "#8a6a3a" },
+      "variants": [
+        { "name": "мухоморы", "seed": 313, "height": 0.2, "count": 2, "capColor": "#c2501a", "dots": true },
+        { "name": "боровики", "seed": 317, "height": 0.16, "count": 3, "cap": 0.8 }
+      ]
+    },
+    "pebbles": {
+      "name": "Галька", "file": "nature/pebbles", "shape": "pebbles", "levels": 1, "budget": [150],
+      "colors": { "stone": ["#96928a", "#b0ada6", "#8a8780", "#6e6b65"] },
+      "variants": [ { "name": "кучка", "seed": 331, "count": 5 }, { "name": "россыпь", "seed": 337, "count": 4 } ]
+    }
   }
 }

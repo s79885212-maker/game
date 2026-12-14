@@ -70,6 +70,51 @@ export function meshColor(m) {
 /** Материал для склеенных фигур: цвет из вершин. Lambert дешевле PBR (Standard) и для заглушек неотличим. */
 export const vertexColorMaterial = () => new THREE.MeshLambertMaterial({ vertexColors: true });
 
+/** Время для ветра в листве и траве: песочница прибавляет к value секунды каждый кадр (valley.js). */
+export const windTime = { value: 0 };
+
+/**
+ * Ветер в вершинном шейдере: смещение по x/z — две синусоиды с фазой от места экземпляра (соседние деревья
+ * качаются не в такт). weight — выражение GLSL, насколько качается вершина: у листвы — атрибут sway × высота,
+ * у травы — высота пучка (корень стоит, кончик гнётся).
+ */
+function addWind(mat, weight, amp, attr = '') {
+  mat.onBeforeCompile = (sh) => {
+    sh.uniforms.uWind = windTime;
+    sh.vertexShader = `uniform float uWind;\n${attr}` + sh.vertexShader.replace(
+      '#include <begin_vertex>',
+      `#include <begin_vertex>
+      #ifdef USE_INSTANCING
+        vec2 wp = instanceMatrix[3].xz;
+      #else
+        vec2 wp = modelMatrix[3].xz;
+      #endif
+      float ww = ${weight};
+      float ph = dot(wp, vec2(0.37, 0.61)) + transformed.y * 0.6;
+      transformed.x += ww * ${amp} * (sin(uWind * 1.3 + ph) + 0.4 * sin(uWind * 3.1 + ph * 2.3));
+      transformed.z += ww * ${amp} * 0.6 * cos(uWind * 1.1 + ph * 1.7);`,
+    );
+  };
+  mat.customProgramCacheKey = () => `wind:${weight}:${amp}`;
+  return mat;
+}
+
+/**
+ * Листва из npm run models: атлас пучков листьев с вырезом по альфе (alphaTest — без сортировки прозрачного),
+ * светотень кроны — в цвете вершин. Карточки двусторонние в самой геометрии (обратная копия с теми же
+ * «облачными» нормалями), поэтому FrontSide: изнанка не темнеет. Качаются только листья (атрибут sway).
+ */
+export const foliageMaterial = (map) =>
+  addWind(
+    new THREE.MeshLambertMaterial({ map, vertexColors: true, alphaTest: 0.5, side: THREE.FrontSide }),
+    'sway * clamp(transformed.y * 0.12, 0.0, 1.0)',
+    '0.09',
+    'attribute float sway;\n',
+  );
+
+/** Трава и мелочь под ногами: цвет в вершинах, кончики травы гнутся от ветра. */
+export const grassMaterial = () => addWind(new THREE.MeshLambertMaterial({ vertexColors: true }), 'clamp(transformed.y * 2.5, 0.0, 1.0) * transformed.y', '0.12');
+
 /** Заменяет меши-детей parent одним склеенным мешем с материалом mat. */
 function bakeChildren(parent, mat) {
   const meshes = parent.children.filter((o) => o.isMesh);

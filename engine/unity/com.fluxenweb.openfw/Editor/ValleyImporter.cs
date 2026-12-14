@@ -95,6 +95,11 @@ namespace OpenFW.Import
                 else
                     Debug.LogWarning("OpenFW: простой вид без cel-shading — " + noLook + ".");
 
+                // Тропинки — ленты поверх земли (data/paths.json); нет файла — тропы остаются цветом земли.
+                Progress("Тропинки", 0.5f);
+                GameObject pathsGo = PathBuilder.Build(files);
+                if (pathsGo != null) pathsGo.transform.SetParent(root.transform, false);
+
                 Progress("Объекты: префабы видов", 0.55f);
                 ModelLibrary models = new ModelLibrary(files.modelsDir);
                 int copiedModels = models.Sync();

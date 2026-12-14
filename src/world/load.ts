@@ -7,6 +7,8 @@ import type { Area } from './area.ts';
 import type { WarriorParams } from './defense.ts';
 import type { TerrainParams } from './terrain.ts';
 import type { PropsParams } from './props.ts';
+import type { PathParams } from './paths.ts';
+import type { ClutterParams } from './clutter.ts';
 import type { EffectsParams } from './effects.ts';
 import type { CombatData } from './combat.ts';
 import type { LookParams } from './look.ts';
@@ -70,4 +72,14 @@ export function loadLook(): LookParams {
 /** Выносливость и защита героя (data/warrior.json, этап О1). */
 export function loadWarrior(): WarriorParams {
   return readJson('warrior.json') as WarriorParams;
+}
+
+/** Натуральные тропинки (data/paths.json). */
+export function loadPaths(): PathParams {
+  return readJson('paths.json') as PathParams;
+}
+
+/** Мелочь под ногами вокруг камеры (data/clutter.json). */
+export function loadClutter(): ClutterParams {
+  return readJson('clutter.json') as ClutterParams;
 }

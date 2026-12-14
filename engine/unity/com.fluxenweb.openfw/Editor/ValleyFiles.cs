@@ -90,6 +90,15 @@ namespace OpenFW.Import
         /// Поля пока нет в выгрузке — тогда решает список PropBuilder.ScatterKinds.
         /// </summary>
         public bool scatter;
+        /// <summary>
+        /// Набор моделей природы (npm run models): путь без расширения внутри art/models ("nature/pine").
+        /// Файлы: nature/pine_a_lod0.obj, _a_lod1.obj (при двух дальностях), общий nature/pine_far.obj.
+        /// </summary>
+        public string modelSet;
+        /// <summary>Сколько вариантов в наборе (a, b, c…). Вариант экземпляра — PropInstance.variant.</summary>
+        public int modelVariants;
+        /// <summary>С каких расстояний (м) — следующий уровень подробности: [lod1, дальний] или [дальний].</summary>
+        public float[] modelLods;
     }
 
     /// <summary>Фигура вида: size — [x, высота, z], y — низ над основанием, x/z — сдвиг (z — на юг).</summary>
@@ -116,6 +125,30 @@ namespace OpenFW.Import
         public float rotY;
         public float scale;
         public string point;
+        /// <summary>Вариант модели из набора вида (modelSet): 0 — a, 1 — b… Тот же, что в песочнице (propVariant).</summary>
+        public int variant;
+    }
+
+    /// <summary>Натуральные тропинки (npm run terrain → paths.json): готовые ленты поверх земли.</summary>
+    [Serializable]
+    public class PathsFile
+    {
+        public float lift;
+        public PathTrail[] trails;
+    }
+
+    /// <summary>
+    /// Лента одной тропы: rows строк поперёк тропы по across точек. pos — x, y, z подряд (x — на восток,
+    /// z — на юг от центра карты), rgba — цвет и непрозрачность 0..255 на точку.
+    /// </summary>
+    [Serializable]
+    public class PathTrail
+    {
+        public string road;
+        public int across;
+        public int rows;
+        public float[] pos;
+        public int[] rgba;
     }
 
     [Serializable]
@@ -230,6 +263,8 @@ namespace OpenFW.Import
         public string modelsDir;
         /// <summary>Поселения и участки; null — в выгрузке нет settlements.json (она старее поселений).</summary>
         public SettlementsFile settlements;
+        /// <summary>Натуральные тропинки-ленты; null — в выгрузке нет paths.json (она старее троп).</summary>
+        public PathsFile paths;
 
         static readonly string[] Required =
         {
@@ -282,6 +317,9 @@ namespace OpenFW.Import
                     if (f.settlements.lots == null) f.settlements.lots = new LotMeta[0];
                 }
             }
+            // Тропинки — тоже необязательны.
+            string pathsPath = Path.Combine(dir, "paths.json");
+            if (File.Exists(pathsPath)) f.paths = JsonUtility.FromJson<PathsFile>(File.ReadAllText(pathsPath));
             return f;
         }
 

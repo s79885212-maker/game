@@ -93,13 +93,21 @@
   высоту фигур; фигуры остаются как запасной вид. `webModel` — `.glb` для веб-песочницы (`web/prop-models.js`
   ставит её по тем же правилам). `modelFit: "origin"` — модель как сделана, в метрах (дома: фундамент в земле);
   `webLods` — уровни подробности песочницы (дальше `from` м — другая `.glb`), каждый уровень — свой `InstancedMesh`.
-  Описание — `art/models/README.md`.
+  Описание — `art/models/README.md`. `modelSet` (+ `modelVariants`, `modelLods`) — набор моделей природы
+  `art/models/nature/` с вариантами и уровнями подробности (вариант экземпляра — `propVariant` по месту).
+- `data/paths.json` — тропинки-ленты вдоль грунтовых дорог (`src/world/paths.ts`: края, колеи, цвета),
+  `data/clutter.json` — мелочь под ногами вокруг камеры (`src/world/clutter.ts`); песочница — `web/valley-nature.js`,
+  Unity — `build/terrain/paths.json` → `Editor/PathBuilder.cs`. Описание — `docs/world/nature.md`, проверка — `tests/nature.test.ts`.
 - `art/models/buildings/` — модульный набор зданий (Blender-генератор в `source/`, 82 детали + их LOD1, атлас
   `textures/town_atlas.png`): 5 домов-примеров одной сеткой с LOD0/LOD1/LOD2 (`houses/lod/`) стоят в долине как виды
   `cottage`, `tavern`, `smithy`, `manor`, `farmhouse`; `houses/houses.json` — те же дома списком деталей (для сборки
   из данных — `docs/art/building-kit.md`). Описание и замеры — `art/models/buildings/README.md`, проверка — `tests/buildings.test.ts`.
 - `data/models.json` — рецепты простых моделей окружения, которые строит код (`npm run models` → `art/models/`
-  `.glb` + `.obj`/`.mtl`): бочка, фонарь, плитка дорожки, скамейка, манекен (и манекен в T-позе со скелетом).
+  `.glb` + `.obj`/`.mtl`): бочка, фонарь, плитка дорожки, скамейка, манекен (и манекен в T-позе со скелетом);
+  раздел `nature` — природа (форма — `tools/models/nature.ts`, `organic.ts`; витрина — `npm run models:sheet`,
+  снимки вблизи — `npm run shots:nature`, растр без браузера — `tools/render/raster.ts`). Листва в стиле Genshin:
+  атлас `tools/models/textures.ts` → `art/models/nature/textures/foliage.png`, кроны из карточек `tools/models/foliage.ts`;
+  в Unity природа читается своим разбором OBJ (`Runtime/Core/World/ObjModel.cs`, `Editor/NatureMeshes.cs`, шейдер `ToonNature`).
   Числа и цвета палитры — в рецепте, форма деталей — `tools/models/recipes.ts`; ядро сетки — `tools/models/mesh.ts`,
   запись файлов — `tools/models/export.ts`.
 - `data/look.json` — вид мира в Unity в духе Genshin (cel-shading): ступенька света и цветная тень, солнце,
