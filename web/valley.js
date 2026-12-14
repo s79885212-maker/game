@@ -19,7 +19,7 @@ import * as THREE from 'three';
 import { validateArea } from './world/area.js';
 import { expandSettlements } from './world/settlement.js';
 import { generateTerrain, heightAt, surfaceAt, waterAt } from './world/terrain.js';
-import { indexProps, kindHeight, maxSolidRadius, placeProps, solidAt, validateProps } from './world/props.js';
+import { indexProps, kindHeight, maxSolidRadius, placeProps, propVariant, solidAt, validateProps } from './world/props.js';
 import { makeWalker } from './world/walk.js';
 import { createWorldMagic, validateEffects } from './world/effects.js';
 import { createMagicView } from './valley-magic.js';
@@ -28,6 +28,9 @@ import { createEnemyView } from './valley-enemies.js';
 import { makeHumanoid, makeMannequin, mergeColored, meshColor, partsGeometry, UNIT_GEOMETRY, vertexColorMaterial } from './models.js';
 import { placeLabel } from './labels.js';
 import { loadPropModels } from './prop-models.js';
+import { clutterModelKinds, createNatureView } from './valley-nature.js';
+import { pathGround, validatePaths } from './world/paths.js';
+import { validateClutter } from './world/clutter.js';
 
 /** Как выглядят точки интереса из area.json (цвет маркера и подпись типа). */
 const POI_STYLE = {
@@ -77,7 +80,7 @@ function buildTerrain(area, params) {
  * enemySpell(chain) — заклинание врага-мага (ядро: cast → enemySpellFrom), pool() — его запас энергии (createCaster).
  */
 export async function loadValley(base, { react, reactionIds, enemySpell, pool, defense, guard }) {
-  const [rawArea, settlements, params, propsParams, tags, render, effects, combat] = await Promise.all([
+  const [rawArea, settlements, params, propsParams, tags, render, effects, combat, paths, clutter] = await Promise.all([
     fetchJson(base, 'area.json'),
     // Поселения (город Рунгард): зоны, улицы, стены и участки — в мировые координаты, как в npm run terrain.
     fetchJson(base, 'settlements.json').catch(() => null),
@@ -87,6 +90,9 @@ export async function loadValley(base, { react, reactionIds, enemySpell, pool, d
     fetchJson(base, 'render.json'),
     fetchJson(base, 'effects.json'),
     fetchJson(base, 'combat.json'),
+    // Природа: натуральные тропинки и мелочь под ногами. Нет файла — без них, как раньше.
+    fetchJson(base, 'paths.json').catch(() => null),
+    fetchJson(base, 'clutter.json').catch(() => null),
   ]);
   const area = expandSettlements(rawArea, settlements);
   const known = Object.keys(tags.names);
@@ -98,10 +104,14 @@ export async function loadValley(base, { react, reactionIds, enemySpell, pool, d
   if (effectProblems.length) throw new Error('В data/effects.json есть ошибки:\n- ' + effectProblems.join('\n- '));
   const combatProblems = validateCombat(combat, area, new Set(known));
   if (combatProblems.length) throw new Error('В data/combat.json есть ошибки:\n- ' + combatProblems.join('\n- '));
+  const pathProblems = paths ? validatePaths(paths, area) : [];
+  if (pathProblems.length) throw new Error('В data/paths.json есть ошибки:\n- ' + pathProblems.join('\n- '));
+  const clutterProblems = clutter ? validateClutter(clutter, area) : [];
+  if (clutterProblems.length) throw new Error('В data/clutter.json есть ошибки:\n- ' + clutterProblems.join('\n- '));
   // Модели объектов (webModel в props.json) грузятся, пока строится рельеф. Папка art/models лежит рядом с data.
   const artBase = `${base.replace(/\/?data\/?$/, '') || '.'}/art/models`;
-  const [terrain, propModels] = await Promise.all([buildTerrain(area, params), loadPropModels(artBase, propsParams.kinds)]);
-  return createValley(area, params, terrain, propsParams, render, effects, react, { data: combat, enemySpell, pool, defense, guard }, propModels);
+  const [terrain, propModels] = await Promise.all([buildTerrain(area, params), loadPropModels(artBase, [...propsParams.kinds, ...clutterModelKinds(clutter)])]);
+  return createValley(area, params, terrain, propsParams, render, effects, react, { data: combat, enemySpell, pool, defense, guard }, propModels, { paths, clutter });
 }
 
 /** Псевдослучайный разброс 0..1 для оттенка травы — чтобы земля не была плоской заливкой. */
@@ -125,7 +135,7 @@ function freeze(o) {
   return o;
 }
 
-function createValley(area, params, t, propsParams, render, effects, react, combatSetup, propModels = new Map()) {
+function createValley(area, params, t, propsParams, render, effects, react, combatSetup, propModels = new Map(), nature = {}) {
   const anchor = area.points.find((p) => p.id === area.arena) ?? area.points.find((p) => p.kind === 'start');
   const [ax, az] = anchor.pos;
   const ay = heightAt(t, ax, az);
@@ -285,10 +295,12 @@ function createValley(area, params, t, propsParams, render, effects, react, comb
     const colors = new Float32Array(n * 3);
     const normals = new Float32Array(n * 3);
     const surf = area.surfaces.map((s) => new THREE.Color(s.color));
+    // Под натуральной тропой — цвет соседней травы: саму тропу рисует лента (valley-nature.js).
+    const colorSurface = underPaths?.surface ?? t.surface;
     for (let iz = 0; iz < res; iz++) {
       for (let ix = 0; ix < res; ix++) {
         const i = ix + iz * res;
-        const c = surf[t.surface[i]];
+        const c = surf[colorSurface[i]];
         const k = 0.9 + speckle(ix, iz) * 0.16;
         colors[i * 3] = c.r * k;
         colors[i * 3 + 1] = c.g * k;
@@ -376,10 +388,14 @@ function createValley(area, params, t, propsParams, render, effects, react, comb
     const { far, smallHeight, smallFar } = render.props;
     // Вид → его объекты. Плюс «запасные» меши для видов, в которые объекты превращаются от магии
     // (props.json → becomes: дерево → пень): в них те же места, но видны только превращённые.
+    // Вариант модели (сосна высокая, кривая, молодая) — свой меш: объект берёт вариант по своему месту.
     const byKind = new Map();
     const add = (key, kindId, p, alt) => {
+      const n = propModels.get(kindId)?.length ?? 1;
+      const variant = propVariant(p, n);
+      key = `${key}#${variant}`;
       let g = byKind.get(key);
-      if (!g) byKind.set(key, (g = { kindId, list: [], alt }));
+      if (!g) byKind.set(key, (g = { kindId, variant, list: [], alt }));
       g.list.push(p);
     };
     for (const p of props) add(p.kind, p.kind, p, false);
@@ -390,10 +406,10 @@ function createValley(area, params, t, propsParams, render, effects, react, comb
     const unit = (shape) => (units[shape] ??= UNIT_GEOMETRY[shape]());
     // Вид → уровни подробности [{ geometry, map, from }]: из моделей, а нет моделей — фигуры одним уровнем.
     const levelsByKind = new Map();
-    const kindLevels = (kind) => {
-      if (!levelsByKind.has(kind.id)) {
-        levelsByKind.set(kind.id, propModels.get(kind.id) ?? [{ geometry: partsGeometry(kind.parts, unit), map: null, from: 0 }]);
-      }
+    const kindLevels = (kind, variant) => {
+      const models = propModels.get(kind.id);
+      if (models) return models[variant] ?? models[0];
+      if (!levelsByKind.has(kind.id)) levelsByKind.set(kind.id, [{ geometry: partsGeometry(kind.parts, unit), map: null, from: 0 }]);
       return levelsByKind.get(kind.id);
     };
     const material = vertexColorMaterial();
@@ -412,9 +428,9 @@ function createValley(area, params, t, propsParams, render, effects, react, comb
     const scale = new THREE.Vector3();
     const tint = new THREE.Color();
     let n = 0;
-    for (const { kindId, list, alt } of byKind.values()) {
+    for (const { kindId, variant, list, alt } of byKind.values()) {
       const kind = kindById.get(kindId);
-      const levels = kindLevels(kind);
+      const levels = kindLevels(kind, variant);
       const tintBase = n; // оттенок экземпляра — один на всех уровнях, иначе дом меняет цвет при смене уровня
       n += list.length;
       levels.forEach(({ geometry: geo, map, from }, level) => {
@@ -793,11 +809,29 @@ function createValley(area, params, t, propsParams, render, effects, react, comb
   }
 
   const group = new THREE.Group();
+  const underPaths = nature.paths ? pathGround(area, t, nature.paths) : null;
   const ground = buildGround();
   const water = buildWater();
   group.add(ground.mesh);
   if (water) group.add(water.mesh);
   group.add(buildProps());
+  const natureView = createNatureView({
+    area,
+    t,
+    ax,
+    ay,
+    az,
+    heightAt,
+    paths: nature.paths ?? null,
+    clutter: nature.clutter ?? null,
+    models: propModels,
+    onPath: underPaths?.onPath ?? null,
+    // Мелочь не растёт в домах, стенах и стволах (координаты области).
+    blocked: (x, z) => solidNear(x - ax, z - az, 0.15),
+    far: render.fog.far,
+    seed: propsParams.seed ?? 1,
+  });
+  group.add(natureView.group);
   const magicView = createMagicView(magic, {
     ax,
     az,
@@ -873,6 +907,7 @@ function createValley(area, params, t, propsParams, render, effects, react, comb
       enemyView.update(t, dt, camera.position);
       ground.update(camera.position);
       water?.update(camera.position);
+      natureView.update(camera.position);
       cullProps(camera, playerPos);
     },
     /** Мир как был: огонь погас, лёд растаял, заросли на месте. */

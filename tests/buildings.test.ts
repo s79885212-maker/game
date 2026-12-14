@@ -9,7 +9,8 @@ import { kindHeight } from '../src/world/props.ts';
 import { loadProps } from '../src/world/load.ts';
 
 const MODELS = join(import.meta.dirname, '..', 'art', 'models');
-const houses = loadProps().kinds.filter((k) => k.modelFit === 'origin');
+// Дома — виды из набора зданий (модель как сделана); природа с modelSet — в tests/nature.test.ts.
+const houses = loadProps().kinds.filter((k) => k.modelFit === 'origin' && !k.modelSet);
 
 /** Границы сетки .glb по JSON-части файла (min/max позиций, узлы без сдвигов). */
 function glbBounds(file: string): { min: number[]; max: number[] } {

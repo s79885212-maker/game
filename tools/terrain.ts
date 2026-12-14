@@ -18,9 +18,10 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join, relative, sep } from 'node:path';
 import { validateArea } from '../src/world/area.ts';
 import { generateTerrain, heightAt, slopeAt, waterAt } from '../src/world/terrain.ts';
-import { placeProps, validateProps } from '../src/world/props.ts';
+import { placeProps, propVariant, validateProps } from '../src/world/props.ts';
+import { naturalPaths, pathRibbon, validatePaths } from '../src/world/paths.ts';
 import { validateLook } from '../src/world/look.ts';
-import { loadArea, loadKnownTags, loadLook, loadProps, loadSettlements, loadTerrainParams } from '../src/world/load.ts';
+import { loadArea, loadKnownTags, loadLook, loadPaths, loadProps, loadSettlements, loadTerrainParams } from '../src/world/load.ts';
 import { settlementLots } from '../src/world/settlement.ts';
 import { encodePng } from './png.ts';
 import { renderPreview } from './preview.ts';
@@ -126,6 +127,7 @@ writeFileSync(join(OUT_DIR, 'terrain.json'), JSON.stringify(meta, null, 2) + '\n
 
 // Объекты: те же, что в песочнице. Координаты — сразу движковые (центр карты в 0), поворот в градусах.
 const props = placeProps(area, t, propsParams);
+const kindsById = new Map(propsParams.kinds.map((k) => [k.id, k]));
 const half = area.size / 2;
 // Дальность прорисовки и тени — те же, что в песочнице (data/render.json): движок переводит их в LOD.
 const propsOut = {
@@ -149,9 +151,33 @@ const propsOut = {
     rotY: Math.round((p.rot * 180) / Math.PI),
     scale: Math.round(p.scale * 100) / 100,
     ...(p.point ? { point: p.point } : {}),
+    // Вариант модели природы (modelSet): тот же, что в песочнице, — по месту объекта.
+    ...(kindsById.get(p.kind)?.modelSet ? { variant: propVariant(p, kindsById.get(p.kind)!.modelVariants ?? 1) } : {}),
   })),
 };
 writeFileSync(join(OUT_DIR, 'props.json'), JSON.stringify(propsOut) + '\n');
+
+// Натуральные тропинки (data/paths.json): готовые ленты — точки и цвет с прозрачностью, как в песочнице.
+// Движок строит из них меш поверх земли (PathBuilder.cs). Координаты движковые; z — на юг.
+const pathParams = loadPaths();
+const pathProblems = validatePaths(pathParams, area);
+if (pathProblems.length) {
+  console.error('В data/paths.json есть ошибки:\n- ' + pathProblems.join('\n- '));
+  process.exit(1);
+}
+const isWet = (x: number, z: number) => waterAt(t, x, z) !== null;
+const trails = naturalPaths(area, pathParams, propsParams.seed).map((trail, k) => {
+  const r = pathRibbon(trail, k, pathParams, propsParams.seed, (x, z) => heightAt(t, x, z), isWet);
+  const pos = Array.from(r.pos, (v, i) => (i % 3 === 1 ? round(v) : round(v - half)));
+  return { road: trail.road, across: r.across, rows: r.rows, pos, rgba: Array.from(r.rgba, (v) => Math.round(v * 255)) };
+});
+const pathsOut = {
+  _note: 'Сгенерировано npm run terrain из data/paths.json и data/area.json. Не править руками.',
+  coordinates: 'pos — x, y, z точек ленты подряд (x — на восток, z — на юг от центра карты, y — высота над землёй уже с lift); строки поперёк тропы по across точек; rgba — цвет и непрозрачность 0..255. Треугольники: точки a = строка·across + столбец, b = a + 1, d = a + across, e = d + 1 → (a, b, d), (b, e, d) — лицом вверх.',
+  lift: pathParams.lift,
+  trails,
+};
+writeFileSync(join(OUT_DIR, 'paths.json'), JSON.stringify(pathsOut) + '\n');
 // Unity читает JSON через JsonUtility — он не понимает словарей, поэтому «id → значение» становится списком.
 const lookOut = {
   ...look,

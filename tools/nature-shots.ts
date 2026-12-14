@@ -1,0 +1,307 @@
+// Снимки природы вблизи без браузера и видеокарты: рельеф, тропинки-ленты, деревья, камни, кусты и
+// мелочь под ногами — модели природы из data/models.json (строятся в памяти, файлы art/models не нужны),
+// свет как в игре (tools/render/raster.ts: мягкие ступени, голубая тень, контур). Остальное (дома, заборы)
+// — фигурами из props.json, как в npm run shots.
+//   npm run shots:nature [-- папка [часть имени…]]   → по умолчанию build/shots/nature-*.png
+// Ракурсы — VIEWS ниже: точка на тропе (road + номер сэмпла, по 0,8 м) или явные eye/at в координатах области.
+// Работает и на ветке без моделей природы (тогда всё фигурами, тропы — цветом земли): так снимаются «до» и «после».
+
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { generateTerrain, heightAt } from '../src/world/terrain.ts';
+import type { Terrain } from '../src/world/terrain.ts';
+import { placeProps } from '../src/world/props.ts';
+import type { Prop, PropKind, PropPart } from '../src/world/props.ts';
+import { loadArea, loadProps, loadTerrainParams } from '../src/world/load.ts';
+import { hash } from '../src/world/noise.ts';
+import { createCanvas, cross, norm, rgb255, sub, drawPieces } from './render/raster.ts';
+import type { Canvas, MeshPiece, V3 } from './render/raster.ts';
+import { encodePng } from './png.ts';
+
+const ROOT = join(import.meta.dirname, '..');
+const DATA = join(ROOT, 'data');
+const readData = (f: string) => (existsSync(join(DATA, f)) ? JSON.parse(readFileSync(join(DATA, f), 'utf8')) : null);
+
+interface View {
+  file: string;
+  name: string;
+  /** Стоять на тропе road в сэмпле at и смотреть на сэмпл at + ahead (вперёд по тропе). */
+  road?: string;
+  at?: number;
+  ahead?: number;
+  /** Сдвиг вбок от середины тропы, м (плюс — вправо по ходу), и высота глаз над землёй. */
+  side?: number;
+  height?: number;
+  /** Или явно: глаз и точка взгляда (x, высота над землёй, z). */
+  eye?: V3;
+  look?: V3;
+  fov?: number;
+  far?: number;
+}
+
+const VIEWS: View[] = [
+  { file: 'nature-forest-path.png', name: 'Лесная тропа на нагорье (Верхняя тропа)', road: 'upland_trail', at: 505, ahead: 60, height: 1.7, side: 0.4 },
+  { file: 'nature-saddle-wood.png', name: 'Хвойный лес на тропе к седловине', road: 'saddle_trail', at: 95, ahead: 55, height: 1.7, side: -0.3 },
+  { file: 'nature-trakt.png', name: 'Южный тракт с колеями через луг и перелесок', road: 'south_trakt', at: 520, ahead: 70, height: 2.2, side: 0.6 },
+  { file: 'nature-meadow.png', name: 'Луг у дороги к шахте: дубы, берёзы, кусты', road: 'mine_path', at: 290, ahead: 60, height: 1.8, side: 1.5 },
+  { file: 'nature-highland.png', name: 'Нагорье: тропа к седловине', road: 'saddle_trail', at: 400, ahead: 70, height: 2.0 },
+  { file: 'nature-crags.png', name: 'Скалы, валуны и ели на южном нагорье', eye: [404, 2.2, 1952], look: [432, 1.5, 1956], fov: 58 },
+  { file: 'nature-marsh.png', name: 'Тростник на болоте', eye: [1238, 2, 1572], look: [1264, 0.5, 1594] },
+  { file: 'nature-forest-edge.png', name: 'Опушка сверху: тропа уходит в лес', road: 'forest_path', at: 120, ahead: 120, height: 22, side: -8, fov: 55 },
+];
+
+const W = 1280, H = 720;
+const area = loadArea();
+const t: Terrain = generateTerrain(area, loadTerrainParams());
+const propsParams = loadProps();
+const props = placeProps(area, t, propsParams);
+const kinds = new Map(propsParams.kinds.map((k) => [k.id, k]));
+const pathParams = readData('paths.json');
+const clutterParams = readData('clutter.json');
+const modelsData = readData('models.json');
+
+// Модели природы — в памяти. На ветке без них (main) — пусто, всё рисуется фигурами.
+const nature = new Map<string, MeshPiece[]>();
+try {
+  const build = await import('./models/build.ts');
+  if (build.buildNature && modelsData?.nature) {
+    for (const b of build.buildNature(modelsData.nature)) {
+      nature.set(b.file, b.model.pieces.map((p: any) => ({ p: p.p, n: p.n, i: p.i, color: rgb255(p.paint.color), glow: p.paint.finish === 'glow' })));
+    }
+  }
+} catch {
+  // нет генератора природы — снимаем «до»
+}
+const paths = pathParams && nature.size ? await import('../src/world/paths.ts') : null;
+const clutterMod = clutterParams && nature.size ? await import('../src/world/clutter.ts') : null;
+
+/** Уровни модели вида (как kindModelVariants в src/world/props.ts; своя копия — чтобы работало и на main). */
+function variantsOf(kind: any): { file: string; from: number }[][] {
+  if (!kind.modelSet) return [];
+  const lods: number[] = kind.modelLods ?? [];
+  return Array.from({ length: kind.modelVariants ?? 1 }, (_, v) => {
+    const l = String.fromCharCode(97 + v);
+    const out = [{ file: `${kind.modelSet}_${l}_lod0`, from: 0 }];
+    if (lods.length >= 2) out.push({ file: `${kind.modelSet}_${l}_lod1`, from: lods[0] });
+    if (lods.length >= 1) out.push({ file: `${kind.modelSet}_far`, from: lods[lods.length - 1] });
+    return out;
+  });
+}
+const variantOf = (p: { x: number; z: number }, n: number) => (n <= 1 ? 0 : Math.floor(hash(Math.round(p.x * 10), Math.round(p.z * 10), 7177) * n) % n);
+
+// ---------- фигуры (части вида) ----------
+type Tri = [V3, V3, V3];
+function unitShape(shape: string): Tri[] {
+  const out: Tri[] = [];
+  const ring = (n: number, r: number, y: number, rot = 0): V3[] => Array.from({ length: n }, (_, i) => [Math.cos(rot + (i / n) * Math.PI * 2) * r, y, Math.sin(rot + (i / n) * Math.PI * 2) * r] as V3);
+  if (shape === 'cylinder' || shape === 'cone' || shape === 'roof') {
+    const n = shape === 'roof' ? 4 : 8;
+    const rot = shape === 'roof' ? Math.PI / 4 : 0;
+    const r = shape === 'roof' ? Math.SQRT1_2 : 0.5;
+    const lo = ring(n, r, 0, rot), hi = shape === 'cylinder' ? ring(n, r, 1, rot) : null;
+    for (let i = 0; i < n; i++) {
+      const j = (i + 1) % n;
+      if (hi) out.push([lo[i], hi[i], hi[j]], [lo[i], hi[j], lo[j]], [[0, 1, 0], hi[j], hi[i]]);
+      else out.push([lo[i], [0, 1, 0], lo[j]]);
+      out.push([[0, 0, 0], lo[i], lo[j]]);
+    }
+  } else if (shape === 'box') {
+    const c = (x: number, y: number, z: number): V3 => [x - 0.5, y, z - 0.5];
+    const f = [[0, 1, 3, 2], [4, 6, 7, 5], [0, 4, 5, 1], [2, 3, 7, 6], [0, 2, 6, 4], [1, 5, 7, 3]];
+    const v = [c(0, 0, 0), c(0, 0, 1), c(0, 1, 0), c(0, 1, 1), c(1, 0, 0), c(1, 0, 1), c(1, 1, 0), c(1, 1, 1)];
+    for (const q of f) out.push([v[q[0]], v[q[1]], v[q[2]]], [v[q[0]], v[q[2]], v[q[3]]]);
+  } else {
+    // sphere, rock — икосаэдр (у web: икосаэдр и додекаэдр без деления)
+    const g = (1 + Math.sqrt(5)) / 2;
+    const raw: V3[] = [[-1, g, 0], [1, g, 0], [-1, -g, 0], [1, -g, 0], [0, -1, g], [0, 1, g], [0, -1, -g], [0, 1, -g], [g, 0, -1], [g, 0, 1], [-g, 0, -1], [-g, 0, 1]];
+    const v = raw.map((p) => norm(p).map((c, i) => c * 0.5 + (i === 1 ? 0.5 : 0)) as V3);
+    const f = [[0, 11, 5], [0, 5, 1], [0, 1, 7], [0, 7, 10], [0, 10, 11], [1, 5, 9], [5, 11, 4], [11, 10, 2], [10, 7, 6], [7, 1, 8], [3, 9, 4], [3, 4, 2], [3, 2, 6], [3, 6, 8], [3, 8, 9], [4, 9, 5], [2, 4, 11], [6, 2, 10], [8, 6, 7], [9, 8, 1]];
+    for (const q of f) out.push([v[q[0]], v[q[1]], v[q[2]]]);
+  }
+  return out;
+}
+const units = new Map<string, Tri[]>();
+function drawParts(cv: Canvas, parts: PropPart[], at: V3, rot: number, s: number) {
+  const c = Math.cos(rot), sn = Math.sin(rot);
+  for (const part of parts) {
+    if (!units.has(part.shape)) units.set(part.shape, unitShape(part.shape));
+    const col = rgb255(part.color);
+    const tp = (p: V3): V3 => {
+      const x = p[0] * part.size[0] + (part.x ?? 0), y = p[1] * part.size[1] + (part.y ?? 0), z = p[2] * part.size[2] + (part.z ?? 0);
+      return [at[0] + (x * c + z * sn) * s, at[1] + y * s, at[2] + (-x * sn + z * c) * s];
+    };
+    for (const tr of units.get(part.shape)!) cv.tri(tp(tr[0]), tp(tr[1]), tp(tr[2]), col, null, { glow: (part.glow ?? 0) > 0.3 });
+  }
+}
+
+// ---------- кадр ----------
+function cameraFor(v: View): { eye: V3; at: V3 } {
+  if (v.road) {
+    const trail = (paths ? paths.naturalPaths(area, pathParams, propsParams.seed) : []).find((p: any) => p.road === v.road);
+    const pts: [number, number][] = trail ? trail.samples.map((s: any) => [s.x, s.z]) : smoothRoad(v.road);
+    const a = pts[Math.min(pts.length - 1, v.at!)], b = pts[Math.min(pts.length - 1, v.at! + (v.ahead ?? 50))];
+    const d = norm([b[0] - a[0], 0, b[1] - a[1]]);
+    const side = v.side ?? 0;
+    const ex = a[0] - d[2] * side, ez = a[1] + d[0] * side;
+    return { eye: [ex, heightAt(t, ex, ez) + (v.height ?? 1.7), ez], at: [b[0], heightAt(t, b[0], b[1]) + 1.2, b[1]] };
+  }
+  return { eye: [v.eye![0], heightAt(t, v.eye![0], v.eye![2]) + v.eye![1], v.eye![2]], at: [v.look![0], heightAt(t, v.look![0], v.look![2]) + v.look![1], v.look![2]] };
+}
+
+/** На ветке без троп — равномерные точки дороги (шаг 0,8 м), чтобы ракурсы совпали. */
+function smoothRoad(id: string): [number, number][] {
+  const r = area.roads.find((q) => q.id === id)!;
+  const out: [number, number][] = [];
+  for (let k = 1; k < r.points.length; k++) {
+    const [ax, az] = r.points[k - 1], [bx, bz] = r.points[k];
+    const n = Math.max(1, Math.round(Math.hypot(bx - ax, bz - az) / 0.8));
+    for (let j = 0; j < n; j++) out.push([ax + ((bx - ax) * j) / n, az + ((bz - az) * j) / n]);
+  }
+  out.push(r.points[r.points.length - 1] as [number, number]);
+  return out;
+}
+
+const speckle = (ix: number, iz: number) => {
+  const s = Math.sin(ix * 12.9898 + iz * 78.233) * 43758.5453;
+  return s - Math.floor(s);
+};
+
+function render(v: View): Uint8Array {
+  const far = v.far ?? 300;
+  const { eye, at } = cameraFor(v);
+  const cv = createCanvas(W, H, { eye, at, fov: v.fov ?? 62, far, fogNear: Math.min(110, far * 0.4) });
+  const fwd = norm(sub(at, eye));
+  const inView = (x: number, z: number, r: number) => {
+    const dx = x - eye[0], dz = z - eye[2];
+    const d = Math.hypot(dx, dz);
+    if (d > far + r) return false;
+    // грубо: не за спиной (с запасом на ширину кадра)
+    return d < r + 4 || (dx * fwd[0] + dz * fwd[2]) / (d || 1) > -0.15;
+  };
+
+  // Земля: под тропами — цвет соседней травы (как в песочнице), где тропы нет — как было.
+  const surfaceForColor = paths ? paths.pathGround(area, t, pathParams).surface : t.surface;
+  const cols = area.surfaces.map((s) => rgb255(s.color));
+  const { res, cell } = t;
+  const R = far;
+  const i0 = Math.max(0, Math.floor((eye[0] - R) / cell)), i1 = Math.min(res - 2, Math.ceil((eye[0] + R) / cell));
+  const j0 = Math.max(0, Math.floor((eye[2] - R) / cell)), j1 = Math.min(res - 2, Math.ceil((eye[2] + R) / cell));
+  const node = (ix: number, iz: number): V3 => [ix * cell, t.heights[ix + iz * res], iz * cell];
+  const nrm = (ix: number, iz: number): V3 => {
+    const h = t.heights;
+    const dx = h[Math.max(0, ix - 1) + iz * res] - h[Math.min(res - 1, ix + 1) + iz * res];
+    const dz = h[ix + Math.max(0, iz - 1) * res] - h[ix + Math.min(res - 1, iz + 1) * res];
+    return norm([dx, 2 * cell, dz]);
+  };
+  const colAt = (ix: number, iz: number): V3 => {
+    const c = cols[surfaceForColor[ix + iz * res]];
+    const k = 0.9 + speckle(ix, iz) * 0.16;
+    return [c[0] * k, c[1] * k, c[2] * k];
+  };
+  for (let iz = j0; iz <= j1; iz++) {
+    for (let ix = i0; ix <= i1; ix++) {
+      if (!inView(ix * cell, iz * cell, 4)) continue;
+      const a = node(ix, iz), b = node(ix + 1, iz), c = node(ix + 1, iz + 1), d = node(ix, iz + 1);
+      cv.tri(a, c, b, [colAt(ix, iz), colAt(ix + 1, iz + 1), colAt(ix + 1, iz)], [nrm(ix, iz), nrm(ix + 1, iz + 1), nrm(ix + 1, iz)]);
+      cv.tri(a, d, c, [colAt(ix, iz), colAt(ix, iz + 1), colAt(ix + 1, iz + 1)], [nrm(ix, iz), nrm(ix, iz + 1), nrm(ix + 1, iz + 1)]);
+    }
+  }
+
+  // Объекты: модели природы по расстоянию (уровни как в песочнице), остальное — фигуры.
+  let drawn = 0;
+  for (const p of props as Prop[]) {
+    const kind = kinds.get(p.kind) as PropKind & Record<string, any>;
+    if (!inView(p.x, p.z, 8 * p.scale)) continue;
+    const dist = Math.hypot(p.x - eye[0], p.z - eye[2]);
+    const vars = variantsOf(kind).filter((lv) => nature.has(lv[0].file));
+    const at3: V3 = [p.x, p.y, p.z];
+    if (vars.length) {
+      const levels = vars[variantOf(p, vars.length)];
+      let file = levels[0].file;
+      for (const l of levels) if (dist >= l.from && nature.has(l.file)) file = l.file;
+      drawPieces(cv, nature.get(file)!, at3, p.rot, p.scale);
+    } else {
+      if (dist > 160 && kind.radius < 0.5) continue;
+      drawParts(cv, kind.parts, at3, p.rot, p.scale);
+    }
+    drawn++;
+  }
+
+  // Мелочь под ногами и камешки у троп — только рядом, как в песочнице.
+  let small = 0;
+  if (clutterMod && paths) {
+    const pg = paths.pathGround(area, t, pathParams);
+    const items = clutterMod.clutterAround(area, t, clutterParams, eye[0], eye[2], clutterParams.radius, (i: number) => pg.onPath[i] === 1);
+    const trails = paths.naturalPaths(area, pathParams, propsParams.seed);
+    const peb = paths.pathPebbles(trails, pathParams, propsParams.seed);
+    const R2 = clutterParams.radius ** 2;
+    peb.forEach((p: any, i: number) => {
+      if ((p.x - eye[0]) ** 2 + (p.z - eye[2]) ** 2 < R2) items.push({ kind: 'pebbles', variant: clutterParams.kinds.pebbles.variants[i % clutterParams.kinds.pebbles.variants.length], ...p });
+    });
+    for (const it of items) {
+      if (!inView(it.x, it.z, 1)) continue;
+      const k = clutterParams.kinds[it.kind];
+      const file = clutterMod.clutterModel(k, it.variant);
+      const m = nature.get(file);
+      if (!m) continue;
+      const d = Math.sqrt((it.x - eye[0]) ** 2 + (it.z - eye[2]) ** 2) / clutterParams.radius;
+      const fade = d < 0.7 ? 1 : Math.max(0, (1 - d) / 0.3);
+      if (fade < 0.02) continue;
+      drawPieces(cv, m, [it.x, heightAt(t, it.x, it.z) - 0.03, it.z], it.rot, it.scale * fade);
+      small++;
+    }
+  }
+
+  // Тропы — полупрозрачная лента поверх земли (после объектов: глубина уже есть).
+  if (paths) {
+    const trails = paths.naturalPaths(area, pathParams, propsParams.seed);
+    const wet = (x: number, z: number) => !Number.isNaN(t.water[Math.round(x / cell) + Math.round(z / cell) * res]);
+    trails.forEach((trail: any, k: number) => {
+      if (!trail.samples.some((s: any) => inView(s.x, s.z, 3))) return;
+      const r = paths.pathRibbon(trail, k, pathParams, propsParams.seed, (x: number, z: number) => heightAt(t, x, z), wet);
+      const P = (i: number): V3 => [r.pos[i * 3], r.pos[i * 3 + 1], r.pos[i * 3 + 2]];
+      const C = (i: number): V3 => [r.rgba[i * 4] * 255, r.rgba[i * 4 + 1] * 255, r.rgba[i * 4 + 2] * 255];
+      const A = (i: number) => r.rgba[i * 4 + 3];
+      const up: [V3, V3, V3] = [[0, 1, 0], [0, 1, 0], [0, 1, 0]];
+      for (let row = 0; row < r.rows - 1; row++) {
+        const s = trail.samples[row];
+        if (!inView(s.x, s.z, 4)) continue;
+        for (let c = 0; c < r.across - 1; c++) {
+          const a = row * r.across + c, b = a + 1, d = a + r.across, e = d + 1;
+          for (const [x, y, z] of [[a, b, d], [b, e, d]]) {
+            if (A(x) + A(y) + A(z) <= 0) continue;
+            cv.tri(P(x), P(y), P(z), [C(x), C(y), C(z)], up, { alphas: [A(x), A(y), A(z)], bias: 0.3 });
+          }
+        }
+      }
+    });
+  }
+
+  // Вода — полупрозрачная гладь.
+  const water = rgb255('#3d7fc0');
+  for (let iz = j0; iz <= j1; iz++) {
+    for (let ix = i0; ix <= i1; ix++) {
+      const w = [t.water[ix + iz * res], t.water[ix + 1 + iz * res], t.water[ix + 1 + (iz + 1) * res], t.water[ix + (iz + 1) * res]];
+      if (w.some((q) => Number.isNaN(q)) || !inView(ix * cell, iz * cell, 4)) continue;
+      const q = (dx: number, dz: number, k: number): V3 => [(ix + dx) * cell, w[k], (iz + dz) * cell];
+      cv.tri(q(0, 0, 0), q(1, 1, 2), q(1, 0, 1), water, null, { alpha: 0.78 });
+      cv.tri(q(0, 0, 0), q(0, 1, 3), q(1, 1, 2), water, null, { alpha: 0.78 });
+    }
+  }
+  console.log(`  объектов ${drawn}, мелочи ${small}`);
+  return cv.finish();
+}
+
+void cross;
+const args = process.argv.slice(2);
+const outDir = args[0] ?? join(ROOT, 'build', 'shots');
+const filter = args.slice(1);
+mkdirSync(outDir, { recursive: true });
+console.log(nature.size ? `Моделей природы: ${nature.size}` : 'Моделей природы нет — объекты фигурами');
+for (const v of VIEWS) {
+  if (filter.length && !filter.some((f) => v.file.includes(f))) continue;
+  const started = Date.now();
+  const png = encodePng(W, H, 'rgb8', render(v));
+  writeFileSync(join(outDir, v.file), png);
+  console.log(`${join(outDir, v.file)} — ${v.name} (${((Date.now() - started) / 1000).toFixed(1)} с)`);
+}

@@ -12,6 +12,8 @@ const t = generateTerrain(area, params);
 const all = placeProps(area, t, props);
 const scattered = all.filter((p) => p.from === 'scatter');
 const kinds = new Map(props.kinds.map((k) => [k.id, k]));
+// Вид без набора моделей природы (modelSet): на нём проверяются поля model, webModel и webLods.
+const plain = props.kinds.findIndex((k) => !k.modelSet);
 
 test('объекты: data/props.json без ошибок', () => {
   assert.deepEqual(validateProps(props, area, loadKnownTags()), []);
@@ -33,8 +35,8 @@ test('объекты: проверка ловит ошибки в данных',
 test('объекты: model — только .fbx/.obj внутри art/models', () => {
   const withModel = (model: string, modelYaw?: number) => {
     const p = structuredClone(props);
-    p.kinds[0].model = model;
-    if (modelYaw !== undefined) p.kinds[0].modelYaw = modelYaw;
+    p.kinds[plain].model = model;
+    if (modelYaw !== undefined) p.kinds[plain].modelYaw = modelYaw;
     return validateProps(p, area, loadKnownTags());
   };
   assert.deepEqual(withModel('nature/pine.fbx', 90), []);
@@ -47,7 +49,7 @@ test('объекты: model — только .fbx/.obj внутри art/models',
 test('объекты: webModel — только .glb внутри art/models', () => {
   const withWeb = (webModel: string) => {
     const p = structuredClone(props);
-    p.kinds[0].webModel = webModel;
+    p.kinds[plain].webModel = webModel;
     return validateProps(p, area, loadKnownTags());
   };
   assert.deepEqual(withWeb('props/barrel.glb'), []);
@@ -58,7 +60,7 @@ test('объекты: webModel — только .glb внутри art/models', (
 test('объекты: modelFit и webLods — уровни подробности по возрастанию, .glb внутри art/models', () => {
   const withLods = (patch: object) => {
     const p = structuredClone(props);
-    Object.assign(p.kinds[0], { webModel: 'a/b.glb' }, patch);
+    Object.assign(p.kinds[plain], { webModel: 'a/b.glb' }, patch);
     return validateProps(p, area, loadKnownTags());
   };
   assert.deepEqual(withLods({ modelFit: 'origin', webLods: [{ model: 'a/b1.glb', from: 25 }, { model: 'a/b2.glb', from: 60 }] }), []);
