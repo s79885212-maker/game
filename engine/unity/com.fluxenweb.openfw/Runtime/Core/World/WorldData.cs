@@ -30,5 +30,8 @@ namespace OpenFW.World
         public static TerrainParams LoadTerrainParams(DataFiles files) => TerrainParams.FromJson(files.Read("terrain.json"));
 
         public static PropsParams LoadProps(DataFiles files) => PropsParams.FromJson(files.Read("props.json"));
+
+        /// <summary>Существа (data/creatures.json): виды, стада и рои — для CreaturePlacer.</summary>
+        public static CreaturesData LoadCreatures(DataFiles files) => CreaturesData.FromJson(files.Read("creatures.json"));
     }
 }
