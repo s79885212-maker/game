@@ -47,6 +47,9 @@ const VIEWS: View[] = [
   { file: 'nature-highland.png', name: 'Нагорье: тропа к седловине', road: 'saddle_trail', at: 400, ahead: 70, height: 2.0 },
   { file: 'nature-crags.png', name: 'Скалы, валуны и ели на южном нагорье', eye: [404, 2.2, 1952], look: [432, 1.5, 1956], fov: 58 },
   { file: 'nature-marsh.png', name: 'Тростник на болоте', eye: [1238, 2, 1572], look: [1264, 0.5, 1594] },
+  { file: 'nature-meadow-groves.png', name: 'Луга к северу от тракта сверху: рощицы, кустарники, одинокие дубы', eye: [860, 14, 560], look: [960, 0, 670], fov: 62 },
+  { file: 'nature-meadow-ground.png', name: 'Луг между рощицами, взгляд героя', eye: [905, 1.8, 600], look: [960, 1.5, 660] },
+  { file: 'nature-meadow-birch.png', name: 'Березняк у воды', eye: [915, 2, 560], look: [939, 1.5, 587] },
   { file: 'nature-forest-edge.png', name: 'Опушка сверху: тропа уходит в лес', road: 'forest_path', at: 120, ahead: 120, height: 22, side: -8, fov: 55 },
 ];
 
