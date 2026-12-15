@@ -299,3 +299,89 @@ export function grassTint(top: number, low = 0.5, warm = 0.1): (p: Vec3) => Vec3
     return [k * (1 + warm * t * t), k * (1 + warm * 0.35 * t * t), k * (1 - warm * 0.6 * t) * (1 - 0.12 * (1 - t))];
   };
 }
+
+// ---------- пышная ель (раунд 3) ----------
+
+/** Нормаль «конусом ели»: наружу от оси и вверх (сверху лапы светлые), с долей общего облака кроны. */
+export function coneNormal(p: Vec3, frame: CrownFrame, up = 0.75): Vec3 {
+  const d = sub3(p, [frame.c[0], p[1], frame.c[2]]);
+  const rad = len3(d) > 1e-6 ? unit3(d) : ([1, 0, 0] as Vec3);
+  return unit3(lerpV(unit3(add3(rad, [0, up, 0])), cloudNormal(p, frame), 0.3));
+}
+
+/**
+ * Сердцевина яруса ели — «юбка» (conTier из organic.ts) с uv сплошной полосы атласа и светотенью:
+ * снаружи и сверху светлее, у ствола и снизу — в тени. Даёт ярусу плотный силуэт с рваным краем,
+ * поэтому сквозь ель не видно неба и ярусы читаются ступенями, как у рисованных елей.
+ */
+export function skirtCore(skirt: Geo, at: Vec3, r: number, frame: CrownFrame, dark = 0.8): Geo {
+  const n: number[] = [], c: number[] = [], uv: number[] = [], p: number[] = [];
+  for (let v = 0; v < skirt.p.length; v += 3) {
+    const q: Vec3 = [skirt.p[v] + at[0], skirt.p[v + 1] + at[1], skirt.p[v + 2] + at[2]];
+    p.push(...q);
+    const nn = coneNormal(q, frame);
+    n.push(...nn);
+    const t = cloudTint(q, nn, frame);
+    // Ближе к оси — темнее (тень верхних ярусов), край юбки — светлее.
+    const k = dark * (0.55 + 0.45 * clamp01(Math.hypot(q[0] - at[0], q[2] - at[2]) / (r || 1)));
+    c.push(t[0] * k, t[1] * k, t[2] * k);
+    uv.push(...SOLID_UV);
+  }
+  return { p, n, i: skirt.i, uv, c };
+}
+
+export interface FirTierOptions {
+  /** Лап по краю юбки (самые длинные, свисают). */
+  edge: number;
+  /** Лап сверху яруса (короче, лежат по склону юбки). */
+  top: number;
+  /** Насколько свисают кончики лап (радианы вниз от горизонта). */
+  droop: number;
+  /** Множитель длины лап (дальние уровни — крупнее, чтобы силуэт не редел). */
+  sizeK?: number;
+}
+
+/**
+ * Ярус ели из кистей хвои (участок frond атласа: основание слева, кончик справа). Три слоя:
+ * край — длинные лапы веером наружу и вниз, перекрывают край юбки и дают пушистый рваный силуэт;
+ * верх — короткие лапы по склону юбки, закрывают сердцевину; подвесы — несколько коротких кистей
+ * под краем, вниз. Нормали — конусом ели, цвет — от тени у ствола к светлому кончику.
+ */
+export function firTier(c: Vec3, r: number, h: number, rand: () => number, region: Region, frame: CrownFrame, o: FirTierOptions): Geo {
+  const cards: Card[] = [];
+  const sizeK = o.sizeK ?? 1;
+  const lay = (a: number, out: number, y: number, len: number, droop: number, width: number, roll: number) => {
+    const radial: Vec3 = [Math.cos(a), 0, Math.sin(a)];
+    const tang: Vec3 = [-Math.sin(a), 0, Math.cos(a)];
+    const along = unit3(add3(mul3(radial, Math.cos(droop)), [0, -Math.sin(droop), 0]));
+    const across = unit3(add3(mul3(tang, Math.cos(roll)), [0, Math.sin(roll), 0]));
+    const start = add3(c, add3(mul3(radial, out), [0, y, 0]));
+    cards.push({ at: add3(start, mul3(along, len * 0.5)), right: along, down: across, hw: len / 2, hh: len * width, jitter: hueJitter(rand) });
+  };
+  const ph = rand() * TAU;
+  // Край юбки: лапы от середины склона наружу, кончик ниже основания.
+  for (let k = 0; k < o.edge; k++) {
+    const a = ph + (TAU * k) / o.edge + (rand() - 0.5) * (TAU / o.edge) * 0.6;
+    const len = r * (0.82 + rand() * 0.26) * sizeK;
+    lay(a, r * (0.22 + rand() * 0.12), h * (0.08 + rand() * 0.1), len, o.droop + (rand() - 0.5) * 0.25, 0.34, (rand() - 0.5) * 0.7);
+  }
+  // Верх яруса: короткие лапы по склону, ближе к оси и выше; круче вверх у оси.
+  for (let k = 0; k < o.top; k++) {
+    const a = ph + 0.5 + (TAU * k) / o.top + (rand() - 0.5) * 0.5;
+    const len = r * (0.6 + rand() * 0.2) * sizeK;
+    lay(a, r * (0.04 + rand() * 0.1), h * (0.32 + rand() * 0.16), len, o.droop * 0.35 - 0.12 + (rand() - 0.5) * 0.2, 0.34, (rand() - 0.5) * 0.9);
+  }
+  // Подвесы: под краем, круто вниз — у ели свисают «серёжки» веточек.
+  const hang = Math.max(0, Math.round(o.edge / 4));
+  for (let k = 0; k < hang; k++) {
+    const a = rand() * TAU;
+    const len = r * (0.28 + rand() * 0.12) * sizeK;
+    lay(a, r * (0.72 + rand() * 0.12), -h * 0.02, len, 1.05 + rand() * 0.3, 0.26, (rand() - 0.5) * 0.6);
+  }
+  return cardsGeo(cards, region, (p) => coneNormal(p, frame), (p, n, j) => {
+    const t = cloudTint(p, n, frame, j);
+    const d = Math.hypot(p[0] - c[0], p[2] - c[2]) / (r || 1);
+    const k = 0.58 + 0.42 * clamp01(d * 1.1);
+    return [t[0] * k, t[1] * k, t[2] * k];
+  });
+}

@@ -32,7 +32,10 @@
         { "shape": "sphere", "size": [1.6, 1.1, 1.6], "y": -0.15, "color": "#4c7f3a" } ] },
     { "id": "stump", "name": "Обгоревший пень", "tags": ["dead", "dry"], "radius": 0.25, "scale": [0.8, 1.4], "modelSet": "nature/stump", "modelVariants": 2, "modelLods": [30], "modelFit": "origin",
       "parts": [
-        { "shape": "cylinder", "size": [0.42, 0.55, 0.42], "color": "#2b2420" } ] },
+        { "shape": "cylinder", "size": [0.42, 0.75, 0.42], "color": "#2b2420" } ] },
+    { "id": "old_stump", "name": "Старый пень", "tags": ["flammable", "dead", "organic"], "radius": 0.3, "scale": [0.8, 1.3], "modelSet": "nature/old_stump", "modelVariants": 3, "modelLods": [30], "modelFit": "origin", "becomes": { "scorched": "stump" },
+      "parts": [
+        { "shape": "cylinder", "size": [0.6, 0.5, 0.6], "color": "#5e4029" } ] },
     { "id": "boulder", "name": "Валун", "tags": ["solid", "heavy"], "radius": 0.9, "scale": [0.6, 1.8], "modelSet": "nature/boulder", "modelVariants": 3, "modelLods": [60], "modelFit": "origin",
       "parts": [
         { "shape": "rock", "size": [2.2, 1.6, 1.8], "y": -0.35, "color": "#8a8780" } ] },
@@ -44,7 +47,7 @@
         { "shape": "cone", "size": [0.14, 1.7, 0.14], "color": "#9a9a52" },
         { "shape": "cone", "size": [0.12, 1.4, 0.12], "x": 0.25, "z": 0.1, "color": "#8c8c48" },
         { "shape": "cone", "size": [0.12, 1.5, 0.12], "x": -0.15, "z": 0.25, "color": "#a3a35a" } ] },
-    { "id": "spruce", "name": "Ель", "tags": ["flammable", "organic"], "radius": 0.3, "scale": [0.8, 1.3], "becomes": { "scorched": "stump" }, "modelSet": "nature/spruce", "modelVariants": 2, "modelLods": [40, 110], "modelFit": "origin",
+    { "id": "spruce", "name": "Ель", "tags": ["flammable", "organic"], "radius": 0.3, "scale": [0.8, 1.3], "becomes": { "scorched": "stump" }, "modelSet": "nature/spruce", "modelVariants": 3, "modelLods": [40, 110], "modelFit": "origin",
       "parts": [
         { "shape": "cylinder", "size": [0.4, 1.4, 0.4], "color": "#4a3b2e" },
         { "shape": "cone", "size": [3.6, 5.2, 3.6], "y": 0.6, "color": "#22452a" },
@@ -429,7 +432,7 @@
 
   "_scatter": "Россыпь по поверхностям (id из area.json surfaces). Карта бьётся на клетки cell×cell м, в каждой — не больше одного объекта, в случайном месте клетки. items — вероятность каждого вида на клетку (сумма ≤ 1, остаток — пусто).",
   "scatter": {
-    "forest":  { "cell": 6,  "items": { "pine": 0.3, "spruce": 0.18, "oak": 0.17, "birch": 0.08, "bush": 0.12, "log": 0.025, "stone": 0.015 } },
+    "forest":  { "cell": 6,  "items": { "pine": 0.3, "spruce": 0.18, "oak": 0.17, "birch": 0.08, "bush": 0.12, "log": 0.025, "old_stump": 0.012, "stone": 0.015 } },
     "meadow":  { "cell": 10, "items": { "oak": 0.04, "birch": 0.02, "bush": 0.07, "stone": 0.05, "boulder": 0.02 } },
     "highland": { "cell": 11, "items": { "pine": 0.06, "spruce": 0.06, "bush": 0.05, "stone": 0.06, "boulder": 0.04, "crag": 0.012 } },
     "rock":    { "cell": 9,  "items": { "boulder": 0.16, "stone": 0.1, "crag": 0.04, "pine": 0.03, "spruce": 0.03 } },
