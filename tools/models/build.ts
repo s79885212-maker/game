@@ -72,3 +72,43 @@ export function buildNature(recipes: Record<string, NatureRecipe>): BuiltNature[
   }
   return out;
 }
+
+// ---------- существа (data/creatures.json) ----------
+
+import type { Species } from './creatures.ts';
+import { buildCreature } from './creatures.ts';
+import { deer } from './creature-deer.ts';
+import { wolf } from './creature-wolf.ts';
+import { mossback } from './creature-mossback.ts';
+import { bogThing } from './creature-bog.ts';
+import { moth } from './creature-moth.ts';
+
+/** Вид существа (ключ в data/creatures.json → species) → его форма, скелет и анимации. */
+export const SPECIES: Record<string, (colors: any) => Species> = { deer, wolf, mossback, bog_thing: bogThing };
+
+export interface BuiltCreature extends Built {
+  kind: 'creature';
+  species: string;
+  level: number;
+}
+
+/**
+ * Существа по уровням: <file>_lod<N>. Строятся долго (поле расстояний и упрощение сетки, секунды на уровень),
+ * поэтому only — список видов, которые нужны (нет — все).
+ */
+export function buildCreatures(data: { species: Record<string, any>; moth: any }, only?: string[]): BuiltCreature[] {
+  const out: BuiltCreature[] = [];
+  for (const [id, s] of Object.entries(data.species)) {
+    if (only && !only.includes(id)) continue;
+    const make = SPECIES[id];
+    if (!make) throw new Error(`data/creatures.json: нет формы для ${id} (есть: ${Object.keys(SPECIES).join(', ')})`);
+    const sp = make(s.colors);
+    s.lods.forEach((l: any, level: number) => {
+      out.push({ id: `${id}_lod${level}`, file: `${s.file}_lod${level}`, budget: l.budget, model: buildCreature(sp, l), kind: 'creature', species: id, level });
+    });
+  }
+  if (!only || only.includes('moth')) {
+    out.push({ id: 'rune_moth', file: data.moth.file, budget: data.moth.budget, model: moth(data.moth.colors), kind: 'creature', species: 'moth', level: 0 });
+  }
+  return out;
+}

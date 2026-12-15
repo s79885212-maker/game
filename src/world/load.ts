@@ -13,6 +13,7 @@ import type { EffectsParams } from './effects.ts';
 import type { CombatData } from './combat.ts';
 import type { LookParams } from './look.ts';
 import type { SettlementsData } from './settlement.ts';
+import type { CreaturesData } from './creatures.ts';
 import { expandSettlements } from './settlement.ts';
 
 export const DATA_DIR = join(import.meta.dirname, '..', '..', 'data');
@@ -82,4 +83,9 @@ export function loadPaths(): PathParams {
 /** Мелочь под ногами вокруг камеры (data/clutter.json). */
 export function loadClutter(): ClutterParams {
   return readJson('clutter.json') as ClutterParams;
+}
+
+/** Существа: виды, модели, где пасутся и где рои мотыльков (data/creatures.json). */
+export function loadCreatures(): CreaturesData {
+  return readJson('creatures.json') as CreaturesData;
 }

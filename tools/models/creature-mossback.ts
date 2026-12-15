@@ -202,7 +202,7 @@ export function mossback(col: MossbackColors): Species {
         rot.tail = [0, S(ph) * 0.2, 0];
         return { rot };
       },
-      plant: () => 0,
+      plant: () => 0.025,
     },
     {
       name: 'graze', duration: 4, loop: true,

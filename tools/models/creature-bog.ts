@@ -157,7 +157,7 @@ export function bogThing(col: BogColors): Species {
           },
         };
       },
-      plant: () => 0,
+      plant: () => 0.04,
     },
     {
       name: 'attack', duration: 1.1, loop: false,

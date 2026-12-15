@@ -25,6 +25,8 @@ import { createWorldMagic, validateEffects } from './world/effects.js';
 import { createMagicView } from './valley-magic.js';
 import { createCombat, validateCombat } from './world/combat.js';
 import { createEnemyView } from './valley-enemies.js';
+import { createCreatureView, loadCreatureModels } from './valley-creatures.js';
+import { placeCreatures, validateCreatures } from './world/creatures.js';
 import { makeHumanoid, makeMannequin, mergeColored, meshColor, partsGeometry, UNIT_GEOMETRY, vertexColorMaterial, foliageMaterial, windTime } from './models.js';
 import { placeLabel } from './labels.js';
 import { loadPropModels } from './prop-models.js';
@@ -80,7 +82,7 @@ function buildTerrain(area, params) {
  * enemySpell(chain) — заклинание врага-мага (ядро: cast → enemySpellFrom), pool() — его запас энергии (createCaster).
  */
 export async function loadValley(base, { react, reactionIds, enemySpell, pool, defense, guard }) {
-  const [rawArea, settlements, params, propsParams, tags, render, effects, combat, paths, clutter] = await Promise.all([
+  const [rawArea, settlements, params, propsParams, tags, render, effects, combat, paths, clutter, creatures] = await Promise.all([
     fetchJson(base, 'area.json'),
     // Поселения (город Рунгард): зоны, улицы, стены и участки — в мировые координаты, как в npm run terrain.
     fetchJson(base, 'settlements.json').catch(() => null),
@@ -93,6 +95,8 @@ export async function loadValley(base, { react, reactionIds, enemySpell, pool, d
     // Природа: натуральные тропинки и мелочь под ногами. Нет файла — без них, как раньше.
     fetchJson(base, 'paths.json').catch(() => null),
     fetchJson(base, 'clutter.json').catch(() => null),
+    // Существа (росолени, мохоспины, модели волков и болотников, мотыльки). Нет файла — без них.
+    fetchJson(base, 'creatures.json').catch(() => null),
   ]);
   const area = expandSettlements(rawArea, settlements);
   const known = Object.keys(tags.names);
@@ -108,10 +112,16 @@ export async function loadValley(base, { react, reactionIds, enemySpell, pool, d
   if (pathProblems.length) throw new Error('В data/paths.json есть ошибки:\n- ' + pathProblems.join('\n- '));
   const clutterProblems = clutter ? validateClutter(clutter, area) : [];
   if (clutterProblems.length) throw new Error('В data/clutter.json есть ошибки:\n- ' + clutterProblems.join('\n- '));
+  const creatureProblems = creatures ? validateCreatures(creatures, area, propsParams) : [];
+  if (creatureProblems.length) throw new Error('В data/creatures.json есть ошибки:\n- ' + creatureProblems.join('\n- '));
   // Модели объектов (webModel в props.json) грузятся, пока строится рельеф. Папка art/models лежит рядом с data.
   const artBase = `${base.replace(/\/?data\/?$/, '') || '.'}/art/models`;
-  const [terrain, propModels] = await Promise.all([buildTerrain(area, params), loadPropModels(artBase, [...propsParams.kinds, ...clutterModelKinds(clutter)])]);
-  return createValley(area, params, terrain, propsParams, render, effects, react, { data: combat, enemySpell, pool, defense, guard }, propModels, { paths, clutter });
+  const [terrain, propModels, creatureModels] = await Promise.all([
+    buildTerrain(area, params),
+    loadPropModels(artBase, [...propsParams.kinds, ...clutterModelKinds(clutter)]),
+    creatures ? loadCreatureModels(artBase, creatures) : null,
+  ]);
+  return createValley(area, params, terrain, propsParams, render, effects, react, { data: combat, enemySpell, pool, defense, guard }, propModels, { paths, clutter }, creatures && creatureModels && { data: creatures, models: creatureModels });
 }
 
 /** Псевдослучайный разброс 0..1 для оттенка травы — чтобы земля не была плоской заливкой. */
@@ -135,7 +145,7 @@ function freeze(o) {
   return o;
 }
 
-function createValley(area, params, t, propsParams, render, effects, react, combatSetup, propModels = new Map(), nature = {}) {
+function createValley(area, params, t, propsParams, render, effects, react, combatSetup, propModels = new Map(), nature = {}, creatureSetup = null) {
   const anchor = area.points.find((p) => p.id === area.arena) ?? area.points.find((p) => p.kind === 'start');
   const [ax, az] = anchor.pos;
   const ay = heightAt(t, ax, az);
@@ -859,6 +869,32 @@ function createValley(area, params, t, propsParams, render, effects, react, comb
   const standY = (x, z) => (magic.holdsAt(x + ax, z + az) ? topAt(x, z) : groundAt(x, z));
   const enemyView = createEnemyView(combat, { ax, az, groundAt: standY, far: render.enemies.far });
   group.add(enemyView.group);
+
+  // ---------- существа ----------
+  // Мирные — по data/creatures.json (src/world/creatures.ts), врагам с моделью — модель поверх их сущности:
+  // фигуры-заглушки остаются невидимыми, по ним целится клик.
+  let creatureView = null;
+  if (creatureSetup) {
+    const places = placeCreatures(area, t, props, propsParams, creatureSetup.data);
+    creatureView = createCreatureView({
+      places,
+      models: creatureSetup.models,
+      enemies: enemyView.entities,
+      data: creatureSetup.data,
+      ax,
+      az,
+      groundAt: standY,
+      far: render.enemies.far,
+      corpse: combatSetup.data.ai.corpse,
+    });
+    const unseen = new THREE.MeshBasicMaterial({ visible: false });
+    for (const m of enemyView.meshes) {
+      if (!m.userData.entities.every((e) => creatureView.modeled.has(e))) continue;
+      m.material = unseen;
+      m.castShadow = false;
+    }
+    group.add(creatureView.group);
+  }
   let lastUpdate = 0;
 
   return {
@@ -871,6 +907,8 @@ function createValley(area, params, t, propsParams, render, effects, react, comb
     /** Бой (src/world/combat.ts) и враги на экране (valley-enemies.js). Координаты боя — области. */
     combat,
     enemyView,
+    /** Существа на экране (valley-creatures.js) или null, если нет data/creatures.json или моделей. */
+    creatureView,
     /** Точка сцены → координаты области ([x, z]) и обратно (Vector3 на нулевой высоте). */
     toArea,
     toLocal,
@@ -908,6 +946,7 @@ function createValley(area, params, t, propsParams, render, effects, react, comb
       magicView.update(t, dt);
       windTime.value = t; // ветер в листве и траве
       enemyView.update(t, dt, camera.position);
+      creatureView?.update(t, dt, camera.position, playerPos ?? null);
       ground.update(camera.position);
       water?.update(camera.position);
       natureView.update(camera.position);
