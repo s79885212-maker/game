@@ -36,6 +36,15 @@ export interface CombatTools extends EnemyTools {
    */
   defense?: Defense;
   guard?: () => Guard | null;
+  /**
+   * Мирные существа (src/world/fauna.ts): добыча для охоты волков. prey — живые и туши, night — доля ночи,
+   * bite — волк укусил существо (урон считает fauna.hurt). Нет — волки не охотятся.
+   */
+  wild?: {
+    prey(now: number): NonNullable<HeroView['prey']>;
+    night(): number;
+    bite(prey: string, damage: number, fromX: number, fromZ: number, now: number): void;
+  };
 }
 
 /** Герой получил удар — для картинки и журнала. */
@@ -186,8 +195,13 @@ export function createCombat(area: Area, data: CombatData, walker: Walker, tools
         view.z = z;
         view.alive = hero.alive;
         view.hidden = hero.status.hidden;
+        if (tools.wild) {
+          (view as HeroView).prey = tools.wild.prey(t);
+          (view as HeroView).night = tools.wild.night();
+        }
         for (const e of enemies.update(t, h, view)) {
           events.push(e);
+          if (e.type === 'bite' && e.hit) tools.wild?.bite(e.prey, e.damage, e.enemy.x, e.enemy.z, t);
           const atHero = e.type === 'attack' || (e.type === 'cast' && e.spell.aim !== 'self');
           // Враг ударил врага (подчинённый — своих или свои — подчинённого): урон и состояния сразу здесь.
           if (atHero && e.hit && e.victim) hitEnemy(e as EnemyEvent & { type: 'attack' | 'cast' }, t);
@@ -240,6 +254,12 @@ export function validateCombat(data: CombatData, area: Area, knownTags: Set<stri
     if (!k.attack && !k.spells?.length) problems.push(`${where}: нет ни attack, ни spells — ему нечем драться`);
     if (k.attack) for (const f of ['damage', 'reach', 'cooldown'] as const) if (!pos(k.attack[f])) problems.push(`${where}: attack.${f} должен быть > 0`);
     if (!Array.isArray(k.parts) || !k.parts.length) problems.push(`${where}: нет фигур (parts)`);
+    if (k.hunt) {
+      for (const f of ['range', 'night', 'retry', 'bite', 'sprint', 'leash', 'feed'] as const) if (!pos(k.hunt[f])) problems.push(`${where}: hunt.${f} должен быть > 0`);
+      if (!(k.hunt.every?.[0] > 0 && k.hunt.every[1] >= k.hunt.every[0])) problems.push(`${where}: hunt.every — [от > 0, до ≥ от]`);
+      if (!k.hunt.prey?.length) problems.push(`${where}: hunt.prey — на кого охотится`);
+      if (!k.attack) problems.push(`${where}: охотнику нужен attack (замах и перерыв укуса)`);
+    }
   }
   for (const c of data.camps ?? []) {
     const p = area.points.find((x) => x.id === c.point);

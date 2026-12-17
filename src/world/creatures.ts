@@ -11,6 +11,7 @@ import type { Box } from './terrain.ts';
 import type { Prop, PropsParams } from './props.ts';
 import { indexProps } from './props.ts';
 import { hash } from './noise.ts';
+import type { FaunaParams } from './fauna.ts';
 
 export type Detail = 'full' | 'low';
 
@@ -62,6 +63,8 @@ export interface CreaturesData {
   moth: { file: string; budget: number; colors: Record<string, string> };
   herds: HerdRule[];
   swarms: SwarmRule;
+  /** Поведение мирных существ (src/world/fauna.ts, docs/world/creature-behavior.md). */
+  behavior?: FaunaParams;
 }
 
 /** Существо на карте: вид, место, поворот (рад, 0 — лицом на юг, +z) и номер группы. */

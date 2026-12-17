@@ -14,6 +14,7 @@ import type { CombatData } from './combat.ts';
 import type { LookParams } from './look.ts';
 import type { SettlementsData } from './settlement.ts';
 import type { CreaturesData } from './creatures.ts';
+import type { LootData } from './loot.ts';
 import { expandSettlements } from './settlement.ts';
 
 export const DATA_DIR = join(import.meta.dirname, '..', '..', 'data');
@@ -88,4 +89,9 @@ export function loadClutter(): ClutterParams {
 /** Существа: виды, модели, где пасутся и где рои мотыльков (data/creatures.json). */
 export function loadCreatures(): CreaturesData {
   return readJson('creatures.json') as CreaturesData;
+}
+
+/** Добыча: предметы и таблицы (data/loot.json). */
+export function loadLoot(): LootData {
+  return readJson('loot.json') as LootData;
 }

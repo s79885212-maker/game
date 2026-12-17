@@ -135,6 +135,45 @@ export function makeWalker(
   };
 }
 
+/**
+ * Дойдёт ли тот, кто дороги не ищет (враг: идёт прямо, упёрся — в обход под ±45° и ±90°), из (fx, fz) до (tx, tz).
+ * Проходит путь шагами по step м; топчется на месте 12 шагов подряд или упёрся совсем — не дойдёт.
+ * Так стая волков решает, на какую добычу идти (src/world/enemies.ts → hunt).
+ */
+export function greedyReach(walker: Walker, fx: number, fz: number, tx: number, tz: number, step = 1): boolean {
+  let x = fx;
+  let z = fz;
+  let best = Math.hypot(tx - x, tz - z);
+  let idle = 0;
+  const limit = (best / step) * 3 + 20;
+  for (let i = 0; i < limit; i++) {
+    const len = Math.hypot(tx - x, tz - z);
+    if (len < step * 2) return true;
+    const dx = ((tx - x) / len) * step;
+    const dz = ((tz - z) / len) * step;
+    let moved = false;
+    for (const turn of [0, 0.785, -0.785, 1.571, -1.571]) {
+      const c = Math.cos(turn);
+      const s = Math.sin(turn);
+      const nx = x + dx * c - dz * s;
+      const nz = z + dx * s + dz * c;
+      if (walker.canStep(x, z, nx, nz)) {
+        x = nx;
+        z = nz;
+        moved = true;
+        break;
+      }
+    }
+    if (!moved) return false;
+    const d = Math.hypot(tx - x, tz - z);
+    if (d < best - step / 2) {
+      best = d;
+      idle = 0;
+    } else if (++idle > 12) return false;
+  }
+  return false;
+}
+
 // ---------- сетка и поиск путей ----------
 
 /** Сетка клеток step×step м по всей области; клетка i — центр ((i % n + 0.5)·step, (⌊i / n⌋ + 0.5)·step). */
