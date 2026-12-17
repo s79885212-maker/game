@@ -139,6 +139,9 @@ const propsOut = {
     far: render.props.far,
     smallHeight: render.props.smallHeight,
     smallFar: render.props.smallFar,
+    // Только Unity: высокие деревья с дальним уровнем модели видны до bigFar (дымка там дальше). Нет поля — 0, как раньше.
+    bigHeight: render.props.bigHeight ?? 0,
+    bigFar: render.props.bigFar ?? 0,
     casterHeight: render.shadow.casterHeight,
   },
   // Папка моделей (поле model у видов) — относительно этой папки выгрузки, чтобы движок нашёл её на любой машине.

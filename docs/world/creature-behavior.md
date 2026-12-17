@@ -94,5 +94,13 @@
 - `npm test` — `tests/fauna.test.ts`, `tests/loot.test.ts`, `tests/hunt.test.ts`: стадо держится вместе, бежит от героя и
   волка, возвращается, ночью отдыхает; мохоспин прячется; волки охотятся и бросают оленя ради героя; бросок добычи
   повторяется по seed.
-- `npm run golden:world && dotnet test engine/dotnet/OpenFW.Core.Tests` — то же поведение на C# (сцена по шагам).
+- `npm run golden:life && dotnet test engine/dotnet/OpenFW.Core.Tests` — то же поведение на C#: 400 с сценария по шагам
+  (стада, рана, хищник, ночь, горение, замедление), броски добычи и проверка данных сверяются с `build/golden/life.json`.
 - Песочница: `npm run sandbox`, `?place=valley` (`&hour=22` — ночь, `&day=600` — быстрые сутки).
+
+## Unity
+
+- Ядро перенесено: `Runtime/Core/World/Fauna.cs`, `Loot.cs`, `Status.cs` — шаг в шаг как `fauna.ts`, `loot.ts`,
+  `status.ts`, те же броски по seed. Охота волков (`enemies.ts`) — после переноса боя.
+- `Runtime/CreatureLife.cs` ведёт тела в сцене: место, поворот, клип, скрытие туши, мотыльки со свечением, добыча
+  (`OnLoot`). Описание — README пакета, раздел «Жизнь существ». В Unity ещё не открывался.

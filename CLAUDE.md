@@ -160,7 +160,8 @@
   13 дек — C# 9 и `netstandard2.1`, как в Unity 6): `Core/Json/` — JSON-дерево с порядком ключей и `undefined` как в JS,
   `Js` — `Math.round`, числа в тексте и прочее «как в JS», `DataFiles` — чтение `data/*.json`; `Core/Spell/` — перенос
   `src/spell/` 1:1: `Types`, `Props`, `BookCheck` + `Book` (проверка данных, те же сообщения), `Parse`, `Run`, `Cast`, `Rng`
-  (mulberry32). TypeScript — эталон: правила меняются сначала в TS, потом в C#. Сверка — golden-файлы: `tools/golden.ts`
+  (mulberry32); `Core/World/` — `Fauna`, `Loot`, `Status` (перенос `fauna.ts`, `loot.ts`, `status.ts`; эталон —
+  `tools/golden-life.ts`), в Unity их ведёт `Runtime/CreatureLife.cs`. TypeScript — эталон: правила меняются сначала в TS, потом в C#. Сверка — golden-файлы: `tools/golden.ts`
   (+ `tools/golden/`: цепочки из тестов, отчёта автопроверки, данных мира, перебора и случайные; опции каста; порча данных)
   → `build/golden/`; `engine/dotnet/` — проекты для сборки и тестов без Unity (ссылаются на исходники пакета, чтобы `bin/`
   и `obj/` не попали в пакет; `OpenFW.Core.Tests` — NUnit, сравнивает с golden: числа с допуском 1e-6, строки точно).
@@ -189,6 +190,7 @@ npm run city:map                              # картинка плана → 
 npm run paper                                 # бумажный тест → docs/paper/magic-paper.html (печать A4, 100%)
 npm run models                                # модели окружения из data/models.json → art/models/ (.glb, .obj)
 npm run golden                                # эталон магии для C# → build/golden/spell.json, book.json
+npm run golden:life                           # эталон жизни существ для C# → build/golden/life.json
 dotnet test engine/dotnet/OpenFW.Core.Tests   # C#-ядро: сборка и сверка с build/golden/ (нужен .NET SDK 10;
                                               #   на этой Windows — ~/.dotnet/dotnet.exe, не в PATH)
 ```
@@ -200,6 +202,7 @@ dotnet test engine/dotnet/OpenFW.Core.Tests   # C#-ядро: сборка и с�
 `npm test && npm run walk`: нет ли ловушек и не стал ли путь по квестам слишком длинным.
 Решения головоломок и заклинания врагов — тоже магия: после изменения `data/magic/` — ещё `npm run walk`.
 Перенос на C#: после изменения `data/magic/` или `src/spell/` — ещё `npm run golden && dotnet test engine/dotnet/OpenFW.Core.Tests`;
+после изменения `creatures.json`, `loot.json`, `fauna.ts`, `loot.ts` или `status.ts` — `npm run golden:life` и тот же `dotnet test`;
 не совпало — правило поменялось в TS, догнать его в `Runtime/Core/` (или поправить ошибку переноса).
 После изменения `web/` или `data/render.json` — открыть `?place=valley&stats` и сравнить вызовы отрисовки
 и к/с с таблицей в `docs/world/performance.md`. В цикле кадра — никаких новых объектов, поиска по DOM
