@@ -613,6 +613,11 @@ function onCombat(ev) {
     $('death').hidden = false;
     $('deathWhere').textContent = `Возрождение: ${scene.combat.hero.safe.name}`;
     renderVitals();
+  } else if (ev.type === 'loot') {
+    // Подобрал добычу (src/world/loot.ts): что и сколько теперь в сумке.
+    toast('Подобрано', `${ev.name} ×${ev.taken} · в сумке ${ev.total}`, 'good');
+  } else if (ev.type === 'lootFull') {
+    toast('Сумка полна', `${ev.name}: больше не влезает`, 'react');
   } else if (ev.type === 'discover') {
     toast('Точка возрождения', ev.point.name, 'good');
   } else if (ev.type === 'windup' && ev.enemy.action?.kind === 'spell') {

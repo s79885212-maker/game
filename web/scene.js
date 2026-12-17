@@ -280,10 +280,85 @@ export function createScene(container, labelsEl, { onSelect, onStrike, onCast, o
   /** Точка сцены → координаты области [x, z] (в них считает бой). */
   const areaOf = (p) => world.toArea(p.x, p.z);
   const enemies = world ? world.enemyView.entities.map(addEnemy) : [];
-  /** Все, по кому бьют заклинания и меч: манекены и враги. */
-  const foes = [...dummies, ...enemies];
-  /** Можно ли попасть: враг жив и не прячется под водой. */
-  const canHit = (e) => !e.core || (e.core.mode !== 'dead' && e.core.surfaced);
+  // ---------- мирные существа долины (src/world/fauna.ts) ----------
+  // Росолени и мохоспины — тоже цели: урон считает ядро (fauna.hurt: мохоспин в панцире почти неуязвим),
+  // павший роняет добычу (src/world/loot.ts), герой подбирает её, проходя рядом.
+  const wild = world?.wild ?? null;
+  const animalOf = new Map(); // существо ядра → сущность
+  const animals = wild ? wild.animals.map(addAnimal) : [];
+  /** Все, по кому бьют заклинания и меч: манекены, враги и мирные. */
+  const foes = [...dummies, ...enemies, ...animals];
+  /** Можно ли попасть: враг жив и не прячется под водой, существо живо. */
+  const canHit = (e) => (e.animal ? e.animal.mode !== 'dead' : !e.core || (e.core.mode !== 'dead' && e.core.surfaced));
+  /** Враг или существо долины (у них подписи прячутся вдали). */
+  const wildling = (e) => !!(e.core || e.animal);
+
+  function addAnimal({ animal: a, group, name }) {
+    const e = {
+      kind: 'animal',
+      name,
+      animal: a,
+      group,
+      mat: { color: new THREE.Color(1, 1, 1) },
+      states: a.states, // общие с ядром: горит — ядро считает урон и бегство
+      tags: a.tags,
+      lastEmber: 0,
+      baseColor: new THREE.Color(1, 1, 1),
+      surfaceName: a.tags.map(tagLabel).join(', '),
+      surfaceTags: `${name} · ${a.tags.map(tagLabel).join(', ')}`,
+    };
+    Object.defineProperty(e, 'hp', { get: () => a.hp });
+    Object.defineProperty(e, 'maxHp', { get: () => a.maxHp });
+    group.traverse((o) => (o.userData.entity = e));
+    e.label = makeLabel(e);
+    e.label.classList.add('enemy');
+    animalOf.set(a, e);
+    entities.push(e);
+    return e;
+  }
+
+  /** Сколько раз пал каждый враг (номер броска добычи: каждый раз своя). */
+  const enemyDeaths = new Map();
+  /** Павший роняет добычу по своей таблице (loot.json): враг — по виду, существо — по behavior.loot. */
+  function dropLoot(table, key, n, x, z) {
+    if (!wild?.loot) return;
+    wild.loot.drop(table, key, n, x, z, now());
+  }
+
+  /** События существ и добычи (valley.js → wild.drain). */
+  function handleWild(events) {
+    for (const ev of events) {
+      const e = ev.animal ? animalOf.get(ev.animal) : null;
+      const at = e?.group.position;
+      switch (ev.type) {
+        case 'hurt':
+          if (e) particles(chest(at), 0xff5a5a, { n: 10, speed: 2.5 });
+          break;
+        case 'dot':
+          if (e) floatText(above(at, 2), `−${ev.amount}`, '#ff8a5a', true);
+          break;
+        case 'hide':
+          if (e) floatText(above(at, 1.8), 'в панцирь', '#8fc98a', true);
+          break;
+        case 'die':
+          if (e) {
+            floatText(above(at, 2.2), ev.by === 'predator' ? 'добыча волков' : 'повержен', '#ff6b6b', true);
+            if (selected === e) autoLockOff();
+          }
+          dropLoot(ev.loot, ev.animal.id, ev.animal.deaths - 1, ev.animal.x, ev.animal.z);
+          break;
+        case 'pickup': {
+          const name = wild.loot.nameOf(ev.drop.item);
+          floatText(above(player.group.position, 2.6), `+${ev.taken} ${name}`, '#ffd84a', true);
+          onCombat?.({ type: 'loot', item: ev.drop.item, name, taken: ev.taken, total: wild.loot.bag.get(ev.drop.item) ?? 0 });
+          break;
+        }
+        case 'full':
+          onCombat?.({ type: 'lootFull', item: ev.drop.item, name: wild.loot.nameOf(ev.drop.item) });
+          break;
+      }
+    }
+  }
 
   function addEnemy(e) {
     const c = e.core;
@@ -525,7 +600,7 @@ export function createScene(container, labelsEl, { onSelect, onStrike, onCast, o
     // Проверяем только то, во что можно кликнуть: сущности, видимые объекты и землю. Раньше луч
     // проходил по всей сцене, включая полмиллиона треугольников рельефа, — клик подвисал.
     const targets = [
-      ...entities.flatMap((e) => (e.kind === 'enemy' ? [] : e.patch ? [e.group, e.patch] : [e.group])),
+      ...entities.flatMap((e) => (e.kind === 'enemy' || (e.kind === 'animal' && !e.group.visible) ? [] : e.patch ? [e.group, e.patch] : [e.group])),
       ...(world ? [...world.pickableProps(), ...world.enemyView.meshes] : [ground]),
     ];
     // Враги бегают: общая сфера их меша устаревает — пусть луч пересчитает её (врагов единицы).
@@ -543,6 +618,9 @@ export function createScene(container, labelsEl, { onSelect, onStrike, onCast, o
     }
     if (!hit) return;
     if (hit.object?.userData.entity?.kind === 'dummy') select(hit.object.userData.entity);
+    else if (hit.object?.userData.entity?.kind === 'animal') {
+      if (canHit(hit.object.userData.entity)) select(hit.object.userData.entity);
+    }
     else if (hit.onGround || (ground && hit.object === ground) || hit.object?.userData.props) {
       // Клик по дереву или дому — точка у его основания: заклинание попадёт в сам объект.
       point = (hit.object?.userData.props && world.propBase(hit.object, hit.instanceId)) || onGround(hit.point);
@@ -640,6 +718,14 @@ export function createScene(container, labelsEl, { onSelect, onStrike, onCast, o
   }
 
   function setHp(e, hp) {
+    if (e.animal) {
+      // Существо: урон считает ядро (панцирь, щит), лечение — просто здоровье.
+      const a = e.animal;
+      if (a.mode === 'dead') return;
+      if (hp < a.hp) handleWild(wild.fauna.hurt(a, a.hp - hp, ...areaOf(player.group.position), now()));
+      else a.hp = Math.min(a.maxHp, hp);
+      return;
+    }
     if (e.core?.mode === 'dead') return; // повержен — до возрождения лагеря
     const before = e.hp;
     e.hp = Math.max(0, Math.min(e.maxHp, hp));
@@ -739,7 +825,13 @@ export function createScene(container, labelsEl, { onSelect, onStrike, onCast, o
           if (foe) {
             floatText(above(at, 2.6), 'повержен', '#ff6b6b', true);
             if (selected === foe) autoLockOff();
+            const n = enemyDeaths.get(ev.enemy.id) ?? 0;
+            enemyDeaths.set(ev.enemy.id, n + 1);
+            dropLoot(ev.enemy.type.id, ev.enemy.id, n, ev.enemy.x, ev.enemy.z);
           } else handleAllies(allies.clear()); // маг погиб — призванные рассеиваются
+          break;
+        case 'feed':
+          if (ev.enemy.mode === 'feed' && foe) floatText(above(at, 2.2), 'ест', '#8b93a7', true);
           break;
         case 'heroHit':
           if (ev.amount > 0) floatText(above(player.group.position, 2.4), `−${Math.round(ev.amount * 10) / 10}`, '#ff5a5a');
@@ -1476,7 +1568,7 @@ export function createScene(container, labelsEl, { onSelect, onStrike, onCast, o
       }
 
       const amount = Math.round((result.powerPerTarget + bonus) * cond.mul * 10) / 10;
-      const healsEnemy = support && (e.kind === 'dummy' || e.kind === 'enemy');
+      const healsEnemy = support && (e.kind === 'dummy' || e.kind === 'enemy' || e.kind === 'animal');
       if (support) {
         floatText(above(e.group.position, 2.4), `+${amount}`, healsEnemy ? '#ffd84a' : '#6fe07a');
         setHp(e, e.hp + amount);
@@ -1513,10 +1605,12 @@ export function createScene(container, labelsEl, { onSelect, onStrike, onCast, o
   function reset() {
     handleAllies(allies.clear());
     combat?.reset();
+    wild?.fauna.reset();
+    wild?.loot?.reset();
     for (const e of entities) {
-      if (e.kind === 'enemy') {
+      if (e.kind === 'enemy' || e.kind === 'animal') {
         e.mat.color.copy(e.baseColor);
-        continue; // место и здоровье врага — у боя
+        continue; // место и здоровье врага — у боя, существа — у ядра (ниже)
       }
       e.group.position.copy(e.home);
       e.group.rotation.set(0, 0, 0);
@@ -2073,6 +2167,7 @@ export function createScene(container, labelsEl, { onSelect, onStrike, onCast, o
       // Куда смотрит маг — для блока спереди (src/world/defense.ts).
       if (combat) handleCombat(combat.update(t, dt, ...areaOf(player.group.position), -Math.sin(yaw), -Math.cos(yaw), decoys));
       world.update(camera, player.group.position, t);
+      if (wild) handleWild(wild.drain());
     }
     if (allies.list.length) updateAllies(t, dt);
     renderer.render(scene, camera);
@@ -2080,7 +2175,7 @@ export function createScene(container, labelsEl, { onSelect, onStrike, onCast, o
 
     for (const e of entities) {
       // Подписи врагов — только живых, вынырнувших и недалеко.
-      if (e.core && (!canHit(e) || e.group.position.distanceTo(player.group.position) > ENEMY_LABEL_DISTANCE)) {
+      if (wildling(e) && (!canHit(e) || e.group.position.distanceTo(player.group.position) > ENEMY_LABEL_DISTANCE)) {
         if (e.label._shown !== false) placeLabel(e.label, 0, 0, (e.label._shown = false));
         continue;
       }

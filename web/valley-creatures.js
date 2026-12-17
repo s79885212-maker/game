@@ -1,5 +1,6 @@
-// Существа долины на экране: мирные (росолени, мохоспины) со своим простым поведением, модели врагов
-// (волки, болотники) поверх их сущностей из valley-enemies.js и рои рунных мотыльков.
+// Существа долины на экране: мирные (росолени, мохоспины), модели врагов (волки, болотники) поверх их
+// сущностей из valley-enemies.js, рои рунных мотыльков и добыча на земле. Поведение мирных и мотыльков —
+// ядро src/world/fauna.ts (то же, что в тестах и Unity): здесь только картинка и клипы (clipOf).
 // Где кто живёт — src/world/creatures.ts (data/creatures.json), модели — npm run models creatures
 // (art/models/creatures/*.glb: скелет, плавная привязка, анимации). Нет файлов моделей — существ не видно,
 // враги остаются фигурами-заглушками.
@@ -7,6 +8,7 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { clone as cloneSkinned } from 'three/addons/utils/SkeletonUtils.js';
+import { clipOf, mothAt } from './world/fauna.js';
 
 /** Загружает уровни всех видов: Map вид → [{ gltf, from }] (по возрастанию дальности) и мотылька (или null). */
 export async function loadCreatureModels(artBase, data) {
@@ -49,7 +51,7 @@ function makeInstance(levels) {
     const mixer = new THREE.AnimationMixer(scene);
     const actions = new Map(gltf.animations.map((clip) => [clip.name, mixer.clipAction(clip)]));
     for (const [name, a] of actions) {
-      const loop = gltf.animations.find((c) => c.name === name)?.userData?.loop ?? !['attack', 'hurt', 'death', 'hide'].includes(name);
+      const loop = gltf.animations.find((c) => c.name === name)?.userData?.loop ?? !['attack', 'hurt', 'death', 'hide', 'rest'].includes(name);
       if (!loop) {
         a.setLoop(THREE.LoopOnce, 1);
         a.clampWhenFinished = true;
@@ -67,7 +69,7 @@ function play(inst, name, fade = 0.25, once = false) {
   for (const l of inst.lods) startClip(l, name, fade, once);
 }
 /** Клипа нет у вида — берётся похожий: болотник не бегает, а идёт; мохоспин не настораживается, а стоит. */
-const FALLBACK = { run: 'walk', alert: 'idle', graze: 'idle', hide: 'idle', hurt: 'idle' };
+const FALLBACK = { run: 'walk', alert: 'idle', graze: 'idle', hide: 'idle', hurt: 'idle', rest: 'idle', eat: 'graze', death: 'idle' };
 function startClip(l, name, fade, once) {
   const next = l.actions.get(name) ?? l.actions.get(FALLBACK[name]) ?? l.actions.get('idle');
   if (!next) return;
@@ -98,99 +100,46 @@ function pickLevel(inst, dist, far) {
 /**
  * places — { creatures, swarms } (src/world/creatures.ts, координаты области), models — loadCreatureModels,
  * enemies — сущности valley-enemies.js (у каждой core и group), data — data/creatures.json,
+ * fauna — жизнь мирных (src/world/fauna.ts → createFauna по тем же places) или null: тогда стоят на месте,
  * groundAt(x, z) — высота в координатах сцены, ax/az — сдвиг сцены, far — дальность видимости, м,
  * corpse — сколько секунд лежит павший враг (combat.json → ai.corpse).
  */
-export function createCreatureView({ places, models, enemies, data, ax, az, groundAt, far, corpse = 20 }) {
+export function createCreatureView({ places, models, enemies, data, fauna = null, ax, az, groundAt, far, corpse = 20 }) {
   const group = new THREE.Group();
   group.name = 'creatures';
   const tmp = new THREE.Vector3();
 
   // ---------- мирные ----------
+  // Положение, поворот и клип — из ядра (fauna): здесь только плавный поворот и смена клипов.
   const peaceful = [];
-  for (const c of places.creatures) {
+  places.creatures.forEach((c, i) => {
     const levels = models.species.get(c.species);
-    if (!levels) continue;
+    if (!levels) return;
     const inst = makeInstance(levels);
     inst.root.scale.setScalar(c.scale);
     const x = c.x - ax, z = c.z - az;
     inst.root.position.set(x, groundAt(x, z), z);
     inst.root.rotation.y = c.rot;
     group.add(inst.root);
-    peaceful.push({
-      c,
-      inst,
-      home: new THREE.Vector2(x, z),
-      target: null,
-      state: 'idle',
-      until: Math.random() * 4,
-      seed: Math.random(),
-    });
-  }
+    peaceful.push({ c, inst, animal: fauna?.byId(`${c.species}:${i}`) ?? null, deaths: 0 });
+  });
 
-  // Поведение мирных: пасётся и стоит, переходит шагом к новому месту у дома; росолень замечает героя за 16 м
-  // (поднимает голову), ближе 9 м — убегает; мохоспин героя не боится, но прячется, если тот прямо рядом.
-  const SPEED = { deer: { walk: 1.1, run: 6.5 }, mossback: { walk: 0.35, run: 0.35 } };
-  const IDLE = { deer: ['graze', 'graze', 'idle'], mossback: ['graze', 'idle', 'idle'] };
-  function think(p, t, dt, hero) {
-    const { c, inst } = p;
-    const sp = SPEED[c.species] ?? SPEED.deer;
+  function steerAnimal(p, t, dt) {
+    const { inst, animal: a } = p;
     const pos = inst.root.position;
-    const toHero = hero ? Math.hypot(hero.x - pos.x, hero.z - pos.z) : Infinity;
-    if (c.species === 'deer') {
-      if (toHero < 9 && p.state !== 'flee') {
-        p.state = 'flee';
-        const a = Math.atan2(pos.x - hero.x, pos.z - hero.z) + (p.seed - 0.5);
-        p.target = new THREE.Vector2(pos.x + Math.sin(a) * 30, pos.z + Math.cos(a) * 30);
-        p.until = t + 6;
-      } else if (toHero < 16 && (p.state === 'idle' || p.state === 'graze')) {
-        p.state = 'alert';
-        p.until = t + 2.5;
-      }
-    } else if (c.species === 'mossback' && toHero < 2.6 && p.state !== 'hide') {
-      p.state = 'hide';
-      p.until = t + 3;
-      play(inst, 'hide', 0.2, true);
-    }
-    if (t > p.until) {
-      if (p.state === 'flee') {
-        // Убежал — новое место пастбища там, где остановился, не на прежнем.
-        p.home.set(pos.x, pos.z);
-      }
-      if (p.state === 'walk' || p.state === 'flee' || p.state === 'hide' || p.state === 'alert' || Math.random() < 0.4) {
-        p.state = IDLE[c.species][Math.floor(Math.random() * 3)];
-        p.until = t + 4 + Math.random() * 6;
-      } else {
-        p.state = 'walk';
-        const a = Math.random() * Math.PI * 2, r = 3 + Math.random() * 8;
-        p.target = new THREE.Vector2(p.home.x + Math.sin(a) * r, p.home.y + Math.cos(a) * r);
-        p.until = t + 15;
-      }
-    }
-    const moving = p.state === 'walk' || p.state === 'flee';
-    if (moving && p.target) {
-      const dx = p.target.x - pos.x, dz = p.target.y - pos.z;
-      const d = Math.hypot(dx, dz);
-      if (d < 0.5) p.until = 0;
-      else {
-        const v = (p.state === 'flee' ? sp.run : sp.walk) * inst.root.scale.x * dt;
-        const want = Math.atan2(dx, dz);
-        let turn = want - inst.root.rotation.y;
-        turn = Math.atan2(Math.sin(turn), Math.cos(turn));
-        inst.root.rotation.y += turn * Math.min(1, dt * 3);
-        pos.x += Math.sin(inst.root.rotation.y) * Math.min(v, d);
-        pos.z += Math.cos(inst.root.rotation.y) * Math.min(v, d);
-        pos.y = groundAt(pos.x, pos.z);
-      }
-    }
-    if (p.state === 'alert' && hero) {
-      const want = Math.atan2(hero.x - pos.x, hero.z - pos.z);
-      let turn = want - inst.root.rotation.y;
-      turn = Math.atan2(Math.sin(turn), Math.cos(turn));
-      inst.root.rotation.y += turn * Math.min(1, dt * 2);
-    }
-    const clip = p.state === 'flee' ? 'run' : p.state === 'hide' ? 'hide' : p.state;
-    if (clip !== 'hide') play(inst, clip);
+    pos.x = a.x - ax;
+    pos.z = a.z - az;
+    pos.y = groundAt(pos.x, pos.z);
+    let turn = a.yaw - inst.root.rotation.y;
+    turn = Math.atan2(Math.sin(turn), Math.cos(turn));
+    inst.root.rotation.y += turn * Math.min(1, dt * (a.mode === 'flee' ? 8 : 4));
+    const clip = clipOf(a, t);
+    // Ранение и смерть — проиграть заново (второй удар подряд — снова вздрогнуть); пал и ожил — с начала.
+    if (a.deaths !== p.deaths) {
+      p.deaths = a.deaths;
+      play(inst, 'death', 0.15, true);
+    } else if (clip === 'hurt' && inst.clip !== 'hurt') play(inst, 'hurt', 0.08, true);
+    else if (clip !== 'hurt') play(inst, clip, clip === 'run' ? 0.15 : 0.3);
   }
 
   // ---------- враги: модель поверх сущности ----------
@@ -234,8 +183,9 @@ export function createCreatureView({ places, models, enemies, data, ax, az, grou
   }
 
   // ---------- мотыльки ----------
-  const moths = [];
+  // Орбиты, разлёт от героя и свечение — ядро (fauna: mothOrbits, mothAt, glow); без ядра рой просто кружит.
   let mothMesh = null;
+  const swarmOrbits = [];
   if (models.moth) {
     const geos = [];
     models.moth.scene.updateMatrixWorld(true);
@@ -258,37 +208,41 @@ export function createCreatureView({ places, models, enemies, data, ax, az, grou
     mothMesh.frustumCulled = false;
     mothMesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
     group.add(mothMesh);
-    for (const w of places.swarms) {
-      const cx = w.x - ax, cz = w.z - az;
-      for (let k = 0; k < w.count; k++) {
-        moths.push({ cx, cz, cy: w.y, r: w.radius * (0.35 + 0.65 * Math.random()), h: w.height[0] + Math.random() * (w.height[1] - w.height[0]), ph: Math.random() * Math.PI * 2, sp: 0.3 + Math.random() * 0.5, flap: Math.random() * 10, scatter: 0 });
-      }
-    }
+    places.swarms.forEach((w, i) => {
+      const orbits =
+        fauna?.orbits[i] ??
+        Array.from({ length: w.count }, () => ({ r: w.radius * (0.35 + 0.65 * Math.random()), h: w.height[0] + Math.random() * (w.height[1] - w.height[0]), ph: Math.random() * Math.PI * 2, sp: 0.3 + Math.random() * 0.5, flap: Math.random() * 10 }));
+      swarmOrbits.push(orbits);
+    });
   }
+  const STILL_MOTHS = { spread: 1.2, lift: 2 };
   const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), s3 = new THREE.Vector3(), up = new THREE.Vector3(0, 1, 0);
   const hidden = new THREE.Matrix4().makeScale(0, 0, 0);
-  function updateMoths(t, dt, camera, hero) {
+  const at = { x: 0, y: 0, z: 0, yaw: 0, flap: 0 };
+  function updateMoths(t, camera) {
     if (!mothMesh) return;
     let any = false;
-    moths.forEach((m, i) => {
-      const far2 = (m.cx - camera.x) ** 2 + (m.cz - camera.z) ** 2;
-      if (far2 > far * far) return mothMesh.setMatrixAt(i, hidden);
-      any = true;
-      // Герой ближе 3 м — рой разлетается шире и выше, потом возвращается.
-      const near = hero ? Math.hypot(hero.x - m.cx, hero.z - m.cz) < m.r + 3 : false;
-      m.scatter += ((near ? 1 : 0) - m.scatter) * Math.min(1, dt * (near ? 3 : 0.5));
-      const a = m.ph + t * m.sp;
-      const r = m.r * (1 + m.scatter * 1.2);
-      const x = m.cx + Math.cos(a) * r, z = m.cz + Math.sin(a) * r;
-      const y = m.cy + m.h + Math.sin(t * 1.3 + m.ph) * 0.35 + m.scatter * 2;
-      q.setFromAxisAngle(up, -a);
-      // Взмах крыльев: ширина по x то полная, то узкая (крылья сложены вверх).
-      const flap = 0.25 + 0.75 * Math.abs(Math.cos(t * 11 + m.flap));
-      const pulse = 1.4 + 0.25 * Math.sin(t * 2 + m.ph);
-      s3.set(flap * pulse, pulse, pulse);
-      tmp.set(x, y, z);
-      m4.compose(tmp, q, s3);
-      mothMesh.setMatrixAt(i, m4);
+    let i = 0;
+    const wide = fauna ? fauna.wide : 1;
+    // Свечение: днём glow.day, ночью ярче (glow.night); краска в вершинах рассчитана на дневное.
+    if (fauna) mothMesh.material.color.setScalar(fauna.glow / data.behavior.moths.glow.day);
+    places.swarms.forEach((w, si) => {
+      const cx = w.x - ax, cz = w.z - az;
+      const show = (cx - camera.x) ** 2 + (cz - camera.z) ** 2 <= far * far;
+      for (const o of swarmOrbits[si]) {
+        if (!show) {
+          mothMesh.setMatrixAt(i++, hidden);
+          continue;
+        }
+        any = true;
+        mothAt(w, o, t, fauna ? fauna.scatter[si] : 0, wide, fauna ? data.behavior.moths : STILL_MOTHS, at);
+        q.setFromAxisAngle(up, at.yaw);
+        const pulse = 1.4 + 0.25 * Math.sin(t * 2 + o.ph);
+        s3.set(at.flap * pulse, pulse, pulse);
+        tmp.set(at.x - ax, at.y, at.z - az);
+        m4.compose(tmp, q, s3);
+        mothMesh.setMatrixAt(i++, m4);
+      }
     });
     mothMesh.visible = any;
     mothMesh.instanceMatrix.needsUpdate = true;
@@ -297,16 +251,19 @@ export function createCreatureView({ places, models, enemies, data, ax, az, grou
   return {
     group,
     modeled,
+    /** Мирные с поведением: существо ядра и узел сцены (в него целятся, над ним подписи). */
+    animals: peaceful.filter((p) => p.animal).map((p) => ({ animal: p.animal, group: p.inst.root, name: data.species[p.c.species]?.name ?? p.c.species })),
     /**
-     * Каждый кадр: t, dt — секунды; camera — позиция камеры, hero — позиция героя (сцены) или null.
-     * Анимация идёт только у тех, кто ближе far: остальные стоят и не рисуются.
+     * Каждый кадр, после шага fauna: t, dt — секунды; camera — позиция камеры.
+     * Анимация идёт только у тех, кто ближе far: остальные не рисуются.
      */
-    update(t, dt, camera, hero) {
+    update(t, dt, camera) {
       for (const p of peaceful) {
-        const lvl = pickLevel(p.inst, p.inst.root.position.distanceTo(camera), far);
-        if (lvl < 0) continue;
-        think(p, t, dt, hero);
-        p.inst.lods[lvl].mixer.update(dt);
+        if (p.animal) steerAnimal(p, t, dt);
+        // Туша лежит corpse с, потом исчезает до оживления.
+        const gone = p.animal && !fauna.corpseShown(p.animal, t);
+        const lvl = pickLevel(p.inst, gone ? Infinity : p.inst.root.position.distanceTo(camera), far);
+        if (lvl >= 0) p.inst.lods[lvl].mixer.update(dt);
       }
       for (const f of foes) {
         const hide = f.e.core.mode === 'dead' && t - f.e.core.deadAt > corpse;
@@ -314,7 +271,7 @@ export function createCreatureView({ places, models, enemies, data, ax, az, grou
         steerFoe(f, t, dt);
         if (lvl >= 0) f.inst.lods[lvl].mixer.update(dt);
       }
-      updateMoths(t, dt, camera, hero);
+      updateMoths(t, camera);
     },
   };
 }
@@ -333,4 +290,42 @@ function mergeGeos(geos) {
     out.setAttribute(name, new THREE.BufferAttribute(arr, 3));
   }
   return out;
+}
+
+/**
+ * Добыча на земле (src/world/loot.ts): каждый предмет — маленький светящийся ромб своего цвета (loot.json → items),
+ * покачивается над землёй, чтобы его было видно в траве. До max предметов сразу.
+ */
+export function createLootView({ loot, ax, az, groundAt, max = 96 }) {
+  const mesh = new THREE.InstancedMesh(new THREE.OctahedronGeometry(0.16), new THREE.MeshBasicMaterial({ toneMapped: false }), max);
+  mesh.name = 'loot';
+  mesh.frustumCulled = false;
+  mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+  mesh.setColorAt(0, new THREE.Color(1, 1, 1));
+  const colors = new Map(Object.entries(loot.data.items).map(([id, it]) => [id, new THREE.Color(it.color)]));
+  const m4 = new THREE.Matrix4();
+  const q = new THREE.Quaternion();
+  const up = new THREE.Vector3(0, 1, 0);
+  const one = new THREE.Vector3(1, 1, 1);
+  const p = new THREE.Vector3();
+  return {
+    group: mesh,
+    update(t) {
+      const n = Math.min(max, loot.drops.length);
+      for (let i = 0; i < n; i++) {
+        const d = loot.drops[i];
+        const x = d.x - ax;
+        const z = d.z - az;
+        p.set(x, groundAt(x, z) + 0.35 + Math.sin(t * 2.4 + d.id) * 0.08, z);
+        q.setFromAxisAngle(up, t * 1.5 + d.id);
+        m4.compose(p, q, one);
+        mesh.setMatrixAt(i, m4);
+        mesh.setColorAt(i, colors.get(d.item) ?? one);
+      }
+      mesh.count = n;
+      mesh.visible = n > 0;
+      mesh.instanceMatrix.needsUpdate = true;
+      if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
+    },
+  };
 }
