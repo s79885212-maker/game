@@ -21,6 +21,8 @@ namespace OpenFW.Spell
             ["thrown"] = "летит",
             ["pulled"] = "притягивается к магу",
             ["held"] = "удерживается на месте",
+            ["spun"] = "закручивается",
+            ["blinked"] = "переносится",
         };
 
         private static readonly Dictionary<string, string> AimText = new Dictionary<string, string>
@@ -28,6 +30,7 @@ namespace OpenFW.Spell
             ["self"] = "на себя",
             ["forward"] = "вперёд, в точку взгляда",
             ["chosen"] = "на выбранную цель",
+            ["weapon"] = "на оружие",
         };
 
         /// <summary>Нет в словаре — «undefined», как у JS-объекта.</summary>

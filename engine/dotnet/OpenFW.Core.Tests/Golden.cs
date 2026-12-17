@@ -14,6 +14,9 @@ namespace OpenFW.Tests
         private static BlockBook _book;
         private static Json _spell;
         private static Json _bookCases;
+        private static Json _magic;
+        private static MagicKit _kit;
+        private static LearningRules _learning;
 
         /// <summary>Папка data/ репозитория игры.</summary>
         public static string DataDir
@@ -41,5 +44,10 @@ namespace OpenFW.Tests
 
         public static Json Spell => _spell ??= Read("spell.json");
         public static Json BookCases => _bookCases ??= Read("book.json");
+        public static Json Magic => _magic ??= Read("magic.json");
+
+        /// <summary>Вся магия из настоящих data/*.json.</summary>
+        public static MagicKit Kit => _kit ??= MagicKit.Load(DataFiles.FromFolder(DataDir));
+        public static LearningRules LearningRules => _learning ??= Kit.LoadLearning(DataFiles.FromFolder(DataDir));
     }
 }

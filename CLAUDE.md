@@ -159,9 +159,12 @@
   `engine/unity/com.fluxenweb.openfw/Runtime/Core/` (сборка `OpenFW.Core`, `noEngineReferences: true`; по решению автора
   13 дек — C# 9 и `netstandard2.1`, как в Unity 6): `Core/Json/` — JSON-дерево с порядком ключей и `undefined` как в JS,
   `Js` — `Math.round`, числа в тексте и прочее «как в JS», `DataFiles` — чтение `data/*.json`; `Core/Spell/` — перенос
-  `src/spell/` 1:1: `Types`, `Props`, `BookCheck` + `Book` (проверка данных, те же сообщения), `Parse`, `Run`, `Cast`, `Rng`
-  (mulberry32). TypeScript — эталон: правила меняются сначала в TS, потом в C#. Сверка — golden-файлы: `tools/golden.ts`
-  (+ `tools/golden/`: цепочки из тестов, отчёта автопроверки, данных мира, перебора и случайные; опции каста; порча данных)
+  `src/spell/` 1:1, с 16 дек — вся магия: `Types`, `Props`, `BookCheck` + `Book` (проверка данных, те же сообщения), `Parse`, `Run`, `Cast`, `Rng`
+  (mulberry32), `Mastery`, `Growth`, `Caster`, `MagicWorldRules` + `SpellEffects` (`world.ts`), `Summoning`, `Weapons`, `ArmsMastery`,
+  `Enchanting`, `Inner`, `Gear`, `Learning`, `Scene`; вход — `MagicKit.Load`; `Core/World/` — мир и бой,
+  с 17 дек целиком: рельеф, объекты, `GroundMagic` (`effects.ts`), `Walker` + `WalkGrid` (`walk.ts`), `States`, `Defense`, `Hero`, `Enemies`, `Allies`, `Combat`,
+  `Puzzles` (проверки данных `routes.ts` и `findTraps` остались в TS). TypeScript — эталон: правила меняются сначала в TS, потом в C#. Сверка — golden-файлы: `tools/golden.ts`
+  (+ `tools/golden/`: цепочки из тестов, отчёта автопроверки, данных мира, перебора и случайные; опции каста; порча данных; сцена; оружие; истории роста)
   → `build/golden/`; `engine/dotnet/` — проекты для сборки и тестов без Unity (ссылаются на исходники пакета, чтобы `bin/`
   и `obj/` не попали в пакет; `OpenFW.Core.Tests` — NUnit, сравнивает с golden: числа с допуском 1e-6, строки точно).
 - `tests/` — `node:test`.
@@ -188,7 +191,9 @@ npm run city:gen                              # план Рунгарда (ул�
 npm run city:map                              # картинка плана → docs/world/city-plan.svg
 npm run paper                                 # бумажный тест → docs/paper/magic-paper.html (печать A4, 100%)
 npm run models                                # модели окружения из data/models.json → art/models/ (.glb, .obj)
-npm run golden                                # эталон магии для C# → build/golden/spell.json, book.json
+npm run golden                                # эталон магии для C# → build/golden/spell.json, book.json, magic.json
+npm run golden:world                          # эталон рельефа и объектов для C# → build/golden/world.json
+npm run golden:combat                         # эталон мира и боя для C# → build/golden/combat.json
 dotnet test engine/dotnet/OpenFW.Core.Tests   # C#-ядро: сборка и сверка с build/golden/ (нужен .NET SDK 10;
                                               #   на этой Windows — ~/.dotnet/dotnet.exe, не в PATH)
 ```
@@ -200,6 +205,7 @@ dotnet test engine/dotnet/OpenFW.Core.Tests   # C#-ядро: сборка и с�
 `npm test && npm run walk`: нет ли ловушек и не стал ли путь по квестам слишком длинным.
 Решения головоломок и заклинания врагов — тоже магия: после изменения `data/magic/` — ещё `npm run walk`.
 Перенос на C#: после изменения `data/magic/` или `src/spell/` — ещё `npm run golden && dotnet test engine/dotnet/OpenFW.Core.Tests`;
+после изменения `src/world/` или данных мира и боя — `npm run golden:world && npm run golden:combat` и те же тесты;
 не совпало — правило поменялось в TS, догнать его в `Runtime/Core/` (или поправить ошибку переноса).
 После изменения `web/` или `data/render.json` — открыть `?place=valley&stats` и сравнить вызовы отрисовки
 и к/с с таблицей в `docs/world/performance.md`. В цикле кадра — никаких новых объектов, поиска по DOM

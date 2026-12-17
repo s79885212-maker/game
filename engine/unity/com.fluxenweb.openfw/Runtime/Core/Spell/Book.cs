@@ -44,6 +44,13 @@ namespace OpenFW.Spell
         {
             Problems = problems;
         }
+
+        /// <summary>Ошибки одного файла: where — «data/growth.json».</summary>
+        public MagicDataException(string where, IReadOnlyList<string> problems)
+            : base($"Ошибки в {where}:\n- " + string.Join("\n- ", problems))
+        {
+            Problems = problems;
+        }
     }
 
     public static class Book

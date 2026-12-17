@@ -30,5 +30,14 @@ namespace OpenFW.World
         public static TerrainParams LoadTerrainParams(DataFiles files) => TerrainParams.FromJson(files.Read("terrain.json"));
 
         public static PropsParams LoadProps(DataFiles files) => PropsParams.FromJson(files.Read("props.json"));
+
+        /// <summary>Как магия меняет мир (data/effects.json).</summary>
+        public static EffectsParams LoadEffects(DataFiles files) => EffectsParams.FromJson(files.Read("effects.json"));
+
+        /// <summary>Герой, состояния, враги и лагеря (data/combat.json).</summary>
+        public static CombatData LoadCombat(DataFiles files) => CombatData.FromJson(files.Read("combat.json"));
+
+        /// <summary>Выносливость, защита, броня и усиление воина (data/warrior.json).</summary>
+        public static WarriorParams LoadWarrior(DataFiles files) => WarriorParams.FromJson(files.Read("warrior.json"));
     }
 }
