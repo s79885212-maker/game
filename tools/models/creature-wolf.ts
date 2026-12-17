@@ -278,6 +278,25 @@ export function wolf(col: WolfColors): Species {
         };
       },
     },
+    {
+      name: 'eat', duration: 2.4, loop: true,
+      pose: (ph) => {
+        // Ест у туши: передние шире, морда у земли, рвёт — рывок головой вверх-вбок дважды за круг.
+        const tug = Math.max(0, Math.sin(ph * Math.PI * 4)) ** 3;
+        const chew = Math.sin(ph * Math.PI * 2 * 6) * 0.12;
+        return {
+          rot: {
+            chest: [0.22, 0, 0],
+            arm_l: [-0.3, 0, 0.18], arm_r: [-0.3, 0, -0.18], fore_l: [0.25, 0, 0], fore_r: [0.25, 0, 0],
+            neck: [0.95 - tug * 0.35, tug * 0.25, 0], head: [0.35 - tug * 0.2, -tug * 0.2, tug * 0.15],
+            jaw: [0.15 + chew + tug * 0.2, 0, 0],
+            ear_l: [-0.2, 0, -0.1], ear_r: [-0.2, 0, 0.1],
+            tail: [0.2, Math.sin(ph * Math.PI * 2) * 0.25, 0],
+          },
+          root: [0, -0.03, -tug * 0.06],
+        };
+      },
+    },
   ];
 
   return {

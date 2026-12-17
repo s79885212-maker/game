@@ -90,9 +90,9 @@ test('существа: рои мотыльков у мест руны, расс
 
 test('существа: модели в бюджете, скелет, веса и клипы', () => {
   const want: Record<string, string[]> = {
-    deer: ['idle', 'graze', 'walk', 'run', 'alert'],
-    wolf: ['idle', 'walk', 'run', 'alert', 'attack', 'hurt', 'death'],
-    mossback: ['idle', 'walk', 'graze', 'hide'],
+    deer: ['idle', 'graze', 'walk', 'run', 'alert', 'hurt', 'death', 'rest'],
+    wolf: ['idle', 'walk', 'run', 'alert', 'attack', 'hurt', 'death', 'eat'],
+    mossback: ['idle', 'walk', 'graze', 'hide', 'hurt', 'death'],
     bog_thing: ['idle', 'walk', 'attack', 'hurt', 'death'],
     moth: ['flap'],
   };

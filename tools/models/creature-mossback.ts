@@ -237,6 +237,31 @@ export function mossback(col: MossbackColors): Species {
       },
       plant: () => 0,
     },
+    {
+      name: 'hurt', duration: 0.5, loop: false,
+      pose: (ph) => {
+        // Вздрагивает панцирем, голова дёргается назад.
+        const k = Math.sin(Math.PI * Math.min(1, ph * 1.3));
+        return { rot: { body: [-0.06 * k, 0, 0.05 * k], neck: [-0.4 * k, 0.15 * k, 0], head: [-0.25 * k, 0, 0], jaw: [0.3 * k, 0, 0], tail: [-0.3 * k, 0, 0] }, root: [0, 0.04 * k, -0.06 * k] };
+      },
+      plant: () => 0,
+    },
+    {
+      name: 'death', duration: 1.8, loop: false,
+      pose: (ph) => {
+        // Оседает на брюхо: лапы разъезжаются, шея вытягивается и ложится на землю, панцирь кренится.
+        const k = smooth(0, 0.8, ph);
+        return {
+          rot: {
+            body: [0.05 * k, 0, 0.22 * k],
+            neck: [0.75 * k, 0, 0.1 * k], neck2: [0.3 * k, 0, 0], head: [0.2 * k, 0, 0.2 * k], jaw: [0.15 * k, 0, 0],
+            arm_l: [0, 0, -0.9 * k], arm_r: [0, 0, 0.9 * k], thigh_l: [0, 0, -0.9 * k], thigh_r: [0, 0, 0.9 * k],
+            tail: [0.3 * k, 0, 0],
+          },
+          root: [0, -0.32 * k, 0],
+        };
+      },
+    },
   ];
 
   return {

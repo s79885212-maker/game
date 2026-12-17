@@ -361,6 +361,64 @@ export function deer(col: DeerColors): Species {
         };
       },
     },
+    {
+      name: 'hurt',
+      duration: 0.45,
+      loop: false,
+      pose: (ph) => {
+        // Вздрагивает: голова вверх и в сторону, уши назад, круп поджат, хвост вверх.
+        const k = Math.sin(Math.PI * Math.min(1, ph * 1.4));
+        return {
+          rot: {
+            neck: [-0.35 * k, 0.25 * k, 0], head: [-0.15 * k, 0.2 * k, 0.1 * k],
+            ear_l: [0.6 * k, 0, 0.35 * k], ear_r: [0.6 * k, 0, -0.35 * k],
+            hips: [-0.12 * k, 0, 0.06 * k], tail: [-0.8 * k, 0, 0],
+          },
+          root: [0, -0.03 * k, -0.1 * k],
+        };
+      },
+    },
+    {
+      name: 'death',
+      duration: 1.4,
+      loop: false,
+      pose: (ph) => {
+        // Подгибаются ноги, олень заваливается на бок, шея ложится на траву.
+        const fall = smooth(0.12, 0.8, ph);
+        const k = smooth(0, 0.35, ph);
+        return {
+          rot: {
+            hips: [0, 0, 1.4 * fall],
+            shin_l: [0.5 * k, 0, 0], shin_r: [0.5 * k, 0, 0], foot_l: [-0.6 * k, 0, 0], foot_r: [-0.6 * k, 0, 0],
+            fore_l: [0.5 * k, 0, 0], fore_r: [0.5 * k, 0, 0], cannon_l: [0.6 * k, 0, 0], cannon_r: [0.6 * k, 0, 0],
+            thigh_l: [0.25 * fall, 0, -0.3 * fall], arm_l: [-0.25 * fall, 0, -0.3 * fall],
+            neck: [0.35 * fall, 0, -0.5 * fall], neck2: [0.2 * fall, 0, 0], head: [0.1 * fall, 0, 0.2 * fall],
+            ear_l: [0.5 * fall, 0, 0], ear_r: [0.5 * fall, 0, 0], tail: [0.3 * fall, 0, 0],
+          },
+          root: [0.42 * fall, -0.66 * fall, 0],
+        };
+      },
+    },
+    {
+      name: 'rest',
+      duration: 1.6,
+      loop: false,
+      pose: (ph) => {
+        // Ложится на ночь: ноги подогнуты под себя, корпус на земле, шея поднята, уши в стороны.
+        const k = smooth(0, 0.85, ph);
+        return {
+          rot: {
+            thigh_l: [-0.75 * k, 0, 0], thigh_r: [-0.75 * k, 0, 0], shin_l: [1.9 * k, 0, 0], shin_r: [1.9 * k, 0, 0],
+            foot_l: [-1.5 * k, 0, 0], foot_r: [-1.5 * k, 0, 0],
+            arm_l: [-0.9 * k, 0, 0.1 * k], arm_r: [-0.9 * k, 0, -0.1 * k], fore_l: [-0.2 * k, 0, 0], fore_r: [-0.2 * k, 0, 0],
+            cannon_l: [2.7 * k, 0, 0], cannon_r: [2.7 * k, 0, 0],
+            neck: [-0.15 * k, 0, 0], head: [0.15 * k, 0, 0], ear_l: [0.2 * k, 0, 0.4 * k], ear_r: [0.2 * k, 0, -0.4 * k],
+            tail: [0.2 * k, 0, 0],
+          },
+          root: [0, -0.64 * k, 0],
+        };
+      },
+    },
   ];
 
   /**

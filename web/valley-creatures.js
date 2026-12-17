@@ -177,7 +177,8 @@ export function createCreatureView({ places, models, enemies, data, fauna = null
     f.hp = c.hp;
     if (c.mode === 'dead' || c.mode === 'windup' || t < f.hurtUntil) return;
     if (inst.clip === 'attack' && inst.lods[Math.max(0, inst.level)]?.current?.isRunning()) return;
-    play(inst, speed > 3.2 ? 'run' : speed > 0.3 ? 'walk' : c.mode === 'chase' ? 'alert' : 'idle');
+    // Волк у туши ест; клип есть не у всех врагов — play() возьмёт запасной.
+    play(inst, speed > 3.2 ? 'run' : speed > 0.3 ? 'walk' : c.mode === 'feed' ? 'eat' : c.mode === 'chase' ? 'alert' : 'idle');
     // Вспышка от удара: оттенок сущности умножает цвет материала.
     for (const l of inst.lods) for (const m of l.mats) m.mat.color.copy(m.base).multiply(e.mat.color);
   }
