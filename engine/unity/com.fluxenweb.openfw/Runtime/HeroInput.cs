@@ -27,6 +27,61 @@ namespace OpenFW
 #endif
         }
 
+        /// <summary>
+        /// Клавиша нажата в этом кадре. code — как в данных и в браузере (KeyboardEvent.code): KeyQ, Digit1, Tab, Space.
+        /// Неизвестный код — false (опечатка в data/*.json не ломает игру). Разбор кода — один раз, дальше из словаря.
+        /// </summary>
+        public static bool Pressed(string code)
+        {
+            if (string.IsNullOrEmpty(code)) return false;
+#if OPENFW_INPUT_SYSTEM && ENABLE_INPUT_SYSTEM
+            Keyboard kb = Keyboard.current;
+            Key key = KeyOf(code);
+            return kb != null && key != UnityEngine.InputSystem.Key.None && kb[key].wasPressedThisFrame;
+#else
+            KeyCode key = KeyOf(code);
+            return key != KeyCode.None && Input.GetKeyDown(key);
+#endif
+        }
+
+#if OPENFW_INPUT_SYSTEM && ENABLE_INPUT_SYSTEM
+        static readonly System.Collections.Generic.Dictionary<string, UnityEngine.InputSystem.Key> keys = new System.Collections.Generic.Dictionary<string, UnityEngine.InputSystem.Key>();
+
+        static UnityEngine.InputSystem.Key KeyOf(string code)
+        {
+            UnityEngine.InputSystem.Key key;
+            if (keys.TryGetValue(code, out key)) return key;
+            // KeyQ → Q; Digit1 и Tab — как есть (так зовутся и в Input System).
+            string name = code.StartsWith("Key") ? code.Substring(3) : code;
+            if (!System.Enum.TryParse(name, out key)) key = UnityEngine.InputSystem.Key.None;
+            keys[code] = key;
+            return key;
+        }
+#else
+        static readonly System.Collections.Generic.Dictionary<string, KeyCode> keys = new System.Collections.Generic.Dictionary<string, KeyCode>();
+
+        static KeyCode KeyOf(string code)
+        {
+            KeyCode key;
+            if (keys.TryGetValue(code, out key)) return key;
+            string name = code.StartsWith("Key") ? code.Substring(3) : code;
+            if (name.StartsWith("Digit")) name = "Alpha" + name.Substring(5); // в старом вводе цифры — Alpha1…
+            if (!System.Enum.TryParse(name, out key)) key = KeyCode.None;
+            keys[code] = key;
+            return key;
+        }
+#endif
+
+        /// <summary>Левая кнопка мыши нажата в этом кадре — удар оружием.</summary>
+        public static bool Strike()
+        {
+#if OPENFW_INPUT_SYSTEM && ENABLE_INPUT_SYSTEM
+            return Mouse.current != null && Mouse.current.leftButton.wasPressedThisFrame;
+#else
+            return Input.GetMouseButtonDown(0);
+#endif
+        }
+
         static float Axis(bool plus, bool minus)
         {
             return (plus ? 1f : 0f) - (minus ? 1f : 0f);

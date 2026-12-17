@@ -142,6 +142,8 @@ const propsOut = {
   },
   // Папка моделей (поле model у видов) — относительно этой папки выгрузки, чтобы движок нашёл её на любой машине.
   modelsDir: relative(OUT_DIR, MODELS_DIR).split(sep).join('/'),
+  // Папка data/ — игра в Unity читает те же таблицы ядром C# (импорт копирует их в StreamingAssets).
+  dataDir: relative(OUT_DIR, join(ROOT, 'data')).split(sep).join('/'),
   kinds: propsParams.kinds,
   instances: props.map((p) => ({
     kind: p.kind,

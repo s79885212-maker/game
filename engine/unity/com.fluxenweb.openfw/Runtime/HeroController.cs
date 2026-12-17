@@ -5,7 +5,9 @@
 //   пробел — прыжок на уступ до jumpHeight (решено 10 дек 2026); падение — с ускорением gravity;
 //   у метки climbTag (поверхность или объект ближе climbReach) — лезть вверх по любой крутизне со скоростью climbSpeed.
 // Числа берутся из ValleyData, то есть из data/*.json. Ставится меню OpenFW → Добавить героя на старт.
-// Магии мира (лоза, груда камней, открытая дверь) в Unity пока нет — лезть можно только у меток из выгрузки.
+// Когда в сцене есть игра (GameWorld) и ядро готово, шаг по земле решает Walker ядра — то же правило, что в
+// песочнице: край, стволы, брод, крутизна, прыжок, лазание и магия мира (лёд, корни). Скорость и оглушение —
+// из состояний героя в бою (Status.Move, Status.Act). Пока ядро грузится — ходьба по правилам выгрузки, как раньше.
 using System.Collections.Generic;
 using UnityEngine;
 
@@ -17,6 +19,7 @@ namespace OpenFW
         [Tooltip("Долина; пусто — найдётся в сцене")] public ValleyRoot valley;
         [Tooltip("Относительно чего WASD; пусто — главная камера")] public Transform view;
         [Tooltip("Как быстро герой поворачивается лицом по ходу, градусов в секунду")] public float turnSpeed = 720f;
+        [Tooltip("Игра на ядре; пусто — найдётся в сцене (может не быть — тогда просто прогулка)")] public Game.GameWorld game;
 
         /// <summary>Поверхность под ногами (null — долины нет).</summary>
         public SurfaceInfo Surface { get; private set; }
@@ -39,6 +42,7 @@ namespace OpenFW
             if (valley == null) valley = FindAnyObjectByType<ValleyRoot>();
             data = valley != null ? valley.data : null;
             ground = valley != null ? valley.GetComponentInChildren<Terrain>() : Terrain.activeTerrain;
+            if (game == null) game = FindAnyObjectByType<Game.GameWorld>();
             if (data != null)
             {
                 body.slopeLimit = data.walkSlope;
@@ -63,8 +67,20 @@ namespace OpenFW
             if (move.sqrMagnitude > 1f) move.Normalize();
 
             float speed = data != null ? data.walkSpeed : 5f;
+            Game.GameCore core = game != null ? game.Core : null;
+            if (core != null)
+            {
+                // Убит или оглушён — стоит; замедлен или ускорен — Status.Move.
+                OpenFW.World.Hero h = core.Combat.Hero;
+                if (!h.Alive || !h.Status.Act || h.Status.Paused) move = Vector3.zero;
+                speed *= (float)h.Status.Move;
+            }
             Vector3 step = move * speed * Time.deltaTime;
-            if (step.sqrMagnitude > 0f && TooDeep(transform.position + step)) step = Vector3.zero;
+            if (step.sqrMagnitude > 0f)
+            {
+                if (core != null) step = CoreStep(core, step);
+                else if (TooDeep(transform.position + step)) step = Vector3.zero;
+            }
             if (move.sqrMagnitude > 0.01f)
             {
                 transform.rotation = Quaternion.RotateTowards(transform.rotation, Quaternion.LookRotation(move), turnSpeed * Time.deltaTime);
@@ -93,6 +109,52 @@ namespace OpenFW
                 Surface = data.SurfaceAt(transform.position);
                 Depth = data.DepthAt(transform.position);
             }
+        }
+
+        /// <summary>
+        /// Шаг по правилу ядра (Walker.CanStep): нельзя целиком — пробуем вдоль одной оси, чтобы герой
+        /// скользил вдоль ствола или берега, а не застревал.
+        /// </summary>
+        Vector3 CoreStep(Game.GameCore core, Vector3 step)
+        {
+            Vector3 at = transform.position;
+            bool air = !body.isGrounded;
+            if (CanStep(core, at, at + step, air)) return step;
+            Vector3 x = new Vector3(step.x, 0f, 0f), z = new Vector3(0f, 0f, step.z);
+            if (Mathf.Abs(step.x) >= Mathf.Abs(step.z))
+            {
+                if (CanStep(core, at, at + x, air)) return x;
+                if (CanStep(core, at, at + z, air)) return z;
+            }
+            else
+            {
+                if (CanStep(core, at, at + z, air)) return z;
+                if (CanStep(core, at, at + x, air)) return x;
+            }
+            return Vector3.zero;
+        }
+
+        bool CanStep(Game.GameCore core, Vector3 from, Vector3 to, bool airborne)
+        {
+            Vector2 a = data.ToArea(from), b = data.ToArea(to);
+            return core.Walker.CanStep(a.x, a.y, b.x, b.y, true, airborne);
+        }
+
+        /// <summary>Перенести героя (возрождение, телепорт): CharacterController иначе не пустит сквозь стены.</summary>
+        public void Teleport(Vector3 to)
+        {
+            body.enabled = false;
+            transform.position = to;
+            body.enabled = true;
+            fall = 0f;
+        }
+
+        /// <summary>Толкнуть героя (удар врага с толчком): по шагам ядра, чтобы не улететь в стену.</summary>
+        public void Push(Vector3 delta)
+        {
+            Game.GameCore core = game != null ? game.Core : null;
+            if (core != null) delta = CoreStep(core, delta);
+            body.Move(delta);
         }
 
         static Vector3 Flat(Vector3 v)

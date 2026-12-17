@@ -1,7 +1,7 @@
 {
   "name": "OpenFW.Runtime",
   "rootNamespace": "OpenFW",
-  "references": ["Unity.InputSystem"],
+  "references": ["OpenFW.Core", "Unity.InputSystem"],
   "versionDefines": [
     { "name": "com.unity.inputsystem", "expression": "1.0.0", "define": "OPENFW_INPUT_SYSTEM" }
   ],
