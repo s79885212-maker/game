@@ -17,6 +17,7 @@ namespace OpenFW.Import
         public WaterMeta water;
         public MountainsMeta mountains;
         public SkyMeta sky;
+        public TreesMeta trees;
 
         /// <summary>look.json из папки выгрузки или null, если файла нет (старая выгрузка).</summary>
         public static LookFile Load(string dir)
@@ -75,6 +76,7 @@ namespace OpenFW.Import
     [Serializable] public class RippleMeta { public float size; public float speed; public float strength; }
 
     [Serializable] public class MountainsMeta { public float width; public float cell; public float rise; public float[] height; public float peak; public int seed; }
+    [Serializable] public class TreesMeta { public float far; }
     [Serializable] public class SkyMeta { public string zenith; public string horizon; public float sharpness; public FogMeta fog; }
     [Serializable] public class FogMeta { public string color; public float near; public float far; }
 }

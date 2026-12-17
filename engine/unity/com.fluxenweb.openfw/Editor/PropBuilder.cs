@@ -19,6 +19,7 @@
 // подробности (LODGroup: ближний, средний, дальний), вариант экземпляра — из выгрузки (variant), как в песочнице.
 // Префаб с LODGroup годится в прототип дерева Terrain. Не проверено в Unity на момент написания.
 using System.Collections.Generic;
+using System.IO;
 using UnityEditor;
 using UnityEngine;
 using UnityEngine.Rendering;
@@ -182,7 +183,7 @@ namespace OpenFW.Import
 
             GameObjectUtility.SetStaticEditorFlags(root, PropFlags);
             string path = GeneratedAssets.Folder("Props") + "/" + kind.id + "_" + letter + ".prefab";
-            GameObject prefab = PrefabUtility.SaveAsPrefabAsset(root, path);
+            GameObject prefab = SavePrefab(root, path);
             Object.DestroyImmediate(root);
             return prefab;
         }
@@ -243,7 +244,9 @@ namespace OpenFW.Import
             float height = KindHeight(kind);
             bool castsShadow = height >= draw.casterHeight && kind.radius > 0f;
             List<Renderer> renderers = new List<Renderer>();
-            if (!AddModel(root, kind, height, castsShadow, renderers)) AddParts(root, kind, castsShadow, renderers);
+            List<Renderer[]> farLevels = new List<Renderer[]>();
+            List<float> farFrom = new List<float>();
+            if (!AddModel(root, kind, height, castsShadow, renderers, farLevels, farFrom)) AddParts(root, kind, castsShadow, renderers);
             // Россыпь — деревом Terrain: ему нужен один меш на корне префаба (фигуры-дети он может не понять).
             if (IsScatter(kind)) Flatten(root, kind, castsShadow, renderers);
 
@@ -254,13 +257,40 @@ namespace OpenFW.Import
             lod.SetLODs(new[] { new LOD(1f, renderers.ToArray()) });
             lod.RecalculateBounds();
             float far = height < draw.smallHeight ? draw.smallFar : draw.far;
-            lod.SetLODs(new[] { new LOD(ScreenHeightAt(lod.size, far), renderers.ToArray()) });
+            if (farLevels.Count == 0) lod.SetLODs(new[] { new LOD(ScreenHeightAt(lod.size, far), renderers.ToArray()) });
+            else
+            {
+                // Дом из набора: ближний уровень до webLods[0].from, дальше — упрощённые (_lod1, _lod2), последний — до far.
+                LOD[] set = new LOD[farLevels.Count + 1];
+                float last = 1f;
+                for (int i = 0; i < set.Length; i++)
+                {
+                    float until = i < farFrom.Count ? farFrom[i] : far;
+                    float h = Mathf.Min(ScreenHeightAt(lod.size, Mathf.Max(1f, until)), last * 0.999f); // доли убывают
+                    set[i] = new LOD(h, i == 0 ? renderers.ToArray() : farLevels[i - 1]);
+                    last = h;
+                }
+                lod.SetLODs(set);
+            }
 
             GameObjectUtility.SetStaticEditorFlags(root, PropFlags);
             string path = GeneratedAssets.Folder("Props") + "/" + kind.id + ".prefab";
-            GameObject prefab = PrefabUtility.SaveAsPrefabAsset(root, path);
+            GameObject prefab = SavePrefab(root, path);
             Object.DestroyImmediate(root);
             return prefab;
+        }
+
+        /// <summary>
+        /// Сохраняет префаб (GUID у пути прежний — ссылки сцен не рвутся) и перечитывает его с диска.
+        /// Без перечитывания переимпорт ломался: префаб, загруженный до очистки Generated/Materials (старой долиной
+        /// в открытой сцене), оставался в памяти со ссылками на удалённые материалы, а SaveAsPrefabAsset с тем же
+        /// содержимым его не обновлял — деревья Terrain пропадали («couldn't be instanced… materials is missing»).
+        /// </summary>
+        static GameObject SavePrefab(GameObject root, string path)
+        {
+            PrefabUtility.SaveAsPrefabAsset(root, path);
+            AssetDatabase.ImportAsset(path, ImportAssetOptions.ForceUpdate);
+            return AssetDatabase.LoadAssetAtPath<GameObject>(path);
         }
 
         /// <summary>Фигуры-заглушки вида (cylinder, cone…) — когда 3D-модели нет.</summary>
@@ -292,7 +322,10 @@ namespace OpenFW.Import
         /// (modelFit "origin" — как сделана).
         /// false — модели нет (или она пустая), тогда вызывающий строит фигуры.
         /// </summary>
-        bool AddModel(GameObject root, PropKind kind, float height, bool castsShadow, List<Renderer> renderers)
+        /// <param name="farLevels">Упрощённые уровни модели (webLods: тот же путь, расширение model) — по одному набору рендереров.</param>
+        /// <param name="farFrom">С какого расстояния (м) включается каждый из farLevels.</param>
+        bool AddModel(GameObject root, PropKind kind, float height, bool castsShadow, List<Renderer> renderers,
+            List<Renderer[]> farLevels, List<float> farFrom)
         {
             if (string.IsNullOrEmpty(kind.model) || models == null) return false;
             GameObject asset = models.Get(kind.model);
@@ -331,9 +364,42 @@ namespace OpenFW.Import
                 r.shadowCastingMode = castsShadow ? ShadowCastingMode.On : ShadowCastingMode.Off;
                 renderers.Add(r);
             }
+            AddModelLevels(pivot, model.transform, kind, castsShadow, farLevels, farFrom);
             foreach (Transform t in pivot.GetComponentsInChildren<Transform>()) GameObjectUtility.SetStaticEditorFlags(t.gameObject, PropFlags);
             ModelsUsed++;
             return true;
+        }
+
+        /// <summary>
+        /// Уровни подробности одиночной модели — те же, что у песочницы (webLods: дом вблизи, упрощённый, коробка),
+        /// только файл берётся с расширением model (.obj рядом с .glb). Подгонка — как у ближнего уровня.
+        /// Нет файла уровня — дальше рисуется предыдущий уровень.
+        /// </summary>
+        void AddModelLevels(GameObject pivot, Transform near, PropKind kind, bool castsShadow, List<Renderer[]> farLevels, List<float> farFrom)
+        {
+            if (kind.webLods == null) return;
+            string ext = Path.GetExtension(kind.model);
+            foreach (WebLod l in kind.webLods)
+            {
+                if (l == null || string.IsNullOrEmpty(l.model)) continue;
+                string file = Path.ChangeExtension(l.model, ext).Replace('\\', '/');
+                GameObject asset = models.Get(file);
+                if (asset == null)
+                {
+                    Debug.LogWarning("OpenFW: у вида " + kind.id + " нет уровня " + ModelLibrary.Root + "/" + file + " — вдали остаётся предыдущий.");
+                    continue;
+                }
+                GameObject level = (GameObject)PrefabUtility.InstantiatePrefab(asset);
+                level.name = Path.GetFileNameWithoutExtension(file);
+                level.transform.SetParent(pivot.transform, false);
+                level.transform.localPosition = near.localPosition;
+                level.transform.localRotation = near.localRotation;
+                level.transform.localScale = near.localScale;
+                Renderer[] own = level.GetComponentsInChildren<Renderer>();
+                foreach (Renderer r in own) r.shadowCastingMode = castsShadow ? ShadowCastingMode.On : ShadowCastingMode.Off;
+                farLevels.Add(own);
+                farFrom.Add(l.from);
+            }
         }
 
         /// <summary>

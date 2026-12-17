@@ -38,6 +38,8 @@ export interface LookParams {
   };
   mountains: { width: number; cell: number; rise: number; height: [number, number]; peak: number; seed: number };
   sky: { zenith: string; horizon: string; sharpness: number; fog: { color: string; near: number; far: number } };
+  /** Дальность деревьев земли в Unity, м. */
+  trees: { far: number };
 }
 
 const COLOR = /^#[0-9a-f]{6}$/i;
@@ -70,7 +72,7 @@ export function validateLook(look: LookParams, surfaceIds: Iterable<string>): st
     need(Array.isArray(r) && r.length === 2 && r[0] <= r[1], `${path}: [мин, макс], мин ≤ макс`);
   const positive = (v: number, path: string) => need(v > 0, `${path}: должно быть > 0`);
 
-  const missing = (['toon', 'sun', 'ground', 'rock', 'grass', 'water', 'mountains', 'sky'] as const).filter((k) => look[k] === undefined);
+  const missing = (['toon', 'sun', 'ground', 'rock', 'grass', 'water', 'mountains', 'sky', 'trees'] as const).filter((k) => look[k] === undefined);
   for (const key of missing) problems.push(`нет раздела ${key}`);
   if (missing.length) return problems; // дальше разделы нужны целиком
 
@@ -110,5 +112,7 @@ export function validateLook(look: LookParams, surfaceIds: Iterable<string>): st
   need(m.width / m.cell <= 200, 'mountains: width / cell ≤ 200 (иначе слишком большой меш)');
 
   need(look.sky.fog.near < look.sky.fog.far, 'sky.fog: near < far');
+  positive(look.trees.far, 'trees.far');
+  need(look.trees.far <= look.sky.fog.far, 'trees.far ≤ sky.fog.far (дальше дымка всё равно закрывает)');
   return problems;
 }

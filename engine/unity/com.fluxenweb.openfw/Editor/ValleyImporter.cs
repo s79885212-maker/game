@@ -109,6 +109,7 @@ namespace OpenFW.Import
                 Progress("Объекты: расстановка (россыпь — деревьями земли)", 0.7f);
                 int skipped;
                 props.PlaceInstances(files.props.instances, terrainGo.GetComponent<Terrain>(), out skipped).transform.SetParent(root.transform, false);
+                if (LookBuilder.Available(look, out noLook)) LookBuilder.ApplyTreeDistance(look, terrainGo.GetComponent<Terrain>());
 
                 Progress("Точки", 0.9f);
                 PropBuilder.PlacePoints(files.points.points).transform.SetParent(root.transform, false);

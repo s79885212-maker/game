@@ -67,6 +67,13 @@ namespace OpenFW.Import
     }
 
     [Serializable]
+    public class WebLod
+    {
+        public string model;
+        public float from;
+    }
+
+    [Serializable]
     public class PropKind
     {
         public string id;
@@ -95,6 +102,8 @@ namespace OpenFW.Import
         /// Файлы: nature/pine_a_lod0.obj, _a_lod1.obj (при двух дальностях), общий nature/pine_far.obj.
         /// </summary>
         public string modelSet;
+        /// <summary>Уровни подробности модели (как в песочнице): дальше from м — файл model с расширением model (.obj).</summary>
+        public WebLod[] webLods;
         /// <summary>Сколько вариантов в наборе (a, b, c…). Вариант экземпляра — PropInstance.variant.</summary>
         public int modelVariants;
         /// <summary>С каких расстояний (м) — следующий уровень подробности: [lod1, дальний] или [дальний].</summary>
