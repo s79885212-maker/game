@@ -24,6 +24,8 @@ namespace OpenFW.Game
         public MagicKit Kit;
         public GroundMagic Ground;
         public Walker Walker;
+        /// <summary>Полёт заклинаний: земля, вода, стволы и стены.</summary>
+        public ShotPath Shots;
         public Defense Defense;
         public Combat Combat;
         public Allies Allies;
@@ -44,6 +46,7 @@ namespace OpenFW.Game
             c.Kit = MagicKit.Load(files);
             c.Ground = new GroundMagic(c.Area, t, props, pp, WorldData.LoadEffects(files), c.Kit.React);
             c.Walker = new Walker(c.Area, t, p, props, pp, c.Ground);
+            c.Shots = new ShotPath(t, c.Ground);
             c.Defense = new Defense(WorldData.LoadWarrior(files), c.Kit.PropTags);
             c.Sword = c.Kit.Arm("SWORD");
             var walker = c.Walker;
@@ -87,11 +90,16 @@ namespace OpenFW.Game
 
         Task<GameCore> loading;
         readonly List<AllyTarget> targets = new List<AllyTarget>();
+        /// <summary>Цель существ на каждого врага — один объект на всю игру: во время замаха существо помнит именно его (Allies.Update).</summary>
+        readonly Dictionary<string, AllyTarget> targetOf = new Dictionary<string, AllyTarget>();
 
         void Awake()
         {
             if (valley == null) valley = FindAnyObjectByType<ValleyRoot>();
             if (hero == null) hero = FindAnyObjectByType<HeroController>();
+            // Вид магии в мире — сам, без меню: сцены, где герой поставлен раньше, менять не нужно.
+            if (GetComponent<GroundView>() == null) gameObject.AddComponent<GroundView>();
+            if (GetComponent<PropViews>() == null) gameObject.AddComponent<PropViews>();
             string dir = DataDir;
             if (!Directory.Exists(dir))
             {
@@ -120,10 +128,18 @@ namespace OpenFW.Game
                 }
                 loading = null;
             }
-            Events.Clear();
-            AllyEvents.Clear();
             if (Core == null || hero == null || Data == null) return;
             Step(Time.deltaTime);
+        }
+
+        /// <summary>
+        /// События живут до конца кадра: их добавляют и каст с мечом (HeroMagic.Update, раньше этого скрипта), и шаг мира,
+        /// а читает журнал (HeroMagic.LateUpdate — тоже раньше). Чистить в Update нельзя: пропало бы «заметил вас» после удара.
+        /// </summary>
+        void LateUpdate()
+        {
+            Events.Clear();
+            AllyEvents.Clear();
         }
 
         /// <summary>Один шаг мира — тот же порядок, что FightPlayer.Advance.</summary>
@@ -159,7 +175,12 @@ namespace OpenFW.Game
             targets.Clear();
             foreach (Enemy e in foes)
             {
-                if (e.Surfaced && !e.Status.Turned) targets.Add(new AllyTarget { Id = e.Id, X = e.X, Z = e.Z, Alive = e.Mode != EnemyMode.Dead });
+                AllyTarget target;
+                if (!targetOf.TryGetValue(e.Id, out target)) targetOf[e.Id] = target = new AllyTarget { Id = e.Id };
+                target.X = e.X;
+                target.Z = e.Z;
+                target.Alive = e.Mode != EnemyMode.Dead;
+                if (e.Surfaced && !e.Status.Turned) targets.Add(target);
             }
             Core.Allies.Update(now, dt, at.x, at.y, targets, AllyEvents);
             foreach (AllyEvent e in AllyEvents)
@@ -172,12 +193,14 @@ namespace OpenFW.Game
             }
         }
 
-        /// <summary>Точка схемы области → Unity, на земле (высота — из Terrain сцены).</summary>
+        /// <summary>Точка схемы области → Unity, на земле (высота — из Terrain сцены; на льду — по воде).</summary>
         public Vector3 OnGround(double x, double z)
         {
             Vector3 p = Data.ToWorld((float)x, (float)z, 0f);
             UnityEngine.Terrain t = UnityEngine.Terrain.activeTerrain;
             if (t != null) p.y = t.SampleHeight(p) + t.transform.position.y;
+            // На льду, корнях и камнях от магии — по уровню воды, а не по дну.
+            if (Core != null && Core.Ground.HoldsAt(x, z)) p.y = Mathf.Max(p.y, (float)Core.Walker.Ground(x, z));
             return p;
         }
 

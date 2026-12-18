@@ -95,6 +95,27 @@ namespace OpenFW.World
             };
         }
 
+        /// <summary>Дух своего павшего существа: тот же, но здоровья — доля, а живёт — сколько держит воскрешение (web/scene.js → raise).</summary>
+        public static Summon Spirit(Summon fallen, RaiseEffect raise) => new Summon
+        {
+            Name = $"Дух: {fallen.Name}",
+            Material = fallen.Material,
+            Tags = fallen.Tags,
+            Applies = fallen.Applies,
+            Hp = Math.Max(1, Js.Round(fallen.Hp * raise.HpShare)),
+            Damage = fallen.Damage,
+            Speed = fallen.Speed,
+            Reach = fallen.Reach,
+            Windup = fallen.Windup,
+            Cooldown = fallen.Cooldown,
+            Sight = fallen.Sight,
+            Follow = fallen.Follow,
+            Leash = fallen.Leash,
+            Lasts = raise.Seconds,
+            Illusion = fallen.Illusion,
+            Why = fallen.Why,
+        };
+
         /// <summary>Призвать существо в (x, z). Больше предела — самое старое исчезает (событие Gone).</summary>
         public Ally Call(Summon spec, double x, double z, double now, List<AllyEvent> events = null)
         {

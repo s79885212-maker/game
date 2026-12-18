@@ -126,6 +126,22 @@ namespace OpenFW.World
         /// <summary>Можно ли стоять: внутри области, не в объекте, не глубоко в воде.</summary>
         public bool CanStand(double x, double z) => Inside(x, z) && Solid(x, z) == null && !Deep(x, z);
 
+        /// <summary>Ближайшее к точке место, где можно стоять, не дальше reach м; нет такого — сама точка (standNear в web/valley.js).</summary>
+        public Vec2 StandNear(double x, double z, double reach = 15)
+        {
+            for (double r = 0; r <= reach; r += 0.5)
+            {
+                int n = Math.Max(1, (int)Math.Ceiling((2 * Math.PI * r) / 0.5));
+                for (int i = 0; i < n; i++)
+                {
+                    double a = ((double)i / n) * Math.PI * 2;
+                    double px = x + Math.Cos(a) * r, pz = z + Math.Sin(a) * r;
+                    if (CanStand(px, pz)) return new Vec2(px, pz);
+                }
+            }
+            return new Vec2(x, z);
+        }
+
         /// <summary>
         /// Можно ли шагнуть из (fx, fz) в (tx, tz). hero — шагает герой: он лазает там, где можно;
         /// airborne — герой в прыжке: берёт уступ до JumpHeight.

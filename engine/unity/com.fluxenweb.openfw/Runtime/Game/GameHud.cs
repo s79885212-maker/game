@@ -78,7 +78,7 @@ namespace OpenFW.Game
                     sb.Append('[').Append(magic.SlotKeys[i].Replace("Key", "")).Append("] ");
                     sb.Append(magic.SlotInfo[i].Chain).Append("  ").Append(System.Math.Round(magic.SlotInfo[i].Cost)).Append(" маны</color>\n");
                 }
-                sb.Append("<color=#9aa3b5>[ЛКМ] меч · WASD · пробел — прыжок · ПКМ — осмотреться</color>");
+                sb.Append("<color=#9aa3b5>[ЛКМ] меч · WASD · пробел — прыжок · ПКМ — осмотреться и целиться (кружок на земле)</color>");
                 slotsText = sb.ToString();
             }
             GUI.Label(new Rect(r.x + 270, r.y - 68, 640, 120), slotsText, small);
@@ -88,11 +88,15 @@ namespace OpenFW.Game
         void Target(GameCore core, double now)
         {
             Enemy best = null;
+            double bestD = double.PositiveInfinity;
+            Vector2 me = game.Data.ToArea(magic.transform.position);
             foreach (Enemy e in core.Combat.Enemies.List)
             {
                 if (e.Mode == EnemyMode.Idle || e.Mode == EnemyMode.Dead || e.Mode == EnemyMode.Return) continue;
+                double dx = e.X - me.x, dz = e.Z - me.y, d = dx * dx + dz * dz;
+                if (d >= bestD) continue;
                 best = e;
-                break;
+                bestD = d;
             }
             int key = best == null ? -1 : best.GetHashCode() ^ Mathf.CeilToInt((float)best.Hp) * 7919;
             if (key != targetKey)

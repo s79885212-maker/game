@@ -60,13 +60,7 @@ namespace OpenFW.Game
                 var colors = new List<Color>();
                 foreach (PropPart p in e.Kind.Parts)
                 {
-                    GameObject g = Shapes.Make(p.Shape, p.Shape, Shapes.Lit);
-                    g.transform.SetParent(root.transform, false);
-                    float sy = (float)p.Size[1];
-                    // В данных фигура стоит на y (низ), а примитив Unity — центром; z в файле — на юг.
-                    g.transform.localPosition = new Vector3((float)(p.X ?? 0), (float)(p.Y ?? 0) + sy / 2f, -(float)(p.Z ?? 0));
-                    g.transform.localScale = new Vector3((float)p.Size[0], sy, (float)p.Size[2]);
-                    Renderer r = g.GetComponent<Renderer>();
+                    Renderer r = Shapes.Part(p, root.transform);
                     Color c = Shapes.Parse(p.Color);
                     Shapes.Paint(r, block, c, (float)(p.Glow ?? 0));
                     parts.Add(r);

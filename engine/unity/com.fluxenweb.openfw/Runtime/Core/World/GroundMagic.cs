@@ -39,6 +39,7 @@ namespace OpenFW.World
         private readonly List<int> _activeProps = new List<int>();
         private readonly PropIndex _index;
         private readonly double _solidReach;
+        private Func<Prop, PropKind> _kindOf;
 
         private double _lastTick;
         private int _step;
@@ -333,6 +334,9 @@ namespace OpenFW.World
         }
 
         public PropKind KindOf(Prop pr, PropKind unchanged) => _propNo.TryGetValue(pr, out int i) ? KindNow(i) : unchanged;
+
+        /// <summary>«Твёрдый» сейчас объект, до края которого от точки меньше extra; null — нет.</summary>
+        public Prop SolidNear(double x, double z, double extra) => _index.SolidAt(_kinds, x, z, extra, _solidReach, _kindOf ??= p => KindNow(_propNo[p]));
 
         /// <summary>Состояние объекта; null — нет (или объект не из этого мира).</summary>
         public WorldStateDef PropState(Prop pr) => _propNo.TryGetValue(pr, out int i) && _propState[i] != 0 ? State(_propState[i]) : null;
