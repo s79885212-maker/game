@@ -22,7 +22,7 @@ namespace OpenFW.Spell
     }
 
     /// <summary>Что маг держит: чем заняты обе руки (null — рука свободна) и какие предметы действуют.</summary>
-    public sealed class CastGear
+    public class CastGear
     {
         public string BusyHands;
         public List<MageItem> Items = new List<MageItem>();
@@ -52,6 +52,8 @@ namespace OpenFW.Spell
         /// <summary>Уровень мага (высшие блоки); null — 0.</summary>
         public double? Level;
         public CastGear Gear;
+
+        public CastOptions Clone() => (CastOptions)MemberwiseClone();
     }
 
     /// <summary>Слагаемое расчёта — для разбивки «откуда это число».</summary>

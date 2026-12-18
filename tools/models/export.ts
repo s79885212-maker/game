@@ -193,7 +193,10 @@ export function toObj(m: Model, mtlFile: string): { obj: string; mtl: string } {
   const f = (v: number) => (Math.abs(v) < 5e-7 ? '0' : v.toFixed(5).replace(/\.?0+$/, ''));
   const lines = [`# ${m.name} — сгенерировано npm run models (tools/models.ts). Метры, y — вверх, лицо — на +z.`, `mtllib ${mtlFile}`, `o ${m.name}`];
   const mats = new Map<string, Piece>();
+  // Номера в OBJ общие на файл, но у каждого вида — свои: v и vn пишутся для всех деталей, vt — только для деталей
+  // с UV (у коры их нет). Поэтому счётчик vt отдельный, иначе после первой детали без UV листва берёт чужие UV.
   let base = 1;
+  let uvBase = 1;
   for (const p of m.pieces) {
     const name = objMaterial(p);
     if (!mats.has(name)) mats.set(name, p);
@@ -209,9 +212,13 @@ export function toObj(m: Model, mtlFile: string): { obj: string; mtl: string } {
     lines.push(`usemtl ${name}`);
     for (let k = 0; k < p.i.length; k += 3) {
       const [a, b, c] = [p.i[k] + base, p.i[k + 1] + base, p.i[k + 2] + base];
-      lines.push(p.uv ? `f ${a}/${a}/${a} ${b}/${b}/${b} ${c}/${c}/${c}` : `f ${a}//${a} ${b}//${b} ${c}//${c}`);
+      if (p.uv) {
+        const [ta, tb, tc] = [p.i[k] + uvBase, p.i[k + 1] + uvBase, p.i[k + 2] + uvBase];
+        lines.push(`f ${a}/${ta}/${a} ${b}/${tb}/${b} ${c}/${tc}/${c}`);
+      } else lines.push(`f ${a}//${a} ${b}//${b} ${c}//${c}`);
     }
     base += p.p.length / 3;
+    if (p.uv) uvBase += p.uv.length / 2;
   }
   const mtl = ['# Материалы — цвета палитры docs/art/style-guide.md'];
   for (const [name, p] of mats) {

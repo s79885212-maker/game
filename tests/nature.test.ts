@@ -33,6 +33,17 @@ test('природа: модели в бюджете, с землёй в нул�
     for (const p of model.pieces) assert.ok(/^#[0-9a-f]{6}$/i.test(p.paint.color), `${id}: цвет ${p.paint.color}`);
     const { obj } = toObj(model, `${id}.mtl`);
     assert.equal(obj.split('\n').filter((l) => l.startsWith('f ')).length, tris, `${id}: граней в OBJ`);
+    // Номера в гранях не выходят за число v / vt / vn (у коры нет UV — счётчик vt свой, иначе Unity падает при импорте).
+    const count = { v: 0, vt: 0, vn: 0 };
+    for (const line of obj.split('\n')) {
+      const t = line.split(' ');
+      if (t[0] === 'v' || t[0] === 'vt' || t[0] === 'vn') count[t[0]]++;
+      else if (t[0] === 'f')
+        for (const corner of t.slice(1)) {
+          const [v, vt, vn] = corner.split('/').map((x) => (x ? Number(x) : 0));
+          assert.ok(v <= count.v && vt <= count.vt && vn <= count.vn, `${id}: грань ссылается дальше записанного: ${line}`);
+        }
+    }
   }
 });
 

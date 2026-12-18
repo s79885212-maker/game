@@ -371,6 +371,17 @@ namespace OpenFW.Import
 
         // ---------- Небо, солнце, дымка ----------
 
+        /// <summary>
+        /// Леса до дымки (look.json → trees.far), а не до дальности песочницы (render.json → props.far): иначе вдали
+        /// тёмные пятна без деревьев. Вызывать после расстановки объектов — она ставит дальность из props.draw.
+        /// </summary>
+        public static void ApplyTreeDistance(LookFile look, Terrain terrain)
+        {
+            if (look == null || look.trees == null || look.trees.far <= 0f || terrain == null) return;
+            terrain.treeDistance = look.trees.far;
+            terrain.treeBillboardDistance = look.trees.far;
+        }
+
         static void BuildSky(LookFile look)
         {
             SkyMeta s = look.sky;

@@ -150,6 +150,33 @@ namespace OpenFW
             }
         }
 
+        /// <summary>
+        /// Спрятать или вернуть дерево россыпи (сгорело — на его месте пень). Работает только в Play и на копии TerrainData:
+        /// иначе редактор записал бы сгоревший лес в файл ассета. Ствол для физики остаётся: кого пускать, решает ядро.
+        /// </summary>
+        public void SetVisible(int index, bool visible)
+        {
+            if (!Application.isPlaying || !Ready() || index < 0 || index >= trees.Length) return;
+            UseCopy();
+            TreeInstance t = trees[index];
+            if (!visible) t.widthScale = t.heightScale = 0f;
+            terrain.terrainData.SetTreeInstance(index, t);
+        }
+
+        bool copied;
+
+        /// <summary>Перейти на копию TerrainData — один раз; копия большой земли занимает время, поэтому зовите при загрузке.</summary>
+        public void UseCopy()
+        {
+            if (copied || !Application.isPlaying || terrain == null || terrain.terrainData == null) return;
+            copied = true;
+            TerrainData own = Instantiate(terrain.terrainData);
+            own.name = terrain.terrainData.name;
+            terrain.terrainData = own;
+            TerrainCollider body = terrain.GetComponent<TerrainCollider>();
+            if (body != null) body.terrainData = own;
+        }
+
         /// <summary>Пересобрать сетку поиска (после правки TerrainData.treeInstances).</summary>
         public void Rebuild()
         {

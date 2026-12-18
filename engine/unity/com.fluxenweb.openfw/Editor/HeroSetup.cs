@@ -1,5 +1,7 @@
 // Меню OpenFW → «Добавить героя на старт»: ставит в долину героя-капсулу (CharacterController по правилам
 // ходьбы из ValleyData) на точку start и вешает на главную камеру HeroCamera. Play — и можно гулять.
+// Заодно ставит игру на ядре C# (объект Game: GameWorld, EnemyViews, SpellLook) и магию героя (HeroMagic, GameHud):
+// враги, каст по слотам, меч, мана и HUD. Ядро читает таблицы, которые импорт кладёт в StreamingAssets.
 using UnityEditor;
 using UnityEditor.SceneManagement;
 using UnityEngine;
@@ -41,10 +43,29 @@ namespace OpenFW.Import
 
             HeroController old = Object.FindAnyObjectByType<HeroController>();
             if (old != null) Undo.DestroyObjectImmediate(old.gameObject);
+            Game.GameWorld oldGame = Object.FindAnyObjectByType<Game.GameWorld>();
+            if (oldGame != null) Undo.DestroyObjectImmediate(oldGame.gameObject);
 
             GameObject hero = CreateHero(valley);
             hero.transform.position = start.transform.position + Vector3.up * 0.1f;
             Undo.RegisterCreatedObjectUndo(hero, Title);
+
+            GameObject game = new GameObject("Game");
+            Game.GameWorld world = game.AddComponent<Game.GameWorld>();
+            world.valley = valley;
+            world.hero = hero.GetComponent<HeroController>();
+            game.AddComponent<Game.EnemyViews>().game = world;
+            Game.SpellLook look = game.AddComponent<Game.SpellLook>();
+            Undo.RegisterCreatedObjectUndo(game, Title);
+            hero.GetComponent<HeroController>().game = world;
+            Game.HeroMagic magic = hero.AddComponent<Game.HeroMagic>();
+            magic.game = world;
+            magic.look = look;
+            hero.AddComponent<Game.GameHud>();
+            if (!System.IO.Directory.Exists(Game.GameWorld.DataDir))
+            {
+                Debug.LogWarning("OpenFW: нет таблиц игры в " + GameDataSync.Target + " — переимпортируйте долину (OpenFW → Импорт долины…), иначе в Play будет только прогулка.");
+            }
 
             Camera cam = Camera.main;
             if (cam == null)

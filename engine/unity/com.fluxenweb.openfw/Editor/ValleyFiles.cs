@@ -52,6 +52,8 @@ namespace OpenFW.Import
         public DrawMeta draw;
         /// <summary>Папка моделей (art/models) относительно папки выгрузки.</summary>
         public string modelsDir;
+        /// <summary>Папка data/ относительно выгрузки — для игры (ядро C# читает таблицы).</summary>
+        public string dataDir;
         public PropKind[] kinds;
         public PropInstance[] instances;
     }
@@ -64,6 +66,13 @@ namespace OpenFW.Import
         public float smallHeight;
         public float smallFar;
         public float casterHeight;
+    }
+
+    [Serializable]
+    public class WebLod
+    {
+        public string model;
+        public float from;
     }
 
     [Serializable]
@@ -95,6 +104,8 @@ namespace OpenFW.Import
         /// Файлы: nature/pine_a_lod0.obj, _a_lod1.obj (при двух дальностях), общий nature/pine_far.obj.
         /// </summary>
         public string modelSet;
+        /// <summary>Уровни подробности модели (как в песочнице): дальше from м — файл model с расширением model (.obj).</summary>
+        public WebLod[] webLods;
         /// <summary>Сколько вариантов в наборе (a, b, c…). Вариант экземпляра — PropInstance.variant.</summary>
         public int modelVariants;
         /// <summary>С каких расстояний (м) — следующий уровень подробности: [lod1, дальний] или [дальний].</summary>
@@ -261,6 +272,8 @@ namespace OpenFW.Import
         public byte[] surfaces;
         /// <summary>Полный путь к art/models на диске (папки может не быть).</summary>
         public string modelsDir;
+        /// <summary>Полный путь к data/ репозитория или null (старая выгрузка).</summary>
+        public string dataDir;
         /// <summary>Поселения и участки; null — в выгрузке нет settlements.json (она старее поселений).</summary>
         public SettlementsFile settlements;
         /// <summary>Натуральные тропинки-ленты; null — в выгрузке нет paths.json (она старее троп).</summary>
@@ -305,6 +318,7 @@ namespace OpenFW.Import
                 throw new Exception("В props.json нет дальности прорисовки (draw) — файл от старой версии. Запустите npm run terrain.");
             }
             f.modelsDir = string.IsNullOrEmpty(f.props.modelsDir) ? null : Path.GetFullPath(Path.Combine(dir, f.props.modelsDir));
+            f.dataDir = string.IsNullOrEmpty(f.props.dataDir) ? null : Path.GetFullPath(Path.Combine(dir, f.props.dataDir));
             // Необязательный файл: старые выгрузки без поселений импортируются как раньше.
             string settlementsPath = Path.Combine(dir, "settlements.json");
             if (File.Exists(settlementsPath))

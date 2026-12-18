@@ -29,7 +29,7 @@ public static class DevShot
         Terrain t = Terrain.activeTerrain;
         Shot(outDir, "overview", new Vector3(0, 150, -215), new Vector3(0, 20, 20));
         Shot(outDir, "start", Eye("start", t, new Vector3(-6, 2.2f, -9)), PointPos("start") + new Vector3(10, 1.5f, 30));
-        Shot(outDir, "village", Eye("elder", t, new Vector3(-18, 6, 26)), PointPos("elder") + Vector3.up * 1.5f);
+        Shot(outDir, "village", Eye("elder", t, new Vector3(-10, 14, -40)), PointPos("elder") + Vector3.up * 1.5f);
         Shot(outDir, "river", Eye("p1_bridge", t, new Vector3(14, 5, -14)), PointPos("p1_bridge") + Vector3.up * 1.5f);
         Shot(outDir, "meadow_low", Eye("training", t, new Vector3(4, 1.6f, -6)), PointPos("training") + new Vector3(0, 2.5f, 30));
         Shot(outDir, "edge", new Vector3(150, 90, 150), new Vector3(400, 120, 400));

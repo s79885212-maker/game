@@ -103,12 +103,14 @@ namespace OpenFW.Import
                 Progress("Объекты: префабы видов", 0.55f);
                 ModelLibrary models = new ModelLibrary(files.modelsDir);
                 int copiedModels = models.Sync();
+                int copiedData = GameDataSync.Sync(files.dataDir);
                 PropBuilder props = new PropBuilder(files.props.draw, models, files.terrain.walk.climbTag);
                 props.BuildPrefabs(files.props.kinds);
 
                 Progress("Объекты: расстановка (россыпь — деревьями земли)", 0.7f);
                 int skipped;
                 props.PlaceInstances(files.props.instances, terrainGo.GetComponent<Terrain>(), out skipped).transform.SetParent(root.transform, false);
+                if (LookBuilder.Available(look, out noLook)) LookBuilder.ApplyTreeDistance(look, terrainGo.GetComponent<Terrain>());
 
                 Progress("Точки", 0.9f);
                 PropBuilder.PlacePoints(files.points.points).transform.SetParent(root.transform, false);
@@ -135,6 +137,8 @@ namespace OpenFW.Import
                         files.settlements.settlements.Length, files.settlements.lots.Length, ReservedLots(files.settlements), linkedLots);
                 }
                 if (copiedModels > 0) summary += " Скопировано файлов моделей: " + copiedModels + ".";
+                if (copiedData < 0) summary += " Нет папки data/ рядом с выгрузкой — игра (Play) не запустит бой и магию.";
+                else if (copiedData > 0) summary += " Таблиц data/ для игры обновлено: " + copiedData + ".";
                 if (props.ModelsUsed > 0) summary += " Видов с 3D-моделью: " + props.ModelsUsed + ".";
                 if (skipped > 0) summary += " Пропущено объектов неизвестных видов: " + skipped + ".";
                 Debug.Log(summary);

@@ -9,6 +9,8 @@ namespace OpenFW.World
     {
         private readonly double _cell;
         private readonly Dictionary<long, List<Prop>> _grid = new Dictionary<long, List<Prop>>();
+        /// <summary>Рабочий список SolidAt: правило шага зовёт его много раз за кадр — без новых списков.</summary>
+        private readonly List<Prop> _near = new List<Prop>();
 
         public PropIndex(IEnumerable<Prop> props, double cell = 8)
         {
@@ -52,7 +54,8 @@ namespace OpenFW.World
         {
             Prop best = null;
             double bestGap = double.PositiveInfinity;
-            foreach (var pr in Near(x, z, reach + extra))
+            Near(x, z, reach + extra, _near);
+            foreach (var pr in _near)
             {
                 PropKind k;
                 if (kindOf != null) k = kindOf(pr);

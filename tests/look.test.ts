@@ -19,9 +19,10 @@ test('вид: проверка ловит ошибки', () => {
   broken.grass.height = [1, 0.2];
   broken.water.opacity = [0.5, 1.5];
   broken.sky.fog.near = 2000;
+  broken.trees.far = 5000;
   broken.ground.surfaces.moon = { second: '#000000' };
   const problems = validateLook(broken, ids);
-  for (const part of ['toon.shadowColor', 'grass.density.lava', 'grass.density.meadow', 'grass.height', 'water.opacity', 'sky.fog', 'ground.surfaces.moon', 'grass.chunk']) {
+  for (const part of ['toon.shadowColor', 'grass.density.lava', 'grass.density.meadow', 'grass.height', 'water.opacity', 'sky.fog', 'ground.surfaces.moon', 'grass.chunk', 'trees.far']) {
     assert.ok(problems.some((p) => p.includes(part)), `нет проблемы про «${part}»:\n${problems.join('\n')}`);
   }
 });

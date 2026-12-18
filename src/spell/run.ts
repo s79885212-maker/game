@@ -32,8 +32,8 @@ import type {
 const clamp = (v: number) => Math.max(PROP_MIN, Math.min(PROP_MAX, v));
 const num = (x: number) => String(Math.round(x * 100) / 100).replace('.', ',');
 
-const MOTION_TEXT: Record<string, string> = { thrown: 'летит', pulled: 'притягивается к магу', held: 'удерживается на месте' };
-const AIM_TEXT: Record<string, string> = { self: 'на себя', forward: 'вперёд, в точку взгляда', chosen: 'на выбранную цель' };
+const MOTION_TEXT: Record<string, string> = { thrown: 'летит', pulled: 'притягивается к магу', held: 'удерживается на месте', spun: 'закручивается', blinked: 'переносится' };
+const AIM_TEXT: Record<string, string> = { self: 'на себя', forward: 'вперёд, в точку взгляда', chosen: 'на выбранную цель', weapon: 'на оружие' };
 
 /** Свойство словами: «горячее», «очень тяжёлое»; 0 — пусто. */
 export function propWord(book: BlockBook, prop: string, value: number): string {

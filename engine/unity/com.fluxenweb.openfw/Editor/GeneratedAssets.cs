@@ -25,6 +25,11 @@ namespace OpenFW.Import
         {
             Ensure("Assets", "OpenFW");
             Ensure("Assets/OpenFW", "Generated");
+            // Старую землю — до очистки материалов: иначе при её загрузке (Save → LoadAssetAtPath) подтягиваются
+            // старые префабы деревьев с уже удалёнными материалами, остаются в памяти без материалов,
+            // и Terrain после переимпорта не рисует ни одного дерева («couldn't be instanced… materials is missing»).
+            string terrain = Root + "/Terrain.asset";
+            if (AssetDatabase.LoadMainAssetAtPath(terrain) != null) AssetDatabase.DeleteAsset(terrain);
             foreach (string sub in Disposable)
             {
                 if (AssetDatabase.IsValidFolder(Folder(sub))) AssetDatabase.DeleteAsset(Folder(sub));

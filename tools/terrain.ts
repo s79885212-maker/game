@@ -15,7 +15,7 @@
 // И картинка для глаз: docs/world/terrain-preview.png (тени, горизонтали через 5 м, цвета поверхностей).
 
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
-import { join, relative, sep } from 'node:path';
+import { extname, join, relative, sep } from 'node:path';
 import { validateArea } from '../src/world/area.ts';
 import { generateTerrain, heightAt, slopeAt, waterAt } from '../src/world/terrain.ts';
 import { placeProps, propVariant, validateProps } from '../src/world/props.ts';
@@ -142,6 +142,8 @@ const propsOut = {
   },
   // Папка моделей (поле model у видов) — относительно этой папки выгрузки, чтобы движок нашёл её на любой машине.
   modelsDir: relative(OUT_DIR, MODELS_DIR).split(sep).join('/'),
+  // Папка data/ — игра в Unity читает те же таблицы ядром C# (импорт копирует их в StreamingAssets).
+  dataDir: relative(OUT_DIR, join(ROOT, 'data')).split(sep).join('/'),
   kinds: propsParams.kinds,
   instances: props.map((p) => ({
     kind: p.kind,
@@ -188,6 +190,15 @@ writeFileSync(join(OUT_DIR, 'look.json'), JSON.stringify(lookOut, null, 2) + '\n
 // Модели, которых ещё нет в art/models, — не ошибка: движок поставит фигуры. Но сказать об этом надо.
 const missingModels = propsParams.kinds.filter((k) => k.model && !existsSync(join(MODELS_DIR, k.model)));
 for (const k of missingModels) console.warn(`  нет модели art/models/${k.model} (вид ${k.id}) — в движке останутся фигуры`);
+// Уровни подробности в Unity — webLods с расширением model (дом.obj рядом с дом.glb).
+for (const k of propsParams.kinds) {
+  if (!k.model || !k.webLods) continue;
+  const ext = extname(k.model);
+  for (const l of k.webLods) {
+    const file = l.model.slice(0, -extname(l.model).length) + ext;
+    if (!existsSync(join(MODELS_DIR, file))) console.warn(`  нет уровня art/models/${file} (вид ${k.id}) — в Unity вдали останется предыдущий`);
+  }
+}
 
 // Точки и квесты: в движке это пустые объекты-метки, к которым крепятся NPC, враги и головоломки.
 // y — верх под точкой (вода, если она есть, иначе земля).
