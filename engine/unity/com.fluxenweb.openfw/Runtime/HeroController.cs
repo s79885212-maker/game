@@ -73,7 +73,7 @@ namespace OpenFW
                 // Убит или оглушён — стоит; замедлен или ускорен — Status.Move.
                 OpenFW.World.Hero h = core.Combat.Hero;
                 if (!h.Alive || !h.Status.Act || h.Status.Paused) move = Vector3.zero;
-                speed *= (float)h.Status.Move;
+                speed *= (float)(h.Status.Move * core.Defense.MoveMul()); // броня, блок, усиление воина
             }
             Vector3 step = move * speed * Time.deltaTime;
             if (step.sqrMagnitude > 0f)

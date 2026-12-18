@@ -1,7 +1,7 @@
 // Меню OpenFW → «Добавить героя на старт»: ставит в долину героя-капсулу (CharacterController по правилам
 // ходьбы из ValleyData) на точку start и вешает на главную камеру HeroCamera. Play — и можно гулять.
-// Заодно ставит игру на ядре C# (объект Game: GameWorld, EnemyViews, SpellLook) и магию героя (HeroMagic, GameHud):
-// враги, каст по слотам, меч, мана и HUD. Ядро читает таблицы, которые импорт кладёт в StreamingAssets.
+// Заодно ставит игру на ядре C# (объект Game: GameWorld, EnemyViews, AllyViews, SpellLook, пятна магии GroundSpots)
+// и героя (HeroMagic — каст, HeroWarrior — оружие и защита, RageView — ярость, GameHud): враги, слоты, приёмы, HUD. Ядро читает таблицы, которые импорт кладёт в StreamingAssets.
 using UnityEditor;
 using UnityEditor.SceneManagement;
 using UnityEngine;
@@ -55,12 +55,19 @@ namespace OpenFW.Import
             world.valley = valley;
             world.hero = hero.GetComponent<HeroController>();
             game.AddComponent<Game.EnemyViews>().game = world;
+            game.AddComponent<Game.AllyViews>().game = world;
+            var spots = new GameObject("Magic spots");
+            spots.transform.SetParent(game.transform, false);
+            spots.AddComponent<Game.GroundSpots>().game = world;
             Game.SpellLook look = game.AddComponent<Game.SpellLook>();
             Undo.RegisterCreatedObjectUndo(game, Title);
             hero.GetComponent<HeroController>().game = world;
             Game.HeroMagic magic = hero.AddComponent<Game.HeroMagic>();
             magic.game = world;
             magic.look = look;
+            hero.AddComponent<Game.HeroWarrior>();
+            hero.AddComponent<Game.RageView>();
+            hero.AddComponent<Game.Grimoire>().panelSettings = GamePanel.Get();
             hero.AddComponent<Game.GameHud>();
             if (!System.IO.Directory.Exists(Game.GameWorld.DataDir))
             {

@@ -164,7 +164,8 @@
   `Enchanting`, `Inner`, `Gear`, `Learning`, `Scene`; вход — `MagicKit.Load`; `Core/World/` — мир и бой,
   с 17 дек целиком: рельеф, объекты, `GroundMagic` (`effects.ts`), `Walker` + `WalkGrid` (`walk.ts`), `States`, `Defense`, `Hero`, `Enemies`, `Allies`, `Combat`,
   `Puzzles` (проверки данных `routes.ts` и `findTraps` остались в TS). Игра поверх ядра (с 17 дек) — `Runtime/Game/`: `GameWorld`
-  (ядро в Play, шаг мира), `HeroMagic` (слоты `visual.json → slots`, полёт `flight`, меч), `SpellLook`, `EnemyViews`, `GameHud`;
+  (ядро в Play, шаг мира), `HeroMagic` (слоты `visual.json → slots`, полёт `flight`, знания мага), `HeroWarrior` (приёмы, защита, усиление),
+  `Grimoire` (UI Toolkit), `SpellLook`, `EnemyViews`, `AllyViews`, `GroundSpots`, `RageView`, `GameHud`;
   таблицы — `StreamingAssets/OpenFW/data` (копирует импорт, `Editor/GameDataSync.cs`). TypeScript — эталон: правила меняются сначала в TS, потом в C#. Сверка — golden-файлы: `tools/golden.ts`
   (+ `tools/golden/`: цепочки из тестов, отчёта автопроверки, данных мира, перебора и случайные; опции каста; порча данных; сцена; оружие; истории роста)
   → `build/golden/`; `engine/dotnet/` — проекты для сборки и тестов без Unity (ссылаются на исходники пакета, чтобы `bin/`

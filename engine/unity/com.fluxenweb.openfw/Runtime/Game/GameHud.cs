@@ -47,6 +47,7 @@ namespace OpenFW.Game
             }
             double st = core.Defense.Stamina(now);
             Bar(new Rect(x, y + 44, 260, 18), (float)(st / core.Defense.Max), new Color(0.9f, 0.75f, 0.3f), "Выносливость " + Mathf.FloorToInt((float)st));
+            Status(core, new Rect(x, y - 24, 520, 20));
 
             if (magic.Pool != null) Slots(new Rect(x, y + 68, 900, 48), now);
             Target(core, now);
@@ -62,7 +63,7 @@ namespace OpenFW.Game
         void Slots(Rect r, double now)
         {
             // Ключ пересборки: сколько слотов по карману (мана растёт плавно — проверяем доступность, а не число).
-            int key = 0;
+            int key = magic.SlotsVersion << 8;
             for (int i = 0; i < magic.SlotInfo.Count; i++)
             {
                 if (magic.Pool.Check(magic.SlotInfo[i].Cost, now).Ok) key |= 1 << i;
@@ -74,14 +75,32 @@ namespace OpenFW.Game
                 for (int i = 0; i < magic.Slots.Count && i < magic.SlotKeys.Count; i++)
                 {
                     bool ok = (key & (1 << i)) != 0;
+                    if (i >= magic.SlotInfo.Count) break;
                     sb.Append(ok ? "<color=#e7e9ee>" : "<color=#7a8090>");
                     sb.Append('[').Append(magic.SlotKeys[i].Replace("Key", "")).Append("] ");
                     sb.Append(magic.SlotInfo[i].Chain).Append("  ").Append(System.Math.Round(magic.SlotInfo[i].Cost)).Append(" маны</color>\n");
                 }
-                sb.Append("<color=#9aa3b5>[ЛКМ] меч · WASD · пробел — прыжок · ПКМ — осмотреться</color>");
+                sb.Append("<color=#9aa3b5>Tab — гримуар · [ЛКМ] F Z H — приёмы · C рывок · X блок · B броня · M усиление</color>");
                 slotsText = sb.ToString();
             }
             GUI.Label(new Rect(r.x + 270, r.y - 68, 640, 120), slotsText, small);
+        }
+
+        string statusText = "";
+        int statusKey = -1;
+        HeroWarrior warrior;
+
+        /// <summary>Броня, блок, усиление — строка над полосками, пересобирается при изменении.</summary>
+        void Status(GameCore core, Rect r)
+        {
+            HeroWarrior w = warrior != null ? warrior : (warrior = GetComponent<HeroWarrior>());
+            int key = core.Defense.Armor.GetHashCode() ^ (core.Defense.Blocking ? 1 : 0) ^ (w != null && w.InnerOn ? 2 : 0);
+            if (key != statusKey)
+            {
+                statusKey = key;
+                statusText = "Броня: " + core.Defense.Armor.Name + (core.Defense.Blocking ? " · блок" : "") + (w != null && w.InnerOn ? " · ✦ усиление" : "");
+            }
+            GUI.Label(r, statusText, label);
         }
 
         /// <summary>Ближайший враг, который бьётся с героем: имя и здоровье.</summary>

@@ -1,5 +1,5 @@
 // Магия и оружие героя в игре: клавиши слотов (data/magic/visual.json → slots.keys) колдуют заклинания из slots.start,
-// левая кнопка мыши — удар мечом. Всё число считает ядро:
+// оружие — HeroWarrior. Всё число считает ядро:
 //   Mastery.CastAsMage — стабильность, сбой, цена с мастерством мага; Caster — запас маны;
 //   Scene.Kinds / Scene.Bet / kit.React — что заклинание делает с целью и реакции меток;
 //   GroundMagic.Cast — след на земле; Allies.Call — призыв; Mastery.Practice — мастерство растёт от практики.
@@ -39,13 +39,23 @@ namespace OpenFW.Game
         public readonly List<string> Slots = new List<string>();
         public readonly List<SceneCast> SlotInfo = new List<SceneCast>();
         public IReadOnlyList<string> SlotKeys => keys;
+        /// <summary>Растёт, когда слоты меняются (гримуар) — HUD пересобирает их текст.</summary>
+        public int SlotsVersion { get; private set; }
+        /// <summary>Что маг знает: блоки и готовые заклинания (learning.json → start, дальше — учёба и находки).</summary>
+        public KnowledgeState Knowledge { get; private set; }
+        /// <summary>Растёт, когда маг узнал новое — гримуар пересобирает палитру.</summary>
+        public int KnowledgeVersion { get; private set; }
         /// <summary>До какого времени герой занят кастом или замахом.</summary>
-        public double BusyUntil { get; private set; }
+        public double BusyUntil { get; set; }
+        /// <summary>Идёт каст (руки заняты).</summary>
+        public bool Charging => charging != null;
 
         HeroController hero;
         GameCore core;
         readonly List<string> keys = new List<string>();
         readonly List<Flight> flights = new List<Flight>();
+        // Точки, где учат или что-то лежит (learning.json → teach, find): id и место в схеме области.
+        readonly List<(string id, Vector2 at)> giftPoints = new List<(string id, Vector2 at)>();
         // Каст идёт CastTime секунд, потом заклинание срывается с рук.
         SceneCast charging;
         string chargingChain;
@@ -69,9 +79,8 @@ namespace OpenFW.Game
             {
                 for (int i = 0; i < Slots.Count && i < keys.Count; i++)
                 {
-                    if (HeroInput.Pressed(keys[i])) Begin(i, now);
+                    if (HeroInput.Pressed(keys[i])) Begin(Slots[i], now, false);
                 }
-                if (charging == null && HeroInput.Strike()) Strike(now);
             }
             if (charging != null && now >= BusyUntil) Release(now);
             for (int i = flights.Count - 1; i >= 0; i--)
@@ -80,26 +89,61 @@ namespace OpenFW.Game
                 if (look != null) look.Hide(flights[i].Look);
                 flights.RemoveAt(i);
             }
+            Visit();
             Log.Prune();
+        }
+
+        /// <summary>Герой подошёл к точке учёбы или находки (ближе visitRadius) — новые блоки и готовые заклинания.</summary>
+        void Visit()
+        {
+            Vector2 me = ToArea(transform.position);
+            float r = (float)core.Learning.VisitRadius;
+            foreach (var (id, at) in giftPoints)
+            {
+                if ((at - me).sqrMagnitude > r * r || Knowledge.Visited.Contains(id)) continue;
+                Learned got = Learning.Visit(Knowledge, id, core.Learning);
+                if (got.Blocks.Count == 0 && got.Ready.Count == 0) continue;
+                KnowledgeVersion++;
+                foreach (string t in got.Text) Log.Add("📖 " + t, Palette.Good);
+                if (got.Blocks.Count > 0) Log.Add("Новые блоки: " + string.Join(", ", got.Blocks.ConvertAll(b => core.Kit.Book.Get(b)?.Name ?? b)), Palette.Good);
+            }
+        }
+
+        /// <summary>Положить заклинание в слот (гримуар). Слоты — по числу клавиш.</summary>
+        public void SetSlot(int slot, string chain)
+        {
+            if (core == null || slot < 0 || slot >= keys.Count || string.IsNullOrEmpty(chain)) return;
+            while (Slots.Count <= slot)
+            {
+                Slots.Add(chain);
+                SlotInfo.Add(core.Kit.Cast(chain));
+            }
+            Slots[slot] = chain;
+            SlotInfo[slot] = core.Kit.Cast(chain);
+            SlotsVersion++;
         }
 
         /// <summary>Колдовать слот (как клавиша): для круга на Tab, гримуара и проверок. false — сейчас нельзя.</summary>
         public bool CastSlot(int slot)
         {
             if (core == null || slot < 0 || slot >= Slots.Count || !CanAct()) return false;
-            Begin(slot, game.Now);
+            Begin(Slots[slot], game.Now, false);
             return charging != null;
         }
 
-        /// <summary>Ударить мечом (как ЛКМ). false — сейчас нельзя.</summary>
-        public bool Swing()
+        /// <summary>
+        /// Колдовать запись из гримуара. own — своё заклинание: только из изученных блоков; иначе — готовое
+        /// (свиток, слот): незнакомые блоки можно, но со штрафом learning.json → ready.penalty. false — сейчас нельзя.
+        /// </summary>
+        public bool CastChain(string chain, bool own = true)
         {
-            if (core == null || charging != null || !CanAct()) return false;
-            Strike(game.Now);
-            return true;
+            if (core == null || string.IsNullOrEmpty(chain) || !CanAct()) return false;
+            Begin(chain, game.Now, own);
+            return charging != null;
         }
 
-        bool CanAct()
+        /// <summary>Свободен ли маг: жив, не оглушён, не колдует (оружие ждёт тот же BusyUntil).</summary>
+        public bool CanAct()
         {
             OpenFW.World.Hero h = core.Combat.Hero;
             return h.Alive && h.Status.Act && !h.Status.Paused && game.Now >= BusyUntil;
@@ -112,6 +156,10 @@ namespace OpenFW.Game
             bool alive = core.Combat.Hero.Alive;
             if (alive && !wasAlive) Log.Add("Вы снова на ногах: " + core.Combat.Hero.Safe.Name, Palette.Good);
             wasAlive = alive;
+            foreach (AllyEvent a in game.AllyEvents)
+            {
+                if (a.Type == AllyEventType.Gone) Log.Add(a.Ally.Spec.Name + (a.Why == GoneWhy.Killed ? " пало" : " исчезло"), Palette.Info);
+            }
             foreach (CombatEvent e in game.Events)
             {
                 switch (e.Type)
@@ -130,6 +178,9 @@ namespace OpenFW.Game
                     case CombatEventType.Notice:
                         if (e.Enemy != null) Log.Add(e.Enemy.Kind.Name + " заметил вас", Palette.Warn);
                         break;
+                    case CombatEventType.Attack:
+                        if (e.Decoy != null && e.Hit) Log.Add(e.Enemy.Kind.Name + " бьёт ваше существо: −" + System.Math.Round(e.Amount), Palette.Warn);
+                        break;
                     case CombatEventType.Discover:
                         if (e.Point != null) Log.Add("Точка возрождения: " + e.Point.Name, Palette.Info);
                         break;
@@ -146,22 +197,33 @@ namespace OpenFW.Game
             Mage = Mastery.NewMage(kit.MasteryRules);
             Pool = new Caster(kit.Pool(Mastery.Stats(Mage, kit.MasteryRules).Level));
             keys.AddRange(kit.VisualRules.SlotKeys);
+            Knowledge = Learning.New(c.Learning);
+            foreach (OpenFW.World.AreaPoint p in c.Area.Points)
+            {
+                if (c.Learning.Teach.Exists(g => g.Point == p.Id) || c.Learning.Find.Exists(g => g.Point == p.Id)) giftPoints.Add((p.Id, new Vector2((float)p.Pos.X, (float)p.Pos.Z)));
+            }
             foreach (string chain in c.StartSlots)
             {
                 Slots.Add(chain);
                 SlotInfo.Add(kit.Cast(chain));
             }
-            Log.Add("Магия готова: " + string.Join(" ", keys.ConvertAll(k => k.Replace("Key", ""))) + " — слоты, ЛКМ — меч.", Palette.Info);
+            Log.Add("Магия готова: " + string.Join(" ", keys.ConvertAll(k => k.Replace("Key", ""))) + " — слоты.", Palette.Info);
         }
 
         // ---------- каст ----------
 
-        void Begin(int slot, double now)
+        void Begin(string chain, double now, bool own)
         {
             if (charging != null) return;
             MagicKit kit = core.Kit;
-            string chain = Slots[slot];
-            var options = new CastOptions { Seed = Random.Range(0, int.MaxValue) };
+            List<string> unknown = Learning.Unknown(Knowledge, chain, kit.Book);
+            if (own && unknown.Count > 0)
+            {
+                Log.Add("Не изучено: " + string.Join(", ", unknown.ConvertAll(b => kit.Book.Get(b)?.Name ?? b)), Palette.Warn);
+                return;
+            }
+            // Готовое с незнакомыми блоками — со штрафом (слабее, дороже, менее устойчиво).
+            var options = new CastOptions { Seed = Random.Range(0, int.MaxValue), Penalty = unknown.Count > 0 ? core.Learning.ReadyPenalty : null };
             SpellCast spell = Mastery.CastAsMage(chain, Mage, kit.Book, kit.MasteryRules, options);
             SceneCast sc = kit.ToScene(spell);
             CastCheck can = Pool.Check(sc.Cost, now);
@@ -364,39 +426,6 @@ namespace OpenFW.Game
             {
                 Pool.SetMax(kit.Pool(r.MageLevel).Max, game.Now);
                 Log.Add("Уровень мага " + r.MageLevel + " — запас маны больше", Palette.Good);
-            }
-        }
-
-        // ---------- меч ----------
-
-        /// <summary>Удар мечом: все враги в дуге Arc на дальности Reach (weapons.json), метки клинка реагируют с целью.</summary>
-        void Strike(double now)
-        {
-            Weapon w = core.Sword.Weapon;
-            Attempt tired = core.Defense.Spend(w.Stamina, now);
-            if (!tired.Ok)
-            {
-                Log.Add(tired.Why, Palette.Warn);
-                return;
-            }
-            BusyUntil = now + w.SwingTime;
-            Vector2 me = ToArea(transform.position);
-            Vector3 fwd = Flat(transform.forward);
-            double fx = fwd.x, fz = -fwd.z;
-            foreach (Enemy e in core.Combat.Enemies.List)
-            {
-                if (e.Mode == EnemyMode.Dead || !e.Surfaced) continue;
-                double dx = e.X - me.x, dz = e.Z - me.y, d = Geo.Hypot(dx, dz);
-                if (d > w.Reach) continue;
-                double cos = d < 1e-6 ? 1 : (dx * fx + dz * fz) / d;
-                if (cos < System.Math.Cos(w.Arc * System.Math.PI / 360)) continue;
-                var tags = new List<string>(e.Tags);
-                tags.AddRange(e.States.Tags);
-                StrikeResult hit = core.Sword.Hit(tags);
-                e.Hp -= hit.Damage;
-                foreach (string add in hit.Adds) core.Combat.Enemies.AddState(e, add, now);
-                core.Combat.Enemies.Provoke(e, game.Events);
-                Log.Add(w.Name + " → " + e.Kind.Name + ": −" + System.Math.Round(hit.Damage * 10) / 10, Palette.Hit);
             }
         }
 

@@ -57,6 +57,16 @@ public static class DevPlay
     static void Tick()
     {
         if (!EditorApplication.isPlaying) return;
+        if (uiShot != null && Time.frameCount % 3 == 0)
+        {
+            RenderTexture.active = uiShot;
+            var tex = new Texture2D(uiShot.width, uiShot.height, TextureFormat.RGB24, false);
+            tex.ReadPixels(new Rect(0, 0, uiShot.width, uiShot.height), 0, 0);
+            tex.Apply();
+            File.WriteAllBytes(Path.Combine(shots, "play_grimoire.png"), tex.EncodeToPNG());
+            RenderTexture.active = null;
+            uiShot = null;
+        }
         if (world == null)
         {
             world = Object.FindAnyObjectByType<OpenFW.Game.GameWorld>();
@@ -73,28 +83,65 @@ public static class DevPlay
             Shot("play_start");
         }
         double t = now - readyAt;
-        if (!flightShot && step == 1 && t > 1.75) { flightShot = true; Shot("play_flight"); }
-        // Сценарий: огонь, лёд, молния, лечение, яд — по очереди, потом мечом, пока враги рядом.
+        var warrior = magic.GetComponent<OpenFW.Game.HeroWarrior>();
+        // Сценарий по времени: слоты по очереди, призыв голема, приёмы меча, рывок, броня, усиление, гримуар.
         if (step < 5 && t > 1.0 + step * 1.6)
         {
             bool ok = magic.CastSlot(step);
             Debug.Log("DEVPLAY слот " + step + " (" + magic.Slots[step] + "): " + (ok ? "колдует" : "нельзя") + "; мана " + magic.Pool.Energy(now).ToString("0"));
-            if (step == 0) Shot("play_cast");
             step++;
         }
-        else if (step >= 5 && step < 12 && t > 9.0 + (step - 5) * 0.9)
+        else if (step == 1 && !flightShot && t > 1.75) { flightShot = true; Shot("play_flight"); }
+        else if (step == 5 && t > 9.0)
         {
-            magic.Swing();
+            Debug.Log("DEVPLAY призыв: " + magic.CastChain("TERRA-STONE-SUMMON-FORWARD", false));
             step++;
         }
-        else if (step == 12 && t > 16)
+        else if (step >= 6 && step < 12 && t > 10.0 + (step - 6) * 0.9)
         {
+            if (step == 8) { Debug.Log("DEVPLAY усиление: M"); Toggle(warrior); }
+            Debug.Log("DEVPLAY приём " + ((step - 6) % 3) + ": " + warrior.Move((step - 6) % 3));
+            step++;
+        }
+        else if (step == 12 && t > 15.6)
+        {
+            Debug.Log("DEVPLAY рывок: " + warrior.Dodge(now));
             Shot("play_fight");
+            step++;
+        }
+        else if (step == 13 && t > 16.2)
+        {
+            var g = magic.GetComponent<OpenFW.Game.Grimoire>();
+            g.Show(true);
+            UiShot(g);
+            step++;
+        }
+        else if (step == 14 && t > 16.8)
+        {
             Report(now);
             step++;
         }
-        else if (step == 13 && t > 17) Finish(0);
+        else if (step == 15 && t > 17.2) Finish(0);
     }
+
+    static void Toggle(OpenFW.Game.HeroWarrior w)
+    {
+        // Усиление включается клавишей; без клавиатуры — тем же методом, что зовёт клавиша (через отражение).
+        typeof(OpenFW.Game.HeroWarrior).GetMethod("SetInner", BindingFlags.NonPublic | BindingFlags.Instance).Invoke(w, new object[] { true, "Усиление (DevPlay)" });
+    }
+
+    /// <summary>Снимок гримуара: панель UI Toolkit рисуется в свою текстуру на следующем кадре.</summary>
+    static void UiShot(OpenFW.Game.Grimoire g)
+    {
+        var docs = g.GetComponent<UnityEngine.UIElements.UIDocument>();
+        var rt = new RenderTexture(1600, 900, 24, RenderTextureFormat.ARGB32);
+        docs.panelSettings.targetTexture = rt;
+        docs.panelSettings.clearColor = true;
+        docs.panelSettings.colorClearValue = new Color(0.2f, 0.3f, 0.25f);
+        uiShot = rt;
+    }
+
+    static RenderTexture uiShot;
 
     static void Report(double now)
     {
@@ -106,7 +153,10 @@ public static class DevPlay
             Debug.Log("DEVPLAY враг " + e.Id + " " + e.Kind.Name + ": " + e.Mode + ", здоровье " + e.Hp.ToString("0.0") + ", состояния " + string.Join(",", e.States.Tags));
         }
         foreach (var l in magic.Log.Lines) Debug.Log("DEVPLAY журнал: " + l.Text);
-        Debug.Log("DEVPLAY клеток магии на земле: " + core.Ground.ActiveCells);
+        Debug.Log("DEVPLAY клеток магии на земле: " + core.Ground.ActiveCells + ", существ " + core.Allies.List.Count);
+        var spots = Object.FindAnyObjectByType<OpenFW.Game.GroundSpots>();
+        var mf = spots != null ? spots.GetComponent<MeshFilter>() : null;
+        Debug.Log("DEVPLAY пятна: вершин " + (mf != null ? mf.sharedMesh.vertexCount : -1) + ", броня " + core.Defense.Armor.Name);
     }
 
     static void Finish(int code)

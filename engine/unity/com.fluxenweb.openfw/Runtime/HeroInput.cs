@@ -72,6 +72,20 @@ namespace OpenFW
         }
 #endif
 
+        /// <summary>Клавиша держится (блок). code — как в Pressed.</summary>
+        public static bool Held(string code)
+        {
+            if (string.IsNullOrEmpty(code)) return false;
+#if OPENFW_INPUT_SYSTEM && ENABLE_INPUT_SYSTEM
+            Keyboard kb = Keyboard.current;
+            UnityEngine.InputSystem.Key key = KeyOf(code);
+            return kb != null && key != UnityEngine.InputSystem.Key.None && kb[key].isPressed;
+#else
+            KeyCode key = KeyOf(code);
+            return key != KeyCode.None && Input.GetKey(key);
+#endif
+        }
+
         /// <summary>Левая кнопка мыши нажата в этом кадре — удар оружием.</summary>
         public static bool Strike()
         {

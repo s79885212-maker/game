@@ -114,10 +114,12 @@
 После импорта: меню **OpenFW → Добавить героя на старт** → **Play**.
 
 **Игра на ядре C#** (с 17 дек; объект `Game` и компоненты героя ставит то же меню): враги лагерей ходят и бьют, Q E R T G —
-заклинания из `data/magic/visual.json → slots.start`, ЛКМ — меч, внизу слева — здоровье, мана, выносливость и слоты, справа —
-журнал. Всё считает ядро (`Runtime/Core/`), Unity только показывает: `Runtime/Game/` — `GameWorld` (ядро и шаг мира),
-`HeroMagic` (каст, полёт, попадание, меч), `SpellLook` (вид заклинания из `SceneCast.Visual`), `EnemyViews` (враги из фигур
-`combat.json`), `GameHud`. Таблицы ядро читает из `Assets/StreamingAssets/OpenFW/data` — туда их копирует импорт долины
+заклинания из `data/magic/visual.json → slots.start`, ЛКМ — удар оружием, внизу слева — здоровье, мана, выносливость и слоты, справа —
+журнал; Tab — гримуар (сборка из блоков, слоты); F Z H — приёмы, C — рывок, X — блок, B — броня, M — усиление воина.
+Всё считает ядро (`Runtime/Core/`), Unity только показывает: `Runtime/Game/` — `GameWorld` (ядро и шаг мира),
+`HeroMagic` (каст, полёт, попадание, знания мага), `HeroWarrior` (оружие и защита), `Grimoire` (UI Toolkit),
+`SpellLook` (вид заклинания из `SceneCast.Visual`), `EnemyViews` и `AllyViews` (враги и призванные), `GroundSpots`
+(пятна магии на земле), `RageView` (ярость), `GameHud`. Таблицы ядро читает из `Assets/StreamingAssets/OpenFW/data` — туда их копирует импорт долины
 (после правки `data/` — `npm run terrain` не нужен, достаточно переимпорта). Нет таблиц — Play остаётся прогулкой,
 внизу экрана — почему. Проверка без рук — `engine/unity/dev/DevPlay.cs`.
 

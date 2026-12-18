@@ -28,9 +28,17 @@ namespace OpenFW.Game
         public Combat Combat;
         public Allies Allies;
         public KitWeapon Sword;
+        /// <summary>Откуда берутся блоки (learning.json): старт, учёба у точек, находки, готовые заклинания.</summary>
+        public LearningRules Learning;
+        public WarriorParams Warrior;
+        /// <summary>warrior.json → keys: рывок, блок, броня, усиление, приёмы (коды клавиш как в браузере).</summary>
+        public string DodgeKey, BlockKey, ArmorKey, InnerKey;
+        public List<string> MoveKeys = new List<string>();
         /// <summary>data/magic/visual.json → slots.start и flight (свои поля игры в Unity).</summary>
         public List<string> StartSlots = new List<string>();
         public double FlightRange = 40, FlightSpeed = 32, AimRadius = 1.6, Cone = 70;
+        /// <summary>data/render.json → magic: прозрачность пятен и как часто их пересобирать, с.</summary>
+        public double SpotOpacity = 0.78, SpotRebuild = 0.15;
 
         public static GameCore Build(string dataDir)
         {
@@ -42,9 +50,17 @@ namespace OpenFW.Game
             PropsParams pp = WorldData.LoadProps(files);
             List<Prop> props = PropPlacer.Place(c.Area, t, pp);
             c.Kit = MagicKit.Load(files);
+            c.Learning = c.Kit.LoadLearning(files);
             c.Ground = new GroundMagic(c.Area, t, props, pp, WorldData.LoadEffects(files), c.Kit.React);
             c.Walker = new Walker(c.Area, t, p, props, pp, c.Ground);
-            c.Defense = new Defense(WorldData.LoadWarrior(files), c.Kit.PropTags);
+            c.Warrior = WorldData.LoadWarrior(files);
+            c.Defense = new Defense(c.Warrior, c.Kit.PropTags);
+            Json keys = files.Read("warrior.json")["keys"];
+            c.DodgeKey = keys["dodge"].AsString;
+            c.BlockKey = keys["block"].AsString;
+            c.ArmorKey = keys["armor"].AsString;
+            c.InnerKey = keys["inner"].AsString;
+            foreach (Json k in keys["moves"].Items) c.MoveKeys.Add(k.AsString);
             c.Sword = c.Kit.Arm("SWORD");
             var walker = c.Walker;
             c.Combat = new Combat(c.Area, WorldData.LoadCombat(files), walker, CombatTools.From(c.Kit, c.Ground, c.Defense, () => c.Sword.Weapon));
@@ -59,6 +75,12 @@ namespace OpenFW.Game
                 c.FlightSpeed = f["speed"].AsNumber;
                 c.AimRadius = f["aimRadius"].AsNumber;
                 c.Cone = f["cone"].AsNumber;
+            }
+            Json m = files.Read("render.json")["magic"];
+            if (m.IsObject)
+            {
+                c.SpotOpacity = m["opacity"].AsNumber;
+                c.SpotRebuild = m["rebuild"].AsNumber;
             }
             return c;
         }
