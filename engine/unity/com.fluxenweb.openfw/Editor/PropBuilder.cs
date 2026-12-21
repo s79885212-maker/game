@@ -118,6 +118,8 @@ namespace OpenFW.Import
         {
             string letter = ((char)('a' + v)).ToString();
             float[] lods = kind.modelLods ?? new float[0];
+            // Дома (modelFar "own"): свой дальний уровень у варианта и материалы модели как есть — цвет в текстуре-атласе.
+            bool textured = kind.modelFar == "own";
             List<string> files = new List<string> { kind.modelSet + "_" + letter + "_lod0" };
             List<float> from = new List<float> { 0f };
             if (lods.Length >= 2)
@@ -127,7 +129,7 @@ namespace OpenFW.Import
             }
             if (lods.Length >= 1)
             {
-                files.Add(kind.modelSet + "_far");
+                files.Add(textured ? kind.modelSet + "_" + letter + "_lod2" : kind.modelSet + "_far");
                 from.Add(lods[lods.Length - 1]);
             }
             if (models.Get(files[0] + ".obj") == null) return null;
@@ -146,7 +148,7 @@ namespace OpenFW.Import
                 GameObject level = new GameObject("LOD" + levels.Count);
                 level.transform.SetParent(root.transform, false);
                 // Природа — свой разбор OBJ (цвет вершин, листва из атласа: NatureMeshes); не вышло — обычный импорт Unity.
-                GameObject model = nature.Build(files[i]);
+                GameObject model = textured ? null : nature.Build(files[i]);
                 bool own3d = model != null;
                 if (!own3d) model = (GameObject)PrefabUtility.InstantiatePrefab(asset);
                 model.transform.SetParent(level.transform, false);
@@ -154,7 +156,7 @@ namespace OpenFW.Import
                 foreach (Renderer r in own)
                 {
                     r.shadowCastingMode = castsShadow ? ShadowCastingMode.On : ShadowCastingMode.Off;
-                    if (!own3d) r.sharedMaterials = SharedColors(r.sharedMaterials);
+                    if (!own3d && !textured) r.sharedMaterials = SharedColors(r.sharedMaterials);
                 }
                 // Россыпь: уровень — один меш (подмеш на цвет), меньше вызовов отрисовки у дерева Terrain.
                 if (IsScatter(kind)) Flatten(level, kind, castsShadow, own, "scatter_" + kind.id + "_" + letter + "_" + levels.Count);
