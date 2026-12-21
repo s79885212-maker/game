@@ -45,6 +45,25 @@ namespace OpenFW.World
         public double EmberSize, Rise, Radius, Height, Aura, Pulse, Fade, MaxGlow;
     }
 
+    /// <summary>Взмах клинка (warrior.json → strikeLook.slash): светлая дуга шириной приёма, гаснет за Time с.</summary>
+    public sealed class SlashLook
+    {
+        /// <summary>Внутренний и внешний край дуги — доли дальности приёма.</summary>
+        public double From, To;
+        /// <summary>Высота над ногами, м; наклон, рад.</summary>
+        public double Height, Tilt;
+        public double Time, Opacity;
+        public int Segments;
+        /// <summary>Цвет, если нет ни зачарования, ни свечения оружия.</summary>
+        public string Color;
+    }
+
+    /// <summary>Стрела (warrior.json → strikeLook.arrow): линия от мага к цели.</summary>
+    public sealed class ArrowLook
+    {
+        public double Height, Time, Opacity;
+    }
+
     /// <summary>Усиление за шаг: горит ли ещё, сколько маны ушло, почему погасло.</summary>
     public struct InnerDrain
     {
@@ -133,6 +152,8 @@ namespace OpenFW.World
         public string ArmorDefault;
         public List<ArmorDef> Armor = new List<ArmorDef>();
         public WarriorInner Inner;
+        public SlashLook Slash;
+        public ArrowLook Arrow;
 
         /// <summary>Физическое ли: есть метки вещества из physicalTags (камень бьёт, огонь — нет).</summary>
         public bool IsPhysical(IEnumerable<string> tags)
@@ -165,6 +186,23 @@ namespace OpenFW.World
                 PhysicalTags = JsonGet.Strings(j["physicalTags"]),
                 ArmorDefault = j["armor"]["default"].AsString,
                 Inner = WarriorInner.FromJson(j["inner"]),
+                Slash = new SlashLook
+                {
+                    From = JsonGet.Num(j["strikeLook"]["slash"]["from"]),
+                    To = JsonGet.Num(j["strikeLook"]["slash"]["to"]),
+                    Height = JsonGet.Num(j["strikeLook"]["slash"]["height"]),
+                    Tilt = JsonGet.Num(j["strikeLook"]["slash"]["tilt"]),
+                    Time = JsonGet.Num(j["strikeLook"]["slash"]["time"]),
+                    Opacity = JsonGet.Num(j["strikeLook"]["slash"]["opacity"]),
+                    Segments = (int)JsonGet.Num(j["strikeLook"]["slash"]["segments"]),
+                    Color = j["strikeLook"]["slash"]["color"].AsString,
+                },
+                Arrow = new ArrowLook
+                {
+                    Height = JsonGet.Num(j["strikeLook"]["arrow"]["height"]),
+                    Time = JsonGet.Num(j["strikeLook"]["arrow"]["time"]),
+                    Opacity = JsonGet.Num(j["strikeLook"]["arrow"]["opacity"]),
+                },
             };
             foreach (var a in j["armor"]["list"].Items) w.Armor.Add(ArmorDef.FromJson(a));
             return w;
@@ -191,6 +229,7 @@ namespace OpenFW.World
             foreach (var t in w["physicalTags"].Items) c.Need(tags.Contains(Js.Str(t)), $"physicalTags: метки «{Js.Str(t)}» нет в tags.json");
             CheckArmor(c, w["armor"]["list"], props, out var ids);
             CheckInner(c, w["inner"], w["keys"]);
+            CheckStrikeLook(c, w["strikeLook"]);
             var def = w["armor"]["default"];
             c.Need(def.IsString && ids.Contains(def.AsString), $"armor.default: нет брони «{Js.Str(def)}»");
             return c.Problems;
@@ -211,6 +250,19 @@ namespace OpenFW.World
                     c.Need(kv.Value.IsInteger && Math.Abs(kv.Value.AsNumber) <= 2, $"броня {id}: {kv.Key} — ступень от −2 до 2");
                 }
             }
+        }
+
+        private static void CheckStrikeLook(DataCheck c, Json look)
+        {
+            Json sl = look["slash"], ar = look["arrow"];
+            c.Need(Pos(sl["from"]) && sl["to"].IsNumber && sl["to"].AsNumber > sl["from"].AsNumber && sl["to"].AsNumber <= 2, "strikeLook.slash: 0 < from < to ≤ 2 (доли дальности)");
+            foreach (var k in new[] { "height", "time" }) c.Need(Pos(sl[k]), $"strikeLook.slash.{k} > 0");
+            c.Need(DataCheck.Ge(sl["tilt"], 0) && DataCheck.Le(sl["tilt"], 1.5), "strikeLook.slash.tilt: от 0 до 1,5 рад");
+            c.Need(Pos(sl["opacity"]) && DataCheck.Le(sl["opacity"], 1), "strikeLook.slash.opacity: от 0 до 1");
+            c.Need(sl["segments"].IsInteger && sl["segments"].AsNumber >= 3 && sl["segments"].AsNumber <= 64, "strikeLook.slash.segments: целое от 3 до 64");
+            c.Need(EffectsCheck.IsColor(sl["color"]), "strikeLook.slash.color: цвет #rrggbb");
+            c.Need(Pos(ar["height"]) && Pos(ar["time"]), "strikeLook.arrow: height и time > 0");
+            c.Need(Pos(ar["opacity"]) && DataCheck.Le(ar["opacity"], 1), "strikeLook.arrow.opacity: от 0 до 1");
         }
 
         private static void CheckInner(DataCheck c, Json i, Json keys)

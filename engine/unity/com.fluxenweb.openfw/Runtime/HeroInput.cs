@@ -10,9 +10,15 @@ namespace OpenFW
 {
     public static class HeroInput
     {
+        /// <summary>Игрок печатает в поле (гримуар): клавиши игры молчат, чтобы WASD не уводили героя, а Q/E не колдовали. Ставит GrimoireView.</summary>
+        public static bool Typing;
+        /// <summary>Указатель над окном гримуара: клик не бьёт мечом.</summary>
+        public static bool OverUi;
+
         /// <summary>Куда идти: x — вправо, y — вперёд, длина ≤ 1.</summary>
         public static Vector2 Move()
         {
+            if (Typing) return Vector2.zero;
             Vector2 v = new Vector2(Axis(Key('d') || Key('→'), Key('a') || Key('←')), Axis(Key('w') || Key('↑'), Key('s') || Key('↓')));
             return v.sqrMagnitude > 1f ? v.normalized : v;
         }
@@ -20,6 +26,7 @@ namespace OpenFW
         /// <summary>Пробел нажат в этом кадре — прыжок.</summary>
         public static bool Jump()
         {
+            if (Typing) return false;
 #if OPENFW_INPUT_SYSTEM && ENABLE_INPUT_SYSTEM
             return Keyboard.current != null && Keyboard.current.spaceKey.wasPressedThisFrame;
 #else
@@ -33,7 +40,7 @@ namespace OpenFW
         /// </summary>
         public static bool Pressed(string code)
         {
-            if (string.IsNullOrEmpty(code)) return false;
+            if (string.IsNullOrEmpty(code) || Typing) return false;
 #if OPENFW_INPUT_SYSTEM && ENABLE_INPUT_SYSTEM
             Keyboard kb = Keyboard.current;
             Key key = KeyOf(code);
@@ -41,6 +48,20 @@ namespace OpenFW
 #else
             KeyCode key = KeyOf(code);
             return key != KeyCode.None && Input.GetKeyDown(key);
+#endif
+        }
+
+        /// <summary>Клавиша зажата сейчас (блок держится, пока нажата). Код — как в Pressed.</summary>
+        public static bool Held(string code)
+        {
+            if (string.IsNullOrEmpty(code) || Typing) return false;
+#if OPENFW_INPUT_SYSTEM && ENABLE_INPUT_SYSTEM
+            Keyboard kb = Keyboard.current;
+            Key key = KeyOf(code);
+            return kb != null && key != UnityEngine.InputSystem.Key.None && kb[key].isPressed;
+#else
+            KeyCode key = KeyOf(code);
+            return key != KeyCode.None && Input.GetKey(key);
 #endif
         }
 
@@ -72,9 +93,21 @@ namespace OpenFW
         }
 #endif
 
+        /// <summary>Где указатель, в координатах IMGUI (y сверху вниз).</summary>
+        public static Vector2 MouseGui()
+        {
+#if OPENFW_INPUT_SYSTEM && ENABLE_INPUT_SYSTEM
+            Vector2 p = Mouse.current != null ? Mouse.current.position.ReadValue() : Vector2.zero;
+#else
+            Vector2 p = Input.mousePosition;
+#endif
+            return new Vector2(p.x, Screen.height - p.y);
+        }
+
         /// <summary>Левая кнопка мыши нажата в этом кадре — удар оружием.</summary>
         public static bool Strike()
         {
+            if (OverUi) return false;
 #if OPENFW_INPUT_SYSTEM && ENABLE_INPUT_SYSTEM
             return Mouse.current != null && Mouse.current.leftButton.wasPressedThisFrame;
 #else

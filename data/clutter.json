@@ -2,6 +2,8 @@
   "_note": "Мелочь под ногами вокруг камеры (src/world/clutter.ts): пучки травы, цветы, папоротник, грибы, галька. Не объекты мира (не в бюджете props.json, не мешают ходить, магия их не трогает) — только картинка. Модели — набор природы из npm run models (data/models.json → nature).",
   "_radius": "Видно до, м от камеры. Пересчёт — когда камера сдвинулась на rebuild м.",
   "radius": 45,
+  "_unity": "Игра в Unity (Runtime/ClutterField.cs): enabled — рисовать ли мелочь, radius — докуда, м (меньше песочницы: каждый пучок — около 150 треугольников). Ковёр травы field в Unity не переносится: там своя трава (look.json → grass).",
+  "unity": { "enabled": true, "radius": 32 },
   "rebuild": 6,
   "_cell": "Карта бьётся на клетки cell×cell м, в клетке — не больше одной штуки (в случайном месте клетки).",
   "cell": 1.25,
@@ -23,7 +25,7 @@
     "marsh": { "grass": 0.3, "fern": 0.04 },
     "rock": { "pebbles": 0.06, "dry_grass": 0.04 },
     "sand": { "pebbles": 0.04, "dry_grass": 0.03 },
-    "earth": { "pebbles": 0.02, "dry_grass": 0.04 }
+    "earth": { "pebbles": 0.05, "dry_grass": 0.09, "grass": 0.04, "flowers": 0.012 }
   },
   "_clumps": "Пятна погуще и пореже: вероятность умножается на шум от 1 − strength до 1 + strength, размер пятен scale м.",
   "clumps": { "scale": 9, "strength": 0.8 },

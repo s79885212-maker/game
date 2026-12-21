@@ -9,6 +9,7 @@ Shader "OpenFW/ToonWater"
         [NoScaleOffset] _HeightMap ("Высоты земли, м", 2D) = "black" {}
         _GroundRect ("Карта: minX, minZ, 1/размер, узлов", Vector) = (-200, -200, 0.0025, 513)
         _DeepAt ("Полностью тёмная с глубины, м", Float) = 2.5
+        _Edge ("Мягкая кромка: глубина, м", Float) = 0.25
         _Shallow ("У берега", Color) = (0.5, 0.9, 0.85, 1)
         _Deep ("На глубине", Color) = (0.12, 0.42, 0.66, 1)
         _Opacity ("Прозрачность: у берега, на глубине", Vector) = (0.55, 0.92, 0, 0)
@@ -36,10 +37,11 @@ Shader "OpenFW/ToonWater"
             #pragma multi_compile_fog
             #include "OpenFWToon.hlsl"
 
-            TEXTURE2D(_HeightMap); SAMPLER(sampler_HeightMap);
+            TEXTURE2D(_HeightMap);
             CBUFFER_START(UnityPerMaterial)
                 float4 _GroundRect;
                 float _DeepAt;
+                float _Edge;
                 half4 _Shallow;
                 half4 _Deep;
                 float4 _Opacity;
@@ -47,6 +49,22 @@ Shader "OpenFW/ToonWater"
                 float4 _FoamParams;
                 float4 _Ripple;
             CBUFFER_END
+
+            // Высота земли: четыре соседних узла и свой расчёт долей. Узел карты — это центр пикселя, и фильтрация
+            // float-текстуры есть не на всякой видеокарте (иначе кромка воды идёт ступеньками).
+            float OpenFWGround(float2 uv)
+            {
+                float last = _GroundRect.w - 1.0;
+                float2 t = clamp(uv, 0.0, 1.0) * last;
+                int2 a = (int2)floor(t);
+                int2 b = min(a + 1, (int2)last);
+                float2 f = t - floor(t);
+                float h00 = LOAD_TEXTURE2D(_HeightMap, a).r;
+                float h10 = LOAD_TEXTURE2D(_HeightMap, int2(b.x, a.y)).r;
+                float h01 = LOAD_TEXTURE2D(_HeightMap, int2(a.x, b.y)).r;
+                float h11 = LOAD_TEXTURE2D(_HeightMap, b).r;
+                return lerp(lerp(h00, h10, f.x), lerp(h01, h11, f.x), f.y);
+            }
 
             struct Attributes
             {
@@ -73,7 +91,7 @@ Shader "OpenFW/ToonWater"
                 float2 p = i.positionWS.xz;
                 float t = _Time.y * _Ripple.y;
                 float2 uv = (p - _GroundRect.xy) * _GroundRect.z;
-                float ground = SAMPLE_TEXTURE2D(_HeightMap, sampler_HeightMap, uv).r;
+                float ground = OpenFWGround(uv);
                 float meters = i.positionWS.y - ground;
                 clip(meters); // гладь над сушей не рисуется
                 float depth = saturate(meters / _DeepAt);
@@ -107,6 +125,8 @@ Shader "OpenFW/ToonWater"
                 col = lerp(col, _Shallow.rgb * 1.2, fres * 0.35);
                 alpha = saturate(alpha + fres * 0.3);
 
+                // Кромка тает на мелководье, а не обрывается.
+                alpha *= smoothstep(0.0, max(_Edge, 0.001), meters);
                 return half4(MixFog(col, i.fog), alpha);
             }
             ENDHLSL

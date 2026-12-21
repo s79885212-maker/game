@@ -2,7 +2,7 @@
 // объекты мира (props.json): их не видит ходьба и магия, они не в бюджете объектов, их не сохраняют.
 // Расстановка детерминирована: карта бьётся на клетки, в клетке — одна штука или ничего, по хешу
 // клетки. Поэтому на том же месте всегда та же травинка, сколько ни ходи. Числа — data/clutter.json.
-// Песочница: web/valley-nature.js; Unity может брать то же через build/terrain/clutter.json (GrassField).
+// Песочница: web/valley-nature.js; Unity: то же правило в Runtime/Core/World/Clutter.cs (рисует Runtime/ClutterField.cs).
 
 import type { Area } from './area.ts';
 import type { Terrain } from './terrain.ts';
@@ -27,6 +27,8 @@ export interface ClutterParams {
   clumps: { scale: number; strength: number };
   maxSlope: number;
   seed: number;
+  /** Только для Unity: рисовать ли мелочь и докуда. */
+  unity?: { enabled: boolean; radius: number };
   /**
    * Ковёр травы (стиль Genshin): второй слой мелочи — густо и близко (своя клетка и радиус), чтобы
    * луг вокруг героя был сплошной травой. Тот же формат; пучок подкрашивается под цвет земли
@@ -132,6 +134,7 @@ export function validateClutter(p: ClutterParams, area: Area): string[] {
     if (!Array.isArray(k.variants) || !k.variants.length || k.variants.some((v) => !Number.isInteger(v) || v < 0 || v > 25)) problems.push(`clutter: ${id}.variants — номера 0…25`);
     if (!(k.scale?.[0] > 0 && k.scale[1] >= k.scale[0])) problems.push(`clutter: ${id}.scale — [мин, макс], мин > 0`);
   }
+  if (p.unity !== undefined && !(typeof p.unity.enabled === 'boolean' && pos(p.unity.radius))) problems.push('clutter: unity — enabled (да/нет) и radius > 0');
   const ids = new Set(area.surfaces.map((s) => s.id));
   for (const [s, kinds] of Object.entries(p.surfaces ?? {})) {
     if (!ids.has(s)) problems.push(`clutter: неизвестная поверхность ${s}`);

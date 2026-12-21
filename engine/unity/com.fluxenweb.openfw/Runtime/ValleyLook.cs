@@ -3,6 +3,9 @@
 // и в игре, и в редакторе. Поменяли поле в инспекторе — картинка меняется сразу (для пробы;
 // насовсем — правьте data/look.json и переимпортируйте).
 using UnityEngine;
+#if OPENFW_URP
+using UnityEngine.Rendering.Universal;
+#endif
 
 namespace OpenFW
 {
@@ -26,6 +29,22 @@ namespace OpenFW
         [Tooltip("Наклон кончика, м")] public float windStrength = 0.22f;
         public float windSpeed = 1.3f;
         [Tooltip("Размер порыва, м")] public float windGust = 14f;
+
+        [Header("Камера")]
+        [Tooltip("Включить у главной камеры постобработку (свечение, цветокоррекция)")] public bool postProcessing;
+        [Tooltip("Сглаживание краёв (SMAA)")] public bool antialiasing;
+
+        void Start()
+        {
+#if OPENFW_URP
+            // Только в игре: в редакторе это пометило бы сцену изменённой.
+            Camera cam = Camera.main;
+            if (!Application.isPlaying || cam == null) return;
+            UniversalAdditionalCameraData data = cam.GetUniversalAdditionalCameraData();
+            if (postProcessing) data.renderPostProcessing = true;
+            if (antialiasing) data.antialiasing = AntialiasingMode.SubpixelMorphologicalAntiAliasing;
+#endif
+        }
 
         void OnEnable()
         {

@@ -1560,14 +1560,15 @@ export function createScene(container, labelsEl, { onSelect, onStrike, onCast, o
   function slashTrail(color, reach, arcDeg) {
     const arc = THREE.MathUtils.degToRad(arcDeg);
     const g = new THREE.Group();
-    const m = new THREE.Mesh(new THREE.RingGeometry(reach * 0.55, reach * 0.95, 32, 1, Math.PI / 2 - arc / 2, arc), glowMat(color, 0.7));
+    const look = warrior.strikeLook.slash; // числа вида — warrior.json → strikeLook
+    const m = new THREE.Mesh(new THREE.RingGeometry(reach * look.from, reach * look.to, look.segments, 1, Math.PI / 2 - arc / 2, arc), glowMat(color, look.opacity));
     m.material.side = THREE.DoubleSide;
     m.rotation.x = -Math.PI / 2;
     g.add(m);
-    g.position.copy(above(player.group.position, 1.2));
-    g.rotation.set(0, yaw, 0.35);
+    g.position.copy(above(player.group.position, look.height));
+    g.rotation.set(0, yaw, look.tilt);
     scene.add(g);
-    return tween(0.28, (k) => (m.material.opacity = 0.7 * (1 - k))).then(() => {
+    return tween(look.time, (k) => (m.material.opacity = look.opacity * (1 - k))).then(() => {
       scene.remove(g);
       m.geometry.dispose();
       m.material.dispose();
@@ -1577,9 +1578,10 @@ export function createScene(container, labelsEl, { onSelect, onStrike, onCast, o
   /** Стрела: тонкая линия от мага к цели, гаснет за 0,3 с. */
   function arrowTrail(color, from, to) {
     const geo = new THREE.BufferGeometry().setFromPoints([from, to]);
-    const line = new THREE.Line(geo, new THREE.LineBasicMaterial({ color, transparent: true, opacity: 0.9 }));
+    const look = warrior.strikeLook.arrow;
+    const line = new THREE.Line(geo, new THREE.LineBasicMaterial({ color, transparent: true, opacity: look.opacity }));
     scene.add(line);
-    return tween(0.3, (k) => (line.material.opacity = 0.9 * (1 - k))).then(() => {
+    return tween(look.time, (k) => (line.material.opacity = look.opacity * (1 - k))).then(() => {
       scene.remove(line);
       geo.dispose();
       line.material.dispose();
@@ -1623,7 +1625,7 @@ export function createScene(container, labelsEl, { onSelect, onStrike, onCast, o
     const dur = use.time + 0.3;
     const hitAt = 0.48;
     let done = false;
-    const color = new THREE.Color(enchant?.color ?? weapon.glow ?? '#e7e9ee');
+    const color = new THREE.Color(enchant?.color ?? weapon.glow ?? warrior.strikeLook.slash.color);
     await tween(dur, (k) => {
       pose.strike = k;
       if (done || k < hitAt) return;
@@ -1633,7 +1635,7 @@ export function createScene(container, labelsEl, { onSelect, onStrike, onCast, o
       if (use.ranged) {
         const t = arrowTarget(use.reach, use.arc);
         targets = t ? [t] : [];
-        const from = above(player.group.position, 1.4);
+        const from = above(player.group.position, warrior.strikeLook.arrow.height);
         arrowTrail(color, from, t ? chest(t.group.position) : from.clone().addScaledVector(facing, use.reach));
       } else {
         slashTrail(color, use.reach, Math.min(use.arc, 359));

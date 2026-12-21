@@ -20,7 +20,7 @@ export interface MagicVisualRules {
   motion: Record<string, string>;
   failure: Record<string, string>;
   unstableFrom: number;
-  slots: { keys: string[]; radialKey: string };
+  slots: { keys: string[]; radialKey: string; grimoire?: string };
 }
 
 /** Проверка visual.json против книги блоков и сбоев. */

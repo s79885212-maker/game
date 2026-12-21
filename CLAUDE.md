@@ -78,7 +78,7 @@
 - `data/warrior.json` — выносливость и защита героя (этап О1): запас и рост, рывок, блок (доля урона — `guard` у оружия
   в `weapons.json`, там же `stamina` за удар), окно парирования, физические метки, броня, клавиши песочницы (C, X, B, M).
   У брони `props` — свойства ступенями, как у веществ: из них метки, и броня реагирует на заклинания врагов (металл проводит
-  ток и греется, этап О3). `inner` — усиление воина (этап О4): по кнопке, тратит ману каждую секунду; пока горит — быстрее,
+  ток и греется, этап О3). `inner` — `strikeLook` — вид удара (взмах клинка и стрела: песочница и Unity берут одни числа). усиление воина (этап О4): по кнопке, тратит ману каждую секунду; пока горит — быстрее,
   лечится, выносливость растёт быстрее, удары и эффекты оружия сильнее.
 - `data/growth.json` — классы и рост (этапы К1–К2): стили (из чего очки, свой стиль, «всему сразу»), тело (опыт от оружия
   и защиты, выносливость за уровень), пороги общего уровня героя. Талант — `magic/mastery.json → talent`.
@@ -97,6 +97,7 @@
   `art/models/nature/` с вариантами и уровнями подробности (вариант экземпляра — `propVariant` по месту).
 - `data/paths.json` — тропинки-ленты вдоль грунтовых дорог (`src/world/paths.ts`: края, колеи, цвета),
   `data/clutter.json` — мелочь под ногами вокруг камеры (`src/world/clutter.ts`); песочница — `web/valley-nature.js`,
+  Unity — `Core/World/Clutter.cs` (то же правило) и `Runtime/ClutterField.cs`;
   Unity — `build/terrain/paths.json` → `Editor/PathBuilder.cs`. Описание — `docs/world/nature.md`, проверка — `tests/nature.test.ts`.
 - `art/models/buildings/` — модульный набор зданий (Blender-генератор в `source/`, 82 детали + их LOD1, атлас
   `textures/town_atlas.png`): 5 домов-примеров одной сеткой с LOD0/LOD1/LOD2 (`houses/lod/`) стоят в долине как виды
@@ -111,7 +112,8 @@
   Числа и цвета палитры — в рецепте, форма деталей — `tools/models/recipes.ts`; ядро сетки — `tools/models/mesh.ts`,
   запись файлов — `tools/models/export.ts`.
 - `data/look.json` — вид мира в Unity в духе Genshin (cel-shading): ступенька света и цветная тень, солнце,
-  земля «кистью» и скала на склонах, трава с ветром, вода, дальние горы, небо и дымка. Проверка — `src/world/look.ts`,
+  земля «кистью» и скала на склонах, трава с ветром, вода, дальние горы, небо с облаками и дымка; тени, SSAO и
+  постобработка (`Editor/GraphicsSetup.cs`). Проверка — `src/world/look.ts`,
   выгрузка — `build/terrain/look.json`, шейдеры — `engine/unity/.../Shaders/`. Стиль — `docs/art/style-guide.md`.
 - `data/render.json` — качество картинки песочницы: предел pixel ratio, туман и дальность, тени, уровни
   подробности земли и воды, дальность объектов, упрощения для браузера без видеокарты. Дальность объектов,
@@ -163,8 +165,9 @@
   (mulberry32), `Mastery`, `Growth`, `Caster`, `MagicWorldRules` + `SpellEffects` (`world.ts`), `Summoning`, `Weapons`, `ArmsMastery`,
   `Enchanting`, `Inner`, `Gear`, `Learning`, `Scene`; вход — `MagicKit.Load`; `Core/World/` — мир и бой,
   с 17 дек целиком: рельеф, объекты, `GroundMagic` (`effects.ts`), `Walker` + `WalkGrid` (`walk.ts`), `States`, `Defense`, `Hero`, `Enemies`, `Allies`, `Combat`,
-  `Puzzles` (проверки данных `routes.ts` и `findTraps` остались в TS). Игра поверх ядра (с 17 дек) — `Runtime/Game/`: `GameWorld`
-  (ядро в Play, шаг мира), `HeroMagic` (слоты `visual.json → slots`, полёт `flight`, меч), `SpellLook`, `EnemyViews`,
+  `Puzzles` (проверки данных `routes.ts` и `findTraps` остались в TS), с 18 дек `HeroArms` и `StrikeLook` (`RageGlow`, `SlashShape` — вид ярости и взмаха без движка; оружие и тело героя: приёмы, мастерство,
+  рост, ярость, броня, зачарование — тесты `HeroArmsTests`). Игра поверх ядра (с 17 дек) — `Runtime/Game/`: `GameWorld`
+  (ядро в Play, шаг мира), `RageView` и `SlashView` (вид ярости и ударов, числа — `warrior.json → strikeLook`), `GrimoireView` (гримуар K и круг Tab на IMGUI; правила — `Core/Spell/Grimoire.cs` и `RadialMenu.cs`), `GrimoireStore` (сохранение гримуара и знаний), `PopupView` (подписи урона и слов над целью, правила — `Core/World/Popups.cs`, числа — `visual.json → popups`), `ProgressStore` (сохранение мастерства и роста: `Core/Spell/ProgressSave.cs`, файл `openfw-progress.json`), `HeroMagic` (слоты `visual.json → slots`, полёт `flight`, оружие: приёмы F Z H, рывок C, блок X, броня B, ярость M, цифры — оружие), `SpellLook`, `EnemyViews`,
   `GroundView` и `PropViews` (магия на земле и объектах), `AimMarker` (куда упадёт), `GameHud`; полёт — `Core/World/ShotPath`;
   таблицы — `StreamingAssets/OpenFW/data` (копирует импорт, `Editor/GameDataSync.cs`). TypeScript — эталон: правила меняются сначала в TS, потом в C#. Сверка — golden-файлы: `tools/golden.ts`
   (+ `tools/golden/`: цепочки из тестов, отчёта автопроверки, данных мира, перебора и случайные; опции каста; порча данных; сцена; оружие; истории роста)

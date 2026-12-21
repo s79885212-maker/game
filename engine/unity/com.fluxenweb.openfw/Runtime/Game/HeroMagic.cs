@@ -26,6 +26,8 @@ namespace OpenFW.Game
             /// <summary>Наведённое на врага — летит за ним; null — по прямой.</summary>
             public Enemy Target;
             public Transform Look;
+            /// <summary>Что получилось и чем колдовали — для опытов (открывают блоки), когда долетит.</summary>
+            public CastFacts Facts;
         }
 
         [Tooltip("Игра; пусто — найдётся в сцене")] public GameWorld game;
@@ -36,6 +38,8 @@ namespace OpenFW.Game
         /// <summary>Запас маны (null — ядро ещё грузится).</summary>
         public Caster Pool { get; private set; }
         public MageState Mage { get; private set; }
+        /// <summary>Оружие и тело героя: приёмы, мастерство, ярость, зачарование (null — ядро ещё грузится).</summary>
+        public HeroArms Arms { get; private set; }
         /// <summary>Слоты: запись заклинания и его вид без мастерства — для HUD (имя, цена).</summary>
         public readonly List<string> Slots = new List<string>();
         public readonly List<SceneCast> SlotInfo = new List<SceneCast>();
@@ -47,6 +51,7 @@ namespace OpenFW.Game
         const float TouchHeight = 2.5f;
 
         HeroController hero;
+        SlashView slash;
         GameCore core;
         readonly List<string> keys = new List<string>();
         readonly List<Flight> flights = new List<Flight>();
@@ -60,6 +65,12 @@ namespace OpenFW.Game
             if (game == null) game = FindAnyObjectByType<GameWorld>();
             if (look == null) look = FindAnyObjectByType<SpellLook>();
             if (GetComponent<AimMarker>() == null) gameObject.AddComponent<AimMarker>();
+            // Вид воина: взмахи, стрелы, искры и ярость — сами, без меню (сцены, где герой поставлен раньше, менять не нужно).
+            slash = GetComponent<SlashView>() != null ? GetComponent<SlashView>() : gameObject.AddComponent<SlashView>();
+            if (GetComponent<RageView>() == null) gameObject.AddComponent<RageView>();
+            // Гримуар (K) и круг заклинаний (Tab) — тоже сами.
+            if (GetComponent<GrimoireView>() == null) gameObject.AddComponent<GrimoireView>();
+            if (GetComponent<PopupView>() == null) gameObject.AddComponent<PopupView>();
         }
 
         void Update()
@@ -70,14 +81,18 @@ namespace OpenFW.Game
                 Init(game.Core);
             }
             double now = game.Now;
-            if (CanAct())
+            SyncSlots();
+            BookTick(now);
+            WarriorTick(now);
+            bool can = CanAct();
+            if (can)
             {
                 for (int i = 0; i < Slots.Count && i < keys.Count; i++)
                 {
-                    if (HeroInput.Pressed(keys[i])) Begin(i, now);
+                    if (Slots[i] != null && HeroInput.Pressed(keys[i])) Begin(Slots[i], SlotReady[i], now);
                 }
-                if (charging == null && HeroInput.Strike()) Strike(now);
             }
+            WarriorInput(now, can);
             if (!core.Combat.Hero.Alive) charging = null; // пал, не договорив
             if (charging != null && now >= BusyUntil) Release(now);
             for (int i = flights.Count - 1; i >= 0; i--)
@@ -92,16 +107,29 @@ namespace OpenFW.Game
         /// <summary>Колдовать слот (как клавиша): для круга на Tab, гримуара и проверок. false — сейчас нельзя.</summary>
         public bool CastSlot(int slot)
         {
-            if (core == null || slot < 0 || slot >= Slots.Count || !CanAct()) return false;
-            Begin(slot, game.Now);
+            if (core == null || slot < 0 || slot >= Slots.Count || Slots[slot] == null || !CanAct()) return false;
+            Begin(Slots[slot], SlotReady[slot], game.Now);
             return charging != null;
         }
 
-        /// <summary>Ударить мечом (как ЛКМ). false — сейчас нельзя.</summary>
-        public bool Swing()
+        /// <summary>Колдовать запись из гримуара. ready — готовое (свиток): можно с незнакомыми блоками, но слабее. false — сейчас нельзя.</summary>
+        public bool CastChain(string chain, bool ready)
+        {
+            if (core == null) return false;
+            if (!CanAct())
+            {
+                Log.Add("Сейчас колдовать нельзя", Palette.Warn);
+                return false;
+            }
+            Begin(chain, ready, game.Now);
+            return charging != null;
+        }
+
+        /// <summary>Ударить оружием в руке (как ЛКМ; slot — приём: 0 — обычный, дальше F Z H). false — сейчас нельзя.</summary>
+        public bool Swing(int slot = 0)
         {
             if (core == null || charging != null || !CanAct()) return false;
-            Strike(game.Now);
+            Strike(slot, game.Now);
             return true;
         }
 
@@ -125,6 +153,11 @@ namespace OpenFW.Game
                 {
                     case CombatEventType.HeroHit:
                         HeroHit h = e.HeroHit;
+                        Defended(h.Defense, game.Now);
+                        Vector2 me = ToArea(transform.position);
+                        core.Popups.Amount("taken", "hero", h.Amount, me.x, me.y, game.Now);
+                        if (h.Defense != DefenseOutcome.Hit) core.Popups.Word(h.Defense.ToString().ToLowerInvariant(), null, me.x, me.y, game.Now);
+                        foreach (string r in h.Reactions) core.Popups.Word("react", r + "!", me.x, me.y, game.Now);
                         string got = h.From + ": −" + System.Math.Round(h.Amount * 10) / 10;
                         if (h.Defense != DefenseOutcome.Hit) got += " (" + h.Defense + ")";
                         if (h.Reactions.Count > 0) got += " · " + string.Join(", ", h.Reactions);
@@ -132,7 +165,14 @@ namespace OpenFW.Game
                         break;
                     case CombatEventType.Die:
                         if (e.Enemy == null) Log.Add("Вы пали…", Palette.Bad);
-                        else Log.Add(e.Enemy.Kind.Name + " повержен", Palette.Good);
+                        else
+                        {
+                            Log.Add(e.Enemy.Kind.Name + " повержен", Palette.Good);
+                            core.Popups.Word("dead", null, e.Enemy.X, e.Enemy.Z, game.Now);
+                        }
+                        break;
+                    case CombatEventType.Windup:
+                        if (e.Enemy != null && e.Enemy.Action != null && e.Enemy.Action.Spell != null) Seen(e.Enemy);
                         break;
                     case CombatEventType.Notice:
                         if (e.Enemy != null) Log.Add(e.Enemy.Kind.Name + " заметил вас", Palette.Warn);
@@ -150,33 +190,40 @@ namespace OpenFW.Game
         {
             core = c;
             MagicKit kit = c.Kit;
-            Mage = Mastery.NewMage(kit.MasteryRules);
+            // Мастерство, стиль и тело — с прошлой игры (нет файла или он испорчен — новый герой).
+            ProgressSave saved = saveGrimoire ? ProgressStore.Load(kit) : ProgressSave.Fresh(kit);
+            Mage = saved.Mage;
             Pool = new Caster(kit.Pool(Mastery.Stats(Mage, kit.MasteryRules).Level));
+            Arms = new HeroArms(kit, c.Defense, c.Warrior, c.Held.Weapon.Id, () => Mage.Talent, saved.Arms, saved.Growth);
+            savedProgress = saved.ToText();
+            slash.Setup(c.Warrior);
             keys.AddRange(kit.VisualRules.SlotKeys);
-            foreach (string chain in c.StartSlots)
-            {
-                Slots.Add(chain);
-                SlotInfo.Add(kit.Cast(chain));
-            }
-            Log.Add("Магия готова: " + string.Join(" ", keys.ConvertAll(k => k.Replace("Key", ""))) + " — слоты, ЛКМ — меч.", Palette.Info);
+            InitBook(c);
+            Log.Add("Магия готова: " + string.Join(" ", keys.ConvertAll(k => k.Replace("Key", ""))) + " — слоты, " + KeyName(c.GrimoireKey) + " — гримуар, " + KeyName(kit.VisualRules.RadialKey) + " — круг, ЛКМ — удар, " + KeyName(c.Keys.Moves) + " — приёмы, " + KeyName(c.Keys.Dodge) + " — рывок, " + KeyName(c.Keys.Block) + " — блок, " + KeyName(c.Keys.Armor) + " — броня, " + KeyName(c.Keys.Inner) + " — ярость, 1–9 — оружие.", Palette.Info);
         }
 
         // ---------- каст ----------
 
-        void Begin(int slot, double now)
+        void Begin(string chain, bool ready, double now)
         {
             if (charging != null) return;
             MagicKit kit = core.Kit;
-            string chain = Slots[slot];
-            var options = new CastOptions { Seed = Random.Range(0, int.MaxValue) };
-            SpellCast spell = Mastery.CastAsMage(chain, Mage, kit.Book, kit.MasteryRules, options);
-            SceneCast sc = kit.ToScene(spell);
-            // Ману — только за то, что сработает: зачарование клинка в Unity ещё не перенесено.
-            if (sc.Aim == "weapon")
+            if (string.IsNullOrWhiteSpace(chain))
             {
-                Log.Add("Зачарование оружия в Unity — следующим шагом", Palette.Info);
+                Log.Add("Нечего колдовать — соберите заклинание в гримуаре", Palette.Info);
                 return;
             }
+            // Своё заклинание — только из изученных блоков; готовое (свиток) можно и с незнакомыми, но слабее.
+            List<string> unknown = ready ? new List<string>() : Grimoire.Unknown(chain);
+            if (unknown.Count > 0)
+            {
+                Log.Add("Не изучено: " + string.Join(", ", unknown.ConvertAll(Grimoire.BlockName)) + " — " + Grimoire.Hint(unknown[0], PointName, EnemyName), Palette.Warn);
+                return;
+            }
+            // Руки заняты двуручным без посоха — стабильность ниже (kit.GearFor), как в песочнице.
+            var options = new CastOptions { Seed = Random.Range(0, int.MaxValue), Gear = GearNow(), Penalty = ready ? core.LearningRules.ReadyPenalty : null };
+            SpellCast spell = Mastery.CastAsMage(chain, Mage, kit.Book, kit.MasteryRules, options);
+            SceneCast sc = kit.ToScene(spell);
             if (sc.Aim == null && sc.Teleport)
             {
                 Log.Add("Переноситься некуда — добавьте направление", Palette.Info);
@@ -197,6 +244,7 @@ namespace OpenFW.Game
             if (spell.Failure != null) Log.Add("⚠ Сбой: " + spell.Failure.Kind.Name + " — " + spell.Failure.Text, Palette.Warn);
             charging = sc;
             chargingChain = chain;
+            chargingFacts = FactsOf(spell);
             BusyUntil = now + sc.CastTime;
         }
 
@@ -204,7 +252,14 @@ namespace OpenFW.Game
         {
             SceneCast sc = charging;
             string chain = chargingChain;
+            CastFacts facts = chargingFacts;
             charging = null;
+            // На оружие: заклинание ложится на клинок и держится секунды — без полёта и цели.
+            if (sc.Aim == "weapon")
+            {
+                Imbue(sc, chain, now, facts);
+                return;
+            }
             if (sc.Visual == null)
             {
                 Log.Add("Руны рассыпались — заклинание не вышло", Palette.Warn);
@@ -219,7 +274,7 @@ namespace OpenFW.Game
             if (sc.Aim == null)
             {
                 OnSelf(sc, now);
-                Practice(chain, Place(transform.position), "self");
+                Practice(chain, Place(transform.position), "self", facts);
                 return;
             }
             Vector3 dir = hero.LookDir;
@@ -237,7 +292,7 @@ namespace OpenFW.Game
                 if (e != null) dir = Chest(e) - hand;
             }
             dir.Normalize();
-            var f = new Flight { Cast = sc, Chain = chain, Pos = hand, Dir = dir, Left = (float)core.FlightRange, Target = target };
+            var f = new Flight { Cast = sc, Chain = chain, Pos = hand, Dir = dir, Left = (float)core.FlightRange, Target = target, Facts = facts };
             if (look != null) f.Look = look.Show(sc.Visual, hand);
             flights.Add(f);
         }

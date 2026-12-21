@@ -44,5 +44,11 @@
     }
   },
 
+  "strikeLook": {
+    "_": "Вид удара оружием (песочница: web/scene.js → slashTrail, arrowTrail; Unity: SlashView). slash — взмах клинка: светлая дуга шириной приёма между from и to долями дальности, на высоте height м, наклон tilt рад, гаснет за time с с яркостью opacity, дуга собирается из segments сегментов. Цвет — зачарование, иначе свечение оружия, иначе #e7e9ee. arrow — стрела: линия от мага (на высоте height м) к цели, гаснет за time с.",
+    "slash": { "from": 0.55, "to": 0.95, "height": 1.2, "tilt": 0.35, "time": 0.28, "opacity": 0.7, "segments": 24, "color": "#e7e9ee" },
+    "arrow": { "height": 1.4, "time": 0.3, "opacity": 0.9 }
+  },
+
   "keys": { "dodge": "KeyC", "block": "KeyX", "armor": "KeyB", "inner": "KeyM", "moves": ["KeyF", "KeyZ", "KeyH"], "_moves": "приёмы вида оружия по порядку (weapons.json → kinds → moves)", "_inner": "усиление воина вкл/выкл (inner)" }
 }

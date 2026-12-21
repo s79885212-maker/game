@@ -18,6 +18,11 @@ namespace OpenFW.Import
         public MountainsMeta mountains;
         public SkyMeta sky;
         public TreesMeta trees;
+        // Разделы графики; в старой выгрузке их нет — тогда поля null и ничего не меняется.
+        public CloudsMeta clouds;
+        public ShadowsMeta shadows;
+        public SsaoMeta ssao;
+        public PostMeta post;
 
         /// <summary>look.json из папки выгрузки или null, если файла нет (старая выгрузка).</summary>
         public static LookFile Load(string dir)
@@ -71,10 +76,16 @@ namespace OpenFW.Import
         public FoamMeta foam;
         public float sparkle;
         public RippleMeta ripple;
+        public float edge;
     }
     [Serializable] public class FoamMeta { public float width; public string color; public float strength; }
     [Serializable] public class RippleMeta { public float size; public float speed; public float strength; }
 
+    [Serializable] public class CloudsMeta { public string color; public string shade; public float cover; public float softness; public float scale; public float speed; public float opacity; }
+    [Serializable] public class ShadowsMeta { public bool enabled; public float distance; public int cascades; public int resolution; public bool soft; }
+    [Serializable] public class SsaoMeta { public bool enabled; public float intensity; public float radius; }
+    [Serializable] public class PostMeta { public bool enabled; public BloomMeta bloom; public float exposure; public float contrast; public float saturation; public bool antialiasing; }
+    [Serializable] public class BloomMeta { public float intensity; public float threshold; }
     [Serializable] public class MountainsMeta { public float width; public float cell; public float rise; public float[] height; public float peak; public int seed; }
     [Serializable] public class TreesMeta { public float far; }
     [Serializable] public class SkyMeta { public string zenith; public string horizon; public float sharpness; public FogMeta fog; }

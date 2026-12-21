@@ -35,7 +35,13 @@ export interface LookParams {
     foam: { width: number; color: string; strength: number };
     sparkle: number;
     ripple: { size: number; speed: number; strength: number };
+    /** Мягкая кромка у берега: с этой глубины, м, вода полностью видна. */
+    edge: number;
   };
+  clouds: { color: string; shade: string; cover: number; softness: number; scale: number; speed: number; opacity: number };
+  shadows: { enabled: boolean; distance: number; cascades: number; resolution: number; soft: boolean };
+  ssao: { enabled: boolean; intensity: number; radius: number };
+  post: { enabled: boolean; bloom: { intensity: number; threshold: number }; exposure: number; contrast: number; saturation: number; antialiasing: boolean };
   mountains: { width: number; cell: number; rise: number; height: [number, number]; peak: number; seed: number };
   sky: { zenith: string; horizon: string; sharpness: number; fog: { color: string; near: number; far: number } };
   /** Дальность деревьев земли в Unity, м. */
@@ -55,6 +61,8 @@ export function validateLook(look: LookParams, surfaceIds: Iterable<string>): st
       if (!COLOR.test(v)) problems.push(`${path}: цвет в виде #rrggbb (сейчас «${v}»)`);
     } else if (typeof v === 'number') {
       if (!Number.isFinite(v)) problems.push(`${path}: не число`);
+    } else if (typeof v === 'boolean') {
+      return;
     } else if (Array.isArray(v)) {
       v.forEach((x, i) => walk(x, `${path}[${i}]`));
     } else if (v && typeof v === 'object') {
@@ -72,7 +80,7 @@ export function validateLook(look: LookParams, surfaceIds: Iterable<string>): st
     need(Array.isArray(r) && r.length === 2 && r[0] <= r[1], `${path}: [мин, макс], мин ≤ макс`);
   const positive = (v: number, path: string) => need(v > 0, `${path}: должно быть > 0`);
 
-  const missing = (['toon', 'sun', 'ground', 'rock', 'grass', 'water', 'mountains', 'sky', 'trees'] as const).filter((k) => look[k] === undefined);
+  const missing = (['toon', 'sun', 'ground', 'rock', 'grass', 'water', 'mountains', 'sky', 'trees', 'clouds', 'shadows', 'ssao', 'post'] as const).filter((k) => look[k] === undefined);
   for (const key of missing) problems.push(`нет раздела ${key}`);
   if (missing.length) return problems; // дальше разделы нужны целиком
 
@@ -110,6 +118,28 @@ export function validateLook(look: LookParams, surfaceIds: Iterable<string>): st
   need(m.width >= m.rise && m.rise > 0, 'mountains: 0 < rise ≤ width');
   range(m.height, 'mountains.height');
   need(m.width / m.cell <= 200, 'mountains: width / cell ≤ 200 (иначе слишком большой меш)');
+
+  need(w.edge >= 0 && w.edge < w.deepAt, 'water.edge: от 0 до deepAt');
+
+  const c = look.clouds;
+  need(c.cover >= 0 && c.cover <= 1, 'clouds.cover: 0..1');
+  need(c.softness > 0 && c.softness <= 0.5, 'clouds.softness: больше 0, не больше 0.5');
+  need(c.opacity >= 0 && c.opacity <= 1, 'clouds.opacity: 0..1');
+  positive(c.scale, 'clouds.scale');
+
+  const sh = look.shadows;
+  positive(sh.distance, 'shadows.distance');
+  need(Number.isInteger(sh.cascades) && sh.cascades >= 1 && sh.cascades <= 4, 'shadows.cascades: целое 1..4');
+  need([512, 1024, 2048, 4096].includes(sh.resolution), 'shadows.resolution: 512, 1024, 2048 или 4096');
+
+  need(look.ssao.intensity >= 0 && look.ssao.intensity <= 4, 'ssao.intensity: 0..4');
+  positive(look.ssao.radius, 'ssao.radius');
+
+  const p = look.post;
+  need(p.bloom.intensity >= 0, 'post.bloom.intensity: ≥ 0');
+  need(p.bloom.threshold >= 0, 'post.bloom.threshold: ≥ 0');
+  need(Math.abs(p.contrast) <= 100, 'post.contrast: −100..100');
+  need(Math.abs(p.saturation) <= 100, 'post.saturation: −100..100');
 
   need(look.sky.fog.near < look.sky.fog.far, 'sky.fog: near < far');
   positive(look.trees.far, 'trees.far');

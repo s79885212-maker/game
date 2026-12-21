@@ -58,25 +58,60 @@ namespace OpenFW
             }
         }
 
-        void Update()
+        // Рывок (warrior.json → dodge): distance м за time с, шаг каждый кадр по кривой «быстро, потом тише» (как в песочнице).
+        Vector3 dashDir;
+        float dashDistance, dashTime, dashLeft, dashDone;
+
+        /// <summary>Идёт рывок: ходьба по клавишам на это время не работает.</summary>
+        public bool Dashing => dashLeft > 0f;
+
+        /// <summary>Рывок в сторону dir на distance м за time с (шаги — по правилам ядра, сквозь стены не пройдёт).</summary>
+        public void Dash(Vector3 dir, float distance, float time)
+        {
+            dir = Flat(dir);
+            if (dir == Vector3.zero || time <= 0f) return;
+            dashDir = dir;
+            dashDistance = distance;
+            dashTime = dashLeft = time;
+            dashDone = 0f;
+        }
+
+        /// <summary>Куда герой пойдёт по клавишам прямо сейчас (в мире, по взгляду камеры); нулевой — клавиши не нажаты.</summary>
+        public Vector3 InputDirection()
         {
             Vector2 input = HeroInput.Move();
             Transform eye = view != null ? view : (Camera.main != null ? Camera.main.transform : transform);
-            Vector3 forward = Flat(eye.forward);
-            Vector3 right = Flat(eye.right);
-            Vector3 move = forward * input.y + right * input.x;
-            if (move.sqrMagnitude > 1f) move.Normalize();
+            Vector3 move = Flat(eye.forward) * input.y + Flat(eye.right) * input.x;
+            return move.sqrMagnitude > 1f ? move.normalized : move;
+        }
+
+        /// <summary>Шаг рывка за кадр: кривая 1 − (1 − k)³, как ease() в web/scene.js.</summary>
+        Vector3 DashStep(float dt)
+        {
+            dashLeft = Mathf.Max(0f, dashLeft - dt);
+            float k = 1f - dashLeft / dashTime;
+            float want = dashDistance * (1f - (1f - k) * (1f - k) * (1f - k));
+            float delta = want - dashDone;
+            dashDone = want;
+            return dashDir * delta;
+        }
+
+        void Update()
+        {
+            Vector3 move = InputDirection();
 
             float speed = data != null ? data.walkSpeed : 5f;
             Game.GameCore core = game != null ? game.Core : null;
             if (core != null)
             {
-                // Убит или оглушён — стоит; замедлен или ускорен — Status.Move.
+                // Убит или оглушён — стоит; замедлен или ускорен — Status.Move; броня, блок и ярость — Defense.MoveMul.
                 OpenFW.World.Hero h = core.Combat.Hero;
                 if (!h.Alive || !h.Status.Act || h.Status.Paused) move = Vector3.zero;
-                speed *= (float)h.Status.Move;
+                speed *= (float)h.Status.Move * (float)core.Defense.MoveMul();
             }
+            if (Dashing) move = Vector3.zero;
             Vector3 step = move * speed * Time.deltaTime;
+            if (Dashing) step += DashStep(Time.deltaTime);
             if (step.sqrMagnitude > 0f)
             {
                 if (core != null) step = CoreStep(core, step);
