@@ -10,3 +10,4 @@
 | `chars/mannequin_tpose.*` | Сгенерирована кодом | своя | 3 420 треуг., T-поза, скелет из 17 костей в `.glb` |
 | `buildings/**` | Модульный набор зданий: сгенерирован кодом в Blender (`buildings/source/`, `bpy`), без сторонних моделей и текстур | своя | 82 детали, 5 домов с LOD0/1/2, атласы 2048² и 2048×1024; подробно — `buildings/README.md` |
 | `nature/**` | Сгенерированы кодом: `npm run models` (`data/models.json → nature`, `tools/models/nature.ts`, `tools/models/organic.ts`), без сторонних моделей и текстур | своя | 19 видов природы: деревья, камни, кусты, трава; варианты и уровни подробности, бюджеты — `docs/world/nature.md` |
+| `buildings/landmarks/**` | Большие постройки Рунгарда: сгенерированы кодом в Blender (`buildings/landmarks/source/`, `bpy`), без сторонних моделей и текстур; герб города и руны — свои | своя | 9 видов с LOD0/1/2, два атласа 2048²; подробно — `buildings/landmarks/README.md` |

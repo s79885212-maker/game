@@ -342,17 +342,16 @@ interface Special {
   note?: string;
   id: string;
 }
-const STANDIN = 'Заглушка из фигур: модель здания ещё не сделана.';
 const SPECIALS: Special[] = [
-  { id: 'town_hall', face: 'y1', edge: ['MN', 'MB'], at: 0.5, kind: 'town_hall', use: 'town_hall', name: 'Ратуша', note: `Бургомистр, доска заданий, архив. ${STANDIN}` },
-  { id: 'temple', face: 'no3', edge: ['T2', 'T3'], at: 0.5, kind: 'temple', use: 'temple', name: 'Храм Рун', note: `Благословения, снятие проклятий. ${STANDIN}` },
-  { id: 'healer', face: 'ned', edge: ['D2', 'T4'], at: 0.5, kind: 'guild_hall', use: 'healer', name: 'Лечебница сестёр', note: `Лечение ран и ядов, зелья. ${STANDIN}` },
-  { id: 'barracks', face: 'garrison', edge: ['Gm', 'G2'], at: 0.5, kind: 'barracks', use: 'barracks', name: 'Казармы стражи', note: STANDIN },
+  { id: 'town_hall', face: 'y1', edge: ['MN', 'MB'], at: 0.5, kind: 'town_hall', use: 'town_hall', name: 'Ратуша', note: 'Бургомистр, доска заданий, архив.' },
+  { id: 'temple', face: 'no3', edge: ['T2', 'T3'], at: 0.5, kind: 'temple', use: 'temple', name: 'Храм Рун', note: 'Благословения, снятие проклятий.' },
+  { id: 'healer', face: 'ned', edge: ['D2', 'T4'], at: 0.5, kind: 'guild_hall', use: 'healer', name: 'Лечебница сестёр', note: 'Лечение ран и ядов, зелья.' },
+  { id: 'barracks', face: 'garrison', edge: ['Gm', 'G2'], at: 0.5, kind: 'barracks', use: 'barracks', name: 'Казармы стражи' },
   { id: 'stables', face: 'garrison', edge: ['G2', 'G3'], at: 0.5, size: [20, 12], use: 'stables', name: 'Конюшни стражи' },
   { id: 'armory', face: 'garrison', edge: ['Ng', 'Gm'], at: 0.7, size: [14, 12], use: 'armory', name: 'Оружейная' },
   { id: 'academy', face: 'no1', edge: ['T1', 'Nm'], at: 0.5, size: [24, 20], use: 'academy', name: 'Рунная академия', note: 'Следующая ступень после наставницы в деревне: новые блоки магии (data/magic/learning.json).' },
   { id: 'library', face: 'nea', edge: ['Ni', 'Nm'], at: 0.5, size: [12, 12], use: 'library', name: 'Библиотека' },
-  { id: 'guild_hall', face: 'x3', edge: ['F3', 'F4'], at: 0.5, kind: 'guild_hall', use: 'guild_hall', name: 'Дом гильдий', note: `Гильдия магов, воров или наёмников — решим по сюжету. ${STANDIN}` },
+  { id: 'guild_hall', face: 'x3', edge: ['F3', 'F4'], at: 0.5, kind: 'guild_hall', use: 'guild_hall', name: 'Дом гильдий', note: 'Гильдия магов, воров или наёмников — решим по сюжету.' },
   { id: 'treasury', face: 'x1', edge: ['MN', 'Ni'], at: 0.5, size: [12, 10], use: 'treasury', name: 'Банк и меняла' },
   { id: 'tavern', face: 'z5', edge: ['MD', 'MS'], at: 0.5, kind: 'tavern', use: 'tavern', name: 'Таверна «Рунный котёл»' },
   { id: 'inn', face: 'so7', edge: ['Sv', 'S0'], at: 0.3, kind: 'tavern', use: 'inn', name: 'Постоялый двор «У Южных ворот»', note: 'Ночлег, сохранение. Сейчас — модель таверны.' },
@@ -698,8 +697,8 @@ for (const f of FACES.filter((x) => x.type === 'block')) {
 
 // ---------- замок ----------
 const castleBuildings: Building[] = [
-  { id: 'castle', rect: { c: [-128, -113], w: 18, d: 18, rot: 0 }, kind: 'castle_keep', use: 'castle', name: 'Замок лорда: донжон', note: `Главная постройка на холме, видна с тракта. ${STANDIN}`, district: 'castle_hill' },
-  { id: 'castle_hall', rect: { c: [-96, -127], w: 12, d: 16, rot: 0 }, kind: 'guild_hall', use: 'castle', name: 'Палаты лорда', note: STANDIN, district: 'castle_hill' },
+  { id: 'castle', rect: { c: [-128, -113], w: 18, d: 18, rot: 0 }, kind: 'castle_keep', use: 'castle', name: 'Замок лорда: донжон', note: 'Главная постройка на холме, видна с тракта.', district: 'castle_hill' },
+  { id: 'castle_hall', rect: { c: [-96, -127], w: 12, d: 16, rot: 0 }, kind: 'guild_hall', use: 'castle', name: 'Палаты лорда', district: 'castle_hill' },
   { id: 'prison', rect: { c: [-150, -90], w: 16, d: 14, rot: 90 }, use: 'prison', name: 'Тюрьма', district: 'castle_hill' },
   { id: 'castle_stables', rect: { c: [-140, -128], w: 14, d: 10, rot: 54 }, kind: 'townhouse_b', use: 'stables', name: 'Конюшня замка', district: 'castle_hill' },
 ];

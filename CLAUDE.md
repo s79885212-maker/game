@@ -95,6 +95,9 @@
   `webLods` — уровни подробности песочницы (дальше `from` м — другая `.glb`), каждый уровень — свой `InstancedMesh`.
   Описание — `art/models/README.md`. `modelSet` (+ `modelVariants`, `modelLods`) — набор моделей природы
   `art/models/nature/` с вариантами и уровнями подробности (вариант экземпляра — `propVariant` по месту).
+- `art/models/buildings/landmarks/` — большие постройки Рунгарда: `temple`, `town_hall`, `guild_hall`, `barracks`, `castle_keep`,
+  `city_wall`, `wall_tower`, `city_gate`, `stone_bridge` (свой генератор `source/run.py`, свой атлас, LOD0/1/2). Правила стыковки
+  и пересборка — `README.md` в этой папке, проверка — `tests/landmarks.test.ts`.
 - `data/paths.json` — тропинки-ленты вдоль грунтовых дорог (`src/world/paths.ts`: края, колеи, цвета),
   `data/clutter.json` — мелочь под ногами вокруг камеры (`src/world/clutter.ts`); песочница — `web/valley-nature.js`,
   Unity — `build/terrain/paths.json` → `Editor/PathBuilder.cs`. Описание — `docs/world/nature.md`, проверка — `tests/nature.test.ts`.
