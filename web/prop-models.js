@@ -131,7 +131,8 @@ function texturedGeometry(meshes, firstMat, foliage) {
     if (!g.attributes.normal) g.computeVertexNormals();
     const n = g.attributes.position.count;
     const own = foliage ? src.attributes.color : null;
-    const col = new Float32Array(n * 3).fill(1);
+    const lit = firstMat(o)?.emissive; // светящееся (пламя, кристалл) — ярче цвета атласа, как у моделей без текстуры
+    const col = new Float32Array(n * 3).fill(lit && lit.getHex() !== 0 ? GLOW_BOOST : 1);
     if (own) for (let i = 0; i < n; i++) (col[i * 3] = own.getX(i)), (col[i * 3 + 1] = own.getY(i)), (col[i * 3 + 2] = own.getZ(i));
     g.setAttribute('color', new THREE.BufferAttribute(col, 3));
     g.setAttribute('sway', new THREE.BufferAttribute(new Float32Array(n).fill(firstMat(o)?.userData?.foliage ? 1 : 0), 1));

@@ -87,9 +87,11 @@
         { "shape": "box", "size": [1.2, 0.2, 1.0], "y": 1.1, "color": "#f08a2a", "glow": 0.9 },
         { "shape": "cylinder", "size": [0.6, 3.4, 0.6], "x": 1.1, "z": -0.6, "color": "#6a655c" } ] },
     { "id": "tent", "name": "Шатёр", "tags": ["flammable", "organic"], "radius": 1.5, "scale": [1, 1],
+      "modelSet": "items/tent", "modelVariants": 2, "modelLods": [20, 55], "modelFar": "own", "modelFit": "origin",
       "parts": [
         { "shape": "roof", "size": [3.2, 2.4, 3.2], "color": "#8a6b4a" } ] },
     { "id": "campfire", "name": "Костёр", "tags": ["hot", "burning"], "radius": 0.5, "scale": [1, 1],
+      "modelSet": "items/campfire", "modelVariants": 2, "modelLods": [16, 45], "modelFar": "own", "modelFit": "origin",
       "parts": [
         { "shape": "cylinder", "size": [1.2, 0.2, 1.2], "color": "#4a4a4a" },
         { "shape": "cone", "size": [0.6, 0.8, 0.6], "y": 0.2, "color": "#f08a2a", "glow": 1 } ] },
@@ -144,6 +146,7 @@
         { "shape": "sphere", "size": [2.6, 1.8, 2], "x": -0.5, "y": -0.2, "color": "#36522a" },
         { "shape": "sphere", "size": [2, 1.5, 1.7], "x": 0.8, "y": -0.2, "z": 0.2, "color": "#3d5a2a" } ] },
     { "id": "chest", "name": "Тайник", "tags": ["flammable", "solid"], "radius": 0.5, "scale": [1, 1],
+      "modelSet": "items/chest", "modelVariants": 2, "modelLods": [14, 40], "modelFar": "own", "modelFit": "origin",
       "parts": [
         { "shape": "box", "size": [1, 0.6, 0.7], "color": "#6b4a2b" },
         { "shape": "box", "size": [1.05, 0.15, 0.75], "y": 0.6, "color": "#8a6a3a" } ] },
@@ -277,12 +280,14 @@
         { "shape": "cylinder", "size": [0.3, 3, 0.3], "x": -4.6, "y": 1.04, "z": -3.78, "color": "#4b5568" },
         { "shape": "cylinder", "size": [0.3, 3, 0.3], "x": 6.5, "y": 1.04, "z": -3.78, "color": "#4b5568" } ] },
     { "id": "market_stall", "name": "Торговая лавка", "tags": ["flammable", "solid"], "radius": 1, "scale": [1, 1],
+      "modelSet": "items/market_stall", "modelVariants": 4, "modelLods": [20, 50], "modelFar": "own", "modelFit": "origin",
       "parts": [
         { "shape": "box", "size": [3, 0.9, 1.4], "color": "#8a6440" },
         { "shape": "box", "size": [0.12, 2.4, 0.12], "x": -1.4, "z": -0.6, "color": "#5e4029" },
         { "shape": "box", "size": [0.12, 2.4, 0.12], "x": 1.4, "z": -0.6, "color": "#5e4029" },
         { "shape": "roof", "size": [3.6, 0.8, 2.4], "y": 2.3, "color": "#c4683f" } ] },
     { "id": "well", "name": "Колодец", "tags": ["solid", "wet"], "radius": 1.1, "scale": [1, 1],
+      "modelSet": "items/well", "modelVariants": 2, "modelLods": [22, 60], "modelFar": "own", "modelFit": "origin",
       "parts": [
         { "shape": "cylinder", "size": [2, 0.9, 2], "color": "#a89d88" },
         { "shape": "box", "size": [0.15, 2.2, 0.15], "x": -0.9, "y": 0.9, "color": "#5e4029" },
@@ -304,6 +309,7 @@
         { "shape": "cylinder", "size": [0.3, 3, 0.3], "x": -1.3, "y": -2.2, "z": 13, "color": "#5e4029" },
         { "shape": "cylinder", "size": [0.3, 3, 0.3], "x": 1.3, "y": -2.2, "z": 13, "color": "#5e4029" } ] },
     { "id": "haystack", "name": "Стог сена", "tags": ["flammable", "organic", "dry"], "radius": 0.9, "scale": [0.8, 1.2],
+      "modelSet": "items/haystack", "modelVariants": 2, "modelLods": [20, 55], "modelFar": "own", "modelFit": "origin",
       "parts": [
         { "shape": "cylinder", "size": [1.9, 1.1, 1.9], "color": "#d8c36a" },
         { "shape": "cone", "size": [2, 1.3, 2], "y": 1.1, "color": "#cdb75c" } ] }
@@ -473,9 +479,11 @@
                 { "shape": "cone", "size": [5.4, 3.4, 5.4], "y": 8.1, "color": "#7a4a2a" }, { "shape": "box", "size": [0.5, 0.5, 1.4], "y": 7.6, "z": 2.6, "color": "#5e4029" },
                 { "shape": "box", "size": [0.5, 11, 0.2], "y": 2.4, "z": 3.3, "color": "#cfc6b4" }, { "shape": "box", "size": [11, 0.5, 0.2], "y": 7.65, "z": 3.3, "color": "#cfc6b4" }] },
     { "id": "fence", "name": "Плетень", "tags": ["flammable", "organic", "dry"], "radius": 0, "scale": [1, 1],
+      "modelSet": "items/fence", "modelVariants": 3, "modelLods": [26, 60], "modelFar": "own", "modelFit": "origin",
       "parts": [{ "shape": "box", "size": [2.2, 0.12, 0.08], "y": 0.45, "color": "#7a5a3a" }, { "shape": "box", "size": [2.2, 0.12, 0.08], "y": 0.85, "color": "#7a5a3a" },
                 { "shape": "box", "size": [0.12, 1.1, 0.12], "x": -1, "color": "#5e4029" }] },
     { "id": "cart", "name": "Телега", "tags": ["flammable", "solid"], "radius": 0.9, "scale": [1, 1],
+      "modelSet": "items/cart", "modelVariants": 3, "modelLods": [20, 50], "modelFar": "own", "modelFit": "origin",
       "parts": [
         { "shape": "box", "size": [2.4, 0.4, 1.4], "y": 0.55, "color": "#8a6440" },
         { "shape": "box", "size": [0.9, 0.9, 0.12], "y": 0.05, "z": 0.76, "color": "#5e4029" },

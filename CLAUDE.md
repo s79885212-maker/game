@@ -117,6 +117,9 @@
   в Unity природа читается своим разбором OBJ (`Runtime/Core/World/ObjModel.cs`, `Editor/NatureMeshes.cs`, шейдер `ToonNature`).
   Числа и цвета палитры — в рецепте, форма деталей — `tools/models/recipes.ts`; ядро сетки — `tools/models/mesh.ts`,
   запись файлов — `tools/models/export.ts`.
+- `art/models/items/` (сундук, костёр, палатка, колодец, прилавок, телега, плетень, стог) и `art/models/weapons/` (оружие, поле `mesh`
+  в `data/weapons.json`) — модели из кода на Python: `items/source/run.py`, описание — `art/models/items/README.md`, проверка —
+  `tests/items.test.ts`. В руку мага оружие ставит `web/weapon-models.js` + `web/equipment.js`; в Unity руки пока нет.
 - `data/look.json` — вид мира в Unity в духе Genshin (cel-shading): ступенька света и цветная тень, солнце,
   земля «кистью» и скала на склонах, трава с ветром, вода, дальние горы, небо с облаками и дымка; тени, SSAO и
   постобработка, HDR и огни (`post`, `lights`; `Editor/GraphicsSetup.cs`). Проверка — `src/world/look.ts`,
