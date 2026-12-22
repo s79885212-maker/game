@@ -4,5 +4,6 @@
   "displayName": "OpenFW — долина среза",
   "description": "Импорт мира 2048×2048 м из build/terrain (npm run terrain): Terrain со слоями поверхностей, вода, объекты-заглушки с метками магии, точки и квесты, город и участки под будущие постройки. Данные для игры: метки земли, вода, правила ходьбы.",
   "unity": "6000.0",
+  "dependencies": { "com.unity.cloud.gltfast": "6.22.0" },
   "author": { "name": "Fluxenweb" }
 }

@@ -81,6 +81,7 @@ namespace OpenFW.World
             return new Summon
             {
                 Name = $"Дух: {kind.Name}",
+                SpiritOf = kind.Id,
                 Tags = kind.Tags,
                 Hp = Math.Max(1, Js.Round(kind.Hp * raise.HpShare)),
                 Damage = a?.Damage ?? raise.TouchDamage,
@@ -113,6 +114,7 @@ namespace OpenFW.World
             Leash = fallen.Leash,
             Lasts = raise.Seconds,
             Illusion = fallen.Illusion,
+            SpiritOf = "ally",
             Why = fallen.Why,
         };
 

@@ -26,6 +26,8 @@ namespace OpenFW.Spell
         public double Lasts;
         /// <summary>Иллюзия (явление «Двойник»): приманка, сама не бьёт, первый удар её развеивает.</summary>
         public bool Illusion;
+        /// <summary>Дух павшего: чей (id вида врага из combat.json) — только для картинки; у духа своего существа — «ally», у остальных — null.</summary>
+        public string SpiritOf;
         /// <summary>Почему такое — для журнала.</summary>
         public List<string> Why = new List<string>();
     }

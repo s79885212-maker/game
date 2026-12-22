@@ -30,12 +30,13 @@ namespace OpenFW.Import
         {
             if (string.IsNullOrEmpty(source) || !Directory.Exists(source)) return 0;
             string target = Path.Combine(ProjectRoot(), Root);
-            int copied = 0;
+            int copied = DropOldGlb(target);
             foreach (string file in Directory.GetFiles(source, "*", SearchOption.AllDirectories))
             {
                 string name = Path.GetFileName(file);
                 if (name.StartsWith(".") || name.EndsWith(".meta") || name.EndsWith(".md")) continue; // .DS_Store, описания; свои .meta Unity сделает сама
                 string rel = file.Substring(source.Length).TrimStart('/', '\\');
+                if (IsExtraGlb(rel)) continue;
                 string dst = Path.Combine(target, rel);
                 if (Same(file, dst)) continue;
                 Directory.CreateDirectory(Path.GetDirectoryName(dst));
@@ -55,6 +56,30 @@ namespace OpenFW.Import
             asset = AssetDatabase.LoadAssetAtPath<GameObject>(Root + "/" + model);
             loaded[model] = asset;
             return asset;
+        }
+
+        /// <summary>
+        /// .glb нужны Unity только у призванных существ (summons/): остальные — для песочницы, рядом лежит .obj или .fbx.
+        /// Без этого glTFast стал бы разбирать сотни лишних моделей.
+        /// </summary>
+        static bool IsExtraGlb(string rel)
+        {
+            return rel.EndsWith(".glb") && !rel.Replace('\\', '/').StartsWith("summons/");
+        }
+
+        /// <summary>Убирает лишние .glb, скопированные прежними импортами (исходники в art/models не трогает).</summary>
+        static int DropOldGlb(string target)
+        {
+            if (!Directory.Exists(target)) return 0;
+            int dropped = 0;
+            foreach (string file in Directory.GetFiles(target, "*.glb", SearchOption.AllDirectories))
+            {
+                if (!IsExtraGlb(file.Substring(target.Length).TrimStart('/', '\\'))) continue;
+                File.Delete(file);
+                if (File.Exists(file + ".meta")) File.Delete(file + ".meta");
+                dropped++;
+            }
+            return dropped;
         }
 
         static bool Same(string a, string b)

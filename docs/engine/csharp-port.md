@@ -245,7 +245,7 @@
 
 ### Дальше
 
-1. **Игра в Unity, дальше:** призванные существа в сцене (вид: `AllyViews` и чистое правило `AllyLook` в ядре, числа в `visual.json → summons`),
+1. **Игра в Unity, дальше:** ~~призванные существа в сцене~~ — сделано 22 дек (`SummonLook`, `SummonPose`, `GlbInfo` в ядре, `AllyViews`, числа — `data/summons.json`; `docs/art/summons.md`),
    враг-маг — вид его заклинаний (`CombatEvent.Spell`), урон во времени (яд) в подписях, предметы мага, перенос гримуара на UI Toolkit (правила уже в ядре).
 2. Замер к/с в редакторе (`docs/world/performance.md`).
 

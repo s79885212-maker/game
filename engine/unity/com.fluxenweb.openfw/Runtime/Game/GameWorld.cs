@@ -36,6 +36,10 @@ namespace OpenFW.Game
         /// <summary>data/warrior.json: выносливость, рывок, блок, броня, ярость — и клавиши (keys).</summary>
         public WarriorParams Warrior;
         public WarriorKeys Keys;
+        /// <summary>Вид призванных существ (data/summons.json); null — таблицы старые, существ не видно до переимпорта.</summary>
+        public SummonLook SummonLook;
+        /// <summary>Вещество → цвет простой фигуры существа (visual.json → materialColor).</summary>
+        public readonly Dictionary<string, string> MaterialColors = new Dictionary<string, string>();
         /// <summary>data/magic/visual.json → slots.start и flight (свои поля игры в Unity).</summary>
         public List<string> StartSlots = new List<string>();
         /// <summary>Клавиша гримуара (visual.json → slots.grimoire).</summary>
@@ -71,6 +75,8 @@ namespace OpenFW.Game
 
             Json visual = files.Read("magic/visual.json");
             foreach (Json s in visual["slots"]["start"].Items) c.StartSlots.Add(s.AsString);
+            foreach (var kv in visual["materialColor"].Entries) c.MaterialColors[kv.Key] = kv.Value.AsString;
+            if (File.Exists(Path.Combine(dataDir, "summons.json"))) c.SummonLook = SummonLook.Create(files.Read("summons.json"));
             c.Popups = new Popups(PopupRules.Create(visual["popups"]));
             if (visual["slots"]["grimoire"].IsString) c.GrimoireKey = visual["slots"]["grimoire"].AsString;
             Json f = visual["flight"];
@@ -133,6 +139,7 @@ namespace OpenFW.Game
             // Вид магии в мире — сам, без меню: сцены, где герой поставлен раньше, менять не нужно.
             if (GetComponent<GroundView>() == null) gameObject.AddComponent<GroundView>();
             if (GetComponent<PropViews>() == null) gameObject.AddComponent<PropViews>();
+            if (GetComponent<AllyViews>() == null) gameObject.AddComponent<AllyViews>();
             string dir = DataDir;
             if (!Directory.Exists(dir))
             {

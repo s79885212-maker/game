@@ -26,9 +26,12 @@ test('вид: проверка ловит ошибки', () => {
   broken.shadows.resolution = 1000;
   broken.ssao.radius = 0;
   broken.post.contrast = 500;
+  broken.post.tonemapping = 'красиво' as 'aces';
+  broken.post.bloom.scatter = 2;
+  broken.lights.max = 40;
   broken.water.edge = 10;
   const problems = validateLook(broken, ids);
-  for (const part of ['toon.shadowColor', 'grass.density.lava', 'grass.density.meadow', 'grass.height', 'water.opacity', 'sky.fog', 'ground.surfaces.moon', 'grass.chunk', 'trees.far', 'clouds.cover', 'shadows.cascades', 'shadows.resolution', 'ssao.radius', 'post.contrast', 'water.edge']) {
+  for (const part of ['toon.shadowColor', 'grass.density.lava', 'grass.density.meadow', 'grass.height', 'water.opacity', 'sky.fog', 'ground.surfaces.moon', 'grass.chunk', 'trees.far', 'clouds.cover', 'shadows.cascades', 'shadows.resolution', 'ssao.radius', 'post.contrast', 'post.tonemapping', 'post.bloom.scatter', 'lights.max', 'water.edge']) {
     assert.ok(problems.some((p) => p.includes(part)), `нет проблемы про «${part}»:\n${problems.join('\n')}`);
   }
 });

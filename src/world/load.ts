@@ -12,6 +12,7 @@ import type { ClutterParams } from './clutter.ts';
 import type { EffectsParams } from './effects.ts';
 import type { CombatData } from './combat.ts';
 import type { LookParams } from './look.ts';
+import type { SummonLookData } from './summon-look.ts';
 import type { SettlementsData } from './settlement.ts';
 import { expandSettlements } from './settlement.ts';
 
@@ -67,6 +68,11 @@ export function loadKnownTags(): string[] {
 /** Вид мира в движке: cel-shading, трава, вода, горы, небо (data/look.json). */
 export function loadLook(): LookParams {
   return readJson('look.json') as LookParams;
+}
+
+/** Вид призванных существ: модели, поверхности, свет, частицы (data/summons.json). */
+export function loadSummonLook(): SummonLookData {
+  return readJson('summons.json') as SummonLookData;
 }
 
 /** Выносливость и защита героя (data/warrior.json, этап О1). */

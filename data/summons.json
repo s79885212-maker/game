@@ -1,0 +1,166 @@
+{
+  "_": "Вид призванных существ в Unity (концепты — docs/art/summons, инструкция — docs/art/summons.md). Это картинка, не баланс: здоровье, удар и скорость — magic/world.json → summon. Существо выбирается по веществу (byMaterial), эффекты — по виду поверхности и набору частиц, а не «под заклинание»: новое существо = модель в art/models/summons и запись в models. Цвета — #rrggbb. Проверка — src/world/summon-look.ts.",
+
+  "_byMaterial": "Вещество (magic/materials.json) → модель. Вещества без записи рисуются простой фигурой (раздел fallback).",
+  "byMaterial": { "stone": "stone_golem", "lava": "lava_golem", "ice": "ice_guardian", "fire": "fire_spirit", "water": "water_spirit" },
+
+  "_models": "file — модель в art/models. scale — размер. stride — с какой скоростью (м/с) сделан шаг клипа walk, maxWalk — быстрее этого клип не ускоряется (0 — парит, шага нет). hitAt — когда в клипе strike приходится удар, с. steps — доли клипа walk, где нога касается земли. materials — материал модели → поверхность (surfaces). light — огонёк у груди: bone и at (м от кости; x — вправо от существа, y — вверх, z — вперёд), flicker — [скорость, глубина, сдвиг места м]. fx — какие частицы (effects), где и когда: always — всё время, step — шаг, strike — удар, spawn и vanish — появление и исчезание. edge — цвет кромки, по которой существо проявляется.",
+  "models": {
+    "stone_golem": {
+      "file": "summons/stone_golem.glb", "scale": 1, "stride": 1, "maxWalk": 2, "hitAt": 0.18, "steps": [0.28, 0.78], "edge": "#ff9a3d",
+      "materials": {
+        "golem_stone": "rune_stone", "golem_eyes": "lamp", "golem_crystal": "amber",
+        "golem_heart_back": "plain", "golem_heart_core": "heart", "golem_heart_glow": "heart", "golem_bronze": "plain"
+      },
+      "light": { "bone": "Chest", "at": [0, 0.45, 1], "color": "#ff9a45", "intensity": 1.2, "range": 5, "flicker": [1.4, 0.2, 0] },
+      "fx": [
+        { "effect": "dust", "bone": "Root", "at": [0, 0.1, 0], "on": "step" },
+        { "effect": "pebbles", "bone": "Root", "at": [0, 0.1, 0], "on": "step" },
+        { "effect": "dust_burst", "bone": "Root", "at": [0, 0.2, 1.6], "on": "strike" },
+        { "effect": "pebbles_burst", "bone": "Root", "at": [0, 0.3, 1.6], "on": "strike" },
+        { "effect": "stones_gather", "bone": "Root", "at": [0, 1.8, 0], "on": "spawn" },
+        { "effect": "dust_burst", "bone": "Root", "at": [0, 0.2, 0], "on": "spawn" },
+        { "effect": "stones_fall", "bone": "Root", "at": [0, 1.8, 0], "on": "vanish" },
+        { "effect": "dust_burst", "bone": "Root", "at": [0, 0.3, 0], "on": "vanish" }
+      ]
+    },
+    "lava_golem": {
+      "file": "summons/lava_golem.glb", "scale": 1, "stride": 1, "maxWalk": 2, "hitAt": 0.18, "steps": [0.28, 0.78], "edge": "#ff6a1f",
+      "materials": { "golem_lava": "lava", "golem_eyes": "lamp", "golem_obsidian": "plain" },
+      "light": { "bone": "Chest", "at": [0, 0.2, 1.1], "color": "#ff6a2a", "intensity": 3, "range": 6, "flicker": [6, 0.35, 0.06] },
+      "fx": [
+        { "effect": "smoke", "bone": "Chest", "at": [0, 0.5, -1.15], "on": "always" },
+        { "effect": "smoke", "bone": "Chest", "at": [0.5, 1.22, -1.07], "on": "always" },
+        { "effect": "smoke", "bone": "Chest", "at": [-0.5, 1.18, -1.07], "on": "always" },
+        { "effect": "sparks", "bone": "Chest", "at": [0.5, 1.22, -1.07], "on": "always" },
+        { "effect": "sparks", "bone": "Chest", "at": [-0.5, 1.18, -1.07], "on": "always" },
+        { "effect": "lava_drops", "bone": "LeftHand", "at": [0, -0.2, 0], "on": "always" },
+        { "effect": "lava_drops", "bone": "RightHand", "at": [0, -0.2, 0], "on": "always" },
+        { "effect": "haze", "bone": "Chest", "at": [0, 0.4, 0], "on": "always" },
+        { "effect": "dust", "bone": "Root", "at": [0, 0.1, 0], "on": "step" },
+        { "effect": "sparks_burst", "bone": "Root", "at": [0, 0.3, 1.6], "on": "strike" },
+        { "effect": "stones_gather", "bone": "Root", "at": [0, 1.8, 0], "on": "spawn" },
+        { "effect": "sparks_burst", "bone": "Root", "at": [0, 0.6, 0], "on": "spawn" },
+        { "effect": "stones_fall", "bone": "Root", "at": [0, 1.8, 0], "on": "vanish" },
+        { "effect": "smoke_burst", "bone": "Root", "at": [0, 0.8, 0], "on": "vanish" }
+      ]
+    },
+    "ice_guardian": {
+      "file": "summons/ice_guardian.glb", "scale": 1, "stride": 1, "maxWalk": 2, "hitAt": 0.18, "steps": [0.28, 0.78], "edge": "#9fe0ff",
+      "materials": { "ice_guardian_ice": "ice", "ice_guardian_core": "crystal", "golem_eyes": "lamp" },
+      "light": { "bone": "Chest", "at": [0, 0.4, 1], "color": "#7fc8ff", "intensity": 1.2, "range": 5, "flicker": [1.2, 0.15, 0] },
+      "fx": [
+        { "effect": "frost_mist", "bone": "Root", "at": [0, 0.2, 0], "on": "always" },
+        { "effect": "snow", "bone": "Chest", "at": [0, 0.2, 0], "on": "always" },
+        { "effect": "snow_burst", "bone": "Root", "at": [0, 0.1, 0], "on": "step" },
+        { "effect": "ice_shards", "bone": "Root", "at": [0, 0.4, 1.8], "on": "strike" },
+        { "effect": "ice_gather", "bone": "Root", "at": [0, 1.8, 0], "on": "spawn" },
+        { "effect": "ice_shards", "bone": "Root", "at": [0, 1.6, 0], "on": "vanish" },
+        { "effect": "snow_burst", "bone": "Root", "at": [0, 0.6, 0], "on": "vanish" }
+      ]
+    },
+    "fire_spirit": {
+      "file": "summons/fire_spirit.glb", "scale": 1, "stride": 0, "maxWalk": 1.4, "hitAt": 0.15, "steps": [], "edge": "#ffd27a",
+      "materials": { "fire_spirit_body": "fire", "fire_spirit_flames": "flames", "fire_spirit_eyes": "lamp" },
+      "light": { "bone": "Chest", "at": [0, 0.1, 0.5], "color": "#ff8a35", "intensity": 2.5, "range": 6, "flicker": [9, 0.4, 0.08] },
+      "fx": [
+        { "effect": "sparks", "bone": "Chest", "at": [0, 0.3, 0], "on": "always" },
+        { "effect": "embers", "bone": "Hips", "at": [0, 0, 0], "on": "always" },
+        { "effect": "halo", "bone": "Chest", "at": [0, 0, 0], "on": "always" },
+        { "effect": "haze", "bone": "Head", "at": [0, 0.5, 0], "on": "always" },
+        { "effect": "sparks_burst", "bone": "RightHand", "at": [0, 0, 0.4], "on": "strike" },
+        { "effect": "fire_flash", "bone": "Root", "at": [0, 1.2, 0], "on": "spawn" },
+        { "effect": "sparks_burst", "bone": "Root", "at": [0, 1.2, 0], "on": "spawn" },
+        { "effect": "sparks_burst", "bone": "Root", "at": [0, 1.4, 0], "on": "vanish" },
+        { "effect": "smoke_burst", "bone": "Root", "at": [0, 1.2, 0], "on": "vanish" }
+      ]
+    },
+    "water_spirit": {
+      "file": "summons/water_spirit.glb", "scale": 1, "stride": 0, "maxWalk": 1.4, "hitAt": 0.15, "steps": [], "edge": "#bfeaff",
+      "materials": { "water_spirit_water": "water", "water_spirit_core": "heart", "water_spirit_eyes": "lamp" },
+      "light": { "bone": "Chest", "at": [0, 0, 0.5], "color": "#5fb8ff", "intensity": 2, "range": 4, "flicker": [1.6, 0.2, 0] },
+      "fx": [
+        { "effect": "drops", "bone": "LeftHand", "at": [0, 0, 0], "on": "always" },
+        { "effect": "drops", "bone": "RightHand", "at": [0, 0, 0], "on": "always" },
+        { "effect": "drops", "bone": "Hips", "at": [0, -0.6, 0], "on": "always" },
+        { "effect": "puddle", "bone": "Root", "at": [0, 0.05, 0], "on": "always" },
+        { "effect": "splash", "bone": "RightHand", "at": [0, 0, 0.4], "on": "strike" },
+        { "effect": "water_gather", "bone": "Root", "at": [0, 1.1, 0], "on": "spawn" },
+        { "effect": "splash", "bone": "Root", "at": [0, 0.8, 0], "on": "vanish" }
+      ]
+    }
+  },
+
+  "_surfaces": "Поверхности. body — непрозрачное тело: glow — множитель силы свечения из модели (4–18 в самих .glb), pulse — [скорость, глубина 0..1], flow — [размер пятен м, скорость, сдвиг развёртки, глубина 0..1] (лава течёт), heat — { center, edge, power } (центр горячее края), gleam — { color, strength, power } (блик кристалла по краю). flame — языки пламени: glow, distort — [размер м, скорость, сдвиг], lift — [м, скорость] (кончики тянутся вверх), cover — 0 сложение света … 1 плотное пламя, heat. glass — вода и лёд: deep — цвет толщи, edge — цвет края (edgeGlow — его сила), refract — преломление, density — густота толщи, milk — муть (доля своего цвета), mirror — отражение неба, rim — степень края (больше — тоньше), rough — шероховатость глади, spark — блик солнца, ripple — [размер м, скорость, сила], wave — [м, скорость], frost — [шероховатость от, до, сила] (иней матовый).",
+  "surfaces": {
+    "plain": { "kind": "body", "glow": 1 },
+    "lamp": { "kind": "body", "glow": 0.6 },
+    "heart": { "kind": "body", "glow": 0.5, "pulse": [1.4, 0.3] },
+    "rune_stone": { "kind": "body", "glow": 1.4, "pulse": [1.4, 0.45], "flow": [0.8, 0.12, 0, 0.25] },
+    "amber": { "kind": "body", "glow": 0.4, "pulse": [1.1, 0.25], "gleam": { "color": "#ff9a3d", "strength": 0.5, "power": 2 } },
+    "crystal": { "kind": "body", "glow": 0.3, "pulse": [1.1, 0.25], "gleam": { "color": "#ffffff", "strength": 0.9, "power": 2.5 } },
+    "lava": { "kind": "body", "glow": 0.55, "pulse": [1.8, 0.2], "flow": [0.45, 0.35, 0.02, 0.4] },
+    "fire": { "kind": "body", "glow": 0.75, "pulse": [5, 0.12], "flow": [0.35, 1.1, 0.03, 0.3], "heat": { "center": "#fff0c8", "edge": "#ff4a1a", "power": 1.1 } },
+    "flames": { "kind": "flame", "glow": 0.7, "distort": [0.25, 1.6, 0.04], "lift": [0.22, 2.4], "cover": 0.55, "heat": { "center": "#ffe2a8", "edge": "#ff5a2a", "power": 0.8 } },
+    "water": { "kind": "glass", "deep": "#2f8fe0", "edge": "#bfeaff", "edgeGlow": 0.15, "refract": 0.22, "density": 0.95, "milk": 0.16, "mirror": 1.4, "rim": 2.4, "rough": 0.05, "spark": 6, "ripple": [0.16, 0.9, 0.35], "wave": [0.008, 2.2], "frost": [2, 3, 0] },
+    "ice": { "kind": "glass", "deep": "#1f6fe0", "edge": "#d8f1ff", "edgeGlow": 0.15, "refract": 0.3, "density": 1, "milk": 0.28, "mirror": 1.4, "rim": 2.6, "rough": 0.08, "spark": 5, "ripple": [0.22, 0, 0.28], "wave": [0, 0], "frost": [0.6, 0.95, 0.5] }
+  },
+
+  "_effects": "Частицы. look — soft_puff, spark, chunk (art/models/summons/particles) или stone, ice — непрозрачные объёмные осколки (у них cover, soft и opacity не действуют). cover — 0 свет складывается (искры) … 1 закрывает (дым); lit — освещаются солнцем; glow — сила света; soft — мягкость у поверхностей, м; haze — марево (искажает кадр за собой). color — [в начале, в конце], opacity — [в начале, в конце]. rate — штук в секунду (для always), burst — разом. life — с, speed — м/с, size — м, grow — во сколько раз вырастает к концу. gravity — доля тяжести (минус — вверх). shape — sphere, hemisphere, cone (вверх), ring (кольцо на земле), radius — м. pull — м/с к центру (существо собирается из осколков). turbulence — завихрения, м/с. stretch — вытянуты по скорости. flat — лежат на земле. max — штук сразу.",
+  "effects": {
+    "dust": { "look": "soft_puff", "cover": 0.9, "lit": 1, "glow": 1, "soft": 0.4, "color": ["#a99a86", "#8f8577"], "opacity": [0.45, 0], "burst": 8, "life": [0.7, 1.3], "speed": [0.4, 1.2], "size": [0.4, 0.8], "grow": 2, "gravity": -0.02, "shape": "ring", "radius": 0.7, "max": 40 },
+    "dust_burst": { "look": "soft_puff", "cover": 0.9, "lit": 1, "glow": 1, "soft": 0.5, "color": ["#a99a86", "#8f8577"], "opacity": [0.6, 0], "burst": 26, "life": [0.8, 1.7], "speed": [1, 3], "size": [0.6, 1.2], "grow": 2.2, "gravity": -0.02, "shape": "ring", "radius": 0.9, "max": 60 },
+    "pebbles": { "look": "stone", "cover": 1, "lit": 1, "glow": 1, "soft": 0.02, "color": ["#5a544d", "#4a453f"], "opacity": [1, 1], "burst": 5, "life": [0.5, 0.9], "speed": [1, 2.2], "size": [0.05, 0.12], "grow": 0.6, "gravity": 1, "shape": "hemisphere", "radius": 0.6, "max": 30 },
+    "pebbles_burst": { "look": "stone", "cover": 1, "lit": 1, "glow": 1, "soft": 0.02, "color": ["#5a544d", "#4a453f"], "opacity": [1, 1], "burst": 22, "life": [0.7, 1.2], "speed": [2, 5], "size": [0.06, 0.2], "grow": 0.6, "gravity": 1, "shape": "hemisphere", "radius": 0.5, "max": 50 },
+    "stones_gather": { "look": "stone", "cover": 1, "lit": 1, "glow": 1, "soft": 0.02, "color": ["#4c4741", "#3a3632"], "opacity": [1, 1], "burst": 60, "life": [0.6, 0.9], "speed": [0, 0.3], "size": [0.15, 0.45], "grow": 0.7, "gravity": 0, "shape": "sphere", "radius": 3, "pull": 3.6, "max": 60 },
+    "stones_fall": { "look": "stone", "cover": 1, "lit": 1, "glow": 1, "soft": 0.02, "color": ["#4c4741", "#3a3632"], "opacity": [1, 1], "burst": 50, "life": [0.8, 1.3], "speed": [0.2, 1.2], "size": [0.15, 0.45], "grow": 0.5, "gravity": 1, "shape": "sphere", "radius": 1.2, "max": 60 },
+
+    "sparks": { "look": "spark", "cover": 0, "lit": 0, "glow": 5, "soft": 0.1, "color": ["#ffc46a", "#ff4a12"], "opacity": [1, 0], "rate": 14, "life": [0.7, 1.5], "speed": [0.6, 1.8], "size": [0.03, 0.07], "grow": 0.3, "gravity": -0.12, "shape": "cone", "radius": 0.35, "turbulence": 0.9, "stretch": 0.04, "max": 40 },
+    "sparks_burst": { "look": "spark", "cover": 0, "lit": 0, "glow": 6, "soft": 0.1, "color": ["#ffd58a", "#ff4a12"], "opacity": [1, 0], "burst": 45, "life": [0.35, 0.8], "speed": [2, 5.5], "size": [0.04, 0.09], "grow": 0.3, "gravity": 0.35, "shape": "hemisphere", "radius": 0.4, "turbulence": 0.8, "stretch": 0.05, "max": 90 },
+    "embers": { "look": "spark", "cover": 0, "lit": 0, "glow": 4, "soft": 0.1, "color": ["#ff9a3d", "#b8260a"], "opacity": [1, 0], "rate": 9, "life": [1.4, 2.6], "speed": [0.2, 0.7], "size": [0.03, 0.06], "grow": 0.5, "gravity": -0.05, "shape": "sphere", "radius": 0.6, "turbulence": 0.6, "max": 30 },
+    "halo": { "look": "soft_puff", "cover": 0, "lit": 0, "glow": 1, "soft": 0.6, "color": ["#ff7a2a", "#ff4a12"], "opacity": [0.1, 0], "rate": 3, "life": [1, 1.6], "speed": [0, 0.1], "size": [1.6, 2.4], "grow": 1.2, "gravity": -0.02, "shape": "sphere", "radius": 0.15, "max": 8 },
+    "haze": { "look": "soft_puff", "cover": 1, "lit": 0, "glow": 1, "soft": 0.5, "haze": 0.03, "color": ["#ffffff", "#ffffff"], "opacity": [0.7, 0], "rate": 4, "life": [1, 1.8], "speed": [0.3, 0.7], "size": [0.9, 1.5], "grow": 1.5, "gravity": -0.04, "shape": "cone", "radius": 0.5, "max": 10 },
+    "fire_flash": { "look": "soft_puff", "cover": 0.2, "lit": 0, "glow": 4, "soft": 0.5, "color": ["#ffd27a", "#ff4a12"], "opacity": [0.7, 0], "burst": 12, "life": [0.3, 0.45], "speed": [0.5, 2], "size": [0.4, 0.8], "grow": 3, "gravity": -0.1, "shape": "sphere", "radius": 0.2, "max": 14 },
+    "smoke": { "look": "soft_puff", "cover": 1, "lit": 0.8, "glow": 0.6, "soft": 0.5, "color": ["#4a3a34", "#26262a"], "opacity": [0.5, 0], "rate": 5, "life": [1.6, 2.8], "speed": [0.6, 1.1], "size": [0.25, 0.45], "grow": 3.5, "gravity": -0.04, "shape": "cone", "radius": 0.08, "turbulence": 0.3, "max": 16 },
+    "smoke_burst": { "look": "soft_puff", "cover": 1, "lit": 0.8, "glow": 0.6, "soft": 0.5, "color": ["#4a3a34", "#2a2a2e"], "opacity": [0.5, 0], "burst": 14, "life": [0.9, 1.8], "speed": [0.4, 1.4], "size": [0.5, 0.9], "grow": 2.5, "gravity": -0.06, "shape": "sphere", "radius": 0.6, "max": 16 },
+    "lava_drops": { "look": "spark", "cover": 0.4, "lit": 0, "glow": 6, "soft": 0.02, "color": ["#ffb050", "#ff3a08"], "opacity": [1, 0.6], "rate": 1.6, "life": [0.7, 1], "speed": [0, 0.2], "size": [0.09, 0.16], "grow": 0.7, "gravity": 0.7, "shape": "sphere", "radius": 0.2, "stretch": 0.03, "max": 6 },
+
+    "drops": { "look": "spark", "cover": 0.5, "lit": 0.6, "glow": 1.6, "soft": 0.02, "color": ["#d6f3ff", "#7fc8ef"], "opacity": [0.9, 0.5], "rate": 5, "life": [0.6, 1], "speed": [0, 0.3], "size": [0.025, 0.055], "grow": 0.8, "gravity": 0.6, "shape": "sphere", "radius": 0.12, "stretch": 0.02, "max": 10 },
+    "splash": { "look": "spark", "cover": 0.5, "lit": 0.6, "glow": 1.8, "soft": 0.05, "color": ["#e6f8ff", "#7fc8ef"], "opacity": [1, 0], "burst": 50, "life": [0.4, 0.9], "speed": [1.5, 4], "size": [0.03, 0.09], "grow": 0.7, "gravity": 0.9, "shape": "hemisphere", "radius": 0.35, "stretch": 0.04, "max": 90 },
+    "water_gather": { "look": "spark", "cover": 0.5, "lit": 0.6, "glow": 1.8, "soft": 0.05, "color": ["#bfeaff", "#e6f8ff"], "opacity": [0.7, 1], "burst": 80, "life": [0.5, 0.8], "speed": [0, 0.4], "size": [0.04, 0.12], "grow": 0.7, "gravity": 0, "shape": "sphere", "radius": 1.8, "pull": 2.5, "turbulence": 0.8, "stretch": 0.05, "max": 80 },
+    "puddle": { "look": "soft_puff", "cover": 0.7, "lit": 1, "glow": 0.5, "soft": 0.02, "color": ["#3f6f88", "#3f6f88"], "opacity": [0.35, 0], "rate": 2, "life": [2.5, 3.5], "speed": [0, 0], "size": [0.8, 1.2], "grow": 1.4, "gravity": 0, "shape": "ring", "radius": 0.15, "flat": true, "max": 8 },
+
+    "frost_mist": { "look": "soft_puff", "cover": 0.8, "lit": 0.7, "glow": 1, "soft": 0.6, "color": ["#d8efff", "#bcd8ec"], "opacity": [0.22, 0], "rate": 6, "life": [1.8, 3], "speed": [0.1, 0.4], "size": [0.8, 1.4], "grow": 1.8, "gravity": 0.01, "shape": "ring", "radius": 0.9, "turbulence": 0.2, "max": 20 },
+    "snow": { "look": "spark", "cover": 0.6, "lit": 0.7, "glow": 1.4, "soft": 0.05, "color": ["#ffffff", "#d8efff"], "opacity": [0.9, 0], "rate": 9, "life": [1.6, 2.8], "speed": [0.1, 0.4], "size": [0.02, 0.05], "grow": 0.8, "gravity": 0.04, "shape": "sphere", "radius": 1.5, "turbulence": 0.4, "max": 30 },
+    "snow_burst": { "look": "soft_puff", "cover": 0.9, "lit": 0.8, "glow": 1.1, "soft": 0.4, "color": ["#f0f8ff", "#cfe4f2"], "opacity": [0.5, 0], "burst": 10, "life": [0.7, 1.3], "speed": [0.4, 1.4], "size": [0.4, 0.8], "grow": 2, "gravity": 0, "shape": "ring", "radius": 0.7, "max": 40 },
+    "ice_shards": { "look": "ice", "cover": 0.6, "lit": 0.6, "glow": 1.8, "soft": 0.02, "color": ["#cfeeff", "#6fb8ef"], "opacity": [1, 0.8], "burst": 26, "life": [0.6, 1.1], "speed": [2, 5], "size": [0.06, 0.22], "grow": 0.5, "gravity": 1, "shape": "hemisphere", "radius": 0.4, "max": 40 },
+    "ice_gather": { "look": "ice", "cover": 0.6, "lit": 0.6, "glow": 1.8, "soft": 0.02, "color": ["#6fb8ef", "#cfeeff"], "opacity": [0.8, 1], "burst": 50, "life": [0.6, 0.9], "speed": [0, 0.3], "size": [0.12, 0.35], "grow": 0.7, "gravity": 0, "shape": "sphere", "radius": 3, "pull": 3.6, "max": 50 }
+  },
+
+  "_lod": "Уровни подробности: mid и far — с какой доли высоты экрана берётся упрощённая сетка (существо 4 м во весь кадр — 1), cull — мельче этого не рисуется. fxDistance — дальше этого, м, частицы и свет существа выключены. reflect — отражение неба вокруг существ: size — точек на сторону куба, every — как часто обновлять, с.",
+  "lod": { "mid": 0.28, "far": 0.1, "cull": 0.012, "fxDistance": 45, "reflect": { "size": 128, "every": 6 } },
+
+  "_motion": "Плавность: blend — переход между клипами, с; turn — поворот, °/с; flash — вспышка от удара по существу, с; appear и vanish — за какую долю клипа существо проявляется и тает.",
+  "motion": { "blend": 0.18, "turn": 540, "flash": 0.12, "appear": 0.85, "vanish": 0.9 },
+
+  "_ghost": "Духи павших (явление «Воскресить») — сквозные и светятся краем: enemy — дух врага, ally — дух своего существа, illusion — двойник мага.",
+  "ghost": { "enemy": "#9fe6f5", "ally": "#ffd76a", "illusion": "#b8f0fa" },
+
+  "_fallback": "Простая фигура, пока у вещества нет модели: heavy — глыба (метки heavyTags), light — парящий дух. Части — как у врагов в combat.json, цвет — magic/visual.json → materialColor. glow — свечение. clips — сколько длятся замах, удар, появление и исчезание фигуры, с (у моделей — длина их клипов).",
+  "fallback": {
+    "heavyTags": ["heavy", "solid"],
+    "glow": 0.35,
+    "clips": { "idle": 2, "walk": 1, "windup": 0.5, "strike": 0.3, "vanish": 0.8, "spawn": 0.8 },
+    "heavy": [
+      { "shape": "box", "size": [1.1, 1.2, 0.7], "y": 0.65 }, { "shape": "box", "size": [0.6, 0.5, 0.55], "y": 1.85 },
+      { "shape": "box", "size": [0.35, 1.1, 0.35], "x": -0.8, "y": 0.55 }, { "shape": "box", "size": [0.35, 1.1, 0.35], "x": 0.8, "y": 0.55 },
+      { "shape": "box", "size": [0.4, 0.7, 0.4], "x": -0.3, "y": 0 }, { "shape": "box", "size": [0.4, 0.7, 0.4], "x": 0.3, "y": 0 }
+    ],
+    "light": [
+      { "shape": "sphere", "size": [1, 1, 1], "y": 1.1 }, { "shape": "sphere", "size": [0.6, 0.9, 0.6], "y": 0.55 }, { "shape": "sphere", "size": [0.3, 0.5, 0.3], "y": 0.25 }
+    ],
+    "human": [
+      { "shape": "cylinder", "size": [0.5, 1.3, 0.35], "y": 0.1 }, { "shape": "sphere", "size": [0.32, 0.36, 0.32], "y": 1.42 }
+    ]
+  }
+}

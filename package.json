@@ -25,6 +25,7 @@
     "city:gen": "node tools/city-gen.ts",
     "paper": "node tools/magic-paper.ts",
     "models": "node tools/models.ts",
+    "summons": "node tools/summons.ts",
     "models:sheet": "node tools/model-sheet.ts",
     "shots:nature": "node tools/nature-shots.ts"
   }

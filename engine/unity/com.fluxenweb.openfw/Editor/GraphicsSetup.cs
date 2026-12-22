@@ -1,5 +1,5 @@
 // Графика долины при импорте: тени солнца, затенение в углах (SSAO) и постобработка. Числа — data/look.json →
-// shadows, ssao, post. Тени и SSAO — настройки URP самого проекта (меняются ассеты конвейера и рендерера),
+// shadows, ssao, post, lights. Тени, SSAO, HDR и огни — настройки URP самого проекта (меняются ассеты конвейера и рендерера),
 // поэтому их можно не трогать: enabled: false. Настройки меняются через SerializedObject по именам полей —
 // чего в этой версии URP нет, то пропускается с предупреждением, импорт не падает.
 using System;
@@ -23,6 +23,7 @@ namespace OpenFW.Import
             var so = new SerializedObject(pipeline);
             Shadows(look.shadows, so);
             Ssao(look.ssao, so);
+            Lights(look.lights, look.post, so);
             Post(look.post, vl, root);
             AssetDatabase.SaveAssets();
         }
@@ -37,6 +38,31 @@ namespace OpenFW.Import
             Set(pipeline, "m_ShadowCascadeCount", p => p.intValue = s.cascades);
             Set(pipeline, "m_MainLightShadowmapResolution", p => p.intValue = s.resolution);
             Set(pipeline, "m_SoftShadowsSupported", p => p.boolValue = s.soft);
+            pipeline.ApplyModifiedProperties();
+        }
+
+        // ---------- HDR, огни и снимок кадра ----------
+
+        /// <summary>
+        /// HDR — чтобы свечение ярче белого дошло до Bloom, а не обрезалось до 1. Огни в каждой точке — свет у груди существ.
+        /// Снимок кадра и глубины — преломление воды и льда, марево, мягкие частицы (Shaders/Summon*.shader).
+        /// </summary>
+        static void Lights(LightsMeta s, PostMeta post, SerializedObject pipeline)
+        {
+            if (post != null && post.enabled) Set(pipeline, "m_SupportsHDR", p => p.boolValue = true);
+            if (s != null)
+            {
+                if (s.perPixel)
+                {
+                    Set(pipeline, "m_AdditionalLightsRenderingMode", p => p.intValue = 1); // PerPixel
+                    Set(pipeline, "m_AdditionalLightsPerObjectLimit", p => p.intValue = s.max);
+                }
+                if (s.sceneCopy)
+                {
+                    Set(pipeline, "m_RequireOpaqueTexture", p => p.boolValue = true);
+                    Set(pipeline, "m_RequireDepthTexture", p => p.boolValue = true);
+                }
+            }
             pipeline.ApplyModifiedProperties();
         }
 
@@ -121,6 +147,20 @@ namespace OpenFW.Import
             Bloom bloom = Add<Bloom>(profile);
             bloom.intensity.Override(s.bloom.intensity);
             bloom.threshold.Override(s.bloom.threshold);
+            if (s.bloom.scatter > 0f) bloom.scatter.Override(s.bloom.scatter); // в старой выгрузке поля нет
+            bloom.highQualityFiltering.Override(true); // без него мелкие искры мерцают
+
+            if (s.tonemapping == "neutral" || s.tonemapping == "aces")
+            {
+                Tonemapping tone = Add<Tonemapping>(profile);
+                tone.mode.Override(s.tonemapping == "aces" ? TonemappingMode.ACES : TonemappingMode.Neutral);
+            }
+            if (s.vignette > 0f)
+            {
+                Vignette vignette = Add<Vignette>(profile);
+                vignette.intensity.Override(s.vignette);
+                vignette.smoothness.Override(0.4f);
+            }
 
             ColorAdjustments color = Add<ColorAdjustments>(profile);
             color.postExposure.Override(s.exposure);

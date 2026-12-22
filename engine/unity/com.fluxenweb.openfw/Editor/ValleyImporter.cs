@@ -115,6 +115,10 @@ namespace OpenFW.Import
                 ClutterBuilder.Build(files, root, terrainGo.GetComponent<Terrain>(), data, props.Nature);
                 if (LookBuilder.Available(look, out noLook)) LookBuilder.ApplyTreeDistance(look, terrainGo.GetComponent<Terrain>());
 
+                // Призванные существа (data/summons.json): модели, материалы, частицы.
+                Progress("Призванные существа", 0.85f);
+                string summons = SummonBuilder.Build(files.dataDir, models, root);
+
                 Progress("Точки", 0.9f);
                 PropBuilder.PlacePoints(files.points.points).transform.SetParent(root.transform, false);
 
@@ -143,6 +147,7 @@ namespace OpenFW.Import
                 if (copiedData < 0) summary += " Нет папки data/ рядом с выгрузкой — игра (Play) не запустит бой и магию.";
                 else if (copiedData > 0) summary += " Таблиц data/ для игры обновлено: " + copiedData + ".";
                 if (props.ModelsUsed > 0) summary += " Видов с 3D-моделью: " + props.ModelsUsed + ".";
+                if (summons != null) summary += " " + summons;
                 if (skipped > 0) summary += " Пропущено объектов неизвестных видов: " + skipped + ".";
                 Debug.Log(summary);
             }

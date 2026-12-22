@@ -113,8 +113,12 @@
   запись файлов — `tools/models/export.ts`.
 - `data/look.json` — вид мира в Unity в духе Genshin (cel-shading): ступенька света и цветная тень, солнце,
   земля «кистью» и скала на склонах, трава с ветром, вода, дальние горы, небо с облаками и дымка; тени, SSAO и
-  постобработка (`Editor/GraphicsSetup.cs`). Проверка — `src/world/look.ts`,
+  постобработка, HDR и огни (`post`, `lights`; `Editor/GraphicsSetup.cs`). Проверка — `src/world/look.ts`,
   выгрузка — `build/terrain/look.json`, шейдеры — `engine/unity/.../Shaders/`. Стиль — `docs/art/style-guide.md`.
+- `data/summons.json` — вид призванных существ в Unity: вещество → модель (`art/models/summons/`, из архива художника через `npm run summons`),
+  поверхности (`body`, `flame`, `glass`), свет, частицы, LOD, запасные фигуры. Проверка — `src/world/summon-look.ts`; ядро — `Core/World/SummonLook.cs`,
+  `SummonPose.cs` (клипы), `GlbInfo.cs` (сила свечения: glTFast её не читает); Unity — `Editor/SummonBuilder.cs`, `Game/AllyViews.cs`, `SummonFigure.cs`,
+  шейдеры `Summon*`. Описание и «проверить на Mac» — `docs/art/summons.md`.
 - `data/render.json` — качество картинки песочницы: предел pixel ratio, туман и дальность, тени, уровни
   подробности земли и воды, дальность объектов, упрощения для браузера без видеокарты. Дальность объектов,
   высота отбрасывающих тень и шаг воды уходят и в выгрузку для Unity.
@@ -197,6 +201,7 @@ npm run city:gen                              # план Рунгарда (ул�
 npm run city:map                              # картинка плана → docs/world/city-plan.svg
 npm run paper                                 # бумажный тест → docs/paper/magic-paper.html (печать A4, 100%)
 npm run models                                # модели окружения из data/models.json → art/models/ (.glb, .obj)
+npm run summons -- <папка rpg-summons>        # модели призванных существ → art/models/summons/ (карты отдельно, LOD)
 npm run golden                                # эталон магии для C# → build/golden/spell.json, book.json, magic.json
 npm run golden:world                          # эталон рельефа и объектов для C# → build/golden/world.json
 npm run golden:combat                         # эталон мира и боя для C# → build/golden/combat.json

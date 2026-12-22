@@ -41,7 +41,11 @@ namespace OpenFW
             Camera cam = Camera.main;
             if (!Application.isPlaying || cam == null) return;
             UniversalAdditionalCameraData data = cam.GetUniversalAdditionalCameraData();
-            if (postProcessing) data.renderPostProcessing = true;
+            if (postProcessing)
+            {
+                data.renderPostProcessing = true;
+                cam.allowHDR = true; // свечение ярче белого — до Bloom
+            }
             if (antialiasing) data.antialiasing = AntialiasingMode.SubpixelMorphologicalAntiAliasing;
 #endif
         }

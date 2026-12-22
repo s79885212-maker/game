@@ -41,7 +41,17 @@ export interface LookParams {
   clouds: { color: string; shade: string; cover: number; softness: number; scale: number; speed: number; opacity: number };
   shadows: { enabled: boolean; distance: number; cascades: number; resolution: number; soft: boolean };
   ssao: { enabled: boolean; intensity: number; radius: number };
-  post: { enabled: boolean; bloom: { intensity: number; threshold: number }; exposure: number; contrast: number; saturation: number; antialiasing: boolean };
+  post: {
+    enabled: boolean;
+    tonemapping: 'none' | 'neutral' | 'aces';
+    bloom: { intensity: number; threshold: number; scatter: number };
+    exposure: number;
+    contrast: number;
+    saturation: number;
+    vignette: number;
+    antialiasing: boolean;
+  };
+  lights: { perPixel: boolean; max: number; sceneCopy: boolean };
   mountains: { width: number; cell: number; rise: number; height: [number, number]; peak: number; seed: number };
   sky: { zenith: string; horizon: string; sharpness: number; fog: { color: string; near: number; far: number } };
   /** Дальность деревьев земли в Unity, м. */
@@ -49,6 +59,9 @@ export interface LookParams {
 }
 
 const COLOR = /^#[0-9a-f]{6}$/i;
+const TONEMAPPING: readonly string[] = ['none', 'neutral', 'aces'];
+/** Строки, которые не цвета. */
+const WORDS = new Set(['post.tonemapping']);
 
 /** Проверка data/look.json. surfaceIds — поверхности из area.json. Пустой список — всё в порядке. */
 export function validateLook(look: LookParams, surfaceIds: Iterable<string>): string[] {
@@ -58,7 +71,7 @@ export function validateLook(look: LookParams, surfaceIds: Iterable<string>): st
   // Обход всего файла: строки — цвета, числа — конечные.
   const walk = (v: unknown, path: string): void => {
     if (typeof v === 'string') {
-      if (!COLOR.test(v)) problems.push(`${path}: цвет в виде #rrggbb (сейчас «${v}»)`);
+      if (!WORDS.has(path) && !COLOR.test(v)) problems.push(`${path}: цвет в виде #rrggbb (сейчас «${v}»)`);
     } else if (typeof v === 'number') {
       if (!Number.isFinite(v)) problems.push(`${path}: не число`);
     } else if (typeof v === 'boolean') {
@@ -80,7 +93,7 @@ export function validateLook(look: LookParams, surfaceIds: Iterable<string>): st
     need(Array.isArray(r) && r.length === 2 && r[0] <= r[1], `${path}: [мин, макс], мин ≤ макс`);
   const positive = (v: number, path: string) => need(v > 0, `${path}: должно быть > 0`);
 
-  const missing = (['toon', 'sun', 'ground', 'rock', 'grass', 'water', 'mountains', 'sky', 'trees', 'clouds', 'shadows', 'ssao', 'post'] as const).filter((k) => look[k] === undefined);
+  const missing = (['toon', 'sun', 'ground', 'rock', 'grass', 'water', 'mountains', 'sky', 'trees', 'clouds', 'shadows', 'ssao', 'post', 'lights'] as const).filter((k) => look[k] === undefined);
   for (const key of missing) problems.push(`нет раздела ${key}`);
   if (missing.length) return problems; // дальше разделы нужны целиком
 
@@ -138,6 +151,10 @@ export function validateLook(look: LookParams, surfaceIds: Iterable<string>): st
   const p = look.post;
   need(p.bloom.intensity >= 0, 'post.bloom.intensity: ≥ 0');
   need(p.bloom.threshold >= 0, 'post.bloom.threshold: ≥ 0');
+  need(TONEMAPPING.includes(p.tonemapping), `post.tonemapping: ${TONEMAPPING.join(', ')}`);
+  need(p.bloom.scatter >= 0 && p.bloom.scatter <= 1, 'post.bloom.scatter: 0..1');
+  need(p.vignette >= 0 && p.vignette <= 1, 'post.vignette: 0..1');
+  need(Number.isInteger(look.lights.max) && look.lights.max >= 1 && look.lights.max <= 8, 'lights.max: целое 1..8');
   need(Math.abs(p.contrast) <= 100, 'post.contrast: −100..100');
   need(Math.abs(p.saturation) <= 100, 'post.saturation: −100..100');
 

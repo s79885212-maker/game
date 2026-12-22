@@ -87,6 +87,25 @@ half OpenFWLitAmount(float3 normalWS, float3 positionWS, out Light light)
     return byAngle * byShadow;
 }
 
+// Свет ламп рядом (огонь и лава призванных существ, фонари) — мягкий, без ступеньки. Работает и со списком ламп на объект,
+// и с Forward+ (кластеры): URP сам раскрывает LIGHT_LOOP. Без ключей ламп в проходе — ноль.
+half3 OpenFWLamps(float3 positionWS, float3 normalWS)
+{
+    half3 sum = half3(0, 0, 0);
+#if defined(_ADDITIONAL_LIGHTS) || defined(_CLUSTER_LIGHT_LOOP) || defined(_FORWARD_PLUS)
+    InputData inputData = (InputData)0;
+    inputData.positionWS = positionWS;
+    inputData.normalizedScreenSpaceUV = ComputeNormalizedDeviceCoordinates(positionWS, UNITY_MATRIX_VP);
+    uint lampCount = GetAdditionalLightsCount();
+    LIGHT_LOOP_BEGIN(lampCount)
+        Light lamp = GetAdditionalLight(lightIndex, positionWS);
+        half facing = saturate(dot(normalWS, lamp.direction) * 0.75 + 0.25);
+        sum += lamp.color * (lamp.distanceAttenuation * facing);
+    LIGHT_LOOP_END
+#endif
+    return sum;
+}
+
 // Цвет поверхности albedo под солнцем: свет — тёплый, тень — холодная, плюс небо и кайма по краю.
 half3 OpenFWToonShade(half3 albedo, float3 normalWS, float3 positionWS, half rimMask)
 {
@@ -95,7 +114,7 @@ half3 OpenFWToonShade(half3 albedo, float3 normalWS, float3 positionWS, half rim
     half3 sun = light.color * _OpenFWToonLight.rgb;
     half3 shade = lerp(_OpenFWToonShadow.rgb, sun, lit);
     half3 sky = SampleSH(normalWS) * _OpenFWToonRamp.z;
-    half3 col = albedo * (shade + sky);
+    half3 col = albedo * (shade + sky + OpenFWLamps(positionWS, normalWS));
 
     float3 viewDir = normalize(GetWorldSpaceViewDir(positionWS));
     half rim = pow(1.0 - saturate(dot(normalWS, viewDir)), max(_OpenFWToonRimPower.x, 0.5));

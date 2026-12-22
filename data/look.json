@@ -92,8 +92,10 @@
   "_ssao": "Затенение в углах и у оснований (SSAO): объекты не «висят» над землёй. intensity — сила, radius — м. enabled: false — выключить.",
   "ssao": { "enabled": true, "intensity": 0.9, "radius": 0.35 },
 
-  "_post": "Постобработка: свечение ярче threshold (заклинания, блёстки воды), цветокоррекция (exposure в ступенях, contrast и saturation −100..100), antialiasing — сглаживание краёв (SMAA). enabled: false — без постобработки.",
-  "post": { "enabled": true, "bloom": { "intensity": 0.6, "threshold": 1.05 }, "exposure": 0.0, "contrast": 8, "saturation": 10, "antialiasing": true },
+  "_post": "Постобработка: свет считается ярче белого (HDR), tonemapping сводит его к экрану (neutral — цвета как есть, aces — кинематографично и контрастнее, none — без сведения: яркое обрежется). bloom — свечение ярче threshold (существа, заклинания, блёстки воды), scatter — как далеко расплывается, 0..1. Цветокоррекция: exposure в ступенях, contrast и saturation −100..100. vignette — затемнение углов, 0..1. antialiasing — сглаживание краёв (SMAA). enabled: false — без постобработки.",
+  "_lights": "Огни (свет у груди существ): perPixel — свет считается в каждой точке, а не по вершинам; max — сколько огней на один объект (1..8). sceneCopy — снимок кадра и глубины для преломления воды и льда, марева и мягких частиц.",
+  "post": { "enabled": true, "tonemapping": "neutral", "bloom": { "intensity": 0.7, "threshold": 1.0, "scatter": 0.7 }, "exposure": 0.0, "contrast": 12, "saturation": 10, "vignette": 0.22, "antialiasing": true },
+  "lights": { "perPixel": true, "max": 6, "sceneCopy": true },
 
   "_trees": "Деревья земли (Terrain trees) в Unity: дальше far метров не рисуются. Держите около sky.fog.far — тогда леса растворяются в дымке, а не пропадают тёмными пятнами. Вдали дерево и так дешёвое (уровень _far). Песочница браузера берёт свою дальность из render.json → props.far.",
   "trees": { "far": 1000 }
