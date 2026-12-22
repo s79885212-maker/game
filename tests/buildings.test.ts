@@ -10,7 +10,8 @@ import { loadArea, loadKnownTags, loadProps } from '../src/world/load.ts';
 
 const MODELS = join(import.meta.dirname, '..', 'art', 'models');
 // Дома — виды из набора зданий (модель как сделана); природа с modelSet — в tests/nature.test.ts.
-const houses = loadProps().kinds.filter((k) => k.modelFit === 'origin' && !k.modelSet);
+// Храм, замок, стены и другие большие постройки — в tests/landmarks.test.ts.
+const houses = loadProps().kinds.filter((k) => k.modelFit === 'origin' && !k.modelSet && !k.model?.includes('/landmarks/'));
 
 /** Границы сетки .glb по JSON-части файла (min/max позиций, узлы без сдвигов). */
 function glbBounds(file: string): { min: number[]; max: number[] } {
