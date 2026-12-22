@@ -3,8 +3,8 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { createGroundShader, layerCode, mipTexture, MACRO_SCALE, NOISE_TILE, TWIST, validateGround } from '../src/world/ground-shade.ts';
-import { groundTexture, noiseTexture, STONE } from '../src/world/ground-textures.ts';
+import { createGroundShader, layerCode, mipTexture, MACRO_SCALE, NOISE_TILE, REFINE_STEPS, SUN_STEPS, TWIST, validateGround, VIEW_STEPS } from '../src/world/ground-shade.ts';
+import { groundTexture, NOISE_SIZE, noiseTexture, STONE } from '../src/world/ground-textures.ts';
 import { naturalPaths, NO_RUT, pathRibbon, pathTufts } from '../src/world/paths.ts';
 import { loadArea, loadGround, loadPaths } from '../src/world/load.ts';
 
@@ -67,6 +67,22 @@ test('дорога: середина голая, за краем трава, в 
   }
 });
 
+test('дорога: у края под дёрном темнее, чем на открытой середине (стенка и тень), вдали дорога плоская', () => {
+  const up: [number, number, number] = [0, 1, 0], sun: [number, number, number] = [-0.46, 0.81, -0.36];
+  const view: [number, number, number] = [0.4, -0.8, 0.45];
+  const mean = (e: number, dist: number) => {
+    let sum = 0, n = 0;
+    for (let i = 0; i < 400; i++) {
+      const x = 900 + i * 0.13;
+      const s = shader.road(x, 1330 + (i % 20) * 0.11, { e, q: NO_RUT, ax: 1, az: 0 }, up, sun, 0.004, view, dist);
+      if (s.alpha > 0.9) [sum, n] = [sum + s.rgb[0] + s.rgb[1] + s.rgb[2], n + 1];
+    }
+    return sum / n;
+  };
+  assert.ok(mean(-0.2, 3) < mean(-1.5, 3) * 0.95, 'у края нет тени');
+  assert.ok(Math.abs(mean(-1.5, 1000) - mean(-1.5, 3)) < 0.25, 'цвет вдали и вблизи расходится');
+});
+
 test('дорога: место точки в ленте — по краям плюс, посередине минус, колеи на своих столбцах', () => {
   trails.forEach((trail, k) => {
     const r = pathRibbon(trail, k, pathParams, 11, () => 10, () => false);
@@ -93,7 +109,7 @@ test('трава у дороги: стоит только на нарисова�
 test('шейдеры: числа, вписанные в код, те же, что в формулах TypeScript', () => {
   const root = join(import.meta.dirname, '..', 'engine', 'unity', 'com.fluxenweb.openfw', 'Shaders');
   const hlsl = readFileSync(join(root, 'OpenFWGround.hlsl'), 'utf8') + readFileSync(join(root, 'ToonPath.shader'), 'utf8');
-  for (const v of [`/ ${NOISE_TILE.broad.toFixed(1)}`, `/ ${NOISE_TILE.clump.toFixed(1)}`, `/ ${NOISE_TILE.fray}`, `* ${TWIST.scale}`, `float2(${TWIST.cos}, ${TWIST.sin})`, `+ ${TWIST.shift}`, `* ${MACRO_SCALE}`, `smoothstep(${(STONE - 0.03).toFixed(2)}, ${(STONE + 0.03).toFixed(2)}`]) {
+  for (const v of [`${NOISE_TILE.broad.toFixed(1)}, px)`, `${NOISE_TILE.clump.toFixed(1)}, px)`, `${NOISE_TILE.fray}, px)`, `* ${NOISE_SIZE.toFixed(1)}`, `k <= ${VIEW_STEPS}`, `j < ${REFINE_STEPS}`, `i < ${SUN_STEPS}`, `* ${TWIST.scale}`, `float2(${TWIST.cos}, ${TWIST.sin})`, `+ ${TWIST.shift}`, `* ${MACRO_SCALE}`, `smoothstep(${(STONE - 0.03).toFixed(2)}, ${(STONE + 0.03).toFixed(2)}`]) {
     assert.ok(hlsl.includes(v), `в шейдерах Unity нет «${v}»`);
   }
 });

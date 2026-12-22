@@ -23,8 +23,10 @@ export interface GroundParams {
     edgeShade: { width: number; strength: number };
     dry: { width: number; strength: number };
     rut: { depth: number; dark: number };
+    bank: { depth: number; width: number; turf: number; far: number };
     stone: string;
   };
+  under: { strength: number; far: number };
   tufts: { perM2: number; reach: number; edge: [number, number]; middle: [number, number] };
 }
 
@@ -43,6 +45,7 @@ export function layerCode(surfaceId: string): number {
 }
 
 const clamp01 = (x: number) => Math.min(1, Math.max(0, x));
+const clamp = (x: number, m: number) => Math.min(m, Math.max(-m, x));
 const mix = (a: number, b: number, k: number) => a + (b - a) * k;
 const smooth = (e0: number, e1: number, x: number) => {
   const t = clamp01((x - e0) / (e1 - e0));
@@ -111,9 +114,12 @@ export interface RoadPoint { e: number; q: number; ax: number; az: number }
 
 export interface GroundShader {
   /** Цвет земли слоя: albedo — цвет места (0..1), code — layerCode, n — нормаль, sun — куда солнце. */
-  ground(x: number, z: number, albedo: RGB, code: number, n: RGB, sun: RGB, px: number): RGB;
-  /** Цвет и непрозрачность дороги. (ax, az) — вбок от середины. */
-  road(x: number, z: number, r: RoadPoint, n: RGB, sun: RGB, px: number): { rgb: RGB; alpha: number };
+  ground(x: number, z: number, albedo: RGB, code: number, n: RGB, sun: RGB, px: number, dist?: number): RGB;
+  /**
+   * Цвет и непрозрачность дороги. view — откуда смотрим: единичный вектор от глаза к точке, dist — расстояние, м.
+   * Дорога утоплена ниже травы: лента лежит на уровне дёрна, а луч взгляда идёт сквозь неё до дна.
+   */
+  road(x: number, z: number, r: RoadPoint, n: RGB, sun: RGB, px: number, view: RGB, dist: number): { rgb: RGB; alpha: number };
   /** Сколько метров до края травы на дороге: больше нуля — трава. blade — высота травы в текстуре 0..1. */
   grass(x: number, z: number, e: number, q: number, blade?: number, px?: number): number;
 }
@@ -129,14 +135,16 @@ export function roadGrass(p: GroundParams['road'], e: number, q: number, clump: 
   return Math.max(side, q > 5 ? -9 : middle);
 }
 
-/** Наклон колеи: профиль — плавный жёлоб с валиками по бокам, half — половина ширины колеи, м. */
-export function rutSlope(q: number, half: number, depth: number): number {
-  const a = Math.abs(q), s = Math.sign(q);
-  if (a < half) return ((s * depth * Math.PI) / half / 2) * Math.sin((Math.PI * a) / half);
-  // Валик снаружи: поднимается и сходит на нет.
-  if (a < half * 2.2) return s * depth * 0.35 * Math.PI * Math.sin((2 * Math.PI * (a - half)) / (half * 1.2)) * 0.6;
-  return 0;
+/** Профиль колеи 0..1 по глубине: плавный жёлоб, снаружи — выдавленный валик (минус). half — половина ширины, м. */
+export function rutProfile(q: number, half: number): number {
+  const a = Math.abs(q) / half;
+  return 1 - smooth(0.25, 1, a) - 0.3 * smooth(0.9, 1.35, a) * (1 - smooth(1.45, 2.3, a));
 }
+
+/** Шагов луча взгляда до дна дороги, уточнений и шагов луча к солнцу за тенью: больше — точнее и дороже. */
+export const VIEW_STEPS = 6;
+export const REFINE_STEPS = 4;
+export const SUN_STEPS = 4;
 
 /**
  * Считает цвет земли. tex — текстуры с mip, colors — цвета дороги (data/paths.json → colors), rutWidth — ширина
@@ -191,46 +199,110 @@ export function createGroundShader(p: GroundParams, tex: Record<GroundLayer, Mip
 
   return {
     grass,
-    ground(x, z, albedo, code, n, sun, px) {
+    ground(x, z, albedo, code, n, sun, px, dist = Infinity) {
       const wMeadow = clamp01(code * 2 - 1), wEarth = clamp01(1 - code * 2);
       if (wMeadow + wEarth <= 0.001) return albedo;
       const broad = noise(x, z, NOISE_TILE.broad, px)[0];
       const layer: GroundLayer = wMeadow > 0 ? 'meadow' : 'earth';
       const w = Math.max(wMeadow, wEarth);
       const d = detail(layer, x, z, broad, px);
-      let rgb = tinted(layer, albedo, d.tone * w);
+      // Рядом с героем земля под живой травой в тени: тёмный низ и светлые кончики дают траве толщину.
+      const under = layer === 'meadow' ? p.under.strength * (1 - smooth(p.under.far * 0.6, p.under.far, dist)) * (1 - d.height * 0.6) : 0;
+      let rgb = tinted(layer, albedo, (d.tone - under) * w);
       if (layer === 'earth') {
         const st = smooth(STONE - 0.03, STONE + 0.03, d.height) * w;
         rgb = rgb.map((v, i) => mix(v, c.stone[i] * (1 + d.tone), st)) as RGB;
       }
       return relief(rgb, d.sx * w, d.sz * w, n, sun);
     },
-    road(x, z, r, n, sun, px) {
-      const broad = noise(x, z, NOISE_TILE.broad, px), clump = noise(x, z, NOISE_TILE.clump, px), fray = noise(x, z, NOISE_TILE.fray, px);
+    road(x, z, r, n, sun, px, view, dist) {
+      const half = rutWidth / 2;
+      const { bank, rut } = p.road;
+      // Вдали объём не виден — считаем дорогу плоской.
+      const near = 1 - smooth(bank.far * 0.6, bank.far, dist);
+
+      /** Дно в точке со сдвигом (dx, dz) от луча: глубина под дёрном, м (минус — трава над ним), маска травы и место в колее. */
+      const floor = (dx: number, dz: number) => {
+        const side = dx * r.ax + dz * r.az;
+        const e = r.e + side, q = r.q + (r.q > 5 ? 0 : side);
+        const at: [number, number] = [x + dx, z + dz];
+        const broad = noise(...at, NOISE_TILE.broad, px), clump = noise(...at, NOISE_TILE.clump, px), fray = noise(...at, NOISE_TILE.fray, px);
+        const g = roadGrass(p.road, e, q, clump[0], fray[1], broad[2], 0.5);
+        const sunk = smooth(0, bank.width, -g);
+        // Край колеи крошится, а не идёт по линейке; местами колея глубже, местами почти сошла.
+        const wear = r.q > 5 ? 0 : mix(0.6, 1, smooth(0.35, 0.6, broad[1]));
+        const inRut = r.q > 5 ? 0 : rutProfile(q + (clump[1] - 0.5) * 0.14 + (fray[2] - 0.5) * 0.1, half) * wear;
+        const depth = (sunk * (bank.depth + rut.depth * inRut + (fray[0] - 0.5) * 0.03) - smooth(0, 0.3, g) * bank.turf) * near;
+        return { g, sunk, inRut, depth, broad, clump };
+      };
+
+      const top = floor(0, 0);
       const blade = sampleTexture(tex.meadow, x, z, p.textures.layers.meadow.tile, px)[3];
-      const g = roadGrass(p.road, r.e, r.q, clump[0], fray[1], broad[2], blade);
       const soft = Math.max(p.road.grass.soft, px);
-      const alpha = 1 - smooth(-soft, soft, g);
+      const alpha = 1 - smooth(-soft, soft, top.g + (blade - 0.5) * p.road.grass.blades);
       if (alpha <= 0) return { rgb: c.edge, alpha: 0 };
 
-      const d = detail('earth', x, z, broad[0], px);
-      const half = rutWidth / 2;
-      // Колея местами глубже, местами почти сошла.
-      const wear = r.q > 5 ? 0 : mix(0.5, 1, smooth(0.3, 0.65, broad[1]));
-      // Край колеи крошится, а не идёт по линейке.
-      const q = r.q + (clump[1] - 0.5) * 0.16 + (fray[2] - 0.5) * 0.14;
-      const inRut = (1 - smooth(half * 0.55, half * 1.05, Math.abs(q))) * wear;
-      let rgb = c.center.map((v, i) => mix(v, c.worn[i], smooth(0.4, 0.7, clump[2]) * 0.6)) as RGB;
-      rgb = rgb.map((v, i) => mix(v, c.rut[i], inRut * p.road.rut.dark)) as RGB;
-      rgb = rgb.map((v, i) => mix(v, c.edge[i], smooth(-p.road.dry.width, 0, g) * p.road.dry.strength)) as RGB;
+      // Луч взгляда уходит под дёрн шагами, пока не упрётся в дно или в стенку.
+      const down = 1 / Math.max(0.16, -view[1]);
+      const deepest = (bank.depth + rut.depth + 0.015) * near;
+      let hit = top, dx = 0, dz = 0;
+      if (near > 0) {
+        let prevT = 0;
+        for (let k = 1; k <= VIEW_STEPS; k++) {
+          const t = (deepest * k) / VIEW_STEPS;
+          const f = floor(view[0] * down * t, view[2] * down * t);
+          const gap = Math.max(0, f.depth) - t;
+          if (gap <= 0) {
+            // Дно между двумя шагами — уточняем делением пополам, иначе стенка обрыва идёт ступеньками.
+            let lo = prevT, hi = t;
+            for (let j = 0; j < REFINE_STEPS; j++) {
+              const m = (lo + hi) / 2;
+              if (Math.max(0, floor(view[0] * down * m, view[2] * down * m).depth) > m) lo = m;
+              else hi = m;
+            }
+            dx = view[0] * down * hi;
+            dz = view[2] * down * hi;
+            break;
+          }
+          prevT = t;
+        }
+        hit = floor(dx, dz);
+      }
+      const hx = x + dx, hz = z + dz;
+
+      const d = detail('earth', hx, hz, hit.broad[0], px);
+      let rgb = c.center.map((v, i) => mix(v, c.worn[i], smooth(0.4, 0.7, hit.clump[2]) * 0.6)) as RGB;
+      rgb = rgb.map((v, i) => mix(v, c.rut[i], clamp01(hit.inRut) * rut.dark)) as RGB;
+      rgb = rgb.map((v, i) => mix(v, c.edge[i], smooth(-p.road.dry.width, 0, hit.g) * p.road.dry.strength)) as RGB;
       rgb = tinted('earth', rgb, d.tone);
       const st = smooth(STONE - 0.03, STONE + 0.03, d.height);
       rgb = rgb.map((v, i) => mix(v, c.stone[i] * (1 + d.tone), st * 0.85)) as RGB;
-      const slope = r.q > 5 ? 0 : -rutSlope(q, half, p.road.rut.depth) * wear;
-      rgb = relief(rgb, d.sx + slope * r.ax, d.sz + slope * r.az, n, sun);
-      // Тень травы на земле у самого края клочьев.
-      const under = (1 - smooth(0, p.road.edgeShade.width, -g)) * p.road.edgeShade.strength;
-      rgb = rgb.map((v, i) => v * mix(1, shadow[i], under)) as RGB;
+      // Стенка обрыва под дёрном — сырая тёмная земля.
+      const wall = (1 - hit.sunk) * near;
+      rgb = rgb.map((v, i) => mix(v, c.rut[i] * (0.95 + d.tone), smooth(0.1, 0.7, wall) * 0.8)) as RGB;
+
+      // Форма дна: наклон из соседних точек, дальше — обычный рельеф от солнца.
+      let sx = d.sx, sz = d.sz;
+      if (near > 0) {
+        const s = 0.035;
+        sx += clamp(-(Math.max(0, hit.depth) - Math.max(0, floor(dx + s, dz).depth)) / s, 0.9);
+        sz += clamp(-(Math.max(0, hit.depth) - Math.max(0, floor(dx, dz + s).depth)) / s, 0.9);
+      }
+      rgb = relief(rgb, sx, sz, n, sun);
+
+      // Тень от дёрна, травы на нём и края колеи: луч к солнцу поднимается со дна до верха травы.
+      let shade = 0;
+      if (near > 0) {
+        const low = Math.max(0, hit.depth), rise = low + bank.turf * near;
+        const run = rise / Math.max(0.2, sun[1]);
+        for (let k = 1; k <= SUN_STEPS; k++) {
+          const t = (k - 0.5) / SUN_STEPS;
+          const f = floor(dx + sun[0] * run * t, dz + sun[2] * run * t);
+          shade = Math.max(shade, smooth(0.004, 0.035, low - rise * t - f.depth));
+        }
+      }
+      const under = Math.max(shade * p.road.edgeShade.strength, (1 - smooth(0, p.road.edgeShade.width, -hit.g)) * p.road.edgeShade.strength * 0.6);
+      rgb = rgb.map((v, i) => v * mix(1, shadow[i] * 0.8, under)) as RGB;
       return { rgb, alpha };
     },
   };
@@ -262,6 +334,9 @@ export function validateGround(p: GroundParams, area: Area): string[] {
   if (!pos(p.road?.edgeShade?.width) || !share(p.road.edgeShade.strength)) out.push('ground: road.edgeShade — width > 0, strength от 0 до 1');
   if (!pos(p.road?.dry?.width) || !share(p.road.dry.strength)) out.push('ground: road.dry — width > 0, strength от 0 до 1');
   if (!(p.road?.rut?.depth >= 0) || !share(p.road.rut.dark)) out.push('ground: road.rut — depth ≥ 0, dark от 0 до 1');
+  const k = p.road?.bank;
+  if (!(k?.depth >= 0 && k.depth <= 0.3) || !pos(k.width) || !(k.turf >= 0) || !pos(k.far)) out.push('ground: road.bank — depth от 0 до 0,3, width и far > 0, turf ≥ 0, м');
+  if (!share(p.under?.strength) || !pos(p.under.far)) out.push('ground: under — strength от 0 до 1, far > 0');
   if (!color(p.road?.stone)) out.push('ground: road.stone — цвет #rrggbb');
   const f = p.tufts;
   if (!(f?.perM2 >= 0) || !(f.reach >= 0) || [f.edge, f.middle].some((s) => !(s?.[0] > 0 && s[1] >= s[0]))) out.push('ground: tufts — perM2 и reach ≥ 0, edge и middle — [мин, макс] > 0');

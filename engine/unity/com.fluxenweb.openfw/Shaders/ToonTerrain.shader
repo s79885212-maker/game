@@ -26,6 +26,7 @@ Shader "OpenFW/ToonTerrain"
         _MeadowLight ("Луг светлее, раз", Vector) = (1, 1, 1, 1)
         _EarthDark ("Земля темнее, раз", Vector) = (1, 1, 1, 1)
         _EarthLight ("Земля светлее, раз", Vector) = (1, 1, 1, 1)
+        _DetailUnder ("Под травой: темнее на, до м", Vector) = (0.28, 38, 0, 0)
         _ReliefShadow ("Тень рельефа", Color) = (0.655, 0.659, 0.859, 1)
         _Stone ("Камешки", Color) = (0.69, 0.678, 0.651, 1)
     }
@@ -83,11 +84,14 @@ Shader "OpenFW/ToonTerrain"
             float2 area = OpenFWAreaPoint(positionWS, _GroundRect);
             float3 nA = OpenFWAreaDir(normalWS);
             float3 sunA = OpenFWAreaDir(sunWS);
-            float broad = SAMPLE_TEXTURE2D(_GroundNoise, sampler_GroundNoise, area / 72.0).x;
+            float2 gx = ddx(area), gy = ddy(area);
+            float broad = OpenFWGroundNoise(area, 72.0, sqrt(length(gx) * length(gy))).x;
             // Считаются оба слоя, без ветвлений: чтения текстур в ветке по точке ломают выбор mip-уровня.
-            float4 dm = OpenFWGroundDetail(TEXTURE2D_ARGS(_MeadowDetail, sampler_MeadowDetail), area, _DetailTile.x, _DetailMacro.x, broad);
-            float4 de = OpenFWGroundDetail(TEXTURE2D_ARGS(_EarthDetail, sampler_EarthDetail), area, _DetailTile.y, _DetailMacro.y, broad);
-            col = OpenFWGroundTint(col, dm.z * wm, _DetailTile.z, _MeadowDark.rgb, _MeadowLight.rgb);
+            float4 dm = OpenFWGroundDetail(TEXTURE2D_ARGS(_MeadowDetail, sampler_MeadowDetail), area, gx, gy, _DetailTile.x, _DetailMacro.x, broad);
+            float4 de = OpenFWGroundDetail(TEXTURE2D_ARGS(_EarthDetail, sampler_EarthDetail), area, gx, gy, _DetailTile.y, _DetailMacro.y, broad);
+            // Рядом земля под живой травой темнее: тёмный низ и светлые кончики дают траве толщину.
+            float under = _DetailUnder.x * (1.0 - smoothstep(_DetailUnder.y * 0.6, _DetailUnder.y, distance(positionWS, _WorldSpaceCameraPos.xyz))) * (1.0 - dm.w * 0.6);
+            col = OpenFWGroundTint(col, (dm.z - under) * wm, _DetailTile.z, _MeadowDark.rgb, _MeadowLight.rgb);
             col = OpenFWGroundTint(col, de.z * we, _DetailTile.w, _EarthDark.rgb, _EarthLight.rgb);
             col = lerp(col, _Stone.rgb * (1.0 + de.z), OpenFWGroundStone(de.w) * we);
             col = OpenFWGroundRelief(col, dm.xy * wm + de.xy * we, nA, sunA, _DetailRelief.xyz, _ReliefShadow.rgb);

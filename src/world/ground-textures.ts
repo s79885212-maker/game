@@ -278,9 +278,9 @@ export function noiseTexture(seed: number): GroundTexture {
   for (let y = 0; y < n; y++) {
     for (let x = 0; x < n; x++) {
       for (let c = 0; c < 4; c++) {
-        const v = periodicNoise((x / n) * 16, (y / n) * 16, 16, seed + c * 5) * 0.72 + periodicNoise((x / n) * 40, (y / n) * 40, 40, seed + c * 5 + 1) * 0.28;
+        const v = blobs((x / n) * 16, (y / n) * 16, 16, seed + c * 5) * 0.72 + blobs((x / n) * 40, (y / n) * 40, 40, seed + c * 5 + 1) * 0.28;
         // Растягиваем: у суммы шумов края 0 и 1 почти не встречаются.
-        data[(x + y * n) * 4 + c] = Math.round(clamp01((v - 0.5) * 1.5 + 0.5) * 255);
+        data[(x + y * n) * 4 + c] = Math.round(clamp01((v - 0.5) * 1.7 + 0.5) * 255);
       }
     }
   }

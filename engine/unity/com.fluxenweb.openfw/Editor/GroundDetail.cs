@@ -16,6 +16,7 @@ namespace OpenFW.Import
         public GroundTonesMeta tones;
         public GroundReliefMeta relief;
         public GroundRoadMeta road;
+        public GroundUnderMeta under;
         /// <summary>Цвета и ширина колеи дороги — из data/paths.json.</summary>
         public RoadColorsMeta colors;
         public float rutWidth;
@@ -26,7 +27,9 @@ namespace OpenFW.Import
     [Serializable] public class GroundTonesMeta { public GroundToneMeta meadow; public GroundToneMeta earth; }
     [Serializable] public class GroundToneMeta { public string @base; public string dark; public string light; public float contrast; public float macro; }
     [Serializable] public class GroundReliefMeta { public float strength; public float lit; public float shade; public string shadow; }
-    [Serializable] public class GroundRoadMeta { public RoadGrassMeta grass; public RoadMiddleMeta middle; public RoadBandMeta edgeShade; public RoadBandMeta dry; public RoadRutMeta rut; public string stone; }
+    [Serializable] public class GroundRoadMeta { public RoadGrassMeta grass; public RoadMiddleMeta middle; public RoadBandMeta edgeShade; public RoadBandMeta dry; public RoadRutMeta rut; public RoadBankMeta bank; public string stone; }
+    [Serializable] public class GroundUnderMeta { public float strength; public float far; }
+    [Serializable] public class RoadBankMeta { public float depth; public float width; public float turf; public float far; }
     [Serializable] public class RoadGrassMeta { public float shift; public float clump; public float fray; public float blades; public float soft; }
     [Serializable] public class RoadMiddleMeta { public float from; public float amount; }
     [Serializable] public class RoadBandMeta { public float width; public float strength; }
@@ -39,9 +42,11 @@ namespace OpenFW.Import
         Texture2D meadow;
         Texture2D earth;
         Texture2D noise;
+        // Докуда растёт живая трава (look.json → grass.radius): до этого расстояния земля под ней темнее.
+        float grassRadius;
 
         /// <summary>Рисунок из папки выгрузки или null. Звать после GeneratedAssets.Prepare: текстуры сохраняются ассетами.</summary>
-        public static GroundDetail Load(string dir)
+        public static GroundDetail Load(string dir, float grassRadius)
         {
             string path = Path.Combine(dir, "ground.json");
             if (!File.Exists(path)) return null;
@@ -49,6 +54,7 @@ namespace OpenFW.Import
             if (f == null || f.textures == null || f.textures.layers == null || f.colors == null) return null;
             GroundDetail d = new GroundDetail();
             d.file = f;
+            d.grassRadius = grassRadius;
             d.meadow = Read(dir, "ground_meadow", f.textures.size);
             d.earth = Read(dir, "ground_earth", f.textures.size);
             d.noise = Read(dir, "ground_noise", f.textures.noiseSize);
@@ -93,6 +99,7 @@ namespace OpenFW.Import
             mat.SetVector("_MeadowLight", Ratio(m.light, m.@base));
             mat.SetVector("_EarthDark", Ratio(e.dark, e.@base));
             mat.SetVector("_EarthLight", Ratio(e.light, e.@base));
+            mat.SetVector("_DetailUnder", new Vector4(file.under.strength, grassRadius, 0f, 0f));
             mat.SetColor("_ReliefShadow", ValleyFiles.ParseColor(file.relief.shadow));
             mat.SetColor("_Stone", ValleyFiles.ParseColor(file.road.stone));
         }
@@ -106,6 +113,7 @@ namespace OpenFW.Import
             mat.SetVector("_RoadGrass", new Vector4(r.grass.shift, r.grass.clump, r.grass.fray, r.grass.blades));
             mat.SetVector("_RoadShape", new Vector4(r.grass.soft, file.rutWidth / 2f, r.rut.depth, r.rut.dark));
             mat.SetVector("_RoadBorder", new Vector4(r.edgeShade.width, r.edgeShade.strength, r.dry.width, r.dry.strength));
+            mat.SetVector("_RoadBank", new Vector4(r.bank.depth, r.bank.width, r.bank.turf, r.bank.far));
             mat.SetVector("_RoadMiddle", new Vector4(r.middle.from, r.middle.amount, 0f, 0f));
             mat.SetColor("_RoadCenter", ValleyFiles.ParseColor(file.colors.center));
             mat.SetColor("_RoadWorn", ValleyFiles.ParseColor(file.colors.worn));

@@ -93,7 +93,7 @@ namespace OpenFW.Import
                 GroundDetail ground = null;
                 if (LookBuilder.Available(look, out noLook))
                 {
-                    ground = GroundDetail.Load(dir);
+                    ground = GroundDetail.Load(dir, look.grass.radius);
                     LookBuilder.Build(files, look, ground, root, terrainGo.GetComponent<Terrain>(), waterGo, data);
                 }
                 else

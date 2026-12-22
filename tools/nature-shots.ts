@@ -14,7 +14,7 @@ import { placeProps } from '../src/world/props.ts';
 import type { Prop, PropKind, PropPart } from '../src/world/props.ts';
 import { loadArea, loadProps, loadTerrainParams } from '../src/world/load.ts';
 import { hash } from '../src/world/noise.ts';
-import { createCanvas, cross, norm, rgb255, sub, drawPieces } from './render/raster.ts';
+import { createCanvas, createShadowMap, DEFAULT_LIGHT, cross, norm, rgb255, sub, drawPieces } from './render/raster.ts';
 import type { Canvas, MeshPiece, V3 } from './render/raster.ts';
 import { encodePng } from './png.ts';
 
@@ -140,7 +140,7 @@ function unitShape(shape: string): Tri[] {
   return out;
 }
 const units = new Map<string, Tri[]>();
-function drawParts(cv: Canvas, parts: PropPart[], at: V3, rot: number, s: number) {
+function drawParts(cv: Pick<Canvas, 'tri'>, parts: PropPart[], at: V3, rot: number, s: number) {
   const c = Math.cos(rot), sn = Math.sin(rot);
   for (const part of parts) {
     if (!units.has(part.shape)) units.set(part.shape, unitShape(part.shape));
@@ -181,6 +181,13 @@ function smoothRoad(id: string): [number, number][] {
   return out;
 }
 
+// Солнце — как в Unity (data/look.json): высота и азимут (0 — с севера, 90 — с востока; x — восток, z — юг).
+const sunAt = readData('look.json')?.sun ?? { elevation: 42, azimuth: 135 };
+const [se, sa] = [sunAt.elevation, sunAt.azimuth].map((v: number) => (v * Math.PI) / 180);
+const SUN = norm([Math.sin(sa) * Math.cos(se), Math.sin(se), -Math.cos(sa) * Math.cos(se)]);
+/** Докуда считаем тени от деревьев и домов, м. */
+const SHADOW_REACH = 70;
+
 const speckle = (ix: number, iz: number) => {
   const s = Math.sin(ix * 12.9898 + iz * 78.233) * 43758.5453;
   return s - Math.floor(s);
@@ -189,7 +196,7 @@ const speckle = (ix: number, iz: number) => {
 function render(v: View): Uint8Array {
   const far = v.far ?? 300;
   const { eye, at } = cameraFor(v);
-  const cv = createCanvas(W, H, { eye, at, fov: v.fov ?? 62, far, fogNear: Math.min(110, far * 0.4) });
+  const cv = createCanvas(W, H, { eye, at, fov: v.fov ?? 62, far, fogNear: Math.min(110, far * 0.4) }, { ...DEFAULT_LIGHT, sun: SUN });
   const fwd = norm(sub(at, eye));
   const inView = (x: number, z: number, r: number) => {
     const dx = x - eye[0], dz = z - eye[2];
@@ -198,6 +205,17 @@ function render(v: View): Uint8Array {
     // грубо: не за спиной (с запасом на ширину кадра)
     return d < r + 4 || (dx * fwd[0] + dz * fwd[2]) / (d || 1) > -0.15;
   };
+
+  // Тени от всего, что рядом: одна карта на кадр (мелочь и трава тень не бросают, как в игре).
+  const mid: V3 = [eye[0] + fwd[0] * SHADOW_REACH * 0.6, eye[1], eye[2] + fwd[2] * SHADOW_REACH * 0.6];
+  cv.shadows = createShadowMap(mid, SUN, SHADOW_REACH, 4096);
+  for (const p of props as Prop[]) {
+    if (Math.hypot(p.x - mid[0], p.z - mid[2]) > SHADOW_REACH * 1.3) continue;
+    const kind = kinds.get(p.kind) as PropKind & Record<string, any>;
+    const vars = variantsOf(kind).filter((lv) => nature.has(lv[0].file));
+    if (vars.length) drawPieces(cv.shadows, nature.get(vars[variantOf(p, vars.length)][0].file)!, [p.x, p.y, p.z], p.rot, p.scale);
+    else drawParts(cv.shadows, kind.parts, [p.x, p.y, p.z], p.rot, p.scale);
+  }
 
   // Земля: под тропами — цвет соседней травы (как в песочнице), где тропы нет — как было.
   const surfaceForColor = paths ? paths.pathGround(area, t, pathParams).surface : t.surface;
@@ -224,7 +242,7 @@ function render(v: View): Uint8Array {
   const codes = groundMod ? area.surfaces.map((s) => groundMod.layerCode(s.id)) : [];
   const codeAt = (ix: number, iz: number) => [codes[surfaceForColor[ix + iz * res]]];
   const groundPixel = ground
-    ? (p: V3, n: V3, rgb: V3, k: number[], px: number) => ({ rgb: to255(ground.ground(p[0], p[2], to01(rgb), k[0], n, sun, px)), alpha: 1 })
+    ? (p: V3, n: V3, rgb: V3, k: number[], px: number, _view: V3, dist: number) => ({ rgb: to255(ground.ground(p[0], p[2], to01(rgb), k[0], n, sun, px, dist)), alpha: 1 })
     : undefined;
   for (let iz = j0; iz <= j1; iz++) {
     for (let ix = i0; ix <= i1; ix++) {
@@ -309,7 +327,7 @@ function render(v: View): Uint8Array {
           const tint = clutterMod.groundTint(area.surfaces[sid].color, field.tintBase ?? '#7fb058');
           tinted.set(key, base.map((pc) => ({ ...pc, color: [pc.color[0] * tint[0], pc.color[1] * tint[1], pc.color[2] * tint[2]] as V3 })));
         }
-        drawPieces(cv, tinted.get(key)!, [it.x, heightAt(t, it.x, it.z) + 0.02, it.z], it.rot, it.scale * fade);
+        drawPieces(cv, tinted.get(key)!, [it.x, heightAt(t, it.x, it.z) + 0.05, it.z], it.rot, it.scale * fade);
         small++;
       }
     }
@@ -350,8 +368,8 @@ function render(v: View): Uint8Array {
               cv.tri(P(x), P(y), P(z), C(x), up, {
                 bias: 0.3,
                 attrs: [K(x), K(y), K(z)],
-                pixel: (p, n, _rgb, k, px) => {
-                  const s = ground.road(p[0], p[2], { e: k[0], q: k[1], ax: k[2], az: k[3] }, n, sun, px);
+                pixel: (p, n, _rgb, k, px, view, dist) => {
+                  const s = ground.road(p[0], p[2], { e: k[0], q: k[1], ax: k[2], az: k[3] }, n, sun, px, view, dist);
                   return { rgb: to255(s.rgb), alpha: s.alpha };
                 },
               });

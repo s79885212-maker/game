@@ -21,10 +21,10 @@ export interface PathParams {
   /** Поверхности дорог, по которым идёт натуральная тропа (без поля surface — это earth). */
   surfaces: string[];
   /** Колеи: только на дорогах не уже minWidth; offset — доля полуширины от середины, width — ширина колеи, м. */
-  ruts: { minWidth: number; offset: number; width: number; depth: number; wander: number };
+  ruts: { minWidth: number; offset: number; width: number; wander: number };
   colors: { center: string; worn: string; rut: string; edge: string };
   /** Камешки по краю тропы: в среднем один на every метров с каждой стороны. */
-  pebbles: { every: number };
+  pebbles: { every: number; onRoad: number };
   /** Узлы рельефа под тропой (ближе width/2 + reach м) красятся в цвет соседней поверхности. */
   underReach: number;
 }
@@ -190,9 +190,12 @@ export function pathPebbles(paths: NaturalPath[], params: PathParams, seed: numb
       const s = path.samples[i];
       for (const side of [-1, 1]) {
         if (hash(i, k * 2 + (side > 0 ? 1 : 0), seed + 823) > params.step / params.pebbles.every) continue;
-        const off = (side < 0 ? s.left : s.right) + (hash(i, k, seed + 829) - 0.3) * params.edge * 0.8;
+        const half = side < 0 ? s.left : s.right;
+        // На дороге — между колеёй и краем, мельче (крупные с дороги убрали), остальные — у самого края.
+        const onRoad = hash(i, k * 2 + (side > 0 ? 1 : 0), seed + 859) < params.pebbles.onRoad;
+        const off = onRoad ? half * (0.62 + hash(i, k, seed + 829) * 0.25) : half + (hash(i, k, seed + 829) - 0.3) * params.edge * 0.8;
         // Нормаль к тропе (влево — side −1): (−dz, dx).
-        out.push({ x: s.x - s.dz * off * side, z: s.z + s.dx * off * side, rot: hash(i, k, seed + 839) * Math.PI * 2, scale: 0.7 + hash(k, i, seed + 853) * 0.6 });
+        out.push({ x: s.x - s.dz * off * side, z: s.z + s.dx * off * side, rot: hash(i, k, seed + 839) * Math.PI * 2, scale: (0.7 + hash(k, i, seed + 853) * 0.6) * (onRoad ? 0.5 : 1) });
       }
     }
   });
@@ -235,7 +238,7 @@ export function pathTufts(
         const middle = path.ruts && q < 0;
         const [lo, hi] = middle ? tufts.middle : tufts.edge;
         // Ближе к голой земле трава ниже: её приминают.
-        const grow = Math.min(1, 0.55 + g * 0.6);
+        const grow = Math.min(1, 0.75 + g * 0.6);
         out.push({ x, z, rot: r(953) * Math.PI * 2, scale: (lo + (hi - lo) * r(967)) * grow, dry: r(971) < (middle ? 0.3 : 0.1) });
       }
     });
@@ -259,10 +262,9 @@ export function validatePaths(p: PathParams, area: Area): string[] {
   const ids = new Set(area.surfaces.map((s) => s.id));
   for (const s of p.surfaces ?? []) if (!ids.has(s)) problems.push(`paths: неизвестная поверхность ${s}`);
   for (const [k, c] of Object.entries(p.colors ?? {})) if (!/^#[0-9a-f]{6}$/i.test(String(c))) problems.push(`paths: цвет ${k} — #rrggbb`);
-  if (!pos(p.pebbles?.every)) problems.push('paths: pebbles.every > 0');
+  if (!pos(p.pebbles?.every) || !(p.pebbles.onRoad >= 0 && p.pebbles.onRoad <= 1)) problems.push('paths: pebbles — every > 0, onRoad от 0 до 1');
   if (!(p.underReach >= 0)) problems.push('paths: underReach ≥ 0');
   if (!pos(p.ruts?.minWidth) || !(p.ruts.offset > 0 && p.ruts.offset < 1) || !pos(p.ruts.width)) problems.push('paths: ruts — minWidth > 0, offset от 0 до 1, width > 0');
-  if (!(p.ruts?.depth >= 0 && p.ruts.depth < p.lift)) problems.push('paths: ruts.depth — от 0 до lift: иначе колея уйдёт под землю');
   if (!(p.ruts?.wander >= 0 && p.ruts.wander <= 0.15)) problems.push('paths: ruts.wander — доля полуширины от 0 до 0,15');
   return problems;
 }
@@ -334,8 +336,7 @@ export function pathRibbon(trail: NaturalPath, k: number, params: PathParams, se
       // Нормаль к тропе: (−dz, dx).
       const x = p.x - p.dz * off, z = p.z + p.dx * off;
       pos[v * 3] = x;
-      // Колея — настоящая ложбина: точки её середины ниже остальных.
-      pos[v * 3 + 1] = heightAt(x, z) + params.lift - (role === 4 ? params.ruts.depth : 0);
+      pos[v * 3 + 1] = heightAt(x, z) + params.lift;
       pos[v * 3 + 2] = z;
       let rgb: number[];
       let a = 1;
