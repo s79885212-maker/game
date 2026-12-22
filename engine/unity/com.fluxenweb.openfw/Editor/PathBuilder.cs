@@ -61,6 +61,9 @@ namespace OpenFW.Import
             // Место точки на дороге (e, q, вбок по x и z области) — рисунку земли; в старой выгрузке его нет.
             bool hasRoad = t.at != null && t.at.Length == t.rows * across * 4;
             Vector4[] at = new Vector4[hasRoad ? n : 0];
+            // Вокруг трава (1) или голая земля города (0) — вторым набором uv.
+            bool hasTurf = hasRoad && t.turf != null && t.turf.Length == t.rows * across;
+            Vector2[] turf = new Vector2[hasRoad ? n : 0];
             for (int i = 0; i < n; i++)
             {
                 int k = start * across + i;
@@ -70,7 +73,9 @@ namespace OpenFW.Import
                     ? new Color32((byte)t.rgba[k * 4], (byte)t.rgba[k * 4 + 1], (byte)t.rgba[k * 4 + 2], (byte)t.rgba[k * 4 + 3])
                     : new Color32(179, 154, 110, 255);
                 normals[i] = Vector3.up;
-                if (hasRoad) at[i] = new Vector4(t.at[k * 4], t.at[k * 4 + 1], t.at[k * 4 + 2], t.at[k * 4 + 3]);
+                if (!hasRoad) continue;
+                at[i] = new Vector4(t.at[k * 4], t.at[k * 4 + 1], t.at[k * 4 + 2], t.at[k * 4 + 3]);
+                turf[i] = new Vector2(hasTurf ? t.turf[k] : 1f, 0f);
             }
             // В файле треугольники (a, b, d), (b, e, d) лицом вверх при z на юг; z перевёрнут — порядок обратный.
             List<int> tris = new List<int>((end - start) * (across - 1) * 6);
@@ -86,7 +91,11 @@ namespace OpenFW.Import
             Mesh mesh = new Mesh();
             mesh.SetVertices(verts);
             mesh.SetColors(colors);
-            if (hasRoad) mesh.SetUVs(0, at);
+            if (hasRoad)
+            {
+                mesh.SetUVs(0, at);
+                mesh.SetUVs(1, turf);
+            }
             mesh.SetTriangles(tris, 0);
             mesh.RecalculateNormals();
             mesh.RecalculateBounds();

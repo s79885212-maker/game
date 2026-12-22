@@ -30,7 +30,7 @@ import { placeLabel } from './labels.js';
 import { loadPropModels } from './prop-models.js';
 import { clutterModelKinds, createNatureView } from './valley-nature.js';
 import { pathGround, validatePaths } from './world/paths.js';
-import { layerCode, validateGround } from './world/ground-shade.js';
+import { validateGround } from './world/ground-shade.js';
 import { createGroundLook } from './ground-material.js';
 import { validateClutter } from './world/clutter.js';
 
@@ -170,7 +170,7 @@ function createValley(area, params, t, propsParams, render, effects, react, comb
     const xs = span(x0, x1, step);
     const zs = span(z0, z1, step);
     const nx = xs.length;
-    const cs = colors ? colors.length / (res * res) : 0; // чисел на цвет узла: rgb или rgb и код слоя земли
+    const cs = colors ? colors.length / (res * res) : 0; // чисел на цвет узла
     const pos = [];
     const nor = [];
     const col = [];
@@ -300,10 +300,8 @@ function createValley(area, params, t, propsParams, render, effects, react, comb
     // на общем краю они совпадают, и шва по свету не видно.
     const n = res * res;
     const h = t.heights;
-    // С рисунком земли (ground.json) четвёртое число цвета — какой слой в узле (layerCode).
-    const cs = groundLook ? 4 : 3;
-    const codes = area.surfaces.map((s) => layerCode(s.id));
-    const colors = new Float32Array(n * cs);
+    // С рисунком земли (ground.json) цвет узлов шейдер берёт из своей карты — цвет вершин не нужен.
+    const colors = groundLook ? null : new Float32Array(n * 3);
     const normals = new Float32Array(n * 3);
     const surf = area.surfaces.map((s) => new THREE.Color(s.color));
     // Под натуральной тропой — цвет соседней травы: саму тропу рисует лента (valley-nature.js).
@@ -311,12 +309,13 @@ function createValley(area, params, t, propsParams, render, effects, react, comb
     for (let iz = 0; iz < res; iz++) {
       for (let ix = 0; ix < res; ix++) {
         const i = ix + iz * res;
-        const c = surf[colorSurface[i]];
-        const k = 0.9 + speckle(ix, iz) * 0.16;
-        colors[i * cs] = c.r * k;
-        colors[i * cs + 1] = c.g * k;
-        colors[i * cs + 2] = c.b * k;
-        if (cs === 4) colors[i * cs + 3] = codes[colorSurface[i]];
+        if (colors) {
+          const c = surf[colorSurface[i]];
+          const k = 0.9 + speckle(ix, iz) * 0.16;
+          colors[i * 3] = c.r * k;
+          colors[i * 3 + 1] = c.g * k;
+          colors[i * 3 + 2] = c.b * k;
+        }
         const dx = h[Math.max(0, ix - 1) + iz * res] - h[Math.min(res - 1, ix + 1) + iz * res];
         const dz = h[ix + Math.max(0, iz - 1) * res] - h[ix + Math.min(res - 1, iz + 1) * res];
         const len = Math.hypot(dx, 2 * cell, dz);
@@ -824,7 +823,7 @@ function createValley(area, params, t, propsParams, render, effects, react, comb
 
   const group = new THREE.Group();
   const underPaths = nature.paths ? pathGround(area, t, nature.paths) : null;
-  const groundLook = nature.ground ? createGroundLook(nature.ground, nature.paths, ax, az) : null;
+  const groundLook = nature.ground ? createGroundLook(nature.ground, nature.paths, area, t, underPaths?.surface ?? t.surface, [ax, ay, az]) : null;
   const ground = buildGround();
   const water = buildWater();
   group.add(ground.mesh);

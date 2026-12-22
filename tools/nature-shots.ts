@@ -54,6 +54,15 @@ const VIEWS: View[] = [
   { file: 'ground-road.png', name: 'Земля: тракт через луг с высоты глаз', road: 'south_trakt', at: 700, ahead: 22, height: 1.7, lookUp: 0.1, side: 0.3, fov: 58 },
   { file: 'ground-feet.png', name: 'Земля: под ногами, колея и камешки', road: 'south_trakt', at: 700, ahead: 3, height: 1.7, lookUp: 0, side: 0.9, fov: 55 },
   { file: 'ground-edge.png', name: 'Земля: край дороги и трава', road: 'south_trakt', at: 706, ahead: 6, height: 1.2, lookUp: 0, side: 0.6, lookSide: 2.2, fov: 50 },
+  { file: 'ground-forest.png', name: 'Земля: лесная подстилка', eye: [1548, 1.6, 424], look: [1552, 0, 419], fov: 58 },
+  { file: 'ground-highland.png', name: 'Земля: горный луг', eye: [1392, 1.6, 88], look: [1396, 0, 83], fov: 58 },
+  { file: 'ground-field.png', name: 'Земля: пашня', eye: [648, 1.7, 1050], look: [651, 0, 1043], fov: 58 },
+  { file: 'ground-sand.png', name: 'Земля: песок у воды', eye: [1524, 1.6, 1442], look: [1520, 0, 1437], fov: 58 },
+  { file: 'ground-marsh.png', name: 'Земля: болото', eye: [1260, 1.6, 1596], look: [1264, 0, 1592], fov: 58 },
+  { file: 'ground-rock.png', name: 'Земля: скала и крутой склон', eye: [1400, 1.7, 40], look: [1408, 5, 12], fov: 62 },
+  { file: 'ground-cobble.png', name: 'Земля: мостовая у рынка Рунгарда', eye: [876, 1.7, 1176], look: [874, 0, 1168], fov: 60 },
+  { file: 'ground-lane.png', name: 'Земля: переулок и мостовая', eye: [852, 1.7, 1190], look: [853, 0, 1181], fov: 60 },
+  { file: 'ground-ruins.png', name: 'Земля: плиты руин', eye: [1536, 1.7, 1008], look: [1540, 0, 1002], fov: 60 },
 ];
 
 const W = 1280, H = 720;
@@ -84,14 +93,17 @@ try {
 const groundParams = readData('ground.json');
 const groundMod = groundParams ? await import('../src/world/ground-shade.ts') : null;
 const groundTex = groundParams ? await import('../src/world/ground-textures.ts') : null;
-const ground = groundMod && groundTex && pathParams
+const paths = pathParams && nature.size ? await import('../src/world/paths.ts') : null;
+const lookSurface = paths ? paths.pathGround(area, t, pathParams).surface : t.surface;
+const layersMod = groundMod ? await import('./render/ground-layers.ts') : null;
+const turfAt = paths?.grassyGround ? paths.grassyGround(area, t, lookSurface) : () => 1;
+const ground = groundMod && layersMod && groundTex && pathParams
   ? groundMod.createGroundShader(groundParams, {
-      meadow: groundMod.mipTexture(groundTex.groundTexture('meadow', groundParams.textures.size, groundParams.textures.layers.meadow)),
-      earth: groundMod.mipTexture(groundTex.groundTexture('earth', groundParams.textures.size, groundParams.textures.layers.earth)),
+      layers: (await layersMod.drawGroundLayers(groundParams, groundParams.textures.size)).map((l: any) => groundMod.mipTexture(l)),
       noise: groundMod.mipTexture(groundTex.noiseTexture(groundParams.textures.seed)),
+      map: { data: groundMod.groundMap(groundParams, area, lookSurface), res: t.res, cell: t.cell },
     }, pathParams.colors, pathParams.ruts.width)
   : null;
-const paths = pathParams && nature.size ? await import('../src/world/paths.ts') : null;
 const clutterMod = clutterParams && nature.size ? await import('../src/world/clutter.ts') : null;
 
 /** Уровни модели вида (как kindModelVariants в src/world/props.ts; своя копия — чтобы работало и на main). */
@@ -218,7 +230,7 @@ function render(v: View): Uint8Array {
   }
 
   // Земля: под тропами — цвет соседней травы (как в песочнице), где тропы нет — как было.
-  const surfaceForColor = paths ? paths.pathGround(area, t, pathParams).surface : t.surface;
+  const surfaceForColor = lookSurface;
   const cols = area.surfaces.map((s) => rgb255(s.color));
   const { res, cell } = t;
   const R = far;
@@ -236,22 +248,18 @@ function render(v: View): Uint8Array {
     const k = 0.9 + speckle(ix, iz) * 0.16;
     return [c[0] * k, c[1] * k, c[2] * k];
   };
-  const to01 = (c: V3): V3 => [c[0] / 255, c[1] / 255, c[2] / 255];
   const to255 = (c: V3): V3 => [c[0] * 255, c[1] * 255, c[2] * 255];
   const sun = cv.light.sun;
-  const codes = groundMod ? area.surfaces.map((s) => groundMod.layerCode(s.id)) : [];
-  const codeAt = (ix: number, iz: number) => [codes[surfaceForColor[ix + iz * res]]];
   const groundPixel = ground
-    ? (p: V3, n: V3, rgb: V3, k: number[], px: number, _view: V3, dist: number) => ({ rgb: to255(ground.ground(p[0], p[2], to01(rgb), k[0], n, sun, px, dist)), alpha: 1 })
+    ? (p: V3, n: V3, _rgb: V3, _k: number[], px: number, view: V3, dist: number) => ({ rgb: to255(ground.ground(p[0], p[1], p[2], n, sun, px, view, dist)), alpha: 1 })
     : undefined;
   for (let iz = j0; iz <= j1; iz++) {
     for (let ix = i0; ix <= i1; ix++) {
       if (!inView(ix * cell, iz * cell, 4)) continue;
-      const near = groundPixel && Math.hypot(ix * cell - eye[0], iz * cell - eye[2]) < 140;
-      const px = (...v: [number, number][]) => (near ? { pixel: groundPixel, attrs: v.map(([x, z]) => codeAt(x, z)) as [number[], number[], number[]], solid: true } : {});
+      const px = groundPixel ? { pixel: groundPixel, solid: true } : {};
       const a = node(ix, iz), b = node(ix + 1, iz), c = node(ix + 1, iz + 1), d = node(ix, iz + 1);
-      cv.tri(a, c, b, [colAt(ix, iz), colAt(ix + 1, iz + 1), colAt(ix + 1, iz)], [nrm(ix, iz), nrm(ix + 1, iz + 1), nrm(ix + 1, iz)], px([ix, iz], [ix + 1, iz + 1], [ix + 1, iz]));
-      cv.tri(a, d, c, [colAt(ix, iz), colAt(ix, iz + 1), colAt(ix + 1, iz + 1)], [nrm(ix, iz), nrm(ix, iz + 1), nrm(ix + 1, iz + 1)], px([ix, iz], [ix, iz + 1], [ix + 1, iz + 1]));
+      cv.tri(a, c, b, [colAt(ix, iz), colAt(ix + 1, iz + 1), colAt(ix + 1, iz)], [nrm(ix, iz), nrm(ix + 1, iz + 1), nrm(ix + 1, iz)], px);
+      cv.tri(a, d, c, [colAt(ix, iz), colAt(ix, iz + 1), colAt(ix + 1, iz + 1)], [nrm(ix, iz), nrm(ix, iz + 1), nrm(ix + 1, iz + 1)], px);
     }
   }
 
@@ -313,7 +321,7 @@ function render(v: View): Uint8Array {
     // Живая трава на клочьях у дороги и между колеями (ground.json → tufts).
     if (ground && field) {
       const reach = field.radius;
-      const tufts = paths.pathTufts(trails, pathParams, groundParams.tufts, propsParams.seed, (x, z, e, q) => ground.grass(x, z, e, q), (x, z, r) => (x - eye[0]) ** 2 + (z - eye[2]) ** 2 < (reach + r) ** 2);
+      const tufts = paths.pathTufts(trails, pathParams, groundParams.tufts, propsParams.seed, (x, z, e, q) => ground.grass(x, z, e, q), (x, z, r) => (x - eye[0]) ** 2 + (z - eye[2]) ** 2 < (reach + r) ** 2, turfAt);
       for (const it of tufts) {
         if (!inView(it.x, it.z, 1) || !Number.isNaN(t.water[Math.round(it.x / cell) + Math.round(it.z / cell) * res])) continue;
         const kind = field.kinds[it.dry ? 'dry' : 'lush'];
@@ -351,7 +359,7 @@ function render(v: View): Uint8Array {
     const wet = (x: number, z: number) => !Number.isNaN(t.water[Math.round(x / cell) + Math.round(z / cell) * res]);
     trails.forEach((trail: any, k: number) => {
       if (!trail.samples.some((s: any) => inView(s.x, s.z, 3))) return;
-      const r = paths.pathRibbon(trail, k, pathParams, propsParams.seed, (x: number, z: number) => heightAt(t, x, z), wet);
+      const r = paths.pathRibbon(trail, k, pathParams, propsParams.seed, (x: number, z: number) => heightAt(t, x, z), wet, turfAt);
       const P = (i: number): V3 => [r.pos[i * 3], r.pos[i * 3 + 1], r.pos[i * 3 + 2]];
       const C = (i: number): V3 => [r.rgba[i * 4] * 255, r.rgba[i * 4 + 1] * 255, r.rgba[i * 4 + 2] * 255];
       const A = (i: number) => r.rgba[i * 4 + 3];
@@ -363,13 +371,13 @@ function render(v: View): Uint8Array {
           const a = row * r.across + c, b = a + 1, d = a + r.across, e = d + 1;
           for (const [x, y, z] of [[a, b, d], [b, e, d]]) {
             if (ground && r.road) {
-              const K = (i: number) => Array.from(r.road.subarray(i * 4, i * 4 + 4));
+              const K = (i: number) => [...r.road.subarray(i * 4, i * 4 + 4), r.turf[i]];
               if (Math.min(K(x)[0], K(y)[0], K(z)[0]) > pathParams.edge) continue;
               cv.tri(P(x), P(y), P(z), C(x), up, {
                 bias: 0.3,
                 attrs: [K(x), K(y), K(z)],
                 pixel: (p, n, _rgb, k, px, view, dist) => {
-                  const s = ground.road(p[0], p[2], { e: k[0], q: k[1], ax: k[2], az: k[3] }, n, sun, px, view, dist);
+                  const s = ground.road(p[0], p[2], { e: k[0], q: k[1], ax: k[2], az: k[3], turf: k[4] }, n, sun, px, view, dist);
                   return { rgb: to255(s.rgb), alpha: s.alpha };
                 },
               });

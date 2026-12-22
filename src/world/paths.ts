@@ -169,7 +169,8 @@ export function pathGround(area: Area, t: Terrain, params: PathParams): { surfac
             const jx = ix + dx, jz = iz + dz;
             if (jx < 0 || jz < 0 || jx >= res || jz >= res) continue;
             const j = jx + jz * res;
-            if (!road[j] && t.surface[j] !== earth && !paved.has(t.surface[j])) {
+            // Ближайшее место вне дорог. «Земля» тоже годится: это двор или площадь, а не сама дорога.
+            if (!road[j] && !paved.has(t.surface[j])) {
               found = t.surface[j];
               break;
             }
@@ -180,6 +181,16 @@ export function pathGround(area: Area, t: Terrain, params: PathParams): { surfac
     }
   }
   return { surface: out, onPath };
+}
+
+/** Есть ли в месте трава, 0..1 (плавно между узлами): по поверхности для цвета (pathGround). Вода не считается помехой. */
+export function grassyGround(area: Area, t: Terrain, surface: Uint8Array): (x: number, z: number) => number {
+  const bare = new Set(area.surfaces.flatMap((s, i) => (['earth', 'cobble', 'ruins', 'rock', 'sand', 'ore', 'crystal', 'tar'].includes(s.id) ? [i] : [])));
+  const at = (ix: number, iz: number) => (bare.has(surface[Math.min(t.res - 1, Math.max(0, ix)) + Math.min(t.res - 1, Math.max(0, iz)) * t.res]) ? 0 : 1);
+  return (x, z) => {
+    const u = x / t.cell, v = z / t.cell, ix = Math.floor(u), iz = Math.floor(v), fx = u - ix, fz = v - iz;
+    return (at(ix, iz) * (1 - fx) + at(ix + 1, iz) * fx) * (1 - fz) + (at(ix, iz + 1) * (1 - fx) + at(ix + 1, iz + 1) * fx) * fz;
+  };
 }
 
 /** Камешки по краям троп: место и поворот, детерминированно. */
@@ -217,6 +228,7 @@ export function pathTufts(
   seed: number,
   grass: (x: number, z: number, e: number, q: number) => number,
   near: (x: number, z: number, r: number) => boolean = () => true,
+  turfAt: (x: number, z: number) => number = () => 1,
 ): PathTuft[] {
   const out: PathTuft[] = [];
   paths.forEach((path, k) => {
@@ -234,7 +246,7 @@ export function pathTufts(
         const e = off < 0 ? -off - s.left : off - s.right;
         const q = path.ruts ? Math.abs(off - w) - params.ruts.offset * h : NO_RUT;
         const g = grass(x, z, e, q);
-        if (g < 0.04) continue;
+        if (g < 0.04 || turfAt(x, z) < 0.6) continue;
         const middle = path.ruts && q < 0;
         const [lo, hi] = middle ? tufts.middle : tufts.edge;
         // Ближе к голой земле трава ниже: её приминают.
@@ -282,6 +294,8 @@ export interface PathRibbon {
    * внутри), q — м от середины колеи (минус — к середине дороги; NO_RUT — колей нет), ax и az — вбок от середины.
    */
   road: Float32Array;
+  /** По числу на точку: 1 — вокруг трава (дорога утоплена в дёрн), 0 — голая земля, мостовая или камень (город). */
+  turf: Float32Array;
 }
 
 /** Значение q у дорог без колей. */
@@ -295,15 +309,16 @@ const rgb01 = (hex: string): [number, number, number] => {
 };
 
 /**
- * Лента k-й тропы. heightAt(x, z) — высота земли, wet(x, z) — там вода (в воде тропа прозрачна: брод — это
+ * Лента k-й тропы. turfAt(x, z) — есть ли там трава, 0..1 (grassyGround). heightAt(x, z) — высота земли, wet(x, z) — там вода (в воде тропа прозрачна: брод — это
  * вода). Поперёк: внешний край (прозрачно) → середина мягкого края → край тропы → середина (и колеи у трактов).
  */
-export function pathRibbon(trail: NaturalPath, k: number, params: PathParams, seed: number, heightAt: (x: number, z: number) => number, wet: (x: number, z: number) => boolean): PathRibbon {
+export function pathRibbon(trail: NaturalPath, k: number, params: PathParams, seed: number, heightAt: (x: number, z: number) => number, wet: (x: number, z: number) => boolean, turfAt: (x: number, z: number) => number = () => 1): PathRibbon {
   const across = trail.ruts ? 13 : 9;
   const rows = trail.samples.length;
   const pos = new Float32Array(rows * across * 3);
   const rgba = new Float32Array(rows * across * 4);
   const road = new Float32Array(rows * across * 4);
+  const turf = new Float32Array(rows * across);
   const c = { center: rgb01(params.colors.center), worn: rgb01(params.colors.worn), rut: rgb01(params.colors.rut), edge: rgb01(params.colors.edge) };
   const lerp3 = (a: number[], b: number[], t: number) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t];
   const e = params.edge;
@@ -349,6 +364,7 @@ export function pathRibbon(trail: NaturalPath, k: number, params: PathParams, se
       rgba[v * 4] = rgb[0] * sp;
       rgba[v * 4 + 1] = rgb[1] * sp;
       rgba[v * 4 + 2] = rgb[2] * sp;
+      turf[v] = turfAt(x, z);
       const inWater = wet(x, z);
       rgba[v * 4 + 3] = inWater ? 0 : a;
       const side = col === (across - 1) / 2 ? 0 : off < w ? -1 : 1;
@@ -359,7 +375,7 @@ export function pathRibbon(trail: NaturalPath, k: number, params: PathParams, se
       v++;
     });
   });
-  return { across, rows, pos, rgba, road };
+  return { across, rows, pos, rgba, road, turf };
 }
 
 /** Индексы треугольников ленты для строк from…to (включительно). */

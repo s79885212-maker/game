@@ -99,7 +99,7 @@
   `data/clutter.json` — мелочь под ногами вокруг камеры (`src/world/clutter.ts`); песочница — `web/valley-nature.js`,
   Unity — `Core/World/Clutter.cs` (то же правило) и `Runtime/ClutterField.cs`;
   Unity — `build/terrain/paths.json` → `Editor/PathBuilder.cs`. Описание — `docs/world/nature.md`, проверка — `tests/nature.test.ts`.
-- `data/ground.json` — земля вблизи (образец: луг и утоптанная земля, дороги): текстуры `src/world/ground-textures.ts`, формулы
+- `data/ground.json` — земля вблизи: 10 рисунков (`src/world/ground-drawings.ts`, новый — только в конец списка), дороги, склоны; формулы
   `src/world/ground-shade.ts` — те же в `web/ground-material.js` и `Shaders/OpenFWGround.hlsl` (менять вместе). Проверка — `tests/ground.test.ts`.
 - `art/models/buildings/` — модульный набор зданий (Blender-генератор в `source/`, 82 детали + их LOD1, атлас
   `textures/town_atlas.png`): 5 домов-примеров одной сеткой с LOD0/LOD1/LOD2 (`houses/lod/`) стоят в долине как виды

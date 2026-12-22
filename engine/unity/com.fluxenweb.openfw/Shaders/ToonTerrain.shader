@@ -1,6 +1,6 @@
 // Земля долины «кистью»: цвет поверхностей из трёх карт (основной, тёмный и светлый тон), пятна шумом,
 // рваные границы, на крутых склонах — скала полосами. Свет — ступенькой (OpenFWToon.hlsl).
-// Вблизи — рисованный луг и утоптанная земля с рельефом (OpenFWGround.hlsl); какой слой в точке — альфа карты _BaseTone.
+// Вблизи — рисунок каждого вида земли с объёмом (OpenFWGround.hlsl); номер слоя в узле — альфа карты _BaseTone.
 // Карты и числа кладёт импорт (LookBuilder) из data/area.json и data/look.json.
 Shader "OpenFW/ToonTerrain"
 {
@@ -16,26 +16,20 @@ Shader "OpenFW/ToonTerrain"
         _RockDark ("Скала тёмная", Color) = (0.55, 0.51, 0.47, 1)
         _Moss ("Мох на уступах", Color) = (0.44, 0.6, 0.29, 1)
         _RockSlope ("Скала: с какого и до какого уклона (cos)", Vector) = (0.866, 0.72, 3.5, 0)
-        [NoScaleOffset] _MeadowDetail ("Рисунок луга", 2D) = "linearGrey" {}
-        [NoScaleOffset] _EarthDetail ("Рисунок утоптанной земли", 2D) = "linearGrey" {}
+        [NoScaleOffset] _GroundLayers ("Рисунки слоёв земли", 2DArray) = "" {}
+        [NoScaleOffset] _GroundTable ("Числа слоёв", 2D) = "black" {}
         [NoScaleOffset] _GroundNoise ("Шум пятен и клочьев", 2D) = "linearGrey" {}
-        _DetailTile ("Рисунок: луг м, земля м, контраст луга, земли", Vector) = (2.8, 2.6, 1, 1.15)
-        _DetailMacro ("Средний план: луг, земля; z — рисунок включён", Vector) = (0.5, 0.35, 0, 0)
-        _DetailRelief ("Рельеф: наклон, свет, тень", Vector) = (0.75, 0.16, 0.5, 0)
-        _MeadowDark ("Луг темнее, раз", Vector) = (1, 1, 1, 1)
-        _MeadowLight ("Луг светлее, раз", Vector) = (1, 1, 1, 1)
-        _EarthDark ("Земля темнее, раз", Vector) = (1, 1, 1, 1)
-        _EarthLight ("Земля светлее, раз", Vector) = (1, 1, 1, 1)
-        _DetailUnder ("Под травой: темнее на, до м", Vector) = (0.28, 38, 0, 0)
+        _DetailRelief ("Рельеф: наклон, свет, тень; w — рисунок включён", Vector) = (1, 0.14, 0.55, 0)
+        _GroundBlend ("Граница: рваность м, ширина; объём до м; трава до м", Vector) = (1.6, 0.35, 40, 38)
         _ReliefShadow ("Тень рельефа", Color) = (0.655, 0.659, 0.859, 1)
-        _Stone ("Камешки", Color) = (0.69, 0.678, 0.651, 1)
+        _GroundSky ("Небо в лужах", Color) = (0.812, 0.914, 1, 1)
     }
     SubShader
     {
         Tags { "RenderType" = "Opaque" "RenderPipeline" = "UniversalPipeline" "Queue" = "Geometry-100" "TerrainCompatible" = "True" }
 
         HLSLINCLUDE
-        #include "OpenFWGround.hlsl"
+        #include "OpenFWGroundInput.hlsl"
 
         TEXTURE2D(_BaseTone); SAMPLER(sampler_BaseTone);
         TEXTURE2D(_SecondTone); SAMPLER(sampler_SecondTone);
@@ -58,48 +52,58 @@ Shader "OpenFW/ToonTerrain"
             float3 normalOS : NORMAL;
         };
 
-        // Цвет земли в точке: поверхности + пятна + скала по уклону.
+        // Крупные пятна «кистью»: ниже середины — к тёмному тону, выше — к светлому; мелкие — лёгкая рябь. p — место в мире Unity.
+        float3 BlotchTone(float3 baseTone, float3 second, float3 lightTone, float2 p)
+        {
+            float n = OpenFWFbm(p / _Blotch.x);
+            float3 col = lerp(baseTone, second, saturate(-(n - 0.5) * 2.2) * _Blotch.y);
+            col = lerp(col, lightTone, saturate((n - 0.5) * 2.2) * _Blotch.y);
+            return col * (1.0 + (OpenFWNoise(p / _Blotch.z) - 0.5) * 2.0 * _Blotch.w);
+        }
+
+        // Узел карты: строки формул идут с севера, строки текстуры — с юга.
+        int2 NodeTexel(int2 node)
+        {
+            int last = (int)_GroundRect.w - 1;
+            return int2(clamp(node.x, 0, last), last - clamp(node.y, 0, last));
+        }
+
+        // Цвет поверхности узла и номер слоя в альфе (GroundDetail.LayerNumber).
+        float4 OpenFWGroundNode(int2 node)
+        {
+            return LOAD_TEXTURE2D(_BaseTone, NodeTexel(node));
+        }
+
+        // Цвет узла с пятнами; p — место в координатах области.
+        float3 OpenFWGroundBase(int2 node, float3 color, float2 p)
+        {
+            int2 at = NodeTexel(node);
+            return BlotchTone(color, LOAD_TEXTURE2D(_SecondTone, at).rgb, LOAD_TEXTURE2D(_LightTone, at).rgb, float2(p.x + _GroundRect.x, -p.y - _GroundRect.y));
+        }
+
+        #define OPENFW_GROUND_SURFACE
+        #include "OpenFWGround.hlsl"
+
+        // Цвет земли в точке: рисунок слоёв, пятна, скала по уклону.
         half3 GroundColor(float3 positionWS, float3 normalWS, float3 sunWS)
         {
             float2 p = positionWS.xz;
-            // Рваные границы: карта читается чуть сдвинутой шумом.
+            if (_DetailRelief.w > 0.5)
+            {
+                // Мох рисует сам слой скалы, поэтому здесь вместо него — светлая порода.
+                float3 stone = OpenFWRock(positionWS, normalWS, _RockLight.rgb, _RockDark.rgb, _RockLight.rgb, _RockSlope.z);
+                float2 at = OpenFWAreaPoint(positionWS, _GroundRect);
+                float3 toPoint = positionWS - _WorldSpaceCameraPos.xyz;
+                float dist = length(toPoint);
+                return OpenFWGroundColor(float3(at.x, positionWS.y, at.y), OpenFWAreaDir(normalWS), OpenFWAreaDir(sunWS), OpenFWAreaDir(toPoint / dist), dist, stone);
+            }
+            // Старая выгрузка без рисунка: только пятна. Рваные границы — карта читается чуть сдвинутой шумом.
             float2 warp = (float2(OpenFWNoise(p / 7.0), OpenFWNoise(p / 7.0 + 31.7)) - 0.5) * 2.0 * _EdgeNoise;
             float2 uv = OpenFWCrispUV((p + warp - _GroundRect.xy) * _GroundRect.z, _GroundRect.w);
-            half4 baseMap = SAMPLE_TEXTURE2D(_BaseTone, sampler_BaseTone, uv);
-            half3 baseTone = baseMap.rgb;
-            half3 second = SAMPLE_TEXTURE2D(_SecondTone, sampler_SecondTone, uv).rgb;
-            half3 lightTone = SAMPLE_TEXTURE2D(_LightTone, sampler_LightTone, uv).rgb;
-
-            // Крупные пятна: ниже середины — к тёмному тону, выше — к светлому; мелкие — лёгкая рябь.
-            float n = OpenFWFbm(p / _Blotch.x);
-            float k = saturate((n - 0.5) * 2.2);
-            half3 col = baseTone;
-            col = lerp(col, second, saturate(-(n - 0.5) * 2.2) * _Blotch.y);
-            col = lerp(col, lightTone, k * _Blotch.y);
-            col *= 1.0 + (OpenFWNoise(p / _Blotch.z) - 0.5) * 2.0 * _Blotch.w;
-
-            // Рисунок вблизи: альфа карты — 1 луг, 0 утоптанная земля, 0,5 — остальные поверхности (рисунка пока нет).
-            float wm = saturate(baseMap.a * 2.0 - 1.0) * _DetailMacro.z;
-            float we = saturate(1.0 - baseMap.a * 2.0) * _DetailMacro.z;
-            float2 area = OpenFWAreaPoint(positionWS, _GroundRect);
-            float3 nA = OpenFWAreaDir(normalWS);
-            float3 sunA = OpenFWAreaDir(sunWS);
-            float2 gx = ddx(area), gy = ddy(area);
-            float broad = OpenFWGroundNoise(area, 72.0, sqrt(length(gx) * length(gy))).x;
-            // Считаются оба слоя, без ветвлений: чтения текстур в ветке по точке ломают выбор mip-уровня.
-            float4 dm = OpenFWGroundDetail(TEXTURE2D_ARGS(_MeadowDetail, sampler_MeadowDetail), area, gx, gy, _DetailTile.x, _DetailMacro.x, broad);
-            float4 de = OpenFWGroundDetail(TEXTURE2D_ARGS(_EarthDetail, sampler_EarthDetail), area, gx, gy, _DetailTile.y, _DetailMacro.y, broad);
-            // Рядом земля под живой травой темнее: тёмный низ и светлые кончики дают траве толщину.
-            float under = _DetailUnder.x * (1.0 - smoothstep(_DetailUnder.y * 0.6, _DetailUnder.y, distance(positionWS, _WorldSpaceCameraPos.xyz))) * (1.0 - dm.w * 0.6);
-            col = OpenFWGroundTint(col, (dm.z - under) * wm, _DetailTile.z, _MeadowDark.rgb, _MeadowLight.rgb);
-            col = OpenFWGroundTint(col, de.z * we, _DetailTile.w, _EarthDark.rgb, _EarthLight.rgb);
-            col = lerp(col, _Stone.rgb * (1.0 + de.z), OpenFWGroundStone(de.w) * we);
-            col = OpenFWGroundRelief(col, dm.xy * wm + de.xy * we, nA, sunA, _DetailRelief.xyz, _ReliefShadow.rgb);
-
-            // Скала на крутом.
+            half3 col = BlotchTone(SAMPLE_TEXTURE2D_LOD(_BaseTone, sampler_BaseTone, uv, 0).rgb, SAMPLE_TEXTURE2D_LOD(_SecondTone, sampler_SecondTone, uv, 0).rgb,
+                SAMPLE_TEXTURE2D_LOD(_LightTone, sampler_LightTone, uv, 0).rgb, p);
             float rockW = smoothstep(_RockSlope.x, _RockSlope.y, normalWS.y);
-            half3 rock = OpenFWRock(positionWS, normalWS, _RockLight.rgb, _RockDark.rgb, _Moss.rgb, _RockSlope.z);
-            return lerp(col, rock, rockW);
+            return lerp(col, OpenFWRock(positionWS, normalWS, _RockLight.rgb, _RockDark.rgb, _Moss.rgb, _RockSlope.z), rockW);
         }
         ENDHLSL
 

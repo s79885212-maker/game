@@ -34,7 +34,7 @@ namespace OpenFW.Import
             TerrainMeta m = f.terrain;
             Vector4 rect = new Vector4(-m.size / 2f, -m.size / 2f, 1f / m.size, m.resolution);
             Texture2D baseTone, second, lightTone;
-            GroundTones(f, look.ground, out baseTone, out second, out lightTone);
+            GroundTones(f, look.ground, detail, out baseTone, out second, out lightTone);
 
             ValleyLook vl = root.AddComponent<ValleyLook>();
             ApplyToon(vl, look);
@@ -93,7 +93,7 @@ namespace OpenFW.Import
         /// Карты по узлам сетки (строка 0 — юг, как uv Terrain): основной тон — цвет поверхности из area.json,
         /// тёмный и светлый — из look.json или выведенные из основного. Билинейное чтение даёт мягкие границы.
         /// </summary>
-        static void GroundTones(ValleyFiles f, GroundMeta g, out Texture2D baseTone, out Texture2D second, out Texture2D lightTone)
+        static void GroundTones(ValleyFiles f, GroundMeta g, GroundDetail detail, out Texture2D baseTone, out Texture2D second, out Texture2D lightTone)
         {
             TerrainMeta m = f.terrain;
             int n = m.surfaces.Length;
@@ -103,7 +103,7 @@ namespace OpenFW.Import
             float[] layer = new float[n];
             foreach (SurfaceMeta sm in m.surfaces)
             {
-                layer[sm.index] = GroundDetail.LayerCode(sm.id);
+                layer[sm.index] = detail != null ? detail.LayerNumber(sm.id) : 1f;
                 Color c = ValleyFiles.ParseColor(sm.color);
                 b[sm.index] = c;
                 // Тёмный тон: темнее и чуть холоднее (hue < 0) или теплее (hue > 0).

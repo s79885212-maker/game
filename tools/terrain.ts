@@ -22,9 +22,10 @@ import { extname, join, relative, sep } from 'node:path';
 import { validateArea } from '../src/world/area.ts';
 import { generateTerrain, heightAt, slopeAt, waterAt } from '../src/world/terrain.ts';
 import { placeProps, propVariant, validateProps } from '../src/world/props.ts';
-import { naturalPaths, pathGround, pathRibbon, pathTufts, validatePaths } from '../src/world/paths.ts';
-import { createGroundShader, mipTexture, validateGround } from '../src/world/ground-shade.ts';
-import { groundTexture, NOISE_SIZE, noiseTexture } from '../src/world/ground-textures.ts';
+import { naturalPaths, grassyGround, pathGround, pathRibbon, pathTufts, validatePaths } from '../src/world/paths.ts';
+import { layerIndex, mipTexture, NO_LAYER, NOISE_TILE, roadGrass, sampleTexture, validateGround } from '../src/world/ground-shade.ts';
+import { GROUND_LAYERS, NOISE_SIZE, noiseTexture } from '../src/world/ground-textures.ts';
+import { drawGroundLayers } from './render/ground-layers.ts';
 import { validateLook } from '../src/world/look.ts';
 import { loadArea, loadGround, loadKnownTags, loadLook, loadPaths, loadProps, loadSettlements, loadTerrainParams } from '../src/world/load.ts';
 import { settlementLots } from '../src/world/settlement.ts';
@@ -173,10 +174,13 @@ if (pathProblems.length) {
   process.exit(1);
 }
 const isWet = (x: number, z: number) => waterAt(t, x, z) !== null;
+// Земля под лентами красится соседней травой; turf — вокруг трава или голая земля города.
+const lookSurface = pathGround(area, t, pathParams).surface;
+const turfAt = grassyGround(area, t, lookSurface);
 const trails = naturalPaths(area, pathParams, propsParams.seed).map((trail, k) => {
-  const r = pathRibbon(trail, k, pathParams, propsParams.seed, (x, z) => heightAt(t, x, z), isWet);
+  const r = pathRibbon(trail, k, pathParams, propsParams.seed, (x, z) => heightAt(t, x, z), isWet, turfAt);
   const pos = Array.from(r.pos, (v, i) => (i % 3 === 1 ? round(v) : round(v - half)));
-  return { road: trail.road, across: r.across, rows: r.rows, pos, rgba: Array.from(r.rgba, (v) => Math.round(v * 255)), at: Array.from(r.road, round2) };
+  return { road: trail.road, across: r.across, rows: r.rows, pos, rgba: Array.from(r.rgba, (v) => Math.round(v * 255)), at: Array.from(r.road, round2), turf: Array.from(r.turf, round2) };
 });
 // Рисунок земли вблизи (data/ground.json): текстуры, числа для шейдеров, живая трава на клочьях у дорог.
 const ground = loadGround();
@@ -185,21 +189,29 @@ if (groundProblems.length) {
   console.error('В data/ground.json есть ошибки:\n- ' + groundProblems.join('\n- '));
   process.exit(1);
 }
-const groundTextures = {
-  meadow: groundTexture('meadow', ground.textures.size, ground.textures.layers.meadow),
-  earth: groundTexture('earth', ground.textures.size, ground.textures.layers.earth),
-  noise: noiseTexture(ground.textures.seed),
+const noise = noiseTexture(ground.textures.seed);
+writeFileSync(join(OUT_DIR, 'ground_noise.rgba'), noise.data);
+(await drawGroundLayers(ground, ground.textures.size)).forEach((tex, k) => writeFileSync(join(OUT_DIR, `ground_${GROUND_LAYERS[k]}.rgba`), tex.data));
+// Unity читает JSON без словарей: слои — списком по номерам, поверхности — номером слоя.
+const groundOut = {
+  ...ground,
+  textures: { ...ground.textures, noiseSize: NOISE_SIZE },
+  layerList: GROUND_LAYERS.map((id) => ({ id, ...ground.layers[id] })),
+  surfaceLayers: area.surfaces.map((s) => ({ surface: s.id, layer: layerIndex(ground, s.id) })).filter((s) => s.layer !== NO_LAYER),
+  colors: pathParams.colors,
+  rutWidth: pathParams.ruts.width,
 };
-for (const [name, tex] of Object.entries(groundTextures)) writeFileSync(join(OUT_DIR, `ground_${name}.rgba`), tex.data);
-const groundOut = { ...ground, textures: { ...ground.textures, noiseSize: NOISE_SIZE }, colors: pathParams.colors, rutWidth: pathParams.ruts.width };
 writeFileSync(join(OUT_DIR, 'ground.json'), JSON.stringify(groundOut, null, 2) + '\n');
-const shader = createGroundShader(ground, { meadow: mipTexture(groundTextures.meadow), earth: mipTexture(groundTextures.earth), noise: mipTexture(groundTextures.noise) }, pathParams.colors, pathParams.ruts.width);
-const tufts = pathTufts(naturalPaths(area, pathParams, propsParams.seed), pathParams, ground.tufts, propsParams.seed, (x, z, e, q) => shader.grass(x, z, e, q))
+const noiseAt = mipTexture(noise);
+const spot = (x: number, z: number, tile: number) => sampleTexture(noiseAt, x, z, tile);
+const roadMask = (x: number, z: number, e: number, q: number) =>
+  roadGrass(ground.road, e, q, spot(x, z, NOISE_TILE.clump)[0], spot(x, z, NOISE_TILE.fray)[1], spot(x, z, NOISE_TILE.broad)[2], 0.5);
+const tufts = pathTufts(naturalPaths(area, pathParams, propsParams.seed), pathParams, ground.tufts, propsParams.seed, roadMask, undefined, turfAt)
   .flatMap((g) => [round2(g.x - half), round2(g.z - half), Math.round((g.rot * 180) / Math.PI), round2(g.scale)]);
-writeFileSync(join(OUT_DIR, 'surfaces_look.r8'), pathGround(area, t, pathParams).surface);
+writeFileSync(join(OUT_DIR, 'surfaces_look.r8'), lookSurface);
 const pathsOut = {
   _note: 'Сгенерировано npm run terrain из data/paths.json и data/area.json. Не править руками.',
-  coordinates: 'pos — x, y, z точек ленты подряд (x — на восток, z — на юг от центра карты, y — высота над землёй уже с lift); строки поперёк тропы по across точек; rgba — цвет и непрозрачность 0..255. Треугольники: точки a = строка·across + столбец, b = a + 1, d = a + across, e = d + 1 → (a, b, d), (b, e, d) — лицом вверх. at — место точки на дороге, по 4 числа: м от края (минус — внутри), м от середины колеи (9 — колей нет), вбок от середины по x и z.',
+  coordinates: 'pos — x, y, z точек ленты подряд (x — на восток, z — на юг от центра карты, y — высота над землёй уже с lift); строки поперёк тропы по across точек; rgba — цвет и непрозрачность 0..255. Треугольники: точки a = строка·across + столбец, b = a + 1, d = a + across, e = d + 1 → (a, b, d), (b, e, d) — лицом вверх. at — место точки на дороге, по 4 числа: м от края (минус — внутри), м от середины колеи (9 — колей нет), вбок от середины по x и z; turf — вокруг точки трава (1) или голая земля города (0).',
   lift: pathParams.lift,
   trails,
   // Живая трава у дорог и между колеями: x, z, поворот в градусах, размер — подряд.

@@ -164,6 +164,8 @@ namespace OpenFW.Import
         public int[] rgba;
         /// <summary>Место точки на дороге, по 4 числа: м от края, м от колеи, вбок от середины по x и z (z — на юг).</summary>
         public float[] at;
+        /// <summary>Вокруг точки трава (1) или голая земля города (0).</summary>
+        public float[] turf;
     }
 
     [Serializable]

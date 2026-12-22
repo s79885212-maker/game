@@ -13,7 +13,7 @@
 // не выскакивала. Моделей нет (не запускали npm run models) — мелочи нет, остальное работает.
 
 import * as THREE from 'three';
-import { naturalPaths, pathPebbles, pathRibbon, pathTufts, ribbonIndex } from './world/paths.js';
+import { grassyGround, naturalPaths, pathPebbles, pathRibbon, pathTufts, ribbonIndex } from './world/paths.js';
 import { mipTexture, NOISE_TILE, roadGrass, sampleTexture } from './world/ground-shade.js';
 import { clutterAround, groundTint } from './world/clutter.js';
 import { hash } from './world/noise.js';
@@ -51,6 +51,8 @@ export function createNatureView(o) {
   group.name = 'nature';
   const pieces = [];
   const trails = pathParams ? naturalPaths(area, pathParams, seed) : [];
+  // Вокруг дороги трава (1) или голая земля города (0): там нет ни обрыва, ни травы посередине.
+  const turfAt = pathParams ? grassyGround(area, t, o.colorSurface ?? t.surface) : () => 1;
   if (pathParams) buildRibbons();
   const roadMask = pathParams && groundLook ? buildRoadMask() : null;
   const clutterView = clutter ? buildClutter(clutter, 'clutter:', true) : null;
@@ -70,7 +72,7 @@ export function createNatureView(o) {
     });
     const wet = (x, z) => !Number.isNaN(t.water[Math.round(x / t.cell) + Math.round(z / t.cell) * t.res]);
     trails.forEach((trail, k) => {
-      const r = pathRibbon(trail, k, pathParams, seed, heightAtArea, wet);
+      const r = pathRibbon(trail, k, pathParams, seed, heightAtArea, wet, turfAt);
       for (let start = 0; start < r.rows - 1; start += PIECE) {
         const end = Math.min(r.rows - 1, start + PIECE);
         const n = (end - start + 1) * r.across;
@@ -84,6 +86,7 @@ export function createNatureView(o) {
         geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
         geo.setAttribute('color', new THREE.BufferAttribute(r.rgba.slice(start * r.across * 4, start * r.across * 4 + n * 4), 4));
         if (groundLook) geo.setAttribute('road', new THREE.BufferAttribute(r.road.slice(start * r.across * 4, start * r.across * 4 + n * 4), 4));
+        if (groundLook) geo.setAttribute('turf', new THREE.BufferAttribute(r.turf.slice(start * r.across, start * r.across + n), 1));
         geo.setIndex(ribbonIndex(r, start, end));
         geo.computeVertexNormals();
         geo.computeBoundingSphere();
@@ -159,7 +162,7 @@ export function createNatureView(o) {
       }
       // Живая трава на клочьях у дороги и между колеями — в слое ковра.
       if (!withPebbles && roadMask && clutter.kinds.lush && clutter.kinds.dry) {
-        const tufts = pathTufts(trails, pathParams, groundParams.tufts, seed, roadMask, (x, z, r) => (x - cx) ** 2 + (z - cz) ** 2 < (R + r) ** 2);
+        const tufts = pathTufts(trails, pathParams, groundParams.tufts, seed, roadMask, (x, z, r) => (x - cx) ** 2 + (z - cz) ** 2 < (R + r) ** 2, turfAt);
         for (const it of tufts) {
           if (!Number.isNaN(t.water[Math.round(it.x / t.cell) + Math.round(it.z / t.cell) * t.res]) || blocked?.(it.x, it.z)) continue;
           const kind = it.dry ? 'dry' : 'lush';
