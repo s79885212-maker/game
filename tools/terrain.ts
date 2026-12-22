@@ -18,7 +18,7 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { extname, join, relative, sep } from 'node:path';
 import { validateArea } from '../src/world/area.ts';
 import { generateTerrain, heightAt, slopeAt, waterAt } from '../src/world/terrain.ts';
-import { placeProps, propVariant, validateProps } from '../src/world/props.ts';
+import { kindModelVariants, placeProps, propVariant, validateProps } from '../src/world/props.ts';
 import { naturalPaths, pathRibbon, validatePaths } from '../src/world/paths.ts';
 import { validateLook } from '../src/world/look.ts';
 import { loadArea, loadKnownTags, loadLook, loadPaths, loadProps, loadSettlements, loadTerrainParams } from '../src/world/load.ts';
@@ -144,7 +144,11 @@ const propsOut = {
   modelsDir: relative(OUT_DIR, MODELS_DIR).split(sep).join('/'),
   // Папка data/ — игра в Unity читает те же таблицы ядром C# (импорт копирует их в StreamingAssets).
   dataDir: relative(OUT_DIR, join(ROOT, 'data')).split(sep).join('/'),
-  kinds: propsParams.kinds,
+  // becomesKinds — во что вид превращается от магии, списком: JsonUtility в Unity словарь becomes не читает.
+  kinds: propsParams.kinds.map((k) => {
+    const next = [...new Set(Object.values(k.becomes ?? {}))].filter(Boolean);
+    return next.length ? { ...k, becomesKinds: next } : k;
+  }),
   instances: props.map((p) => ({
     kind: p.kind,
     x: round(p.x - half),
@@ -198,6 +202,13 @@ for (const k of propsParams.kinds) {
     const file = l.model.slice(0, -extname(l.model).length) + ext;
     if (!existsSync(join(MODELS_DIR, file))) console.warn(`  нет уровня art/models/${file} (вид ${k.id}) — в Unity вдали останется предыдущий`);
   }
+}
+
+// Наборы домов (modelSet + modelFar own): в Unity уровни — .obj рядом с .glb.
+for (const k of propsParams.kinds) {
+  if (k.modelFar !== 'own') continue;
+  const lost = kindModelVariants(k).flat().filter((l) => !existsSync(join(MODELS_DIR, `${l.file}.obj`)));
+  if (lost.length) console.warn(`  нет моделей набора art/models/${k.modelSet} (вид ${k.id}): ${lost.length} шт. — python art/models/buildings/source/town_run.py; в движке останутся фигуры`);
 }
 
 // Точки и квесты: в движке это пустые объекты-метки, к которым крепятся NPC, враги и головоломки.

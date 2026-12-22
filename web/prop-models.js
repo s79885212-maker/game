@@ -7,6 +7,7 @@
 // Всё склеивается в одну геометрию — как фигуры (partsGeometry), поэтому уровень вида рисуется одним
 // InstancedMesh. Модель без текстуры — цвет материалов уходит в цвет вершин; с текстурой (дома из набора
 // зданий: один атлас на все детали) — остаются UV, а текстура одна на все модели, что на неё ссылаются.
+// Бегущая вода (водопад): материал с extras.flow — отдельный слой со своей картинкой (поле water), её двигает flowMaterial.
 // Не загрузилась модель (нет файла, Git LFS не скачал его) — вид остаётся фигурами.
 
 import * as THREE from 'three';
@@ -23,6 +24,7 @@ const GLOW_BOOST = 1.8;
  * Загружает модели всех видов с моделями: webModel (и webLods) или набор modelSet (природа из
  * npm run models: варианты × уровни). base — папка моделей ('./art/models').
  * Возвращает Map: id вида → варианты, у каждого — уровни по возрастанию from: [[{ geometry, map, from }]].
+ * water — { geometry, map } бегущей воды уровня или null.
  * map — текстура (общая для моделей с одним файлом атласа) или null — цвет в вершинах. Первый уровень — from 0.
  * Не загрузился ближний уровень варианта — варианта нет; ни одного варианта — вида в Map нет (фигуры).
  * Не загрузился дальний — ближний виден дальше. Один файл (общий дальний уровень набора) грузится один раз.
@@ -70,9 +72,12 @@ export async function loadPropModels(base, kinds) {
 function fitToKind(gltf, kind, url, textures) {
   const scene = gltf.scene;
   scene.updateMatrixWorld(true);
-  const meshes = [];
-  scene.traverse((o) => o.isMesh && meshes.push(o));
+  const all = [];
+  scene.traverse((o) => o.isMesh && all.push(o));
   const firstMat = (o) => (Array.isArray(o.material) ? o.material[0] : o.material);
+  // Вода (материал с extras.flow) — отдельно: у неё своя картинка, прозрачность и движение.
+  const flowing = all.filter((o) => firstMat(o)?.userData?.flow);
+  const meshes = flowing.length ? all.filter((o) => !flowing.includes(o)) : all;
   const map = firstMat(meshes[0])?.map ?? null;
   // Текстура остаётся, только если она у всех частей одна (набор зданий: один атлас) — иначе цвет в вершинах.
   // Сравнение по картинке: загрузчик может дать каждой детали свою копию текстуры одного файла.
@@ -93,7 +98,15 @@ function fitToKind(gltf, kind, url, textures) {
   }
   geo.computeBoundingBox();
   geo.computeBoundingSphere();
-  return { geometry: geo, map: textured ? sharedTexture(gltf, map, url, textures) : null, foliage };
+  let water = null;
+  if (flowing.length) {
+    // Вода стоит как сделана — вместе с остальной моделью (modelFit: origin).
+    const g = texturedGeometry(flowing, firstMat, false);
+    if (kind.modelYaw) g.rotateY(kind.modelYaw * DEG);
+    g.computeBoundingSphere();
+    water = { geometry: g, map: sharedTexture(gltf, firstMat(flowing[0]).map, url, textures) };
+  }
+  return { geometry: geo, map: textured ? sharedTexture(gltf, map, url, textures) : null, foliage, water };
 }
 
 /** Части без текстуры: цвет материала → цвет вершин (как у фигур). */
@@ -131,10 +144,13 @@ function texturedGeometry(meshes, firstMat, foliage) {
     if (!g.attributes.normal) g.computeVertexNormals();
     const n = g.attributes.position.count;
     const own = foliage ? src.attributes.color : null;
-    const col = new Float32Array(n * 3).fill(1);
+    const lit = firstMat(o)?.emissive; // светящееся (пламя, кристалл) — ярче цвета атласа, как у моделей без текстуры
+    const col = new Float32Array(n * 3).fill(lit && lit.getHex() !== 0 ? GLOW_BOOST : 1);
     if (own) for (let i = 0; i < n; i++) (col[i * 3] = own.getX(i)), (col[i * 3 + 1] = own.getY(i)), (col[i * 3 + 2] = own.getZ(i));
     g.setAttribute('color', new THREE.BufferAttribute(col, 3));
     g.setAttribute('sway', new THREE.BufferAttribute(new Float32Array(n).fill(firstMat(o)?.userData?.foliage ? 1 : 0), 1));
+    // Своего света у общего материала нет: светящимся граням — нормаль вверх, чтобы на теневой стороне они не гасли.
+    if (lit && lit.getHex() !== 0) for (let i = 0; i < n; i++) g.attributes.normal.setXYZ(i, 0, 1, 0);
     return g;
   });
   if (parts.length === 1) return parts[0];
@@ -145,7 +161,10 @@ function texturedGeometry(meshes, firstMat, foliage) {
 
 /** Одна текстура на файл картинки: дома с одним атласом рисуются одним материалом. */
 function sharedTexture(gltf, map, url, textures) {
-  const uri = gltf.parser.json.images?.[0]?.uri;
+  // Картинок в файле может быть две (водопад: атлас и вода) — берём адрес той, на которую ссылается эта текстура.
+  const json = gltf.parser.json;
+  const at = json.textures?.[gltf.parser.associations.get(map)?.textures]?.source ?? 0;
+  const uri = json.images?.[at]?.uri;
   const key = uri ? new URL(uri, url).href : map.uuid;
   const known = textures.get(key);
   if (known) {

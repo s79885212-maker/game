@@ -82,6 +82,8 @@ namespace OpenFW.Import
         public string name;
         public string[] tags;
         public float radius;
+        /// <summary>Виды, в которые этот превращается от магии (значения becomes без «исчез»).</summary>
+        public string[] becomesKinds;
         /// <summary>Как близко можно лезть к объекту с меткой лазания, м; 0 — общее climbReach.</summary>
         public float climb;
         public PropPart[] parts;
@@ -110,6 +112,11 @@ namespace OpenFW.Import
         public int modelVariants;
         /// <summary>С каких расстояний (м) — следующий уровень подробности: [lod1, дальний] или [дальний].</summary>
         public float[] modelLods;
+        /// <summary>
+        /// Дальний уровень набора: пусто или "shared" — общий _far; "own" — у каждого варианта свой _lod2 (дома Рунгарда),
+        /// такие модели ставятся обычным импортом Unity — со своей текстурой (атлас домов), а не разбором природы.
+        /// </summary>
+        public string modelFar;
     }
 
     /// <summary>Фигура вида: size — [x, высота, z], y — низ над основанием, x/z — сдвиг (z — на юг).</summary>

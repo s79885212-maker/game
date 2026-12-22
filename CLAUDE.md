@@ -113,6 +113,9 @@
 - `data/look.json` — вид мира в Unity в духе Genshin (cel-shading): ступенька света и цветная тень, солнце,
   земля «кистью» и скала на склонах, трава с ветром, вода, дальние горы, небо и дымка. Проверка — `src/world/look.ts`,
   выгрузка — `build/terrain/look.json`, шейдеры — `engine/unity/.../Shaders/`. Стиль — `docs/art/style-guide.md`.
+- `art/models/ruins/` — руины, водопад и мельница: `shrine`, `gate`, `column`, `crystal`, `seal`, `ore_door`, `ore_door_open`,
+  `waterfall`, `windmill` (генератор `source/run.py`, свой атлас, LOD0/1/2). Светящиеся грани и бегущая вода — особые материалы:
+  `web/prop-models.js`, `flowMaterial`, `Editor/ModelMaterials.cs`. Описание — `README.md` там же, проверка — `tests/ruins.test.ts`.
 - `data/render.json` — качество картинки песочницы: предел pixel ratio, туман и дальность, тени, уровни
   подробности земли и воды, дальность объектов, упрощения для браузера без видеокарты. Дальность объектов,
   высота отбрасывающих тень и шаг воды уходят и в выгрузку для Unity.

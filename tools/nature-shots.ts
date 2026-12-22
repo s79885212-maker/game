@@ -79,7 +79,7 @@ const clutterMod = clutterParams && nature.size ? await import('../src/world/clu
 
 /** Уровни модели вида (как kindModelVariants в src/world/props.ts; своя копия — чтобы работало и на main). */
 function variantsOf(kind: any): { file: string; from: number }[][] {
-  if (!kind.modelSet) return [];
+  if (!kind.modelSet || kind.modelFar === 'own') return []; // дома (.glb с атласом) здесь — фигурами
   const lods: number[] = kind.modelLods ?? [];
   return Array.from({ length: kind.modelVariants ?? 1 }, (_, v) => {
     const l = String.fromCharCode(97 + v);

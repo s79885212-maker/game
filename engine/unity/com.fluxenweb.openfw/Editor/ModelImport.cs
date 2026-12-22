@@ -12,14 +12,18 @@ namespace OpenFW.Import
         {
             if (!assetPath.StartsWith(ModelLibrary.Root + "/")) return;
             ModelImporter importer = assetImporter as ModelImporter;
-            if (importer != null) importer.isReadable = true;
+            if (importer == null) return;
+            importer.isReadable = true;
+            // Руины: атлас один, а материалы разные (камень и свечение) — имена нужны из файла, а не по картинке (ModelMaterials).
+            if (assetPath.StartsWith(ModelLibrary.Root + "/ruins/")) importer.materialName = ModelImporterMaterialName.BasedOnMaterialName;
         }
 
         void OnPreprocessTexture()
         {
-            if (!assetPath.StartsWith(ModelLibrary.Root + "/nature/textures/")) return;
             TextureImporter t = assetImporter as TextureImporter;
             if (t == null) return;
+            if (assetPath == ModelLibrary.Root + "/ruins/textures/waterfall.png") t.alphaIsTransparency = true; // края струй без тёмной каймы
+            if (!assetPath.StartsWith(ModelLibrary.Root + "/nature/textures/")) return;
             t.alphaIsTransparency = true;
             t.mipmapEnabled = true;
             t.mipMapsPreserveCoverage = true;

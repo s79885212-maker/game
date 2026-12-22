@@ -55,6 +55,7 @@ namespace OpenFW.Import
         readonly Dictionary<string, Material> materials = new Dictionary<string, Material>();
         readonly Dictionary<string, GameObject> prefabs = new Dictionary<string, GameObject>();
         readonly NatureMeshes nature = new NatureMeshes();
+        readonly ModelMaterials skins = new ModelMaterials();
 
         /// <summary>Сколько видов получили 3D-модель вместо фигур.</summary>
         public int ModelsUsed { get; private set; }
@@ -118,6 +119,8 @@ namespace OpenFW.Import
         {
             string letter = ((char)('a' + v)).ToString();
             float[] lods = kind.modelLods ?? new float[0];
+            // Дома (modelFar "own"): свой дальний уровень у варианта и материалы модели как есть — цвет в текстуре-атласе.
+            bool textured = kind.modelFar == "own";
             List<string> files = new List<string> { kind.modelSet + "_" + letter + "_lod0" };
             List<float> from = new List<float> { 0f };
             if (lods.Length >= 2)
@@ -127,7 +130,7 @@ namespace OpenFW.Import
             }
             if (lods.Length >= 1)
             {
-                files.Add(kind.modelSet + "_far");
+                files.Add(textured ? kind.modelSet + "_" + letter + "_lod2" : kind.modelSet + "_far");
                 from.Add(lods[lods.Length - 1]);
             }
             if (models.Get(files[0] + ".obj") == null) return null;
@@ -146,7 +149,7 @@ namespace OpenFW.Import
                 GameObject level = new GameObject("LOD" + levels.Count);
                 level.transform.SetParent(root.transform, false);
                 // Природа — свой разбор OBJ (цвет вершин, листва из атласа: NatureMeshes); не вышло — обычный импорт Unity.
-                GameObject model = nature.Build(files[i]);
+                GameObject model = textured ? null : nature.Build(files[i]);
                 bool own3d = model != null;
                 if (!own3d) model = (GameObject)PrefabUtility.InstantiatePrefab(asset);
                 model.transform.SetParent(level.transform, false);
@@ -154,8 +157,9 @@ namespace OpenFW.Import
                 foreach (Renderer r in own)
                 {
                     r.shadowCastingMode = castsShadow ? ShadowCastingMode.On : ShadowCastingMode.Off;
-                    if (!own3d) r.sharedMaterials = SharedColors(r.sharedMaterials);
+                    if (!own3d && !textured) r.sharedMaterials = SharedColors(r.sharedMaterials);
                 }
+                if (textured) skins.Apply(own);
                 // Россыпь: уровень — один меш (подмеш на цвет), меньше вызовов отрисовки у дерева Terrain.
                 if (IsScatter(kind)) Flatten(level, kind, castsShadow, own, "scatter_" + kind.id + "_" + letter + "_" + levels.Count);
                 foreach (Transform t in level.GetComponentsInChildren<Transform>()) GameObjectUtility.SetStaticEditorFlags(t.gameObject, PropFlags);
@@ -364,6 +368,7 @@ namespace OpenFW.Import
                 r.shadowCastingMode = castsShadow ? ShadowCastingMode.On : ShadowCastingMode.Off;
                 renderers.Add(r);
             }
+            skins.Apply(own);
             AddModelLevels(pivot, model.transform, kind, castsShadow, farLevels, farFrom);
             foreach (Transform t in pivot.GetComponentsInChildren<Transform>()) GameObjectUtility.SetStaticEditorFlags(t.gameObject, PropFlags);
             ModelsUsed++;
@@ -397,6 +402,7 @@ namespace OpenFW.Import
                 level.transform.localScale = near.localScale;
                 Renderer[] own = level.GetComponentsInChildren<Renderer>();
                 foreach (Renderer r in own) r.shadowCastingMode = castsShadow ? ShadowCastingMode.On : ShadowCastingMode.Off;
+                skins.Apply(own);
                 farLevels.Add(own);
                 farFrom.Add(l.from);
             }
@@ -606,6 +612,7 @@ namespace OpenFW.Import
                 // rotY в файле — против часовой сверху, а в Unity плюс по Y — по часовой.
                 g.transform.localRotation = Quaternion.Euler(0f, -p.rotY, 0f);
                 g.transform.localScale = Vector3.one * scale;
+                AddBecomes(g, kind);
                 List<Transform> list;
                 if (!placed.TryGetValue(p.kind, out list)) placed[p.kind] = list = new List<Transform>();
                 list.Add(g.transform);
@@ -631,6 +638,25 @@ namespace OpenFW.Import
             scatter.terrain = terrain;
             scatter.kinds = scatterKinds.ToArray();
             return root;
+        }
+
+        /// <summary>
+        /// Во что объект превращается от магии (props.json → becomes: «дверь» → «открытая дверь»): префаб нового вида
+        /// с моделью — чтобы PropViews поставил её, а не фигуры. У вида без модели — ничего: останутся фигуры.
+        /// </summary>
+        void AddBecomes(GameObject placedObject, PropKind kind)
+        {
+            PropInfo info = placedObject.GetComponent<PropInfo>();
+            if (info == null || kind == null || kind.becomesKinds == null) return;
+            List<PropSwap> swaps = new List<PropSwap>();
+            foreach (string id in kind.becomesKinds)
+            {
+                PropKind next;
+                GameObject prefab;
+                if (!kindById.TryGetValue(id, out next) || string.IsNullOrEmpty(next.model) || !prefabs.TryGetValue(id, out prefab)) continue;
+                swaps.Add(new PropSwap { kind = id, prefab = prefab });
+            }
+            if (swaps.Count > 0) info.becomes = swaps.ToArray();
         }
 
         static ScatterKind ScatterInfo(PropKind kind)

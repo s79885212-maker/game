@@ -25,7 +25,7 @@ import { createWorldMagic, validateEffects } from './world/effects.js';
 import { createMagicView } from './valley-magic.js';
 import { createCombat, validateCombat } from './world/combat.js';
 import { createEnemyView } from './valley-enemies.js';
-import { makeHumanoid, makeMannequin, mergeColored, meshColor, partsGeometry, UNIT_GEOMETRY, vertexColorMaterial, foliageMaterial, windTime } from './models.js';
+import { makeHumanoid, makeMannequin, mergeColored, meshColor, partsGeometry, UNIT_GEOMETRY, vertexColorMaterial, foliageMaterial, flowMaterial, windTime } from './models.js';
 import { placeLabel } from './labels.js';
 import { loadPropModels } from './prop-models.js';
 import { clutterModelKinds, createNatureView } from './valley-nature.js';
@@ -416,10 +416,10 @@ function createValley(area, params, t, propsParams, render, effects, react, comb
     // Модели с текстурой (атлас набора зданий): один материал на текстуру — все дома с атласом одним материалом.
     const textured = new Map();
     // Природа (атлас листвы) — свой материал: вырез по альфе и ветер (foliageMaterial), тоже один на атлас.
-    const materialFor = (map, foliage) => {
+    const materialFor = (map, foliage, flow) => {
       if (!map) return material;
-      const key = foliage ? `foliage:${map.uuid}` : map.uuid;
-      if (!textured.has(key)) textured.set(key, foliage ? foliageMaterial(map) : new THREE.MeshLambertMaterial({ map, vertexColors: true, side: THREE.DoubleSide }));
+      const key = flow ? `flow:${map.uuid}` : foliage ? `foliage:${map.uuid}` : map.uuid;
+      if (!textured.has(key)) textured.set(key, flow ? flowMaterial(map) : foliage ? foliageMaterial(map) : new THREE.MeshLambertMaterial({ map, vertexColors: true, side: THREE.DoubleSide }));
       return textured.get(key);
     };
     const offset = new THREE.Vector3();
@@ -435,8 +435,11 @@ function createValley(area, params, t, propsParams, render, effects, react, comb
       const levels = kindLevels(kind, variant);
       const tintBase = n; // оттенок экземпляра — один на всех уровнях, иначе дом меняет цвет при смене уровня
       n += list.length;
-      levels.forEach(({ geometry: geo, map, foliage, from }, level) => {
-        const mesh = new THREE.InstancedMesh(geo, materialFor(map, foliage), list.length);
+      // Слои уровня: сама модель и, если есть, бегущая вода (водопад) — своим мешем поверх.
+      const layers = levels.flatMap((l, level) => [{ ...l, level }, ...(l.water ? [{ ...l.water, from: l.from, level, flow: true }] : [])]);
+      layers.forEach(({ geometry: geo, map, foliage, from, level, flow }) => {
+        const mesh = new THREE.InstancedMesh(geo, materialFor(map, foliage, flow), list.length);
+        if (flow) mesh.renderOrder = 1; // после глади реки: полотно висит перед ней
         // Сфера вокруг экземпляра — для проверки «в кадре ли он». Модель «как сделана» (modelFit: origin) может
         // стоять не серединой над точкой (кузня с навесом), поэтому центр сферы — свой у модели, с поворотом.
         if (!geo.boundingSphere) geo.computeBoundingSphere();

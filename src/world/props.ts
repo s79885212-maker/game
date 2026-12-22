@@ -93,6 +93,11 @@ export interface PropKind {
   modelVariants?: number;
   /** С каких расстояний (м) включаются следующие уровни набора: [] — один уровень, [40] — lod0 и _far, [40, 110] — lod0, lod1, _far. */
   modelLods?: number[];
+  /**
+   * Дальний уровень набора. "shared" (по умолчанию) — один _far на все варианты (лес вдали одинаков);
+   * "own" — у каждого варианта свой _a_lod2, _b_lod2… (дома Рунгарда: фасады разного цвета и силуэта).
+   */
+  modelFar?: 'shared' | 'own';
 }
 
 /** Уровень модели вида: файл без расширения (внутри art/models) и с какого расстояния он виден. */
@@ -113,7 +118,7 @@ export function kindModelVariants(kind: PropKind): ModelLevel[][] {
       const letter = String.fromCharCode(97 + v);
       const levels: ModelLevel[] = [{ file: `${kind.modelSet}_${letter}_lod0`, from: 0 }];
       if (lods.length >= 2) levels.push({ file: `${kind.modelSet}_${letter}_lod1`, from: lods[0] });
-      if (lods.length >= 1) levels.push({ file: `${kind.modelSet}_far`, from: lods[lods.length - 1] });
+      if (lods.length >= 1) levels.push({ file: kind.modelFar === 'own' ? `${kind.modelSet}_${letter}_lod2` : `${kind.modelSet}_far`, from: lods[lods.length - 1] });
       return levels;
     });
   }
@@ -217,7 +222,9 @@ export function validateProps(p: PropsParams, area: Area, knownTags: Iterable<st
       if (!(Number.isInteger(k.modelVariants) && k.modelVariants! >= 1 && k.modelVariants! <= 26)) problems.push(`${where}: modelVariants — целое от 1 до 26`);
       const lods = k.modelLods ?? [];
       if (!Array.isArray(lods) || lods.length > 2 || lods.some((d, i) => !num(d) || d <= (i ? lods[i - 1] : 0))) problems.push(`${where}: modelLods — 0–2 расстояния в метрах по возрастанию`);
-    }
+      if (k.modelFar !== undefined && k.modelFar !== 'shared' && k.modelFar !== 'own') problems.push(`${where}: modelFar — shared или own`);
+      if (k.modelFar === 'own' && lods.length !== 2) problems.push(`${where}: modelFar own — нужны два расстояния modelLods (_lod1 и _lod2)`);
+    } else if (k.modelFar !== undefined) problems.push(`${where}: modelFar без modelSet`);
     if (k.modelFit !== undefined && !MODEL_FITS.includes(k.modelFit)) problems.push(`${where}: modelFit — ${MODEL_FITS.join(' или ')}`);
     if (k.webLods !== undefined) {
       if (!k.webModel) problems.push(`${where}: webLods без webModel — нечего показывать вблизи`);
