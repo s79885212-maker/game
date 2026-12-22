@@ -146,6 +146,8 @@ namespace OpenFW.Import
     {
         public float lift;
         public PathTrail[] trails;
+        /// <summary>Живая трава у дорог и между колеями: x, z (от центра карты, z — на юг), поворот в градусах, размер — подряд.</summary>
+        public float[] tufts;
     }
 
     /// <summary>
@@ -160,6 +162,8 @@ namespace OpenFW.Import
         public int rows;
         public float[] pos;
         public int[] rgba;
+        /// <summary>Место точки на дороге, по 4 числа: м от края, м от колеи, вбок от середины по x и z (z — на юг).</summary>
+        public float[] at;
     }
 
     [Serializable]
@@ -278,6 +282,11 @@ namespace OpenFW.Import
         public SettlementsFile settlements;
         /// <summary>Натуральные тропинки-ленты; null — в выгрузке нет paths.json (она старее троп).</summary>
         public PathsFile paths;
+        /// <summary>
+        /// Поверхность для цвета земли: под дорогами — соседняя трава (саму дорогу рисует лента). Нет файла — surfaces.
+        /// Магия, шаги и ходьба по-прежнему читают surfaces.
+        /// </summary>
+        public byte[] lookSurfaces;
 
         static readonly string[] Required =
         {
@@ -331,6 +340,9 @@ namespace OpenFW.Import
                     if (f.settlements.lots == null) f.settlements.lots = new LotMeta[0];
                 }
             }
+            string lookPath = Path.Combine(dir, "surfaces_look.r8");
+            f.lookSurfaces = File.Exists(lookPath) ? File.ReadAllBytes(lookPath) : f.surfaces;
+            if (f.lookSurfaces.Length != n) f.lookSurfaces = f.surfaces;
             // Тропинки — тоже необязательны.
             string pathsPath = Path.Combine(dir, "paths.json");
             if (File.Exists(pathsPath)) f.paths = JsonUtility.FromJson<PathsFile>(File.ReadAllText(pathsPath));

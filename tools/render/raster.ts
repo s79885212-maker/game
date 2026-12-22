@@ -111,6 +111,15 @@ export interface TriOptions {
   ownNormals?: boolean;
   /** Листва: просвечивает на солнце, когда смотришь против света. */
   foliage?: boolean;
+  /**
+   * Цвет в каждой точке, а не по вершинам (земля и дорога вблизи): место в мире, нормаль, смесь цветов вершин (0..255),
+   * смесь чисел attrs и размер пикселя на земле, м → цвет до света и непрозрачность.
+   */
+  pixel?: (at: V3, normal: V3, rgb: V3, attrs: number[], px: number) => { rgb: V3; alpha: number };
+  /** С pixel: писать глубину (сплошная земля, а не прозрачная лента дороги). */
+  solid?: boolean;
+  /** Числа по вершинам для pixel. */
+  attrs?: [number[], number[], number[]];
 }
 
 /** Холст w×h (итоговый размер) с камерой; ss — во сколько раз крупнее рисовать для сглаживания. */
@@ -211,6 +220,22 @@ export function createCanvas(w: number, h: number, cam: Camera, light: Light = D
         if (z - bias >= depth[i]) continue;
         // Перспективно-верная смесь цветов вершин.
         const k0 = (w0 * ia) / iz, k1 = (w1 * ib) / iz, k2 = (w2 * ic) / iz;
+        if (opts.pixel) {
+          const m = (u: number, v: number, w: number) => u * k0 + v * k1 + w * k2;
+          const at: V3 = [m(a[0], b[0], c[0]), m(a[1], b[1], c[1]), m(a[2], b[2], c[2])];
+          const nn = norm([m(ns[0][0], ns[1][0], ns[2][0]), m(ns[0][1], ns[1][1], ns[2][1]), m(ns[0][2], ns[1][2], ns[2][2])]);
+          const base: V3 = [m(cols[0][0], cols[1][0], cols[2][0]), m(cols[0][1], cols[1][1], cols[2][1]), m(cols[0][2], cols[1][2], cols[2][2])];
+          const at4 = opts.attrs ? opts.attrs[0].map((v, k) => m(v, opts.attrs![1][k], opts.attrs![2][k])) : [];
+          const dir = norm(sub(at, cam.eye));
+          // Пиксель на земле вытянут вдаль; берём среднее между короткой и длинной стороной (как анизотропный фильтр видеокарты).
+          const px1 = (2 * z) / (f * H), slant = Math.max(0.05, Math.abs(dot(nn, dir)));
+          const s = opts.pixel(at, nn, base, at4, px1 / Math.sqrt(slant));
+          if (s.alpha <= 0.003) continue;
+          const lit = shade(nn, dir, s.rgb, z, false, true);
+          for (let k = 0; k < 3; k++) color[i * 3 + k] = mix(color[i * 3 + k], lit[k], s.alpha);
+          if (opts.solid) depth[i] = z;
+          continue;
+        }
         let r = vs[0][0] * k0 + vs[1][0] * k1 + vs[2][0] * k2;
         let g = vs[0][1] * k0 + vs[1][1] * k1 + vs[2][1] * k2;
         let bl = vs[0][2] * k0 + vs[1][2] * k1 + vs[2][2] * k2;

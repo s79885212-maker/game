@@ -32,6 +32,9 @@ interface View {
   /** Сдвиг вбок от середины тропы, м (плюс — вправо по ходу), и высота глаз над землёй. */
   side?: number;
   height?: number;
+  /** Точка взгляда: высота над землёй, м (без неё 1,2) и сдвиг вбок, как side. */
+  lookUp?: number;
+  lookSide?: number;
   /** Или явно: глаз и точка взгляда (x, высота над землёй, z). */
   eye?: V3;
   look?: V3;
@@ -48,6 +51,9 @@ const VIEWS: View[] = [
   { file: 'nature-crags.png', name: 'Скалы, валуны и ели на южном нагорье', eye: [404, 2.2, 1952], look: [432, 1.5, 1956], fov: 58 },
   { file: 'nature-marsh.png', name: 'Тростник на болоте', eye: [1238, 2, 1572], look: [1264, 0.5, 1594] },
   { file: 'nature-forest-edge.png', name: 'Опушка сверху: тропа уходит в лес', road: 'forest_path', at: 120, ahead: 120, height: 22, side: -8, fov: 55 },
+  { file: 'ground-road.png', name: 'Земля: тракт через луг с высоты глаз', road: 'south_trakt', at: 700, ahead: 22, height: 1.7, lookUp: 0.1, side: 0.3, fov: 58 },
+  { file: 'ground-feet.png', name: 'Земля: под ногами, колея и камешки', road: 'south_trakt', at: 700, ahead: 3, height: 1.7, lookUp: 0, side: 0.9, fov: 55 },
+  { file: 'ground-edge.png', name: 'Земля: край дороги и трава', road: 'south_trakt', at: 706, ahead: 6, height: 1.2, lookUp: 0, side: 0.6, lookSide: 2.2, fov: 50 },
 ];
 
 const W = 1280, H = 720;
@@ -74,6 +80,17 @@ try {
 } catch {
   // нет генератора природы — снимаем «до»
 }
+// Земля вблизи (data/ground.json): рисунок луга и дороги в каждой точке. На старой ветке — гладкая заливка.
+const groundParams = readData('ground.json');
+const groundMod = groundParams ? await import('../src/world/ground-shade.ts') : null;
+const groundTex = groundParams ? await import('../src/world/ground-textures.ts') : null;
+const ground = groundMod && groundTex && pathParams
+  ? groundMod.createGroundShader(groundParams, {
+      meadow: groundMod.mipTexture(groundTex.groundTexture('meadow', groundParams.textures.size, groundParams.textures.layers.meadow)),
+      earth: groundMod.mipTexture(groundTex.groundTexture('earth', groundParams.textures.size, groundParams.textures.layers.earth)),
+      noise: groundMod.mipTexture(groundTex.noiseTexture(groundParams.textures.seed)),
+    }, pathParams.colors, pathParams.ruts.width)
+  : null;
 const paths = pathParams && nature.size ? await import('../src/world/paths.ts') : null;
 const clutterMod = clutterParams && nature.size ? await import('../src/world/clutter.ts') : null;
 
@@ -145,7 +162,8 @@ function cameraFor(v: View): { eye: V3; at: V3 } {
     const d = norm([b[0] - a[0], 0, b[1] - a[1]]);
     const side = v.side ?? 0;
     const ex = a[0] - d[2] * side, ez = a[1] + d[0] * side;
-    return { eye: [ex, heightAt(t, ex, ez) + (v.height ?? 1.7), ez], at: [b[0], heightAt(t, b[0], b[1]) + 1.2, b[1]] };
+    const bx = b[0] - d[2] * (v.lookSide ?? 0), bz = b[1] + d[0] * (v.lookSide ?? 0);
+    return { eye: [ex, heightAt(t, ex, ez) + (v.height ?? 1.7), ez], at: [bx, heightAt(t, bx, bz) + (v.lookUp ?? 1.2), bz] };
   }
   return { eye: [v.eye![0], heightAt(t, v.eye![0], v.eye![2]) + v.eye![1], v.eye![2]], at: [v.look![0], heightAt(t, v.look![0], v.look![2]) + v.look![1], v.look![2]] };
 }
@@ -200,12 +218,22 @@ function render(v: View): Uint8Array {
     const k = 0.9 + speckle(ix, iz) * 0.16;
     return [c[0] * k, c[1] * k, c[2] * k];
   };
+  const to01 = (c: V3): V3 => [c[0] / 255, c[1] / 255, c[2] / 255];
+  const to255 = (c: V3): V3 => [c[0] * 255, c[1] * 255, c[2] * 255];
+  const sun = cv.light.sun;
+  const codes = groundMod ? area.surfaces.map((s) => groundMod.layerCode(s.id)) : [];
+  const codeAt = (ix: number, iz: number) => [codes[surfaceForColor[ix + iz * res]]];
+  const groundPixel = ground
+    ? (p: V3, n: V3, rgb: V3, k: number[], px: number) => ({ rgb: to255(ground.ground(p[0], p[2], to01(rgb), k[0], n, sun, px)), alpha: 1 })
+    : undefined;
   for (let iz = j0; iz <= j1; iz++) {
     for (let ix = i0; ix <= i1; ix++) {
       if (!inView(ix * cell, iz * cell, 4)) continue;
+      const near = groundPixel && Math.hypot(ix * cell - eye[0], iz * cell - eye[2]) < 140;
+      const px = (...v: [number, number][]) => (near ? { pixel: groundPixel, attrs: v.map(([x, z]) => codeAt(x, z)) as [number[], number[], number[]], solid: true } : {});
       const a = node(ix, iz), b = node(ix + 1, iz), c = node(ix + 1, iz + 1), d = node(ix, iz + 1);
-      cv.tri(a, c, b, [colAt(ix, iz), colAt(ix + 1, iz + 1), colAt(ix + 1, iz)], [nrm(ix, iz), nrm(ix + 1, iz + 1), nrm(ix + 1, iz)]);
-      cv.tri(a, d, c, [colAt(ix, iz), colAt(ix, iz + 1), colAt(ix + 1, iz + 1)], [nrm(ix, iz), nrm(ix, iz + 1), nrm(ix + 1, iz + 1)]);
+      cv.tri(a, c, b, [colAt(ix, iz), colAt(ix + 1, iz + 1), colAt(ix + 1, iz)], [nrm(ix, iz), nrm(ix + 1, iz + 1), nrm(ix + 1, iz)], px([ix, iz], [ix + 1, iz + 1], [ix + 1, iz]));
+      cv.tri(a, d, c, [colAt(ix, iz), colAt(ix, iz + 1), colAt(ix + 1, iz + 1)], [nrm(ix, iz), nrm(ix, iz + 1), nrm(ix + 1, iz + 1)], px([ix, iz], [ix, iz + 1], [ix + 1, iz + 1]));
     }
   }
 
@@ -242,9 +270,9 @@ function render(v: View): Uint8Array {
     });
     // Ковёр травы (clutter.json → field): густые площадки травы, подкрашенные под цвет земли.
     const field = clutterParams.field;
+    const tinted = new Map<string, MeshPiece[]>();
     if (field) {
       const fitems = clutterMod.clutterAround(area, t, field, eye[0], eye[2], field.radius, (i: number) => pg.onPath[i] === 1);
-      const tinted = new Map<string, MeshPiece[]>();
       for (const it of fitems) {
         if (!inView(it.x, it.z, 1)) continue;
         const file = clutterMod.clutterModel(field.kinds[it.kind], it.variant);
@@ -261,6 +289,27 @@ function render(v: View): Uint8Array {
         const fade = d < 0.75 ? 1 : Math.max(0, (1 - d) / 0.25);
         if (fade < 0.02) continue;
         drawPieces(cv, tinted.get(key)!, [it.x, heightAt(t, it.x, it.z) - 0.02, it.z], it.rot, it.scale * fade);
+        small++;
+      }
+    }
+    // Живая трава на клочьях у дороги и между колеями (ground.json → tufts).
+    if (ground && field) {
+      const reach = field.radius;
+      const tufts = paths.pathTufts(trails, pathParams, groundParams.tufts, propsParams.seed, (x, z, e, q) => ground.grass(x, z, e, q), (x, z, r) => (x - eye[0]) ** 2 + (z - eye[2]) ** 2 < (reach + r) ** 2);
+      for (const it of tufts) {
+        if (!inView(it.x, it.z, 1) || !Number.isNaN(t.water[Math.round(it.x / cell) + Math.round(it.z / cell) * res])) continue;
+        const kind = field.kinds[it.dry ? 'dry' : 'lush'];
+        const base = nature.get(clutterMod.clutterModel(kind, kind.variants[0]));
+        const fade = Math.min(1, Math.max(0, (1 - Math.hypot(it.x - eye[0], it.z - eye[2]) / reach) / 0.25));
+        if (!base || fade < 0.02) continue;
+        // В тон земле вокруг — как у ковра травы.
+        const sid = surfaceForColor[Math.round(it.x / cell) + Math.round(it.z / cell) * res];
+        const key = `tuft:${it.dry}:${sid}`;
+        if (!tinted.has(key)) {
+          const tint = clutterMod.groundTint(area.surfaces[sid].color, field.tintBase ?? '#7fb058');
+          tinted.set(key, base.map((pc) => ({ ...pc, color: [pc.color[0] * tint[0], pc.color[1] * tint[1], pc.color[2] * tint[2]] as V3 })));
+        }
+        drawPieces(cv, tinted.get(key)!, [it.x, heightAt(t, it.x, it.z) + 0.02, it.z], it.rot, it.scale * fade);
         small++;
       }
     }
@@ -295,6 +344,19 @@ function render(v: View): Uint8Array {
         for (let c = 0; c < r.across - 1; c++) {
           const a = row * r.across + c, b = a + 1, d = a + r.across, e = d + 1;
           for (const [x, y, z] of [[a, b, d], [b, e, d]]) {
+            if (ground && r.road) {
+              const K = (i: number) => Array.from(r.road.subarray(i * 4, i * 4 + 4));
+              if (Math.min(K(x)[0], K(y)[0], K(z)[0]) > pathParams.edge) continue;
+              cv.tri(P(x), P(y), P(z), C(x), up, {
+                bias: 0.3,
+                attrs: [K(x), K(y), K(z)],
+                pixel: (p, n, _rgb, k, px) => {
+                  const s = ground.road(p[0], p[2], { e: k[0], q: k[1], ax: k[2], az: k[3] }, n, sun, px);
+                  return { rgb: to255(s.rgb), alpha: s.alpha };
+                },
+              });
+              continue;
+            }
             if (A(x) + A(y) + A(z) <= 0) continue;
             cv.tri(P(x), P(y), P(z), [C(x), C(y), C(z)], up, { alphas: [A(x), A(y), A(z)], bias: 0.3 });
           }

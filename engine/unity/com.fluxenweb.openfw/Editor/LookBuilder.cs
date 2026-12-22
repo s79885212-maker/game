@@ -29,7 +29,7 @@ namespace OpenFW.Import
         }
 
         /// <summary>Собирает вид поверх уже построенных земли и воды; трава и горы — под root.</summary>
-        public static void Build(ValleyFiles f, LookFile look, GameObject root, Terrain terrain, GameObject water, ValleyData data)
+        public static void Build(ValleyFiles f, LookFile look, GroundDetail detail, GameObject root, Terrain terrain, GameObject water, ValleyData data)
         {
             TerrainMeta m = f.terrain;
             Vector4 rect = new Vector4(-m.size / 2f, -m.size / 2f, 1f / m.size, m.resolution);
@@ -47,6 +47,7 @@ namespace OpenFW.Import
             ground.SetVector("_Blotch", new Vector4(look.ground.blotch.size, look.ground.blotch.strength, look.ground.fine.size, look.ground.fine.strength));
             ground.SetFloat("_EdgeNoise", look.ground.edgeNoise);
             SetRock(ground, look.rock);
+            if (detail != null) detail.ApplyShared(ground);
             terrain.drawInstanced = false; // свой шейдер земли — обычные меши Terrain
             terrain.basemapDistance = 100000f; // без «упрощённой» земли вдали: шейдер и так дешёвый
             terrain.materialTemplate = GeneratedAssets.Save(ground, "Materials", "Terrain");
@@ -99,8 +100,10 @@ namespace OpenFW.Import
             Color[] b = new Color[n];
             Color[] s = new Color[n];
             Color[] l = new Color[n];
+            float[] layer = new float[n];
             foreach (SurfaceMeta sm in m.surfaces)
             {
+                layer[sm.index] = GroundDetail.LayerCode(sm.id);
                 Color c = ValleyFiles.ParseColor(sm.color);
                 b[sm.index] = c;
                 // Тёмный тон: темнее и чуть холоднее (hue < 0) или теплее (hue > 0).
@@ -117,6 +120,7 @@ namespace OpenFW.Import
                     if (!string.IsNullOrEmpty(t.light)) l[sm.index] = ValleyFiles.ParseColor(t.light);
                 }
             }
+            for (int i = 0; i < n; i++) b[i].a = layer[i]; // какой рисунок вблизи (ToonTerrain читает альфу)
             baseTone = ToneMap(f, b, "GroundBase");
             second = ToneMap(f, s, "GroundSecond");
             lightTone = ToneMap(f, l, "GroundLight");
@@ -131,10 +135,8 @@ namespace OpenFW.Import
                 int row = res - 1 - iz; // файл — с севера, текстура — с юга
                 for (int ix = 0; ix < res; ix++)
                 {
-                    int s = f.surfaces[ix + iz * res];
-                    Color c = s < bySurface.Length ? bySurface[s] : Color.magenta;
-                    c.a = 1f;
-                    px[ix + row * res] = c;
+                    int s = f.lookSurfaces[ix + iz * res];
+                    px[ix + row * res] = s < bySurface.Length ? bySurface[s] : Color.magenta;
                 }
             }
             Texture2D tex = new Texture2D(res, res, TextureFormat.RGBA32, false);
@@ -219,6 +221,20 @@ namespace OpenFW.Import
             field.height = new Vector2(g.height[0], g.height[1]);
             field.minUp = Mathf.Cos(look.rock.slope[0] * Mathf.Deg2Rad);
             field.seed = look.mountains.seed;
+            field.tufts = PathTufts(f, g);
+        }
+
+        // Пучок (GrassClump) — высотой 1 м, а размер пучка у дороги в выгрузке — доля обычной травы: переводим в метры.
+        static GrassTufts PathTufts(ValleyFiles f, GrassMeta g)
+        {
+            float[] t = f.paths == null ? null : f.paths.tufts;
+            if (t == null || t.Length < 4) return null;
+            Vector4[] list = new Vector4[t.Length / 4];
+            for (int i = 0; i < list.Length; i++)
+                list[i] = new Vector4(t[i * 4], -t[i * 4 + 1], t[i * 4 + 2], t[i * 4 + 3] * (g.height[0] + g.height[1]) * 0.5f); // z в файле — на юг
+            GrassTufts tufts = ScriptableObject.CreateInstance<GrassTufts>();
+            tufts.places = list;
+            return GeneratedAssets.Save(tufts, null, "GrassTufts");
         }
 
         /// <summary>Пучок высотой 1 м: травинки-ленты из трёх отрезков, сужаются к кончику и чуть гнутся.</summary>

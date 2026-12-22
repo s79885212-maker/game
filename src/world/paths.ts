@@ -21,7 +21,7 @@ export interface PathParams {
   /** Поверхности дорог, по которым идёт натуральная тропа (без поля surface — это earth). */
   surfaces: string[];
   /** Колеи: только на дорогах не уже minWidth; offset — доля полуширины от середины, width — ширина колеи, м. */
-  ruts: { minWidth: number; offset: number; width: number };
+  ruts: { minWidth: number; offset: number; width: number; depth: number; wander: number };
   colors: { center: string; worn: string; rut: string; edge: string };
   /** Камешки по краю тропы: в среднем один на every метров с каждой стороны. */
   pebbles: { every: number };
@@ -199,6 +199,55 @@ export function pathPebbles(paths: NaturalPath[], params: PathParams, seed: numb
   return out;
 }
 
+/** Пучок травы у дороги: место, поворот, размер; dry — сухая трава. */
+export interface PathTuft { x: number; z: number; rot: number; scale: number; dry: boolean }
+
+/**
+ * Живая трава на клочьях, что заходят на дорогу, и между колеями: ровно там, где трава нарисована на земле
+ * (grass — маска ground-shade.ts, больше нуля — трава). near(x, z, r) — рядом ли место (песочница и снимки берут только
+ * округу камеры). Детерминированно: место пучка зависит только от дороги и номера сэмпла.
+ */
+export function pathTufts(
+  paths: NaturalPath[],
+  params: PathParams,
+  tufts: { perM2: number; reach: number; edge: [number, number]; middle: [number, number] },
+  seed: number,
+  grass: (x: number, z: number, e: number, q: number) => number,
+  near: (x: number, z: number, r: number) => boolean = () => true,
+): PathTuft[] {
+  const out: PathTuft[] = [];
+  paths.forEach((path, k) => {
+    path.samples.forEach((s, i) => {
+      const L = s.left + tufts.reach, R = s.right + tufts.reach;
+      if (!near(s.x, s.z, Math.max(L, R))) return;
+      const h = (s.left + s.right) / 2;
+      const w = path.ruts ? rutWander(path, k, params, s.along, seed) * h : 0;
+      const n = Math.round((L + R) * params.step * tufts.perM2);
+      for (let j = 0; j < n; j++) {
+        const r = (c: number) => hash(i * 64 + j, k, seed + c);
+        const off = -L + (L + R) * r(941);
+        const ahead = (r(947) - 0.5) * params.step;
+        const x = s.x - s.dz * off + s.dx * ahead, z = s.z + s.dx * off + s.dz * ahead;
+        const e = off < 0 ? -off - s.left : off - s.right;
+        const q = path.ruts ? Math.abs(off - w) - params.ruts.offset * h : NO_RUT;
+        const g = grass(x, z, e, q);
+        if (g < 0.04) continue;
+        const middle = path.ruts && q < 0;
+        const [lo, hi] = middle ? tufts.middle : tufts.edge;
+        // Ближе к голой земле трава ниже: её приминают.
+        const grow = Math.min(1, 0.55 + g * 0.6);
+        out.push({ x, z, rot: r(953) * Math.PI * 2, scale: (lo + (hi - lo) * r(967)) * grow, dry: r(971) < (middle ? 0.3 : 0.1) });
+      }
+    });
+  });
+  return out;
+}
+
+/** Сдвиг обеих колей вбок в этом месте, доля полуширины: телеги не едут по линейке. */
+function rutWander(path: NaturalPath, k: number, params: PathParams, along: number, seed: number): number {
+  return path.ruts ? (valueNoise(along / 13, k * 4.7, seed + 887) - 0.5) * 2 * params.ruts.wander : 0;
+}
+
 /** Проверка data/paths.json. Пустой список — всё в порядке. */
 export function validatePaths(p: PathParams, area: Area): string[] {
   const problems: string[] = [];
@@ -213,6 +262,8 @@ export function validatePaths(p: PathParams, area: Area): string[] {
   if (!pos(p.pebbles?.every)) problems.push('paths: pebbles.every > 0');
   if (!(p.underReach >= 0)) problems.push('paths: underReach ≥ 0');
   if (!pos(p.ruts?.minWidth) || !(p.ruts.offset > 0 && p.ruts.offset < 1) || !pos(p.ruts.width)) problems.push('paths: ruts — minWidth > 0, offset от 0 до 1, width > 0');
+  if (!(p.ruts?.depth >= 0 && p.ruts.depth < p.lift)) problems.push('paths: ruts.depth — от 0 до lift: иначе колея уйдёт под землю');
+  if (!(p.ruts?.wander >= 0 && p.ruts.wander <= 0.15)) problems.push('paths: ruts.wander — доля полуширины от 0 до 0,15');
   return problems;
 }
 
@@ -222,9 +273,19 @@ export interface PathRibbon {
   rows: number;
   /** x, y, z точек (координаты области, y — высота земли + lift). */
   pos: Float32Array;
-  /** r, g, b, a точек, 0..1: край прозрачный, середина — земля с пятнами и колеями. */
+  /** r, g, b, a точек, 0..1: край прозрачный, середина — земля с пятнами и колеями. Простой вид — без ground.json. */
   rgba: Float32Array;
+  /**
+   * Место точки на дороге для рисунка вблизи (ground-shade.ts → RoadPoint), по 4 числа: e — м от края (минус —
+   * внутри), q — м от середины колеи (минус — к середине дороги; NO_RUT — колей нет), ax и az — вбок от середины.
+   */
+  road: Float32Array;
 }
+
+/** Значение q у дорог без колей. */
+export const NO_RUT = 9;
+/** Насколько e больше края в воде: трава «закрывает» дорогу, и лента там прозрачна. */
+const WET_EDGE = 3;
 
 const rgb01 = (hex: string): [number, number, number] => {
   const v = parseInt(hex.slice(1), 16);
@@ -240,6 +301,7 @@ export function pathRibbon(trail: NaturalPath, k: number, params: PathParams, se
   const rows = trail.samples.length;
   const pos = new Float32Array(rows * across * 3);
   const rgba = new Float32Array(rows * across * 4);
+  const road = new Float32Array(rows * across * 4);
   const c = { center: rgb01(params.colors.center), worn: rgb01(params.colors.worn), rut: rgb01(params.colors.rut), edge: rgb01(params.colors.edge) };
   const lerp3 = (a: number[], b: number[], t: number) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t];
   const e = params.edge;
@@ -248,10 +310,11 @@ export function pathRibbon(trail: NaturalPath, k: number, params: PathParams, se
     const L = p.left, R = p.right;
     const h = (L + R) / 2;
     const ro = params.ruts.offset * h, rw = params.ruts.width / 2;
+    const w = rutWander(trail, k, params, p.along, seed) * h;
     // Смещение от середины (минус — влево), какая это точка: 0 — внешний край, 1 — середина края,
     // 2 — край тропы, 3 — внутри, 4 — колея.
     const pts: [number, number][] = trail.ruts
-      ? [[-(L + e), 0], [-(L + e * 0.45), 1], [-L * 0.9, 2], [-(ro + rw), 3], [-ro, 4], [-(ro - rw), 3], [0, 3], [ro - rw, 3], [ro, 4], [ro + rw, 3], [R * 0.9, 2], [R + e * 0.45, 1], [R + e, 0]]
+      ? [[-(L + e), 0], [-(L + e * 0.45), 1], [-L * 0.9, 2], [w - (ro + rw), 3], [w - ro, 4], [w - (ro - rw), 3], [w, 3], [w + ro - rw, 3], [w + ro, 4], [w + ro + rw, 3], [R * 0.9, 2], [R + e * 0.45, 1], [R + e, 0]]
       : [[-(L + e), 0], [-(L + e * 0.45), 1], [-L * 0.9, 2], [-L * 0.4, 3], [0, 3], [R * 0.4, 3], [R * 0.9, 2], [R + e * 0.45, 1], [R + e, 0]];
     const worn = valueNoise(p.along / 6, k * 5.3, seed + 901); // светлые вытоптанные пятна
     // На крутом повороте внутренний край короче радиуса поворота, а точки поперёк идут по порядку —
@@ -271,7 +334,8 @@ export function pathRibbon(trail: NaturalPath, k: number, params: PathParams, se
       // Нормаль к тропе: (−dz, dx).
       const x = p.x - p.dz * off, z = p.z + p.dx * off;
       pos[v * 3] = x;
-      pos[v * 3 + 1] = heightAt(x, z) + params.lift;
+      // Колея — настоящая ложбина: точки её середины ниже остальных.
+      pos[v * 3 + 1] = heightAt(x, z) + params.lift - (role === 4 ? params.ruts.depth : 0);
       pos[v * 3 + 2] = z;
       let rgb: number[];
       let a = 1;
@@ -279,16 +343,22 @@ export function pathRibbon(trail: NaturalPath, k: number, params: PathParams, se
       else if (role === 1) [rgb, a] = [lerp3(c.center, c.edge, 0.7), 0.4 + hash(i, col, seed + 911) * 0.3];
       else if (role === 2) [rgb, a] = [lerp3(c.center, c.edge, 0.3), 0.92];
       else if (role === 4) rgb = c.rut;
-      else rgb = lerp3(c.center, c.worn, Math.max(0, worn - 0.45) * (off === 0 ? 1.6 : 1));
+      else rgb = lerp3(c.center, c.worn, Math.max(0, worn - 0.45) * (col === (across - 1) / 2 ? 1.6 : 1));
       const sp = 0.92 + hash(i, col, seed + 907) * 0.14; // мелкий разброс оттенка — земля не заливка
       rgba[v * 4] = rgb[0] * sp;
       rgba[v * 4 + 1] = rgb[1] * sp;
       rgba[v * 4 + 2] = rgb[2] * sp;
-      rgba[v * 4 + 3] = wet(x, z) ? 0 : a;
+      const inWater = wet(x, z);
+      rgba[v * 4 + 3] = inWater ? 0 : a;
+      const side = col === (across - 1) / 2 ? 0 : off < w ? -1 : 1;
+      road[v * 4] = inWater ? e + WET_EDGE : side === 0 ? -h : off < 0 ? -off - L : off - R;
+      road[v * 4 + 1] = trail.ruts ? Math.abs(off - w) - ro : NO_RUT;
+      road[v * 4 + 2] = -p.dz * side;
+      road[v * 4 + 3] = p.dx * side;
       v++;
     });
   });
-  return { across, rows, pos, rgba };
+  return { across, rows, pos, rgba, road };
 }
 
 /** Индексы треугольников ленты для строк from…to (включительно). */

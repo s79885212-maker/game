@@ -13,7 +13,8 @@
 // не выскакивала. Моделей нет (не запускали npm run models) — мелочи нет, остальное работает.
 
 import * as THREE from 'three';
-import { naturalPaths, pathPebbles, pathRibbon, ribbonIndex } from './world/paths.js';
+import { naturalPaths, pathPebbles, pathRibbon, pathTufts, ribbonIndex } from './world/paths.js';
+import { mipTexture, NOISE_TILE, roadGrass, sampleTexture } from './world/ground-shade.js';
 import { clutterAround, groundTint } from './world/clutter.js';
 import { hash } from './world/noise.js';
 import { grassMaterial } from './models.js';
@@ -42,22 +43,23 @@ export function clutterModelKinds(clutter) {
  * @param o.area, o.t — область и рельеф; o.ax, o.ay, o.az — начало координат сцены в области;
  * o.paths — data/paths.json или null; o.clutter — data/clutter.json или null; o.models — Map из loadPropModels
  * (с псевдовидами clutterModelKinds); o.onPath — маска узлов тропы (pathGround); o.blocked(x, z) — место
- * занято (координаты области); o.far — дальше этого ленту не рисовать; o.seed — сид мира.
+ * занято (координаты области); o.groundLook, o.groundParams — рисунок земли (ground-material.js, data/ground.json) или null; o.far — дальше этого ленту не рисовать; o.seed — сид мира.
  */
 export function createNatureView(o) {
-  const { area, t, ax, ay, az, paths: pathParams, clutter, models, onPath, blocked, far, seed } = o;
+  const { area, t, ax, ay, az, paths: pathParams, clutter, models, onPath, blocked, far, seed, groundLook, groundParams } = o;
   const group = new THREE.Group();
   group.name = 'nature';
   const pieces = [];
   const trails = pathParams ? naturalPaths(area, pathParams, seed) : [];
   if (pathParams) buildRibbons();
+  const roadMask = pathParams && groundLook ? buildRoadMask() : null;
   const clutterView = clutter ? buildClutter(clutter, 'clutter:', true) : null;
   // Ковёр травы (clutter.json → field): густые площадки травы ближе к герою, подкрашенные под цвет земли.
   const fieldView = clutter?.field ? buildClutter(clutter.field, 'field:', false) : null;
 
   // ---------- тропинки ----------
   function buildRibbons() {
-    const material = new THREE.MeshLambertMaterial({
+    const material = groundLook?.road ?? new THREE.MeshLambertMaterial({
       vertexColors: true,
       transparent: true,
       depthWrite: false,
@@ -81,6 +83,7 @@ export function createNatureView(o) {
         const geo = new THREE.BufferGeometry();
         geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
         geo.setAttribute('color', new THREE.BufferAttribute(r.rgba.slice(start * r.across * 4, start * r.across * 4 + n * 4), 4));
+        if (groundLook) geo.setAttribute('road', new THREE.BufferAttribute(r.road.slice(start * r.across * 4, start * r.across * 4 + n * 4), 4));
         geo.setIndex(ribbonIndex(r, start, end));
         geo.computeVertexNormals();
         geo.computeBoundingSphere();
@@ -93,6 +96,13 @@ export function createNatureView(o) {
         pieces.push(mesh);
       }
     });
+  }
+
+  /** Где на дороге трава — та же маска, что в шейдере: живые пучки встают ровно на нарисованные клочья. */
+  function buildRoadMask() {
+    const noise = mipTexture(groundLook.noise);
+    const at = (x, z, tile) => sampleTexture(noise, x, z, tile);
+    return (x, z, e, q) => roadGrass(groundParams.road, e, q, at(x, z, NOISE_TILE.clump)[0], at(x, z, NOISE_TILE.fray)[1], at(x, z, NOISE_TILE.broad)[2], 0.5);
   }
 
   function heightAtArea(x, z) {
@@ -147,6 +157,15 @@ export function createNatureView(o) {
           items.push({ kind: pebbleKind, variant: kind.variants[i % kind.variants.length], x: p.x, z: p.z, rot: p.rot, scale: p.scale });
         });
       }
+      // Живая трава на клочьях у дороги и между колеями — в слое ковра.
+      if (!withPebbles && roadMask && clutter.kinds.lush && clutter.kinds.dry) {
+        const tufts = pathTufts(trails, pathParams, groundParams.tufts, seed, roadMask, (x, z, r) => (x - cx) ** 2 + (z - cz) ** 2 < (R + r) ** 2);
+        for (const it of tufts) {
+          if (!Number.isNaN(t.water[Math.round(it.x / t.cell) + Math.round(it.z / t.cell) * t.res]) || blocked?.(it.x, it.z)) continue;
+          const kind = it.dry ? 'dry' : 'lush';
+          items.push({ kind, variant: clutter.kinds[kind].variants[0], x: it.x, z: it.z, rot: it.rot, scale: it.scale, tuft: true });
+        }
+      }
       for (const mesh of meshes.values()) mesh.count = 0;
       for (const it of items) {
         const mesh = meshes.get(`${it.kind}:${it.variant}`);
@@ -157,11 +176,12 @@ export function createNatureView(o) {
         if (fade <= 0.02) continue;
         q.setFromAxisAngle(up, it.rot);
         // Сам наклон склона не повторяем: пучок травы и так «стоит» — но опускаем на 3 см, чтобы не висел.
-        m.compose(at.set(it.x - ax, heightAtArea(it.x, it.z) - ay - 0.03, it.z - az), q, sc.setScalar(it.scale * fade));
+        m.compose(at.set(it.x - ax, heightAtArea(it.x, it.z) - ay + (it.tuft ? 0.02 : -0.03), it.z - az), q, sc.setScalar(it.scale * fade));
         mesh.setMatrixAt(mesh.count, m);
         tint.setScalar(0.85 + hash(Math.round(it.x * 7), Math.round(it.z * 7), 31) * 0.25);
         if (surfTint) {
-          const g = surfTint[t.surface[Math.round(it.x / t.cell) + Math.round(it.z / t.cell) * t.res]] ?? [1, 1, 1];
+          // Под дорогой узел — «земля», а трава там та же, что рядом: цвет берём без дороги.
+          const g = surfTint[(o.colorSurface ?? t.surface)[Math.round(it.x / t.cell) + Math.round(it.z / t.cell) * t.res]] ?? [1, 1, 1];
           tint.setRGB(tint.r * g[0], tint.g * g[1], tint.b * g[2]);
         }
         mesh.setColorAt(mesh.count, tint);

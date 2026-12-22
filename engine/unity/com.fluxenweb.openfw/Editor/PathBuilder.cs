@@ -22,11 +22,12 @@ namespace OpenFW.Import
         const string FallbackColor = "#b39a6e";
 
         /// <summary>Объект "Paths" с кусками лент или null, если в выгрузке нет троп.</summary>
-        public static GameObject Build(ValleyFiles f)
+        /// <param name="ground">Рисунок земли вблизи или null (старая выгрузка, другой конвейер) — тогда цвет вершин.</param>
+        public static GameObject Build(ValleyFiles f, GroundDetail ground)
         {
             if (f.paths == null || f.paths.trails == null || f.paths.trails.Length == 0) return null;
             GameObject root = new GameObject("Paths");
-            Material mat = PathMaterial();
+            Material mat = PathMaterial(f, ground);
             int pieces = 0;
             foreach (PathTrail trail in f.paths.trails)
             {
@@ -57,6 +58,9 @@ namespace OpenFW.Import
             Vector3[] verts = new Vector3[n];
             Color32[] colors = new Color32[n];
             Vector3[] normals = new Vector3[n];
+            // Место точки на дороге (e, q, вбок по x и z области) — рисунку земли; в старой выгрузке его нет.
+            bool hasRoad = t.at != null && t.at.Length == t.rows * across * 4;
+            Vector4[] at = new Vector4[hasRoad ? n : 0];
             for (int i = 0; i < n; i++)
             {
                 int k = start * across + i;
@@ -66,6 +70,7 @@ namespace OpenFW.Import
                     ? new Color32((byte)t.rgba[k * 4], (byte)t.rgba[k * 4 + 1], (byte)t.rgba[k * 4 + 2], (byte)t.rgba[k * 4 + 3])
                     : new Color32(179, 154, 110, 255);
                 normals[i] = Vector3.up;
+                if (hasRoad) at[i] = new Vector4(t.at[k * 4], t.at[k * 4 + 1], t.at[k * 4 + 2], t.at[k * 4 + 3]);
             }
             // В файле треугольники (a, b, d), (b, e, d) лицом вверх при z на юг; z перевёрнут — порядок обратный.
             List<int> tris = new List<int>((end - start) * (across - 1) * 6);
@@ -81,13 +86,14 @@ namespace OpenFW.Import
             Mesh mesh = new Mesh();
             mesh.SetVertices(verts);
             mesh.SetColors(colors);
+            if (hasRoad) mesh.SetUVs(0, at);
             mesh.SetTriangles(tris, 0);
             mesh.RecalculateNormals();
             mesh.RecalculateBounds();
             return mesh;
         }
 
-        static Material PathMaterial()
+        static Material PathMaterial(ValleyFiles f, GroundDetail ground)
         {
             Shader s = Shader.Find(PathShader);
             Material mat;
@@ -95,6 +101,11 @@ namespace OpenFW.Import
             {
                 mat = new Material(s);
                 mat.renderQueue = (int)RenderQueue.Transparent - 10; // раньше воды
+                // Рисунок включаем, только если место на дороге есть у всех троп: без него шейдеру не от чего считать край.
+                bool ready = true;
+                foreach (PathTrail t in f.paths.trails) ready &= t.at != null && t.at.Length == t.rows * t.across * 4;
+                if (ground != null && ready)
+                    ground.ApplyRoad(mat, new Vector4(-f.terrain.size / 2f, -f.terrain.size / 2f, 1f / f.terrain.size, f.terrain.resolution));
             }
             else
             {

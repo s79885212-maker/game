@@ -1,5 +1,6 @@
 // Земля долины «кистью»: цвет поверхностей из трёх карт (основной, тёмный и светлый тон), пятна шумом,
 // рваные границы, на крутых склонах — скала полосами. Свет — ступенькой (OpenFWToon.hlsl).
+// Вблизи — рисованный луг и утоптанная земля с рельефом (OpenFWGround.hlsl); какой слой в точке — альфа карты _BaseTone.
 // Карты и числа кладёт импорт (LookBuilder) из data/area.json и data/look.json.
 Shader "OpenFW/ToonTerrain"
 {
@@ -15,13 +16,25 @@ Shader "OpenFW/ToonTerrain"
         _RockDark ("Скала тёмная", Color) = (0.55, 0.51, 0.47, 1)
         _Moss ("Мох на уступах", Color) = (0.44, 0.6, 0.29, 1)
         _RockSlope ("Скала: с какого и до какого уклона (cos)", Vector) = (0.866, 0.72, 3.5, 0)
+        [NoScaleOffset] _MeadowDetail ("Рисунок луга", 2D) = "linearGrey" {}
+        [NoScaleOffset] _EarthDetail ("Рисунок утоптанной земли", 2D) = "linearGrey" {}
+        [NoScaleOffset] _GroundNoise ("Шум пятен и клочьев", 2D) = "linearGrey" {}
+        _DetailTile ("Рисунок: луг м, земля м, контраст луга, земли", Vector) = (2.8, 2.6, 1, 1.15)
+        _DetailMacro ("Средний план: луг, земля; z — рисунок включён", Vector) = (0.5, 0.35, 0, 0)
+        _DetailRelief ("Рельеф: наклон, свет, тень", Vector) = (0.75, 0.16, 0.5, 0)
+        _MeadowDark ("Луг темнее, раз", Vector) = (1, 1, 1, 1)
+        _MeadowLight ("Луг светлее, раз", Vector) = (1, 1, 1, 1)
+        _EarthDark ("Земля темнее, раз", Vector) = (1, 1, 1, 1)
+        _EarthLight ("Земля светлее, раз", Vector) = (1, 1, 1, 1)
+        _ReliefShadow ("Тень рельефа", Color) = (0.655, 0.659, 0.859, 1)
+        _Stone ("Камешки", Color) = (0.69, 0.678, 0.651, 1)
     }
     SubShader
     {
         Tags { "RenderType" = "Opaque" "RenderPipeline" = "UniversalPipeline" "Queue" = "Geometry-100" "TerrainCompatible" = "True" }
 
         HLSLINCLUDE
-        #include "OpenFWToon.hlsl"
+        #include "OpenFWGround.hlsl"
 
         TEXTURE2D(_BaseTone); SAMPLER(sampler_BaseTone);
         TEXTURE2D(_SecondTone); SAMPLER(sampler_SecondTone);
@@ -35,6 +48,7 @@ Shader "OpenFW/ToonTerrain"
             half4 _RockDark;
             half4 _Moss;
             float4 _RockSlope;
+            OPENFW_GROUND_FIELDS
         CBUFFER_END
 
         struct Attributes
@@ -44,13 +58,14 @@ Shader "OpenFW/ToonTerrain"
         };
 
         // Цвет земли в точке: поверхности + пятна + скала по уклону.
-        half3 GroundColor(float3 positionWS, float3 normalWS)
+        half3 GroundColor(float3 positionWS, float3 normalWS, float3 sunWS)
         {
             float2 p = positionWS.xz;
             // Рваные границы: карта читается чуть сдвинутой шумом.
             float2 warp = (float2(OpenFWNoise(p / 7.0), OpenFWNoise(p / 7.0 + 31.7)) - 0.5) * 2.0 * _EdgeNoise;
             float2 uv = OpenFWCrispUV((p + warp - _GroundRect.xy) * _GroundRect.z, _GroundRect.w);
-            half3 baseTone = SAMPLE_TEXTURE2D(_BaseTone, sampler_BaseTone, uv).rgb;
+            half4 baseMap = SAMPLE_TEXTURE2D(_BaseTone, sampler_BaseTone, uv);
+            half3 baseTone = baseMap.rgb;
             half3 second = SAMPLE_TEXTURE2D(_SecondTone, sampler_SecondTone, uv).rgb;
             half3 lightTone = SAMPLE_TEXTURE2D(_LightTone, sampler_LightTone, uv).rgb;
 
@@ -61,6 +76,21 @@ Shader "OpenFW/ToonTerrain"
             col = lerp(col, second, saturate(-(n - 0.5) * 2.2) * _Blotch.y);
             col = lerp(col, lightTone, k * _Blotch.y);
             col *= 1.0 + (OpenFWNoise(p / _Blotch.z) - 0.5) * 2.0 * _Blotch.w;
+
+            // Рисунок вблизи: альфа карты — 1 луг, 0 утоптанная земля, 0,5 — остальные поверхности (рисунка пока нет).
+            float wm = saturate(baseMap.a * 2.0 - 1.0) * _DetailMacro.z;
+            float we = saturate(1.0 - baseMap.a * 2.0) * _DetailMacro.z;
+            float2 area = OpenFWAreaPoint(positionWS, _GroundRect);
+            float3 nA = OpenFWAreaDir(normalWS);
+            float3 sunA = OpenFWAreaDir(sunWS);
+            float broad = SAMPLE_TEXTURE2D(_GroundNoise, sampler_GroundNoise, area / 72.0).x;
+            // Считаются оба слоя, без ветвлений: чтения текстур в ветке по точке ломают выбор mip-уровня.
+            float4 dm = OpenFWGroundDetail(TEXTURE2D_ARGS(_MeadowDetail, sampler_MeadowDetail), area, _DetailTile.x, _DetailMacro.x, broad);
+            float4 de = OpenFWGroundDetail(TEXTURE2D_ARGS(_EarthDetail, sampler_EarthDetail), area, _DetailTile.y, _DetailMacro.y, broad);
+            col = OpenFWGroundTint(col, dm.z * wm, _DetailTile.z, _MeadowDark.rgb, _MeadowLight.rgb);
+            col = OpenFWGroundTint(col, de.z * we, _DetailTile.w, _EarthDark.rgb, _EarthLight.rgb);
+            col = lerp(col, _Stone.rgb * (1.0 + de.z), OpenFWGroundStone(de.w) * we);
+            col = OpenFWGroundRelief(col, dm.xy * wm + de.xy * we, nA, sunA, _DetailRelief.xyz, _ReliefShadow.rgb);
 
             // Скала на крутом.
             float rockW = smoothstep(_RockSlope.x, _RockSlope.y, normalWS.y);
@@ -104,7 +134,7 @@ Shader "OpenFW/ToonTerrain"
             half4 Frag(Varyings i) : SV_Target
             {
                 float3 n = normalize(i.normalWS);
-                half3 col = OpenFWToonShade(GroundColor(i.positionWS, n), n, i.positionWS, 0.3);
+                half3 col = OpenFWToonShade(GroundColor(i.positionWS, n, GetMainLight().direction), n, i.positionWS, 0.3);
                 return half4(MixFog(col, i.fog), 1);
             }
             ENDHLSL
