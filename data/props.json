@@ -286,6 +286,7 @@
         { "shape": "cone", "size": [2, 1.3, 2], "y": 1.1, "color": "#cdb75c" } ] }
 ,
     { "id": "townhouse_a", "name": "Узкий дом горожанина в три этажа", "tags": ["flammable", "solid"], "radius": 3.35, "scale": [1, 1],
+      "modelSet": "buildings/town/townhouse_a", "modelVariants": 4, "modelLods": [25, 60], "modelFar": "own", "modelFit": "origin",
       "parts": [
         { "shape": "box", "size": [6.5, 0.5, 8], "color": "#9a917f" },
         { "shape": "box", "size": [6.5, 3, 8], "y": 0.5, "color": "#b9ae98" },
@@ -295,6 +296,7 @@
         { "shape": "roof", "size": [7.1, 4.2, 9], "y": 9.1, "z": 0.2, "color": "#b5523b" },
         { "shape": "box", "size": [0.6, 2.6, 0.6], "x": 1.8, "y": 10.4, "z": -2, "color": "#8a8070" } ] },
     { "id": "townhouse_b", "name": "Широкий дом горожанина", "tags": ["flammable", "solid"], "radius": 3.75, "scale": [1, 1],
+      "modelSet": "buildings/town/townhouse_b", "modelVariants": 4, "modelLods": [25, 60], "modelFar": "own", "modelFit": "origin",
       "parts": [
         { "shape": "box", "size": [8, 0.5, 8], "color": "#9a917f" },
         { "shape": "box", "size": [8, 3, 8], "y": 0.5, "color": "#c8b48a" },
@@ -304,6 +306,7 @@
         { "shape": "roof", "size": [8.6, 3.4, 9], "y": 6.5, "z": 0.2, "color": "#5a6478" },
         { "shape": "box", "size": [0.6, 2.4, 0.6], "x": -2.5, "y": 7.5, "z": -1.5, "color": "#8a8070" } ] },
     { "id": "townhouse_c", "name": "Фахверковый дом горожанина", "tags": ["flammable", "solid"], "radius": 3.65, "scale": [1, 1],
+      "modelSet": "buildings/town/townhouse_c", "modelVariants": 4, "modelLods": [25, 60], "modelFar": "own", "modelFit": "origin",
       "parts": [
         { "shape": "box", "size": [7.5, 0.5, 8], "color": "#9a917f" },
         { "shape": "box", "size": [7.5, 3, 8], "y": 0.5, "color": "#d8c9a3" },
@@ -312,6 +315,7 @@
         { "shape": "box", "size": [1.1, 2.2, 0.06], "y": 0.5, "z": 4.03, "color": "#5b3d22" },
         { "shape": "roof", "size": [8.1, 4.6, 9.4], "y": 6.7, "z": 0.3, "color": "#8a4a2a" } ] },
     { "id": "shop_house", "name": "Дом с лавкой и навесом", "tags": ["flammable", "solid"], "radius": 3.65, "scale": [1, 1],
+      "modelSet": "buildings/town/shop_house", "modelVariants": 4, "modelLods": [25, 60], "modelFar": "own", "modelFit": "origin",
       "parts": [
         { "shape": "box", "size": [7.5, 0.5, 8], "color": "#9a917f" },
         { "shape": "box", "size": [7.5, 3.2, 8], "y": 0.5, "color": "#a8865a" },
@@ -320,6 +324,7 @@
         { "shape": "box", "size": [7.5, 3.4, 8.2], "y": 3.7, "z": 0.1, "color": "#cfd9c0" },
         { "shape": "roof", "size": [8.1, 3.8, 8.8], "y": 7.1, "z": 0.1, "color": "#b5523b" } ] },
     { "id": "corner_house", "name": "Угловой каменный дом с башенкой", "tags": ["solid", "heavy"], "radius": 3.9, "scale": [1, 1],
+      "modelSet": "buildings/town/corner_house", "modelVariants": 3, "modelLods": [25, 60], "modelFar": "own", "modelFit": "origin",
       "parts": [
         { "shape": "box", "size": [8, 0.6, 8], "color": "#9a917f" },
         { "shape": "box", "size": [8, 8.4, 8], "y": 0.6, "color": "#c9bda2" },
@@ -329,11 +334,13 @@
         { "shape": "cylinder", "size": [2.4, 10.4, 2.4], "x": 3.1, "z": 3.1, "color": "#b9ae98" },
         { "shape": "cone", "size": [3, 3.4, 3], "x": 3.1, "y": 10.4, "z": 3.1, "color": "#5a6478" } ] },
     { "id": "poor_house", "name": "Мазанка бедноты", "tags": ["flammable", "solid"], "radius": 3.05, "scale": [1, 1],
+      "modelSet": "buildings/town/poor_house", "modelVariants": 4, "modelLods": [25, 60], "modelFar": "own", "modelFit": "origin",
       "parts": [
         { "shape": "box", "size": [6, 2.8, 7], "color": "#c2ad86" },
         { "shape": "box", "size": [1, 1.9, 0.06], "y": 0.1, "z": 3.53, "color": "#5b3d22" },
         { "shape": "roof", "size": [6.8, 3.2, 7.8], "y": 2.8, "color": "#b8a253" } ] },
     { "id": "workshop", "name": "Мастерская с навесом", "tags": ["flammable", "solid"], "radius": 4.05, "scale": [1, 1],
+      "modelSet": "buildings/town/workshop", "modelVariants": 3, "modelLods": [25, 60], "modelFar": "own", "modelFit": "origin",
       "parts": [
         { "shape": "box", "size": [10, 0.4, 8], "color": "#9a917f" },
         { "shape": "box", "size": [10, 3.4, 8], "y": 0.4, "color": "#b9ae98" },
@@ -342,6 +349,7 @@
         { "shape": "roof", "size": [10.6, 3, 8.6], "y": 3.8, "color": "#7a4a2a" },
         { "shape": "cylinder", "size": [0.9, 4.2, 0.9], "x": 3.4, "y": 3.6, "z": -2.4, "color": "#6a655c" } ] },
     { "id": "warehouse", "name": "Склад купца", "tags": ["flammable", "solid"], "radius": 4.5, "scale": [1, 1],
+      "modelSet": "buildings/town/warehouse", "modelVariants": 3, "modelLods": [25, 60], "modelFar": "own", "modelFit": "origin",
       "parts": [
         { "shape": "box", "size": [10, 0.5, 16], "color": "#9a917f" },
         { "shape": "box", "size": [10, 7, 16], "y": 0.5, "color": "#9c8462" },

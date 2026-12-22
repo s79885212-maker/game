@@ -103,6 +103,9 @@
   `textures/town_atlas.png`): 5 домов-примеров одной сеткой с LOD0/LOD1/LOD2 (`houses/lod/`) стоят в долине как виды
   `cottage`, `tavern`, `smithy`, `manor`, `farmhouse`; `houses/houses.json` — те же дома списком деталей (для сборки
   из данных — `docs/art/building-kit.md`). Описание и замеры — `art/models/buildings/README.md`, проверка — `tests/buildings.test.ts`.
+- `art/models/buildings/town/` — дома Рунгарда: `townhouse_a/b/c`, `poor_house`, `corner_house`, `shop_house`, `workshop`,
+  `warehouse` по 3–4 фасада, у каждого свои LOD0/1/2. Код — `buildings/source/town_*.py` (Blender как модуль), подключение —
+  `modelSet` + `modelFar: "own"`, описание — `art/models/buildings/TOWN.md`, проверка — `tests/buildings.test.ts`.
 - `data/models.json` — рецепты простых моделей окружения, которые строит код (`npm run models` → `art/models/`
   `.glb` + `.obj`/`.mtl`): бочка, фонарь, плитка дорожки, скамейка, манекен (и манекен в T-позе со скелетом);
   раздел `nature` — природа (форма — `tools/models/nature.ts`, `organic.ts`; витрина — `npm run models:sheet`,
