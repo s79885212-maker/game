@@ -82,6 +82,8 @@ namespace OpenFW.Import
         public string name;
         public string[] tags;
         public float radius;
+        /// <summary>Виды, в которые этот превращается от магии (значения becomes без «исчез»).</summary>
+        public string[] becomesKinds;
         /// <summary>Как близко можно лезть к объекту с меткой лазания, м; 0 — общее climbReach.</summary>
         public float climb;
         public PropPart[] parts;

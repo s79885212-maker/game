@@ -1,6 +1,6 @@
 // Объекты, изменённые магией или мечом: что с ними стало, решает ядро (GroundMagic: состояние и props.json → becomes),
 // здесь — только показать.
-//   Вид сменился («дверь» → «открытая дверь», сосна → пень) — свой объект прячется, на его месте фигуры нового вида;
+//   Вид сменился («дверь» → «открытая дверь», сосна → пень) — свой объект прячется, на его месте модель нового вида (PropInfo.becomes) или фигуры;
 //   объекта больше нет (сгоревшие заросли) — просто прячется вместе с коллайдером; вернулся — снова виден.
 //   Вид прежний, но есть состояние (горит, под током) — знак цвета состояния: светящееся — конус-пламя, прочее — круг.
 // Объекты сцены ищутся по PropInfo, россыпь — по ScatterProps (деревья Terrain). Обновляется по GroundMagic.PropVersion.
@@ -121,7 +121,7 @@ namespace OpenFW.Game
             bool same = id == v.Prop.Kind;
             SetOwn(v, same);
             if (kind == null) return;
-            v.Shown = same ? Mark(v.Prop, kind, state) : Figure(v.Prop, kind);
+            v.Shown = same ? Mark(v.Prop, kind, state) : Model(v, kind) ?? Figure(v.Prop, kind);
         }
 
         void SetOwn(View v, bool visible)
@@ -139,6 +139,26 @@ namespace OpenFW.Game
             // Rot — радианы против часовой сверху, в Unity плюс по Y — по часовой.
             g.transform.SetPositionAndRotation(Place(p), Quaternion.Euler(0f, -(float)p.Rot * Mathf.Rad2Deg, 0f));
             return g;
+        }
+
+        /// <summary>
+        /// Новый вид объекта — его моделью (PropInfo.becomes, кладёт импорт) или null: тогда фигуры.
+        /// Коллайдеры выключены, как у фигур: пройти ли здесь, решает ядро.
+        /// </summary>
+        GameObject Model(View v, PropKind kind)
+        {
+            PropInfo info = v.Own != null ? v.Own.GetComponent<PropInfo>() : null;
+            if (info == null || info.becomes == null) return null;
+            foreach (PropSwap s in info.becomes)
+            {
+                if (s == null || s.kind != kind.Id || s.prefab == null) continue;
+                GameObject g = Root(v.Prop, "Prop " + kind.Id);
+                g.transform.localScale = Vector3.one * (float)v.Prop.Scale;
+                GameObject m = Instantiate(s.prefab, g.transform, false);
+                foreach (Collider c in m.GetComponentsInChildren<Collider>()) c.enabled = false;
+                return g;
+            }
+            return null;
         }
 
         /// <summary>Новый вид объекта — фигурами из props.json.</summary>

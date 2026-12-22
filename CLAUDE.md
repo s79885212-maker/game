@@ -128,6 +128,9 @@
   поверхности (`body`, `flame`, `glass`), свет, частицы, LOD, запасные фигуры. Проверка — `src/world/summon-look.ts`; ядро — `Core/World/SummonLook.cs`,
   `SummonPose.cs` (клипы), `GlbInfo.cs` (сила свечения: glTFast её не читает); Unity — `Editor/SummonBuilder.cs`, `Game/AllyViews.cs`, `SummonFigure.cs`,
   шейдеры `Summon*`. Описание и «проверить на Mac» — `docs/art/summons.md`.
+- `art/models/ruins/` — руины, водопад и мельница: `shrine`, `gate`, `column`, `crystal`, `seal`, `ore_door`, `ore_door_open`,
+  `waterfall`, `windmill` (генератор `source/run.py`, свой атлас, LOD0/1/2). Светящиеся грани и бегущая вода — особые материалы:
+  `web/prop-models.js`, `flowMaterial`, `Editor/ModelMaterials.cs`. Описание — `README.md` там же, проверка — `tests/ruins.test.ts`.
 - `data/render.json` — качество картинки песочницы: предел pixel ratio, туман и дальность, тени, уровни
   подробности земли и воды, дальность объектов, упрощения для браузера без видеокарты. Дальность объектов,
   высота отбрасывающих тень и шаг воды уходят и в выгрузку для Unity.

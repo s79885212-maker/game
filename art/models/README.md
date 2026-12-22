@@ -32,6 +32,11 @@ Head, Left/Right Arm, ForeArm, Hand, UpLeg, Leg, Foot; каждый кусок �
 сторонних текстур нет): вырез по альфе, цвет и светотень — в вершинах.
 Посмотреть без Unity — `npm run models:sheet`; подробно — `docs/world/nature.md`.
 
+### Руины, водопад и мельница (`ruins/`)
+
+Строит `python ruins/source/run.py`; ставятся как дома набора, `"modelFit": "origin"`. Два особых материала: `RuinsGlow`
+(светится) и `RuinsFlow` (бегущая вода). Описание и пересборка — `ruins/README.md`.
+
 ## Как подключить модель к виду
 
 1. Положите файл сюда, можно в подпапку: `art/models/nature/pine.fbx`. Текстуры и `.mtl` — рядом с ним.

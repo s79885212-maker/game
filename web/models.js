@@ -112,6 +112,20 @@ export const foliageMaterial = (map) =>
     'attribute float sway;\n',
   );
 
+/**
+ * Бегущая вода (водопад): картинка струй повторяется по высоте и ползёт вниз — 0,55 повтора в секунду.
+ * Прозрачная, без записи глубины: полотна воды стоят одно за другим.
+ */
+export const flowMaterial = (map) => {
+  const mat = new THREE.MeshLambertMaterial({ map, vertexColors: true, transparent: true, depthWrite: false, side: THREE.DoubleSide });
+  mat.onBeforeCompile = (sh) => {
+    sh.uniforms.uWind = windTime;
+    sh.vertexShader = 'uniform float uWind;\n' + sh.vertexShader.replace('#include <uv_vertex>', '#include <uv_vertex>\n  vMapUv.y -= fract(uWind * 0.55);');
+  };
+  mat.customProgramCacheKey = () => 'flow';
+  return mat;
+};
+
 /** Трава и мелочь под ногами: цвет в вершинах, кончики травы гнутся от ветра. */
 export const grassMaterial = () => addWind(new THREE.MeshLambertMaterial({ vertexColors: true }), 'clamp(transformed.y * 2.5, 0.0, 1.0) * transformed.y', '0.12');
 

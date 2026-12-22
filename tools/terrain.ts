@@ -144,7 +144,11 @@ const propsOut = {
   modelsDir: relative(OUT_DIR, MODELS_DIR).split(sep).join('/'),
   // Папка data/ — игра в Unity читает те же таблицы ядром C# (импорт копирует их в StreamingAssets).
   dataDir: relative(OUT_DIR, join(ROOT, 'data')).split(sep).join('/'),
-  kinds: propsParams.kinds,
+  // becomesKinds — во что вид превращается от магии, списком: JsonUtility в Unity словарь becomes не читает.
+  kinds: propsParams.kinds.map((k) => {
+    const next = [...new Set(Object.values(k.becomes ?? {}))].filter(Boolean);
+    return next.length ? { ...k, becomesKinds: next } : k;
+  }),
   instances: props.map((p) => ({
     kind: p.kind,
     x: round(p.x - half),

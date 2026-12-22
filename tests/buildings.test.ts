@@ -32,6 +32,9 @@ function glbBounds(file: string): { min: number[]; max: number[] } {
   return { min, max };
 }
 
+// Модели «как сделаны» не из набора зданий (руины и прочее) проверяют свои тесты: tests/ruins.test.ts.
+for (let i = houses.length - 1; i >= 0; i--) if (!houses[i].model!.startsWith('buildings/')) houses.splice(i, 1);
+
 test('дома: виды из набора зданий есть, файлы моделей и текстур на месте', () => {
   assert.deepEqual(houses.map((k) => k.id).sort(), ['cottage', 'farmhouse', 'manor', 'smithy', 'tavern']);
   for (const k of houses) {
