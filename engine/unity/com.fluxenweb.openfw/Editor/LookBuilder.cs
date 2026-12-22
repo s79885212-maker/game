@@ -55,6 +55,7 @@ namespace OpenFW.Import
             BuildGrass(f, look, root, terrain, data, baseTone, second, rect);
             BuildMountains(f, look, root);
             BuildSky(look);
+            GraphicsSetup.Apply(look, vl, root);
         }
 
         // ---------- Свет ----------
@@ -159,6 +160,7 @@ namespace OpenFW.Import
             mat.SetTexture("_HeightMap", HeightMap(f));
             mat.SetVector("_GroundRect", rect);
             mat.SetFloat("_DeepAt", w.deepAt);
+            mat.SetFloat("_Edge", w.edge);
             mat.SetColor("_Shallow", ValleyFiles.ParseColor(w.shallow));
             mat.SetColor("_Deep", ValleyFiles.ParseColor(w.deep));
             mat.SetVector("_Opacity", new Vector4(w.opacity[0], w.opacity[1], 0f, 0f));
@@ -390,6 +392,14 @@ namespace OpenFW.Import
             sky.SetColor("_Horizon", ValleyFiles.ParseColor(s.horizon));
             sky.SetFloat("_Sharpness", s.sharpness);
             sky.SetColor("_SunColor", ValleyFiles.ParseColor(look.sun.color));
+            CloudsMeta cl = look.clouds;
+            if (cl != null && !string.IsNullOrEmpty(cl.color))
+            {
+                sky.SetColor("_CloudColor", ValleyFiles.ParseColor(cl.color));
+                sky.SetColor("_CloudShade", ValleyFiles.ParseColor(cl.shade));
+                sky.SetVector("_Clouds", new Vector4(cl.cover, cl.softness, cl.scale, cl.speed));
+                sky.SetFloat("_CloudOpacity", cl.opacity);
+            }
             RenderSettings.skybox = GeneratedAssets.Save(sky, "Materials", "Sky");
 
             // Свет неба — тремя цветами: сверху голубой, у горизонта светлый, снизу — от травы.

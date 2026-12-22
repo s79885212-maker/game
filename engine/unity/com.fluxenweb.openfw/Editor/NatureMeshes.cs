@@ -19,6 +19,9 @@ namespace OpenFW.Import
     {
         readonly Dictionary<string, Material> materials = new Dictionary<string, Material>();
 
+        // Сетка уже построенной модели: второе обращение не пересоздаёт ассет (на первый ссылаются префабы).
+        readonly Dictionary<string, Mesh> meshes = new Dictionary<string, Mesh>();
+
         /// <summary>
         /// Модель из Assets/OpenFW/Models/&lt;file&gt;.obj (file — "nature/oak_a_lod0") → новый объект с MeshFilter и MeshRenderer
         /// или null, если файла нет. Mesh сохраняется в Generated/Meshes.
@@ -54,7 +57,12 @@ namespace OpenFW.Import
             mesh.SetTriangles(Flip(m.Solid), 0);
             if (leaves) mesh.SetTriangles(Flip(m.Foliage), 1);
             mesh.RecalculateBounds();
-            mesh = GeneratedAssets.Save(mesh, "Meshes", "nature_" + file.Replace('/', '_'));
+            if (meshes.TryGetValue(file, out Mesh saved))
+            {
+                Object.DestroyImmediate(mesh);
+                mesh = saved;
+            }
+            else mesh = meshes[file] = GeneratedAssets.Save(mesh, "Meshes", "nature_" + file.Replace('/', '_'));
 
             GameObject go = new GameObject(Path.GetFileName(file));
             go.AddComponent<MeshFilter>().sharedMesh = mesh;

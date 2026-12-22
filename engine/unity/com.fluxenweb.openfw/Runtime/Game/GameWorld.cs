@@ -29,10 +29,27 @@ namespace OpenFW.Game
         public Defense Defense;
         public Combat Combat;
         public Allies Allies;
-        public KitWeapon Sword;
+        /// <summary>Подписи над целью: урон, лечение, слова (visual.json → popups); рисует PopupView.</summary>
+        public Popups Popups;
+        /// <summary>Оружие в руке сейчас (HeroArms.Weapon): им держат блок, им бьют; меняется по цифрам.</summary>
+        public KitWeapon Held;
+        /// <summary>data/warrior.json: выносливость, рывок, блок, броня, ярость — и клавиши (keys).</summary>
+        public WarriorParams Warrior;
+        public WarriorKeys Keys;
+        /// <summary>Вид призванных существ (data/summons.json); null — таблицы старые, существ не видно до переимпорта.</summary>
+        public SummonLook SummonLook;
+        /// <summary>Вещество → цвет простой фигуры существа (visual.json → materialColor).</summary>
+        public readonly Dictionary<string, string> MaterialColors = new Dictionary<string, string>();
         /// <summary>data/magic/visual.json → slots.start и flight (свои поля игры в Unity).</summary>
         public List<string> StartSlots = new List<string>();
+        /// <summary>Клавиша гримуара (visual.json → slots.grimoire).</summary>
+        public string GrimoireKey = "KeyK";
+        /// <summary>Что маг может узнать: учёба, находки, подсмотреть, опыты (data/magic/learning.json).</summary>
+        public LearningRules LearningRules;
         public double FlightRange = 40, FlightSpeed = 32, AimRadius = 1.6, Cone = 70;
+
+        /// <summary>С каким оружием герой выходит в мир (weapons.json → weapons).</summary>
+        public const string StartWeapon = "SWORD";
 
         public static GameCore Build(string dataDir)
         {
@@ -44,17 +61,24 @@ namespace OpenFW.Game
             PropsParams pp = WorldData.LoadProps(files);
             List<Prop> props = PropPlacer.Place(c.Area, t, pp);
             c.Kit = MagicKit.Load(files);
+            c.LearningRules = c.Kit.LoadLearning(files);
             c.Ground = new GroundMagic(c.Area, t, props, pp, WorldData.LoadEffects(files), c.Kit.React);
             c.Walker = new Walker(c.Area, t, p, props, pp, c.Ground);
             c.Shots = new ShotPath(t, c.Ground);
-            c.Defense = new Defense(WorldData.LoadWarrior(files), c.Kit.PropTags);
-            c.Sword = c.Kit.Arm("SWORD");
+            c.Warrior = WorldData.LoadWarrior(files);
+            c.Keys = WarriorKeys.From(files.Read("warrior.json")["keys"]);
+            c.Defense = new Defense(c.Warrior, c.Kit.PropTags);
+            c.Held = c.Kit.Arm(StartWeapon);
             var walker = c.Walker;
-            c.Combat = new Combat(c.Area, WorldData.LoadCombat(files), walker, CombatTools.From(c.Kit, c.Ground, c.Defense, () => c.Sword.Weapon));
+            c.Combat = new Combat(c.Area, WorldData.LoadCombat(files), walker, CombatTools.From(c.Kit, c.Ground, c.Defense, () => c.Held.Weapon));
             c.Allies = new Allies(c.Kit.WorldRules.Summon.Limit, (ax, az, bx, bz) => walker.CanStep(ax, az, bx, bz));
 
             Json visual = files.Read("magic/visual.json");
             foreach (Json s in visual["slots"]["start"].Items) c.StartSlots.Add(s.AsString);
+            foreach (var kv in visual["materialColor"].Entries) c.MaterialColors[kv.Key] = kv.Value.AsString;
+            if (File.Exists(Path.Combine(dataDir, "summons.json"))) c.SummonLook = SummonLook.Create(files.Read("summons.json"));
+            c.Popups = new Popups(PopupRules.Create(visual["popups"]));
+            if (visual["slots"]["grimoire"].IsString) c.GrimoireKey = visual["slots"]["grimoire"].AsString;
             Json f = visual["flight"];
             if (f.IsObject)
             {
@@ -67,6 +91,20 @@ namespace OpenFW.Game
         }
     }
 
+    /// <summary>Клавиши воина (warrior.json → keys): рывок, блок, броня, ярость и приёмы оружия по порядку.</summary>
+    public sealed class WarriorKeys
+    {
+        public string Dodge, Block, Armor, Inner;
+        public readonly List<string> Moves = new List<string>();
+
+        public static WarriorKeys From(Json j)
+        {
+            var k = new WarriorKeys { Dodge = j["dodge"].AsString, Block = j["block"].AsString, Armor = j["armor"].AsString, Inner = j["inner"].AsString };
+            foreach (Json m in j["moves"].Items) k.Moves.Add(m.AsString);
+            return k;
+        }
+    }
+
     [DefaultExecutionOrder(100)]
     [DisallowMultipleComponent]
     public class GameWorld : MonoBehaviour
@@ -76,6 +114,7 @@ namespace OpenFW.Game
 
         [Tooltip("Долина; пусто — найдётся в сцене")] public ValleyRoot valley;
         [Tooltip("Герой; пусто — найдётся в сцене")] public HeroController hero;
+        [Tooltip("Блоки магии открываются по ходу игры (учёба, находки, опыты); выключено — маг знает всё, как на полигоне песочницы")] public bool progress = true;
 
         /// <summary>Ядро готово; до этого игра только ходит.</summary>
         public GameCore Core { get; private set; }
@@ -100,6 +139,7 @@ namespace OpenFW.Game
             // Вид магии в мире — сам, без меню: сцены, где герой поставлен раньше, менять не нужно.
             if (GetComponent<GroundView>() == null) gameObject.AddComponent<GroundView>();
             if (GetComponent<PropViews>() == null) gameObject.AddComponent<PropViews>();
+            if (GetComponent<AllyViews>() == null) gameObject.AddComponent<AllyViews>();
             string dir = DataDir;
             if (!Directory.Exists(dir))
             {
@@ -189,6 +229,7 @@ namespace OpenFW.Game
                 Enemy foe = foes.Find(q => q.Id == e.Target.Id);
                 if (foe == null) continue;
                 foe.Hp -= e.Damage;
+                Core.Popups.Amount("ally", foe.Id, e.Damage, foe.X, foe.Z, now);
                 Core.Combat.Enemies.Provoke(foe, Events);
             }
         }

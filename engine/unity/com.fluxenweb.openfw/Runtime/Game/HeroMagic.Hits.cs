@@ -1,6 +1,6 @@
 // Что делает заклинание, когда долетело: земля и объекты, враг, сам маг; высшие действия (призвать, воскресить, переместить,
 // развеять, остановить время); удар мечом. Вторая часть HeroMagic; порядок — как web/scene.js → playCast.
-// Сами числа и правила — в ядре, здесь только вызовы и строки журнала.
+// Сами числа и правила — в ядре, здесь только вызовы и строки журнала. Удар оружием — HeroMagic.Arms.cs.
 using System.Collections.Generic;
 using UnityEngine;
 using OpenFW.Spell;
@@ -35,9 +35,14 @@ namespace OpenFW.Game
             if (!Special(sc, a, null, now))
             {
                 if (sc.Teleport) MoveHero(a);
-                if (sc.Impact != null) Report(Name(sc), core.Ground.Cast(sc.Impact, new Vec2(a.x, a.y), GameWorld.AreaDir(f.Dir), now));
+                if (sc.Impact != null)
+                {
+                    ImpactReport rep = core.Ground.Cast(sc.Impact, new Vec2(a.x, a.y), GameWorld.AreaDir(f.Dir), now);
+                    Report(Name(sc), rep);
+                    Reacted(f.Facts, rep);
+                }
             }
-            Practice(f.Chain, place, null);
+            Practice(f.Chain, place, null, f.Facts);
         }
 
         void HitEnemy(Flight f, Enemy e, double now)
@@ -51,9 +56,9 @@ namespace OpenFW.Game
             {
                 if (sc.Teleport) MoveHero(Beside(at, 1.5f));
                 Wound(sc, e, now);
-                if (sc.Impact != null) core.Ground.Cast(sc.Impact, new Vec2(e.X, e.Z), GameWorld.AreaDir(f.Dir), now);
+                if (sc.Impact != null) Reacted(f.Facts, core.Ground.Cast(sc.Impact, new Vec2(e.X, e.Z), GameWorld.AreaDir(f.Dir), now));
             }
-            Practice(f.Chain, place, e.Kind.Id);
+            Practice(f.Chain, place, e.Kind.Id, f.Facts);
         }
 
         /// <summary>Урон (или лечение), реакции меток и состояния врага.</summary>
@@ -70,6 +75,7 @@ namespace OpenFW.Game
             {
                 bonus += r.PowerBonus;
                 reacted.Add(r.Name);
+                core.Popups.Word("react", r.Name + "!", e.X, e.Z, now);
                 foreach (string add in r.Adds) enemies.AddState(e, add, now);
             }
             double amount = System.Math.Round((sc.PowerPerTarget + bonus) * bet.Mul * 10) / 10;
@@ -77,11 +83,13 @@ namespace OpenFW.Game
             if (Scene.Kinds(sc).Contains("support"))
             {
                 e.Hp = System.Math.Min(e.MaxHp, e.Hp + amount);
+                core.Popups.Amount("heal", e.Id, amount, e.X, e.Z, now);
                 what += ": +" + amount + " (лечит врага)";
             }
             else if (amount > 0)
             {
                 e.Hp -= amount;
+                core.Popups.Amount("hit", e.Id, amount, e.X, e.Z, now);
                 what += ": −" + amount;
             }
             foreach (string state in sc.Applies)
@@ -111,6 +119,7 @@ namespace OpenFW.Game
             if (Scene.Kinds(sc).Contains("support") && sc.PowerPerTarget > 0)
             {
                 h.Heal(sc.PowerPerTarget);
+                core.Popups.Amount("heal", "hero", sc.PowerPerTarget, a.x, a.y, now);
                 what += ": +" + System.Math.Round(sc.PowerPerTarget * 10) / 10 + " здоровья";
             }
             foreach (string state in sc.Applies) h.AddState(state, now);
@@ -268,53 +277,21 @@ namespace OpenFW.Game
         }
 
         /// <summary>Практика мастерства (vision §11): место — поверхность, цель — вид врага или «self».</summary>
-        void Practice(string chain, string place, string target)
+        void Practice(string chain, string place, string target, CastFacts facts)
         {
             MagicKit kit = core.Kit;
             int before = Mastery.Stats(Mage, kit.MasteryRules).Level;
-            PracticeReport r = Mastery.Practice(Mage, chain, new PracticeCase { Place = place, Target = target }, kit.Book, kit.MasteryRules);
+            // Стиль (К1): в своём стиле маг учится быстрее; талант мастерство заклинаний учитывает само.
+            var pc = new PracticeCase { Place = place, Target = target, Boost = Arms.SpellBoost() };
+            PracticeReport r = Mastery.Practice(Mage, chain, pc, kit.Book, kit.MasteryRules);
+            Arms.SpellLearned(r.Gained);
             if (r.MageLevel > before)
             {
                 Pool.SetMax(kit.Pool(r.MageLevel).Max, game.Now);
                 Log.Add("Уровень мага " + r.MageLevel + " — запас маны больше", Palette.Good);
             }
-        }
-
-        // ---------- меч ----------
-
-        /// <summary>
-        /// Удар мечом: все враги в дуге Arc на дальности Reach (weapons.json), метки клинка реагируют с целью;
-        /// «твёрдые» объекты в той же дуге — тоже (заросли рубятся: props.json → hp).
-        /// </summary>
-        void Strike(double now)
-        {
-            Weapon w = core.Sword.Weapon;
-            Attempt tired = core.Defense.Spend(w.Stamina, now);
-            if (!tired.Ok)
-            {
-                Log.Add(tired.Why, Palette.Warn);
-                return;
-            }
-            BusyUntil = now + w.SwingTime;
-            Vector2 me = ToArea(transform.position);
-            Vector3 fwd = Flat(transform.forward);
-            double fx = fwd.x, fz = -fwd.z;
-            foreach (Enemy e in core.Combat.Enemies.List)
-            {
-                if (e.Mode == EnemyMode.Dead || !e.Surfaced) continue;
-                double dx = e.X - me.x, dz = e.Z - me.y, d = Geo.Hypot(dx, dz);
-                if (d > w.Reach) continue;
-                double cos = d < 1e-6 ? 1 : (dx * fx + dz * fz) / d;
-                if (cos < System.Math.Cos(w.Arc * System.Math.PI / 360)) continue;
-                var tags = new List<string>(e.Tags);
-                tags.AddRange(e.States.Tags);
-                StrikeResult hit = core.Sword.Hit(tags);
-                e.Hp -= hit.Damage;
-                foreach (string add in hit.Adds) core.Combat.Enemies.AddState(e, add, now);
-                core.Combat.Enemies.Provoke(e, game.Events);
-                Log.Add(w.Name + " → " + e.Kind.Name + ": −" + System.Math.Round(hit.Damage * 10) / 10, Palette.Hit);
-            }
-            Report(w.Name, core.Ground.Strike(new Vec2(me.x, me.y), new Vec2(fx, fz), w.Reach, w.Arc, tags => core.Sword.Hit(tags), now));
+            // Опыты (vision §13): что получилось, чем колдовал, какие реакции с миром — открывают блоки сами.
+            if (facts != null) Announce(Grimoire.Experiment(facts));
         }
     }
 }

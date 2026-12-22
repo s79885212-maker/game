@@ -1,9 +1,10 @@
 {
   "name": "OpenFW.Runtime",
   "rootNamespace": "OpenFW",
-  "references": ["OpenFW.Core", "Unity.InputSystem"],
+  "references": ["OpenFW.Core", "Unity.InputSystem", "Unity.RenderPipelines.Core.Runtime", "Unity.RenderPipelines.Universal.Runtime"],
   "versionDefines": [
-    { "name": "com.unity.inputsystem", "expression": "1.0.0", "define": "OPENFW_INPUT_SYSTEM" }
+    { "name": "com.unity.inputsystem", "expression": "1.0.0", "define": "OPENFW_INPUT_SYSTEM" },
+    { "name": "com.unity.render-pipelines.universal", "expression": "17.0.0", "define": "OPENFW_URP" }
   ],
   "autoReferenced": true
 }

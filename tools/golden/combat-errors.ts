@@ -63,6 +63,8 @@ export function combatErrorCases(v: Valley) {
   add('warrior', 'нет брони', (r) => { delete r.armor; });
   add('warrior', 'мана воина', (r) => { r.inner.power.base = -1; r.inner.strike.mana = -1; r.inner.drain = 0; r.inner.body.hp = -3; r.inner.body.physicalFloor = 0; delete r.keys.inner; });
   add('warrior', 'ярость', (r) => { Object.assign(r.inner.look, { color: 'red', embers: 301, rise: 0, fade: 'быстро', aura: 2 }); });
+  add('warrior', 'вид удара', (r) => { Object.assign(r.strikeLook.slash, { from: 1.2, to: 1, height: 0, tilt: 2, opacity: 0, segments: 2.5, color: 'red' }); Object.assign(r.strikeLook.arrow, { height: 0, time: -1, opacity: 3 }); });
+  add('warrior', 'нет вида удара', (r) => { delete r.strikeLook; });
   add('warrior', 'нет вида и тела', (r) => { delete r.inner.look; delete r.inner.body; delete r.keys; });
   return out;
 }

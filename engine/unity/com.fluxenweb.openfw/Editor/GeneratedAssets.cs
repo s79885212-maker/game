@@ -36,6 +36,7 @@ namespace OpenFW.Import
                 Ensure(Root, sub);
             }
             Ensure(Root, "Props");
+            Ensure(Root, "Summons");
         }
 
         static void Ensure(string parent, string name)
@@ -67,6 +68,7 @@ namespace OpenFW.Import
         static string Extension(Object obj)
         {
             if (obj is Material) return ".mat";
+            if (obj is AnimationClip) return ".anim";
             if (obj is TerrainLayer) return ".terrainlayer";
             return ".asset";
         }

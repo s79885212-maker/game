@@ -24,6 +24,21 @@ namespace OpenFW.Game
         /// <summary>Полупрозрачный материал пятен магии на земле: Unlit, рисуется после воды.</summary>
         public static Material Patch => patch != null ? patch : (patch = MakePatch());
 
+        /// <summary>
+        /// Материал вида воина (ярость, взмах, стрела, искры): прозрачный, без записи глубины, двусторонний; цвет и прозрачность —
+        /// _Color (и цвет вершин, если он есть). Sprites/Default есть в любом конвейере и всегда входит в сборку.
+        /// </summary>
+        public static Material Fx => fx != null ? fx : (fx = MakeFx());
+
+        static Material fx;
+
+        static Material MakeFx()
+        {
+            Shader s = Shader.Find("Sprites/Default");
+            if (s == null) s = Shader.Find("Universal Render Pipeline/Unlit");
+            return new Material(s) { name = "OpenFW Warrior Fx", enableInstancing = true };
+        }
+
         static Material MakePatch()
         {
             Material m = Make(true);

@@ -61,7 +61,8 @@
     "opacity": [0.55, 0.92],
     "foam": { "width": 0.18, "color": "#ffffff", "strength": 0.85 },
     "sparkle": 0.8,
-    "ripple": { "size": 3.5, "speed": 0.6, "strength": 0.35 }
+    "ripple": { "size": 3.5, "speed": 0.6, "strength": 0.35 },
+    "edge": 0.25
   },
 
   "_mountains": "Дальние горы за краем карты: декорация, туда не дойти. Кольцо шириной width м от края карты, сетка cell м. Высота: от края карты плавно растёт за rise м до гор height [мин, макс] над краем; пики — шум размера peak м. haze — цвет дымки, в которую уходят горы (к далёким — сильнее).",
@@ -81,6 +82,20 @@
     "sharpness": 2.2,
     "fog": { "color": "#bcdcf5", "near": 160, "far": 1100 }
   },
+
+  "_clouds": "Облака на небе: cover — доля неба под облаками (0 — нет облаков), softness — мягкость краёв, scale — крупность (больше — мельче пятна), speed — ветер облаков, opacity — плотность.",
+  "clouds": { "color": "#ffffff", "shade": "#c9d6f2", "cover": 0.42, "softness": 0.18, "scale": 1.6, "speed": 0.008, "opacity": 0.9 },
+
+  "_shadows": "Тени солнца (настройки URP проекта, меняются при импорте). enabled: false — настройки проекта не трогать. distance — дальше distance м теней нет (больше — дороже), cascades 1–4 — ступени чёткости, resolution — карта теней (512, 1024, 2048, 4096), soft — мягкий край.",
+  "shadows": { "enabled": true, "distance": 150, "cascades": 4, "resolution": 2048, "soft": true },
+
+  "_ssao": "Затенение в углах и у оснований (SSAO): объекты не «висят» над землёй. intensity — сила, radius — м. enabled: false — выключить.",
+  "ssao": { "enabled": true, "intensity": 0.9, "radius": 0.35 },
+
+  "_post": "Постобработка: свет считается ярче белого (HDR), tonemapping сводит его к экрану (neutral — цвета как есть, aces — кинематографично и контрастнее, none — без сведения: яркое обрежется). bloom — свечение ярче threshold (существа, заклинания, блёстки воды), scatter — как далеко расплывается, 0..1. Цветокоррекция: exposure в ступенях, contrast и saturation −100..100. vignette — затемнение углов, 0..1. antialiasing — сглаживание краёв (SMAA). enabled: false — без постобработки.",
+  "_lights": "Огни (свет у груди существ): perPixel — свет считается в каждой точке, а не по вершинам; max — сколько огней на один объект (1..8). sceneCopy — снимок кадра и глубины для преломления воды и льда, марева и мягких частиц.",
+  "post": { "enabled": true, "tonemapping": "neutral", "bloom": { "intensity": 0.7, "threshold": 1.0, "scatter": 0.7 }, "exposure": 0.0, "contrast": 12, "saturation": 10, "vignette": 0.22, "antialiasing": true },
+  "lights": { "perPixel": true, "max": 6, "sceneCopy": true },
 
   "_trees": "Деревья земли (Terrain trees) в Unity: дальше far метров не рисуются. Держите около sky.fog.far — тогда леса растворяются в дымке, а не пропадают тёмными пятнами. Вдали дерево и так дешёвое (уровень _far). Песочница браузера берёт свою дальность из render.json → props.far.",
   "trees": { "far": 1000 }

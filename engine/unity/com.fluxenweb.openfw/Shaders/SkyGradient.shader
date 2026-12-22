@@ -1,4 +1,4 @@
-// Небо: от зенита к горизонту, мягкое солнце. Числа — data/look.json → sky, sun.
+// Небо: от зенита к горизонту, мягкое солнце и плывущие облака. Числа — data/look.json → sky, sun, clouds.
 Shader "OpenFW/SkyGradient"
 {
     Properties
@@ -7,6 +7,10 @@ Shader "OpenFW/SkyGradient"
         _Horizon ("Горизонт", Color) = (0.81, 0.91, 1, 1)
         _Sharpness ("Резкость перехода", Float) = 2.2
         _SunColor ("Солнце", Color) = (1, 0.95, 0.84, 1)
+        _CloudColor ("Облака: свет", Color) = (1, 1, 1, 1)
+        _CloudShade ("Облака: тень", Color) = (0.79, 0.84, 0.95, 1)
+        _Clouds ("Облака: доля, мягкость, крупность, ветер", Vector) = (0, 0.18, 1.6, 0.008)
+        _CloudOpacity ("Облака: плотность", Float) = 0.9
     }
     SubShader
     {
@@ -18,14 +22,17 @@ Shader "OpenFW/SkyGradient"
             HLSLPROGRAM
             #pragma vertex Vert
             #pragma fragment Frag
-            #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
-            #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Lighting.hlsl"
+            #include "OpenFWToon.hlsl" // Core, Lighting и шум OpenFWFbm
 
             CBUFFER_START(UnityPerMaterial)
                 half4 _Zenith;
                 half4 _Horizon;
                 float _Sharpness;
                 half4 _SunColor;
+                half4 _CloudColor;
+                half4 _CloudShade;
+                float4 _Clouds;
+                float _CloudOpacity;
             CBUFFER_END
 
             struct Attributes { float4 positionOS : POSITION; };
@@ -49,6 +56,17 @@ Shader "OpenFW/SkyGradient"
                 float3 sunDir = GetMainLight().direction;
                 float s = saturate(dot(d, sunDir));
                 col += _SunColor.rgb * (smoothstep(0.9995, 0.9998, s) * 2.0 + pow(s, 64.0) * 0.35);
+                // Облака: шум на плоскости над головой; у горизонта растворяются в дымке.
+                if (_Clouds.x > 0.001 && d.y > 0.0)
+                {
+                    float2 p = d.xz / (d.y + 0.15) * _Clouds.z + _Time.y * _Clouds.w * float2(1.0, 0.35);
+                    float n = OpenFWFbm(p);
+                    float from = 1.0 - _Clouds.x;
+                    float cloud = smoothstep(from - _Clouds.y, from + _Clouds.y, n);
+                    float thick = smoothstep(from, from + 0.3, n);
+                    half3 tone = lerp(_CloudColor.rgb, _CloudShade.rgb, thick);
+                    col = lerp(col, tone, cloud * _CloudOpacity * smoothstep(0.02, 0.2, d.y));
+                }
                 return half4(col, 1);
             }
             ENDHLSL

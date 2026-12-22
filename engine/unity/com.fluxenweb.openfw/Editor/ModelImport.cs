@@ -17,14 +17,31 @@ namespace OpenFW.Import
 
         void OnPreprocessTexture()
         {
-            if (!assetPath.StartsWith(ModelLibrary.Root + "/nature/textures/")) return;
             TextureImporter t = assetImporter as TextureImporter;
             if (t == null) return;
+            if (assetPath.StartsWith(ModelLibrary.Root + "/summons/")) Summons(t);
+            if (!assetPath.StartsWith(ModelLibrary.Root + "/nature/textures/")) return;
             t.alphaIsTransparency = true;
             t.mipmapEnabled = true;
             t.mipMapsPreserveCoverage = true;
             t.alphaTestReferenceValue = 0.5f;
             t.wrapMode = UnityEngine.TextureWrapMode.Clamp;
+        }
+
+        /// <summary>Карты призванных существ: нормали — как нормали, шероховатость — линейная; частицы — белые с альфой.</summary>
+        void Summons(TextureImporter t)
+        {
+            string name = System.IO.Path.GetFileNameWithoutExtension(assetPath);
+            t.mipmapEnabled = true;
+            t.maxTextureSize = 2048;
+            if (name.EndsWith("_normal")) t.textureType = TextureImporterType.NormalMap;
+            else if (name.EndsWith("_roughness")) t.sRGBTexture = false;
+            else if (assetPath.Contains("/particles/"))
+            {
+                t.alphaIsTransparency = true;
+                t.wrapMode = UnityEngine.TextureWrapMode.Clamp;
+            }
+            else t.alphaIsTransparency = true; // у пламени альфа — форма языков
         }
     }
 }

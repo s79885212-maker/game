@@ -56,6 +56,9 @@ namespace OpenFW.Import
         readonly Dictionary<string, GameObject> prefabs = new Dictionary<string, GameObject>();
         readonly NatureMeshes nature = new NatureMeshes();
 
+        /// <summary>Модели природы этого импорта — их же берёт мелочь под ногами (общие материалы и сетки).</summary>
+        public NatureMeshes Nature => nature;
+
         /// <summary>Сколько видов получили 3D-модель вместо фигур.</summary>
         public int ModelsUsed { get; private set; }
         /// <summary>Сколько объектов стало деревьями Terrain (россыпь).</summary>

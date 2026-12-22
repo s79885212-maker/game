@@ -59,6 +59,11 @@ export interface WarriorParams {
   physicalTags: string[];
   armor: { default: string; list: ArmorDef[] };
   inner: InnerParams;
+  /** Вид удара оружием: взмах клинка и стрела (web/scene.js, Unity SlashView). */
+  strikeLook: {
+    slash: { from: number; to: number; height: number; tilt: number; time: number; opacity: number; segments: number; color: string };
+    arrow: { height: number; time: number; opacity: number };
+  };
   keys: { dodge: string; block: string; armor: string; inner: string; moves: string[] };
 }
 
@@ -136,6 +141,16 @@ export function validateWarrior(w: WarriorParams, states: Set<string>, tags: Set
   if (!(Number.isInteger(l?.embers) && l.embers >= 0 && l.embers <= 300)) problems.push('inner.look.embers: целое от 0 до 300 (частицы каждый кадр)');
   for (const k of ['emberSize', 'rise', 'radius', 'height', 'pulse', 'fade', 'maxGlow'] as const) if (!(l?.[k] > 0)) problems.push(`inner.look.${k} > 0`);
   if (!(l?.aura >= 0 && l.aura <= 1)) problems.push('inner.look.aura: от 0 до 1');
+  const sl = w.strikeLook?.slash;
+  const ar = w.strikeLook?.arrow;
+  if (!(sl?.from > 0 && sl.to > sl.from && sl.to <= 2)) problems.push('strikeLook.slash: 0 < from < to ≤ 2 (доли дальности)');
+  for (const k of ['height', 'time'] as const) if (!(sl?.[k] > 0)) problems.push(`strikeLook.slash.${k} > 0`);
+  if (!(sl?.tilt >= 0 && sl.tilt <= 1.5)) problems.push('strikeLook.slash.tilt: от 0 до 1,5 рад');
+  if (!(sl?.opacity > 0 && sl.opacity <= 1)) problems.push('strikeLook.slash.opacity: от 0 до 1');
+  if (!(Number.isInteger(sl?.segments) && sl.segments >= 3 && sl.segments <= 64)) problems.push('strikeLook.slash.segments: целое от 3 до 64');
+  if (!hex(sl?.color)) problems.push('strikeLook.slash.color: цвет #rrggbb');
+  if (!(ar?.height > 0) || !(ar?.time > 0)) problems.push('strikeLook.arrow: height и time > 0');
+  if (!(ar?.opacity > 0 && ar.opacity <= 1)) problems.push('strikeLook.arrow.opacity: от 0 до 1');
   if (!ids.has(w.armor?.default)) problems.push(`armor.default: нет брони «${w.armor?.default}»`);
   return problems;
 }

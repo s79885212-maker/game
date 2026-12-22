@@ -1,4 +1,4 @@
-// HUD игры (IMGUI — временно, до интерфейса на UI Toolkit вместе с гримуаром): здоровье, мана, выносливость,
+// HUD игры (IMGUI — временно, до интерфейса на UI Toolkit): здоровье, мана, выносливость,
 // слоты заклинаний с клавишами и ценой, цель в бою, журнал и экран смерти. Числа — из ядра.
 // Строки пересобираются, только когда меняется показанное целое число, — без мусора в каждом кадре.
 using System.Text;
@@ -15,8 +15,8 @@ namespace OpenFW.Game
         GUIStyle box, label, small, big;
         Texture2D fill;
         readonly StringBuilder sb = new StringBuilder();
-        string slotsText = "", logText = "", targetText = "";
-        int slotsKey = -1, logVersion = -1, targetKey = -1;
+        string slotsText = "", logText = "", targetText = "", armsText = "";
+        int slotsKey = -1, logVersion = -1, targetKey = -1, armsKey = -1;
 
         void Awake()
         {
@@ -49,6 +49,7 @@ namespace OpenFW.Game
             Bar(new Rect(x, y + 44, 260, 18), (float)(st / core.Defense.Max), new Color(0.9f, 0.75f, 0.3f), "Выносливость " + Mathf.FloorToInt((float)st));
 
             if (magic.Pool != null) Slots(new Rect(x, y + 68, 900, 48), now);
+            if (magic.Arms != null) ArmsPanel(new Rect(x, y - 78, 480, 74), now);
             Target(core, now);
             Log();
 
@@ -65,23 +66,57 @@ namespace OpenFW.Game
             int key = 0;
             for (int i = 0; i < magic.SlotInfo.Count; i++)
             {
-                if (magic.Pool.Check(magic.SlotInfo[i].Cost, now).Ok) key |= 1 << i;
+                if (magic.SlotInfo[i] != null && magic.Pool.Check(magic.SlotInfo[i].Cost, now).Ok) key |= 1 << i;
             }
+            // Слоты меняются в гримуаре: версия — в ключ, чтобы текст пересобрался.
+            key |= (magic.Grimoire != null ? magic.Grimoire.Version : 0) << 8;
             if (key != slotsKey)
             {
                 slotsKey = key;
                 sb.Length = 0;
                 for (int i = 0; i < magic.Slots.Count && i < magic.SlotKeys.Count; i++)
                 {
+                    if (magic.SlotInfo[i] == null)
+                    {
+                        sb.Append("<color=#4d5260>[").Append(magic.SlotKeys[i].Replace("Key", "")).Append("] — пусто</color>\n");
+                        continue;
+                    }
                     bool ok = (key & (1 << i)) != 0;
                     sb.Append(ok ? "<color=#e7e9ee>" : "<color=#7a8090>");
                     sb.Append('[').Append(magic.SlotKeys[i].Replace("Key", "")).Append("] ");
-                    sb.Append(magic.SlotInfo[i].Chain).Append("  ").Append(System.Math.Round(magic.SlotInfo[i].Cost)).Append(" маны</color>\n");
+                    sb.Append(magic.SlotInfo[i].Chain).Append("  ").Append(System.Math.Round(magic.SlotInfo[i].Cost)).Append(" маны").Append(magic.SlotReady[i] ? " (свиток)" : "").Append("</color>\n");
                 }
-                sb.Append("<color=#9aa3b5>[ЛКМ] меч · WASD · пробел — прыжок · ПКМ — осмотреться и целиться (кружок на земле)</color>");
+                sb.Append("<color=#9aa3b5>[" + game.Core.GrimoireKey.Replace("Key", "") + "] гримуар · [Tab] круг · [ЛКМ] удар · F Z H приёмы · C рывок · X блок · B броня · M ярость · 1–9 оружие · WASD · пробел — прыжок · ПКМ — осмотреться и целиться</color>");
                 slotsText = sb.ToString();
             }
             GUI.Label(new Rect(r.x + 270, r.y - 68, 640, 120), slotsText, small);
+        }
+
+        /// <summary>Оружие, броня, ярость, зачарование и тело; строка пересобирается, только когда что-то из этого изменилось.</summary>
+        void ArmsPanel(Rect r, double now)
+        {
+            HeroArms a = magic.Arms;
+            Defense def = game.Core.Defense;
+            string kind = a.Weapon.Kind.Id;
+            int level = a.Arms.Level(kind);
+            int xp = Mathf.FloorToInt((float)a.Arms.Xp(kind));
+            int left = Mathf.CeilToInt((float)a.EnchantLeft(now));
+            int key = a.Weapon.Weapon.Id.GetHashCode() * 17 + def.Armor.Id.GetHashCode() * 31 + (def.Blocking ? 1 : 0) + (a.InnerOn ? 2 : 0)
+                + left * 101 + level * 1009 + xp * 7919 + a.BodyLevel * 104729;
+            if (key == armsKey) { GUI.Label(r, armsText, small); return; }
+            armsKey = key;
+            sb.Length = 0;
+            double? next = a.Arms.Next(kind);
+            sb.Append(a.Weapon.Weapon.Name).Append(" · ").Append(a.Weapon.Kind.Name).Append(": мастерство ").Append(level)
+              .Append(" · опыт ").Append(xp).Append(next.HasValue ? " (до следующего " + Mathf.CeilToInt((float)next.Value) + ")" : " (предел)").Append('\n');
+            sb.Append("Броня: ").Append(def.Armor.Name);
+            if (def.Blocking) sb.Append(" · блок");
+            if (a.InnerOn) sb.Append(" · <color=#ff7a45>ярость</color>");
+            sb.Append('\n');
+            if (left > 0) sb.Append("Клинок зачарован: ").Append(left).Append(" с\n");
+            sb.Append("Тело ").Append(a.BodyLevel).Append(" ур. · сила ярости ").Append(System.Math.Round(a.Power * 100) / 100);
+            armsText = sb.ToString();
+            GUI.Label(r, armsText, small);
         }
 
         /// <summary>Ближайший враг, который бьётся с героем: имя и здоровье.</summary>
