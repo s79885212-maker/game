@@ -64,7 +64,7 @@ test('природа: дальний уровень проще ближнего,
 test('природа: у видов props.json с modelSet все файлы уровней строятся, высота близка к фигурам, файлы на месте', () => {
   let sets = 0;
   for (const kind of props.kinds) {
-    if (!kind.modelSet) continue;
+    if (!kind.modelSet || kind.modelFar === 'own') continue; // дома Рунгарда — tests/buildings.test.ts
     sets++;
     const variants = kindModelVariants(kind);
     assert.equal(variants.length, kind.modelVariants ?? 1, `${kind.id}: вариантов`);

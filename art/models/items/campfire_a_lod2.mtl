@@ -1,0 +1,14 @@
+newmtl Items
+Kd 1 1 1
+Ks 0 0 0
+Ns 10
+map_Kd textures/items_atlas.png
+
+newmtl ItemsGlow
+Kd 1 1 1
+Ks 0 0 0
+Ns 10
+map_Kd textures/items_atlas.png
+Ke 0.900 0.900 0.900
+map_Ke textures/items_atlas.png
+

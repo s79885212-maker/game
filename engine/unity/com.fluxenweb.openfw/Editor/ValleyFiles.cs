@@ -110,6 +110,11 @@ namespace OpenFW.Import
         public int modelVariants;
         /// <summary>С каких расстояний (м) — следующий уровень подробности: [lod1, дальний] или [дальний].</summary>
         public float[] modelLods;
+        /// <summary>
+        /// Дальний уровень набора: пусто или "shared" — общий _far; "own" — у каждого варианта свой _lod2 (дома Рунгарда),
+        /// такие модели ставятся обычным импортом Unity — со своей текстурой (атлас домов), а не разбором природы.
+        /// </summary>
+        public string modelFar;
     }
 
     /// <summary>Фигура вида: size — [x, высота, z], y — низ над основанием, x/z — сдвиг (z — на юг).</summary>
