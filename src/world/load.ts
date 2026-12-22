@@ -7,6 +7,7 @@ import type { Area } from './area.ts';
 import type { WarriorParams } from './defense.ts';
 import type { TerrainParams } from './terrain.ts';
 import type { PropsParams } from './props.ts';
+import type { GroundParams } from './ground-shade.ts';
 import type { PathParams } from './paths.ts';
 import type { ClutterParams } from './clutter.ts';
 import type { EffectsParams } from './effects.ts';
@@ -85,6 +86,11 @@ export function loadWarrior(): WarriorParams {
 /** Натуральные тропинки (data/paths.json). */
 export function loadPaths(): PathParams {
   return readJson('paths.json') as PathParams;
+}
+
+/** Земля вблизи: рисованные текстуры, рельеф, дорога (data/ground.json). */
+export function loadGround(): GroundParams {
+  return readJson('ground.json') as GroundParams;
 }
 
 /** Мелочь под ногами вокруг камеры (data/clutter.json). */

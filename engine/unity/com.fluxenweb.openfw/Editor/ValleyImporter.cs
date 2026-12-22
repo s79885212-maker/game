@@ -90,14 +90,18 @@ namespace OpenFW.Import
                 Progress("Вид: земля, вода, трава, горы, небо", 0.45f);
                 LookFile look = LookFile.Load(dir);
                 string noLook;
+                GroundDetail ground = null;
                 if (LookBuilder.Available(look, out noLook))
-                    LookBuilder.Build(files, look, root, terrainGo.GetComponent<Terrain>(), waterGo, data);
+                {
+                    ground = GroundDetail.Load(dir, look.grass.radius);
+                    LookBuilder.Build(files, look, ground, root, terrainGo.GetComponent<Terrain>(), waterGo, data);
+                }
                 else
                     Debug.LogWarning("OpenFW: простой вид без cel-shading — " + noLook + ".");
 
                 // Тропинки — ленты поверх земли (data/paths.json); нет файла — тропы остаются цветом земли.
                 Progress("Тропинки", 0.5f);
-                GameObject pathsGo = PathBuilder.Build(files);
+                GameObject pathsGo = PathBuilder.Build(files, ground);
                 if (pathsGo != null) pathsGo.transform.SetParent(root.transform, false);
 
                 Progress("Объекты: префабы видов", 0.55f);

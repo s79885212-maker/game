@@ -345,13 +345,16 @@ export function createWaterView(o) {
       uWaterRect: uniforms.uRect,
       uBottom: { value: [b.sand[0], b.sand[1], b.stone[0], b.stone[1], b.weed[0], b.weed[1]].map(color) },
     };
-    material.onBeforeCompile = (sh) => {
+    // У земли уже может быть свой рисунок (ground-material.js): сначала он, дно — поверх.
+    const before = material.onBeforeCompile;
+    const key = material.customProgramCacheKey();
+    material.onBeforeCompile = (sh, renderer) => {
+      before.call(material, sh, renderer);
       Object.assign(sh.uniforms, own);
       sh.vertexShader = `varying vec3 vGround;\nvarying float vUp;\n${sh.vertexShader}`.replace('#include <begin_vertex>', '#include <begin_vertex>\n  vGround = (modelMatrix * vec4(transformed, 1.0)).xyz;\n  vUp = normal.y;');
       sh.fragmentShader = `uniform sampler2D uWaterMap;\nuniform vec4 uWaterRect;\nuniform vec3 uBottom[6];\nvarying vec3 vGround;\nvarying float vUp;\n${hlslToGlsl(math)}\n${sh.fragmentShader}`.replace(
-        '#include <color_fragment>',
-        `#include <color_fragment>
-        {
+        '#include <alphamap_fragment>', // сразу после цвета
+        `{
           vec2 p = vGround.xz + uWaterRect.xy;
           vec4 look = texture2D(uWaterMap, p * uWaterRect.z + 0.5 / vec2(textureSize(uWaterMap, 0)));
           float shore = WtShore(look);
@@ -360,10 +363,11 @@ export function createWaterView(o) {
             vec3 bottom = WtBottom(p, shore, WtMurk(look), fine, uBottom[0], uBottom[1], uBottom[2], uBottom[3], uBottom[4], uBottom[5]);
             diffuseColor.rgb = mix(diffuseColor.rgb, bottom, WtBank(p, shore, vUp));
           }
-        }`,
+        }
+        #include <alphamap_fragment>`,
       );
     };
-    material.customProgramCacheKey = () => 'ground-bottom';
+    material.customProgramCacheKey = () => `${key}+bottom`;
     material.needsUpdate = true;
   }
 

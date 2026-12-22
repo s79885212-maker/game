@@ -91,6 +91,8 @@ export interface Canvas {
   depth: Float32Array;
   cam: Camera;
   light: Light;
+  /** Тени от объектов; null — без теней (по умолчанию). */
+  shadows: ShadowMap | null;
   project(p: V3): V3 | null;
   /** Треугольник: вершины, нормали по вершинам (или null — плоская), цвет 0..255; alpha < 1 — полупрозрачный без глубины. */
   tri(a: V3, b: V3, c: V3, rgb: V3 | [V3, V3, V3], normals?: [V3, V3, V3] | null, opts?: TriOptions): void;
@@ -111,6 +113,69 @@ export interface TriOptions {
   ownNormals?: boolean;
   /** Листва: просвечивает на солнце, когда смотришь против света. */
   foliage?: boolean;
+  /**
+   * Цвет в каждой точке, а не по вершинам (земля и дорога вблизи): место в мире, нормаль, смесь цветов вершин (0..255),
+   * смесь чисел attrs и размер пикселя на земле, м → цвет до света и непрозрачность.
+   */
+  pixel?: (at: V3, normal: V3, rgb: V3, attrs: number[], px: number, view: V3, dist: number) => { rgb: V3; alpha: number };
+  /** С pixel: писать глубину (сплошная земля, а не прозрачная лента дороги). */
+  solid?: boolean;
+  /** Числа по вершинам для pixel. */
+  attrs?: [number[], number[], number[]];
+}
+
+/** Карта теней: что видно от солнца. Рисуется теми же вызовами tri, что и кадр. */
+export interface ShadowMap {
+  tri: Canvas['tri'];
+  /** Сколько солнца доходит до точки, 0..1 (край мягкий). */
+  lit(p: V3): number;
+}
+
+/** Карта теней size×size вокруг точки centre, reach — на сколько метров в стороны. */
+export function createShadowMap(centre: V3, sun: V3, reach: number, size = 2048): ShadowMap {
+  const right = norm(cross(sun, [0, 1, 0])), up = cross(right, sun);
+  const depth = new Float32Array(size * size).fill(-Infinity); // ближе к солнцу — больше
+  const k = size / (reach * 2);
+  const to = (p: V3): V3 => {
+    const d = sub(p, centre);
+    return [(dot(d, right) + reach) * k, (dot(d, up) + reach) * k, dot(d, sun)];
+  };
+  const tri: Canvas['tri'] = (a, b, c, _rgb, _n, opts = {}) => {
+    const [pa, pb, pc] = [to(a), to(b), to(c)];
+    const area2 = (pb[0] - pa[0]) * (pc[1] - pa[1]) - (pb[1] - pa[1]) * (pc[0] - pa[0]);
+    if (Math.abs(area2) < 1e-9) return;
+    const x0 = Math.max(0, Math.floor(Math.min(pa[0], pb[0], pc[0]))), x1 = Math.min(size - 1, Math.ceil(Math.max(pa[0], pb[0], pc[0])));
+    const y0 = Math.max(0, Math.floor(Math.min(pa[1], pb[1], pc[1]))), y1 = Math.min(size - 1, Math.ceil(Math.max(pa[1], pb[1], pc[1])));
+    const lvl = opts.tex?.levels[Math.min(1, opts.tex.levels.length - 1)], uvs = opts.uvs;
+    for (let y = y0; y <= y1; y++) {
+      for (let x = x0; x <= x1; x++) {
+        const px = x + 0.5, py = y + 0.5;
+        const w0 = ((pb[0] - px) * (pc[1] - py) - (pb[1] - py) * (pc[0] - px)) / area2;
+        const w1 = ((pc[0] - px) * (pa[1] - py) - (pc[1] - py) * (pa[0] - px)) / area2;
+        const w2 = 1 - w0 - w1;
+        if (w0 < 0 || w1 < 0 || w2 < 0) continue;
+        if (lvl && uvs) {
+          const u = uvs[0][0] * w0 + uvs[1][0] * w1 + uvs[2][0] * w2, v = uvs[0][1] * w0 + uvs[1][1] * w1 + uvs[2][1] * w2;
+          const tx = Math.min(lvl.size - 1, Math.max(0, Math.floor(u * lvl.size))), ty = Math.min(lvl.size - 1, Math.max(0, Math.floor(v * lvl.size)));
+          if (lvl.alpha[tx + ty * lvl.size] < 0.5) continue;
+        }
+        const i = x + y * size;
+        depth[i] = Math.max(depth[i], pa[2] * w0 + pb[2] * w1 + pc[2] * w2);
+      }
+    }
+  };
+  const lit = (p: V3) => {
+    const q = to(p);
+    let sum = 0;
+    for (let dy = -1; dy <= 1; dy++) {
+      for (let dx = -1; dx <= 1; dx++) {
+        const x = Math.floor(q[0] + dx * 0.8), y = Math.floor(q[1] + dy * 0.8);
+        if (x < 0 || y < 0 || x >= size || y >= size || depth[x + y * size] < q[2] + 0.12) sum++;
+      }
+    }
+    return sum / 9;
+  };
+  return { tri, lit };
 }
 
 /** Холст w×h (итоговый размер) с камерой; ss — во сколько раз крупнее рисовать для сглаживания. */
@@ -140,14 +205,15 @@ export function createCanvas(w: number, h: number, cam: Camera, light: Light = D
   };
 
   /** Свет в точке: нормаль (к камере), цвет поверхности → цвет. */
-  const shade = (n: V3, view: V3, rgb: V3, dist: number, glow: boolean, lit: boolean, foliage = false): V3 => {
+  const shade = (n: V3, view: V3, rgb: V3, dist: number, glow: boolean, lit: boolean, foliage = false, at: V3 | null = null): V3 => {
     let out: V3;
     if (glow || !lit) out = glow ? [rgb[0] * 1.25, rgb[1] * 1.25, rgb[2] * 1.25] : rgb;
     else {
       const nl = dot(n, light.sun);
       // Две мягкие ступени: тень → свет вокруг терминатора, как у toon-шейдера в Unity.
-      const band = smooth(-0.05, 0.12, nl);
-      const k = mix(light.shadow, light.lit, band) + 0.08 * smooth(0.55, 0.75, nl);
+      // Тень от дерева или камня — та же ступень, что и сторона от солнца.
+      const band = smooth(-0.05, 0.12, nl) * (at && canvas.shadows ? smooth(0.25, 0.75, canvas.shadows.lit(at)) : 1);
+      const k = mix(light.shadow, light.lit, band) + 0.08 * smooth(0.55, 0.75, nl) * band;
       const tint = (1 - band) * light.skyTint;
       // Светлый край по силуэту — чуть заметный, только на освещённой стороне.
       const rim = Math.pow(1 - Math.max(0, -dot(n, view)), 3) * 0.18 * (0.4 + 0.6 * band);
@@ -180,7 +246,7 @@ export function createCanvas(w: number, h: number, cam: Camera, light: Light = D
     const ns: [V3, V3, V3] = normals ? (normals.map((n) => [n[0] * flip, n[1] * flip, n[2] * flip]) as [V3, V3, V3]) : [[fn[0] * flip, fn[1] * flip, fn[2] * flip], [fn[0] * flip, fn[1] * flip, fn[2] * flip], [fn[0] * flip, fn[1] * flip, fn[2] * flip]];
     const cols: [V3, V3, V3] = Array.isArray(rgb[0]) ? (rgb as [V3, V3, V3]) : [rgb as V3, rgb as V3, rgb as V3];
     // Цвет по вершинам (свет считаем в вершинах — так быстро, ступени остаются мягкими).
-    const vs = [a, b, c].map((p, k) => shade(ns[k], norm(sub(p, cam.eye)), cols[k], [pa, pb, pc][k][2], !!opts.glow, opts.light !== false, !!opts.foliage));
+    const vs = [a, b, c].map((p, k) => shade(ns[k], norm(sub(p, cam.eye)), cols[k], [pa, pb, pc][k][2], !!opts.glow, opts.light !== false, !!opts.foliage, opts.pixel || opts.foliage ? null : p));
     const minX = Math.max(0, Math.floor(Math.min(pa[0], pb[0], pc[0])));
     const maxX = Math.min(W - 1, Math.ceil(Math.max(pa[0], pb[0], pc[0])));
     const minY = Math.max(0, Math.floor(Math.min(pa[1], pb[1], pc[1])));
@@ -211,6 +277,22 @@ export function createCanvas(w: number, h: number, cam: Camera, light: Light = D
         if (z - bias >= depth[i]) continue;
         // Перспективно-верная смесь цветов вершин.
         const k0 = (w0 * ia) / iz, k1 = (w1 * ib) / iz, k2 = (w2 * ic) / iz;
+        if (opts.pixel) {
+          const m = (u: number, v: number, w: number) => u * k0 + v * k1 + w * k2;
+          const at: V3 = [m(a[0], b[0], c[0]), m(a[1], b[1], c[1]), m(a[2], b[2], c[2])];
+          const nn = norm([m(ns[0][0], ns[1][0], ns[2][0]), m(ns[0][1], ns[1][1], ns[2][1]), m(ns[0][2], ns[1][2], ns[2][2])]);
+          const base: V3 = [m(cols[0][0], cols[1][0], cols[2][0]), m(cols[0][1], cols[1][1], cols[2][1]), m(cols[0][2], cols[1][2], cols[2][2])];
+          const at4 = opts.attrs ? opts.attrs[0].map((v, k) => m(v, opts.attrs![1][k], opts.attrs![2][k])) : [];
+          const dir = norm(sub(at, cam.eye));
+          // Пиксель на земле вытянут вдаль; берём среднее между короткой и длинной стороной (как анизотропный фильтр видеокарты).
+          const px1 = (2 * z) / (f * H), slant = Math.max(0.05, Math.abs(dot(nn, dir)));
+          const s = opts.pixel(at, nn, base, at4, px1 / Math.sqrt(slant), dir, Math.hypot(...sub(at, cam.eye)));
+          if (s.alpha <= 0.003) continue;
+          const lit = shade(nn, dir, s.rgb, z, false, true, false, at);
+          for (let k = 0; k < 3; k++) color[i * 3 + k] = mix(color[i * 3 + k], lit[k], s.alpha);
+          if (opts.solid) depth[i] = z;
+          continue;
+        }
         let r = vs[0][0] * k0 + vs[1][0] * k1 + vs[2][0] * k2;
         let g = vs[0][1] * k0 + vs[1][1] * k1 + vs[2][1] * k2;
         let bl = vs[0][2] * k0 + vs[1][2] * k1 + vs[2][2] * k2;
@@ -279,7 +361,8 @@ export function createCanvas(w: number, h: number, cam: Camera, light: Light = D
     return out;
   };
 
-  return { w: W, h: H, ss, color, depth, cam, light, project, tri, finish };
+  const canvas: Canvas = { w: W, h: H, ss, color, depth, cam, light, shadows: null, project, tri, finish };
+  return canvas;
 }
 
 /** #rrggbb → [r, g, b] 0..255. */
@@ -304,7 +387,7 @@ export interface MeshPiece {
 }
 
 /** Рисует куски модели, поставленной в точку at с поворотом rot (рад, вокруг y) и масштабом s. */
-export function drawPieces(cv: Canvas, pieces: MeshPiece[], at: V3, rot = 0, s = 1) {
+export function drawPieces(cv: Pick<Canvas, 'tri'>, pieces: MeshPiece[], at: V3, rot = 0, s = 1) {
   const c = Math.cos(rot), sn = Math.sin(rot);
   const tp = (x: number, y: number, z: number): V3 => [at[0] + (x * c + z * sn) * s, at[1] + y * s, at[2] + (-x * sn + z * c) * s];
   const tn = (x: number, y: number, z: number): V3 => [x * c + z * sn, y, -x * sn + z * c];

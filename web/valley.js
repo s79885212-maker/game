@@ -34,6 +34,8 @@ import { placeLabel } from './labels.js';
 import { loadPropModels } from './prop-models.js';
 import { clutterModelKinds, createNatureView } from './valley-nature.js';
 import { pathGround, validatePaths } from './world/paths.js';
+import { validateGround } from './world/ground-shade.js';
+import { createGroundLook } from './ground-material.js';
 import { validateClutter } from './world/clutter.js';
 import { fallPoints, spreadWater } from './world/water-look.js';
 import { createWaterView } from './valley-water.js';
@@ -94,7 +96,7 @@ function buildTerrain(area, params) {
  * enemySpell(chain) — заклинание врага-мага (ядро: cast → enemySpellFrom), pool() — его запас энергии (createCaster).
  */
 export async function loadValley(base, { react, reactionIds, enemySpell, pool, defense, guard }) {
-  const [rawArea, settlements, params, propsParams, tags, render, effects, combat, paths, clutter, look, waterMath, creatures, loot] = await Promise.all([
+  const [rawArea, settlements, params, propsParams, tags, render, effects, combat, paths, clutter, look, waterMath, creatures, loot, groundParams] = await Promise.all([
     fetchJson(base, 'area.json'),
     // Поселения (город Рунгард): зоны, улицы, стены и участки — в мировые координаты, как в npm run terrain.
     fetchJson(base, 'settlements.json').catch(() => null),
@@ -114,6 +116,8 @@ export async function loadValley(base, { react, reactionIds, enemySpell, pool, d
     fetchJson(base, 'creatures.json').catch(() => null),
     // Добыча с павших (src/world/loot.ts). Нет файла — без добычи.
     fetchJson(base, 'loot.json').catch(() => null),
+    // Рисунок земли вблизи (ground-material.js). Нет файла — земля гладкая, как раньше.
+    fetchJson(base, 'ground.json').catch(() => null),
   ]);
   const area = expandSettlements(rawArea, settlements);
   const known = Object.keys(tags.names);
@@ -129,6 +133,8 @@ export async function loadValley(base, { react, reactionIds, enemySpell, pool, d
   if (pathProblems.length) throw new Error('В data/paths.json есть ошибки:\n- ' + pathProblems.join('\n- '));
   const clutterProblems = clutter ? validateClutter(clutter, area) : [];
   if (clutterProblems.length) throw new Error('В data/clutter.json есть ошибки:\n- ' + clutterProblems.join('\n- '));
+  const groundProblems = groundParams ? validateGround(groundParams, area) : [];
+  if (groundProblems.length) throw new Error('В data/ground.json есть ошибки:\n- ' + groundProblems.join('\n- '));
   const creatureProblems = creatures ? validateCreatures(creatures, area, propsParams) : [];
   if (creatureProblems.length) throw new Error('В data/creatures.json есть ошибки:\n- ' + creatureProblems.join('\n- '));
   if (creatures?.behavior) {
@@ -146,7 +152,7 @@ export async function loadValley(base, { react, reactionIds, enemySpell, pool, d
     loadPropModels(artBase, [...propsParams.kinds, ...clutterModelKinds(clutter)]),
     creatures ? loadCreatureModels(artBase, creatures) : null,
   ]);
-  return createValley(area, params, terrain, propsParams, render, effects, react, { data: combat, enemySpell, pool, defense, guard }, propModels, { paths, clutter, look, waterMath }, creatures && creatureModels && { data: creatures, models: creatureModels, loot });
+  return createValley(area, params, terrain, propsParams, render, effects, react, { data: combat, enemySpell, pool, defense, guard }, propModels, { paths, clutter, look, waterMath, ground: groundParams }, creatures && creatureModels && { data: creatures, models: creatureModels, loot });
 }
 
 /** Псевдослучайный разброс 0..1 для оттенка травы — чтобы земля не была плоской заливкой. */
@@ -199,6 +205,7 @@ function createValley(area, params, t, propsParams, render, effects, react, comb
     const xs = span(x0, x1, step);
     const zs = span(z0, z1, step);
     const nx = xs.length;
+    const cs = colors ? colors.length / (res * res) : 0; // чисел на цвет узла
     const pos = [];
     const nor = [];
     const col = [];
@@ -210,7 +217,7 @@ function createValley(area, params, t, propsParams, render, effects, react, comb
       pos.push(ix * cell - ax, h - ay - dy, iz * cell - az);
       if (normals) nor.push(normals[i * 3], normals[i * 3 + 1], normals[i * 3 + 2]);
       else nor.push(0, 1, 0);
-      if (colors) col.push(colors[i * 3], colors[i * 3 + 1], colors[i * 3 + 2]);
+      for (let c = 0; c < cs; c++) col.push(colors[i * cs + c]);
       return pos.length / 3 - 1;
     };
     for (const iz of zs) for (const ix of xs) vert(ix, iz, 0);
@@ -273,6 +280,7 @@ function createValley(area, params, t, propsParams, render, effects, react, comb
       }
     }
     if (!chunks.length) return null;
+    const cs = opts.colors ? opts.colors.length / (res * res) : 0;
     const mesh = freeze(new THREE.Mesh(new THREE.BufferGeometry(), material));
     mesh.name = name;
     mesh.frustumCulled = false; // камера всегда внутри долины — проверять нечего
@@ -300,21 +308,21 @@ function createValley(area, params, t, propsParams, render, effects, react, comb
       const tris = picked.reduce((s, c) => s + c.idx.length, 0);
       const pos = new Float32Array(verts * 3);
       const nor = new Float32Array(verts * 3);
-      const col = opts.colors ? new Float32Array(verts * 3) : null;
+      const col = cs ? new Float32Array(verts * cs) : null;
       const idx = verts > 65535 ? new Uint32Array(tris) : new Uint16Array(tris);
       let v = 0;
       let k = 0;
       for (const c of picked) {
         pos.set(c.pos, v * 3);
         nor.set(c.nor, v * 3);
-        if (col) col.set(c.col, v * 3);
+        if (col) col.set(c.col, v * cs);
         for (const i of c.idx) idx[k++] = i + v;
         v += c.pos.length / 3;
       }
       const geo = new THREE.BufferGeometry();
       geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
       geo.setAttribute('normal', new THREE.BufferAttribute(nor, 3));
-      if (col) geo.setAttribute('color', new THREE.BufferAttribute(col, 3));
+      if (col) geo.setAttribute('color', new THREE.BufferAttribute(col, cs));
       geo.setIndex(new THREE.BufferAttribute(idx, 1));
       mesh.geometry.dispose(); // старая геометрия уходит и из памяти видеокарты
       mesh.geometry = geo;
@@ -327,7 +335,8 @@ function createValley(area, params, t, propsParams, render, effects, react, comb
     // на общем краю они совпадают, и шва по свету не видно.
     const n = res * res;
     const h = t.heights;
-    const colors = new Float32Array(n * 3);
+    // С рисунком земли (ground.json) цвет узлов шейдер берёт из своей карты — цвет вершин не нужен.
+    const colors = groundLook ? null : new Float32Array(n * 3);
     const normals = new Float32Array(n * 3);
     // Дно под водой — своего цвета (look.json → base): синеву даёт сама вода, иначе прозрачной ей не быть.
     const surf = area.surfaces.map((s) => new THREE.Color((s.id === 'water' && nature.look.ground.surfaces.water?.base) || s.color));
@@ -336,11 +345,13 @@ function createValley(area, params, t, propsParams, render, effects, react, comb
     for (let iz = 0; iz < res; iz++) {
       for (let ix = 0; ix < res; ix++) {
         const i = ix + iz * res;
-        const c = surf[colorSurface[i]];
-        const k = 0.9 + speckle(ix, iz) * 0.16;
-        colors[i * 3] = c.r * k;
-        colors[i * 3 + 1] = c.g * k;
-        colors[i * 3 + 2] = c.b * k;
+        if (colors) {
+          const c = surf[colorSurface[i]];
+          const k = 0.9 + speckle(ix, iz) * 0.16;
+          colors[i * 3] = c.r * k;
+          colors[i * 3 + 1] = c.g * k;
+          colors[i * 3 + 2] = c.b * k;
+        }
         const dx = h[Math.max(0, ix - 1) + iz * res] - h[Math.min(res - 1, ix + 1) + iz * res];
         const dz = h[ix + Math.max(0, iz - 1) * res] - h[ix + Math.min(res - 1, iz + 1) * res];
         const len = Math.hypot(dx, 2 * cell, dz);
@@ -350,7 +361,7 @@ function createValley(area, params, t, propsParams, render, effects, react, comb
       }
     }
     // Lambert вместо Standard (PBR): у земли нет бликов, а свет на пиксель считается в разы проще.
-    const material = new THREE.MeshLambertMaterial({ vertexColors: true });
+    const material = groundLook?.ground ?? new THREE.MeshLambertMaterial({ vertexColors: true });
     const ground = stitchedChunks('ground', render.terrain.lod, material, { y: h, colors, normals, skirt: render.terrain.skirt });
     ground.mesh.receiveShadow = true;
     return ground;
@@ -894,6 +905,7 @@ function createValley(area, params, t, propsParams, render, effects, react, comb
 
   const group = new THREE.Group();
   const underPaths = nature.paths ? pathGround(area, t, nature.paths) : null;
+  const groundLook = nature.ground ? createGroundLook(nature.ground, nature.paths, area, t, underPaths?.surface ?? t.surface, [ax, ay, az]) : null;
   const ground = buildGround();
   const water = buildWater();
   group.add(ground.mesh);
@@ -908,6 +920,9 @@ function createValley(area, params, t, propsParams, render, effects, react, comb
     heightAt,
     paths: nature.paths ?? null,
     clutter: nature.clutter ?? null,
+    groundParams: nature.ground ?? null,
+    groundLook,
+    colorSurface: underPaths?.surface ?? null,
     models: propModels,
     onPath: underPaths?.onPath ?? null,
     // Мелочь не растёт в домах, стенах и стволах (координаты области).

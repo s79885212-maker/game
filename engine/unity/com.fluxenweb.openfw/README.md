@@ -285,6 +285,8 @@ Unity-код пакета будет вызывать ядро; данные —
 | `Editor/LookBuilder.cs`, `Editor/LookFiles.cs` | вид в духе аниме из `look.json`: материалы, карты тонов, высоты для воды, горы, трава, небо |
 | `Runtime/ValleyLook.cs`, `Runtime/GrassField.cs` | свет ступенькой и ветер для шейдеров; трава вокруг камеры |
 | `Editor/PathBuilder.cs` | тропинки: ленты из `paths.json` кусками, материал `OpenFW/ToonPath` |
+| `Editor/GroundDetail.cs` | рисунок земли вблизи: `ground.json` и `ground_*.rgba` → материалы земли и троп (`Shaders/OpenFWGroundInput.hlsl`, `OpenFWGround.hlsl`) |
+| `Runtime/GrassTufts.cs` | места живой травы у дорог и между колеями (рисует `GrassField`) |
 | `Editor/ModelImport.cs` | импорт моделей из `art/models` читаемыми (для слияния уровней россыпи) |
 | `Editor/ModelLibrary.cs` | копирование `art/models` в `Assets/OpenFW/Models` и поиск модели вида |
 | `Editor/GeneratedAssets.cs` | папка `Assets/OpenFW/Generated` и сохранение ассетов |

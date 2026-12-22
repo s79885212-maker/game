@@ -140,8 +140,8 @@
   эталоном TypeScript тестом `WorldGoldenTests.Creatures_MatchGolden`.
 - `npm run terrain` пишет `build/terrain/creatures.json`: виды, особи и рои в координатах движка, как
   `props.json`. Поворот `rotY` в градусах, 0 — лицом на юг (+z).
-- Модели — `art/models/creatures/*.glb` со скелетом и анимациями. Unity сама glb не читает: нужен пакет
-  glTFast (`com.unity.cloud.gltfast`), он импортирует скелет и клипы. Импортёр сцены существ — следующий шаг:
+- Модели — `art/models/creatures/*.glb` со скелетом и анимациями. Unity сама glb не читает, их читает пакет
+  glTFast (уже в зависимостях, `ModelLibrary` копирует эти `.glb` в проект). Импортёр сцены существ — следующий шаг:
   сейчас он не написан, проверить его без Unity нельзя.
 - Поведение в сцене — `Runtime/CreatureLife.cs` (ядро `Core/World/Fauna.cs`): тела из импорта кладутся в его список
   `bodies`, дальше он сам двигает их и включает клипы.

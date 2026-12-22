@@ -11,6 +11,9 @@
 //   props.json      — объекты (деревья, камни, дома, объекты на точках) в координатах движка + их виды
 //   points.json     — точки (NPC, враги, головоломки) и квесты в координатах движка
 //   settlements.json — поселения и участки (готовые дома и места под будущие постройки) в координатах движка
+//   surfaces_look.r8 — поверхность для цвета земли: под дорогами — соседняя трава (дорогу рисует лента)
+//   paths.json      — ленты дорог, место точек на них и живая трава у дорог
+//   ground.json, ground_*.rgba — рисунок земли вблизи (data/ground.json): текстуры сырыми RGBA, числа для шейдеров
 //   look.json       — вид мира в движке (data/look.json, проверенный): cel-shading, трава, вода, горы, небо
 // Сырые .r16/.r8 читает импорт в Unity (engine/unity): 16-bit PNG Unity грузит ненадёжно.
 // И картинка для глаз: docs/world/terrain-preview.png (тени, горизонтали через 5 м, цвета поверхностей).
@@ -20,10 +23,13 @@ import { extname, join, relative, sep } from 'node:path';
 import { validateArea } from '../src/world/area.ts';
 import { generateTerrain, heightAt, slopeAt, waterAt } from '../src/world/terrain.ts';
 import { kindModelVariants, placeProps, propVariant, validateProps } from '../src/world/props.ts';
-import { naturalPaths, pathRibbon, validatePaths } from '../src/world/paths.ts';
+import { naturalPaths, grassyGround, pathGround, pathRibbon, pathTufts, validatePaths } from '../src/world/paths.ts';
+import { layerIndex, mipTexture, NO_LAYER, NOISE_TILE, roadGrass, sampleTexture, validateGround } from '../src/world/ground-shade.ts';
+import { GROUND_LAYERS, NOISE_SIZE, noiseTexture } from '../src/world/ground-textures.ts';
+import { drawGroundLayers } from './render/ground-layers.ts';
 import { validateLook } from '../src/world/look.ts';
 import { fallPoints, waterLookMap } from '../src/world/water-look.ts';
-import { loadArea, loadCreatures, loadKnownTags, loadLook, loadPaths, loadProps, loadSettlements, loadTerrainParams } from '../src/world/load.ts';
+import { loadArea, loadCreatures, loadGround, loadKnownTags, loadLook, loadPaths, loadProps, loadSettlements, loadTerrainParams } from '../src/world/load.ts';
 import { settlementLots } from '../src/world/settlement.ts';
 import { placeCreatures, validateCreatures } from '../src/world/creatures.ts';
 import { encodePng } from './png.ts';
@@ -198,16 +204,48 @@ if (pathProblems.length) {
   process.exit(1);
 }
 const isWet = (x: number, z: number) => waterAt(t, x, z) !== null;
+// Земля под лентами красится соседней травой; turf — вокруг трава или голая земля города.
+const lookSurface = pathGround(area, t, pathParams).surface;
+const turfAt = grassyGround(area, t, lookSurface);
 const trails = naturalPaths(area, pathParams, propsParams.seed).map((trail, k) => {
-  const r = pathRibbon(trail, k, pathParams, propsParams.seed, (x, z) => heightAt(t, x, z), isWet);
+  const r = pathRibbon(trail, k, pathParams, propsParams.seed, (x, z) => heightAt(t, x, z), isWet, turfAt);
   const pos = Array.from(r.pos, (v, i) => (i % 3 === 1 ? round(v) : round(v - half)));
-  return { road: trail.road, across: r.across, rows: r.rows, pos, rgba: Array.from(r.rgba, (v) => Math.round(v * 255)) };
+  return { road: trail.road, across: r.across, rows: r.rows, pos, rgba: Array.from(r.rgba, (v) => Math.round(v * 255)), at: Array.from(r.road, round2), turf: Array.from(r.turf, round2) };
 });
+// Рисунок земли вблизи (data/ground.json): текстуры, числа для шейдеров, живая трава на клочьях у дорог.
+const ground = loadGround();
+const groundProblems = validateGround(ground, area);
+if (groundProblems.length) {
+  console.error('В data/ground.json есть ошибки:\n- ' + groundProblems.join('\n- '));
+  process.exit(1);
+}
+const noise = noiseTexture(ground.textures.seed);
+writeFileSync(join(OUT_DIR, 'ground_noise.rgba'), noise.data);
+(await drawGroundLayers(ground, ground.textures.size)).forEach((tex, k) => writeFileSync(join(OUT_DIR, `ground_${GROUND_LAYERS[k]}.rgba`), tex.data));
+// Unity читает JSON без словарей: слои — списком по номерам, поверхности — номером слоя.
+const groundOut = {
+  ...ground,
+  textures: { ...ground.textures, noiseSize: NOISE_SIZE },
+  layerList: GROUND_LAYERS.map((id) => ({ id, ...ground.layers[id] })),
+  surfaceLayers: area.surfaces.map((s) => ({ surface: s.id, layer: layerIndex(ground, s.id) })).filter((s) => s.layer !== NO_LAYER),
+  colors: pathParams.colors,
+  rutWidth: pathParams.ruts.width,
+};
+writeFileSync(join(OUT_DIR, 'ground.json'), JSON.stringify(groundOut, null, 2) + '\n');
+const noiseAt = mipTexture(noise);
+const spot = (x: number, z: number, tile: number) => sampleTexture(noiseAt, x, z, tile);
+const roadMask = (x: number, z: number, e: number, q: number) =>
+  roadGrass(ground.road, e, q, spot(x, z, NOISE_TILE.clump)[0], spot(x, z, NOISE_TILE.fray)[1], spot(x, z, NOISE_TILE.broad)[2], 0.5);
+const tufts = pathTufts(naturalPaths(area, pathParams, propsParams.seed), pathParams, ground.tufts, propsParams.seed, roadMask, undefined, turfAt)
+  .flatMap((g) => [round2(g.x - half), round2(g.z - half), Math.round((g.rot * 180) / Math.PI), round2(g.scale)]);
+writeFileSync(join(OUT_DIR, 'surfaces_look.r8'), lookSurface);
 const pathsOut = {
   _note: 'Сгенерировано npm run terrain из data/paths.json и data/area.json. Не править руками.',
-  coordinates: 'pos — x, y, z точек ленты подряд (x — на восток, z — на юг от центра карты, y — высота над землёй уже с lift); строки поперёк тропы по across точек; rgba — цвет и непрозрачность 0..255. Треугольники: точки a = строка·across + столбец, b = a + 1, d = a + across, e = d + 1 → (a, b, d), (b, e, d) — лицом вверх.',
+  coordinates: 'pos — x, y, z точек ленты подряд (x — на восток, z — на юг от центра карты, y — высота над землёй уже с lift); строки поперёк тропы по across точек; rgba — цвет и непрозрачность 0..255. Треугольники: точки a = строка·across + столбец, b = a + 1, d = a + across, e = d + 1 → (a, b, d), (b, e, d) — лицом вверх. at — место точки на дороге, по 4 числа: м от края (минус — внутри), м от середины колеи (9 — колей нет), вбок от середины по x и z; turf — вокруг точки трава (1) или голая земля города (0).',
   lift: pathParams.lift,
   trails,
+  // Живая трава у дорог и между колеями: x, z, поворот в градусах, размер — подряд.
+  tufts,
 };
 writeFileSync(join(OUT_DIR, 'paths.json'), JSON.stringify(pathsOut) + '\n');
 // Unity читает JSON через JsonUtility — он не понимает словарей, поэтому «id → значение» становится списком.
@@ -301,6 +339,10 @@ writeFileSync(join(OUT_DIR, 'settlements.json'), JSON.stringify(settlementsOut, 
 
 // ---------- превью для глаз ----------
 writeFileSync(PREVIEW, encodePng(res, res, 'rgb8', renderPreview(area, t, props, propsParams)));
+
+function round2(v: number) {
+  return Math.round(v * 100) / 100;
+}
 
 function round(v: number) {
   return Math.round(v * 10) / 10;

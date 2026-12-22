@@ -26,20 +26,27 @@ namespace OpenFW
         [Tooltip("Высота пучка: мин, макс, м")] public Vector2 height = new Vector2(0.35f, 0.75f);
         [Tooltip("Круче этого уклона (cos угла) травы нет — там скала")] public float minUp = 0.85f;
         public int seed = 1;
+        [Tooltip("Трава на клочьях у дорог и между колеями; пусто — только обычная трава")] public GrassTufts tufts;
 
         readonly Dictionary<long, Matrix4x4[]> cache = new Dictionary<long, Matrix4x4[]>();
         readonly List<long> evict = new List<long>();
         static readonly Matrix4x4[] Empty = new Matrix4x4[0];
+        // Номера мест tufts по квадратам: раскладываются один раз, при первой нужде.
+        Dictionary<long, List<int>> tuftGrid;
+        // Больше экземпляров за один вызов Unity не рисует, а квадрат — один вызов.
+        const int MaxPerCall = 1023;
         float maxDensity;
 
         void OnEnable()
         {
             cache.Clear();
+            tuftGrid = null;
             RenderPipelineManager.beginCameraRendering += OnBeginCamera;
         }
 
         void OnValidate()
         {
+            tuftGrid = null;
             cache.Clear(); // поменяли плотность или высоту в инспекторе — пересчитать пучки
         }
 
@@ -133,7 +140,37 @@ namespace OpenFW
                 if (data.DepthAt(p) > 0.02f) continue;
                 list.Add(Matrix4x4.TRS(p, Quaternion.Euler(0f, rot, 0f), new Vector3(1f, h, 1f)));
             }
+            AddTufts(cx, cz, td, origin, list);
             return list.Count == 0 ? Empty : list.ToArray();
+        }
+
+        /// <summary>Трава у дорог в этом квадрате: места посчитаны выгрузкой (paths.json → tufts), здесь — только высота земли.</summary>
+        void AddTufts(int cx, int cz, TerrainData td, Vector3 origin, List<Matrix4x4> list)
+        {
+            if (tufts == null || tufts.places.Length == 0) return;
+            Vector4[] places = tufts.places;
+            if (tuftGrid == null)
+            {
+                tuftGrid = new Dictionary<long, List<int>>();
+                for (int i = 0; i < places.Length; i++)
+                {
+                    long key = Key(Mathf.FloorToInt(places[i].x / chunk), Mathf.FloorToInt(places[i].y / chunk));
+                    List<int> cell;
+                    if (!tuftGrid.TryGetValue(key, out cell)) tuftGrid[key] = cell = new List<int>();
+                    cell.Add(i);
+                }
+            }
+            List<int> here;
+            if (!tuftGrid.TryGetValue(Key(cx, cz), out here)) return;
+            foreach (int i in here)
+            {
+                if (list.Count >= MaxPerCall) return;
+                Vector4 g = places[i];
+                Vector3 p = new Vector3(g.x, 0f, g.y);
+                p.y = origin.y + td.GetInterpolatedHeight((g.x - origin.x) / td.size.x, (g.y - origin.z) / td.size.z);
+                if (data.DepthAt(p) > 0.02f) continue;
+                list.Add(Matrix4x4.TRS(p, Quaternion.Euler(0f, g.z, 0f), new Vector3(0.8f, g.w, 0.8f)));
+            }
         }
 
         void Evict(Vector3 center)
