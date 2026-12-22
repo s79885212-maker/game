@@ -15,6 +15,7 @@
     "golden": "node tools/golden.ts",
     "golden:world": "node tools/golden-world.ts",
     "golden:combat": "node tools/golden-combat.ts",
+    "golden:life": "node tools/golden-life.ts",
     "sandbox": "node --disable-warning=ExperimentalWarning tools/serve.ts",
     "build:web": "node --disable-warning=ExperimentalWarning tools/build-web.ts",
     "area:map": "node tools/area-map.ts",

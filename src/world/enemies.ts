@@ -7,7 +7,9 @@
 //   windup  — замах или каст: видно, что сейчас будет, — можно отойти или сбить (оглушить);
 //   return  — бросил погоню (далеко от дома, герой пропал или упёрся в стену), идёт домой и лечится;
 //   flee    — мало здоровья: бежит домой;
-//   dead    — повержен; лагерь оживает через camp.respawn с, если героя нет рядом.
+//   dead    — повержен; лагерь оживает через camp.respawn с, если героя нет рядом;
+//   hunt    — стая охотится (kind.hunt): бежит к мирному существу (HeroView.prey), кусает (событие bite);
+//   feed    — добыча пала: ест у туши, потом домой. Заметил героя на охоте — бросает добычу и бьёт героя.
 // Подчинённый (состояние с turned: true — явление «Подчинить») дерётся за героя: бьёт ближайшего
 // неподчинённого врага, а без цели держится рядом с героем; остальные враги бьют его, если он ближе героя.
 // Остановленный (состояние с paused: true — явление «Остановить») замирает целиком: не ходит, не бьёт,
@@ -19,6 +21,8 @@ import type { Area } from './area.ts';
 import type { Walker } from './walk.ts';
 import { addState, prune, statusOf } from './status.ts';
 import type { StateDefs, States, Status } from './status.ts';
+import { hash } from './noise.ts';
+import { greedyReach } from './walk.ts';
 
 export interface Attack {
   damage: number;
@@ -33,6 +37,28 @@ export interface EnemySpellDef {
   chain: string;
   /** hurt — только когда здоровья меньше половины (лечение). */
   when?: 'hurt';
+}
+
+/** Охота на мирных существ (docs/world/creature-behavior.md): числа — combat.json → enemies[].hunt. */
+export interface HuntDef {
+  /** Виды существ (creatures.json), на которых охотится. */
+  prey: string[];
+  /** Ищет добычу не дальше этого от логова, м. */
+  range: number;
+  /** Охотится раз в [от, до] с. */
+  every: [number, number];
+  /** Ночью голод растёт в night раз быстрее. */
+  night: number;
+  /** Не нашли добычу — снова через retry с. */
+  retry: number;
+  /** Урон за укус. */
+  bite: number;
+  /** На охоте бежит в sprint раз быстрее обычного (догоняет оленя). */
+  sprint: number;
+  /** Дальше этого от логова охоту бросает, м. */
+  leash: number;
+  /** Ест у туши столько секунд. */
+  feed: number;
 }
 
 export interface EnemyKind {
@@ -50,6 +76,7 @@ export interface EnemyKind {
   keep?: number;
   habitat?: string[];
   lurk?: boolean;
+  hunt?: HuntDef;
   parts: unknown[];
 }
 
@@ -104,7 +131,7 @@ export interface EnemyTools {
   pool(): SpellPool;
 }
 
-export type EnemyMode = 'idle' | 'chase' | 'windup' | 'return' | 'flee' | 'dead';
+export type EnemyMode = 'idle' | 'chase' | 'windup' | 'return' | 'flee' | 'dead' | 'hunt' | 'feed';
 
 export interface Enemy {
   id: string;
@@ -126,7 +153,7 @@ export interface Enemy {
   /** Раньше этого не атакует снова. */
   readyAt: number;
   /** Что готовит: удар или заклинание (цепочку видно над головой). */
-  action: { kind: 'attack' } | { kind: 'spell'; spell: EnemySpell; dirX: number; dirZ: number; fromX: number; fromZ: number } | null;
+  action: { kind: 'attack' } | { kind: 'bite' } | { kind: 'spell'; spell: EnemySpell; dirX: number; dirZ: number; fromX: number; fromZ: number } | null;
   stuckFor: number;
   deadAt: number;
   /** Болотник вынырнул (или враг не прячется). */
@@ -137,6 +164,10 @@ export interface Enemy {
   dotShown: number;
   /** Был ли подчинён на прошлом шаге — чтобы заметить переход (событие turned). */
   wasTurned: boolean;
+  /** На кого охотится (id существа) или null. */
+  prey: string | null;
+  /** До этого времени ест у туши. */
+  feedUntil: number;
 }
 
 /** Что произошло за шаг — песочница показывает, бой (combat.ts) считает урон герою. */
@@ -149,7 +180,10 @@ export type EnemyEvent =
   | { type: 'interrupt'; enemy: Enemy }
   | { type: 'dot'; enemy: Enemy; amount: number }
   | { type: 'die'; enemy: Enemy }
-  | { type: 'respawn'; camp: number };
+  | { type: 'respawn'; camp: number }
+  | { type: 'hunt'; camp: number; prey: string }
+  | { type: 'bite'; enemy: Enemy; prey: string; hit: boolean; damage: number }
+  | { type: 'feed'; enemy: Enemy; prey: string };
 
 /** Что враги знают о герое. */
 export interface HeroView {
@@ -160,6 +194,10 @@ export interface HeroView {
   hidden: number;
   /** Призванные существа героя (src/world/allies.ts): враг бьёт того, кто ближе, — героя или существо. */
   decoys?: readonly { id: string; x: number; z: number }[];
+  /** Мирные существа (src/world/fauna.ts → prey): добыча для охоты; dead — туша. */
+  prey?: readonly { id: string; species: string; x: number; z: number; dead: boolean }[];
+  /** Доля ночи 0…1: ночью охотятся чаще. */
+  night?: number;
 }
 
 /** Кого враг сейчас бьёт: героя, существо-приманку (decoy) или другого врага (victim — подчинённый или тот, кого бьёт подчинённый). */
@@ -181,7 +219,7 @@ export function createEnemies(area: Area, kinds: EnemyKind[], camps: Camp[], ai:
   let turnedCount = 0;
   const campState = camps.map((c) => {
     const [cx, cz] = points.get(c.point)!.pos;
-    return { def: c, x: cx, z: cz, members: [] as Enemy[], respawnAt: Infinity };
+    return { def: c, x: cx, z: cz, members: [] as Enemy[], respawnAt: Infinity, hunger: NaN, hunts: 0 };
   });
 
   const habitatOk = (k: EnemyKind, x: number, z: number) => !k.habitat || tools.tagsAt(x, z).some((t) => k.habitat!.includes(t));
@@ -234,6 +272,8 @@ export function createEnemies(area: Area, kinds: EnemyKind[], camps: Camp[], ai:
           pool: k.spells?.length ? tools.pool() : null,
           dotShown: 0,
           wasTurned: false,
+          prey: null,
+          feedUntil: 0,
         };
         list.push(e);
         c.members.push(e);
@@ -264,7 +304,116 @@ export function createEnemies(area: Area, kinds: EnemyKind[], camps: Camp[], ai:
     e.dotShown = 0;
     e.wasTurned = false;
     e.surfaced = !e.type.lurk;
+    e.prey = null;
+    e.feedUntil = 0;
     e.pool?.reset();
+  }
+
+  /** Добыча, которую видит этот шаг (HeroView.prey). */
+  let preyNow: NonNullable<HeroView['prey']> = [];
+
+  /** Через сколько секунд снова охота (голод): [от, до] по номеру охоты лагеря, без Math.random. */
+  const huntPause = (ci: number, h: HuntDef) => {
+    const c = campState[ci];
+    return h.every[0] + hash(ci, c.hunts++, 7919) * (h.every[1] - h.every[0]);
+  };
+
+  /**
+   * Голод лагеря: пока все дома, таймер идёт (ночью быстрее); пришло время — ищем добычу в range от логова.
+   * Нашли — вся стая на охоту.
+   */
+  function maybeHunt(ci: number, dt: number, night: number, events: EnemyEvent[]) {
+    const c = campState[ci];
+    const h = c.members.find((m) => m.type.hunt)?.type.hunt;
+    if (!h) return;
+    if (!c.members.every((m) => m.mode === 'idle' || m.mode === 'dead')) return;
+    if (Number.isNaN(c.hunger)) c.hunger = huntPause(ci, h);
+    c.hunger -= dt * (1 + (h.night - 1) * night);
+    if (c.hunger > 0) return;
+    let best: (typeof preyNow)[number] | null = null;
+    let bd = h.range;
+    for (const p of preyNow) {
+      if (p.dead || !h.prey.includes(p.species)) continue;
+      const d = dist(p.x, p.z, c.x, c.z);
+      if (d < bd && greedyReach(walker, c.x, c.z, p.x, p.z)) {
+        best = p;
+        bd = d;
+      }
+    }
+    if (!best) {
+      c.hunger = h.retry;
+      return;
+    }
+    c.hunger = huntPause(ci, h);
+    for (const m of c.members) {
+      if (m.mode === 'dead' || !m.type.hunt) continue;
+      m.mode = 'hunt';
+      m.prey = best.id;
+      m.stuckFor = 0;
+      m.surfaced = true;
+    }
+    events.push({ type: 'hunt', camp: ci, prey: best.id });
+  }
+
+  /** Шаг охотника: бежит к добыче, кусает, у туши ест; далеко от дома или добыча пропала — домой. */
+  function thinkHunt(e: Enemy, now: number, dt: number, events: EnemyEvent[]) {
+    const h = e.type.hunt!;
+    const p = preyNow.find((q) => q.id === e.prey);
+    const home = dist(e.x, e.z, e.spawn.x, e.spawn.z);
+    if (!p || home > h.leash) {
+      e.mode = 'return';
+      e.prey = null;
+      return;
+    }
+    const d = dist(e.x, e.z, p.x, p.z);
+    if (e.mode === 'hunt' && p.dead) {
+      e.mode = 'feed';
+      e.feedUntil = now + h.feed;
+      events.push({ type: 'feed', enemy: e, prey: p.id });
+    }
+    const reach = e.type.attack?.reach ?? 1.5;
+    if (e.mode === 'feed') {
+      if (now >= e.feedUntil) {
+        e.mode = 'return';
+        e.prey = null;
+        return;
+      }
+      if (d > reach) stepToward(e, p.x, p.z, dt);
+      else face(e, p.x, p.z);
+      return;
+    }
+    if (d <= reach) {
+      face(e, p.x, p.z);
+      if (e.status.act && now >= e.readyAt) {
+        e.mode = 'windup';
+        e.actAt = now + (e.type.attack?.windup ?? 0.4);
+        e.action = { kind: 'bite' };
+        events.push({ type: 'windup', enemy: e });
+      }
+      return;
+    }
+    // Не приближается (упёрся или топчется в обход) дольше giveUp — охоту бросает.
+    // Считаем, насколько сдвинулся к добыче (проекция шага): обход под ±90° — не продвижение.
+    const ox = e.x;
+    const oz = e.z;
+    stepToward(e, p.x, p.z, dt);
+    const gained = ((e.x - ox) * (p.x - ox) + (e.z - oz) * (p.z - oz)) / Math.max(d, 1e-6);
+    if (gained > e.type.speed * h.sprint * e.status.move * dt * 0.3) e.stuckFor = 0;
+    else if ((e.stuckFor += dt) > ai.giveUp) {
+      e.mode = 'return';
+      e.prey = null;
+    }
+  }
+
+  /** Конец замаха укуса: попал, если добыча ещё рядом. */
+  function releaseBite(e: Enemy, now: number, events: EnemyEvent[]) {
+    e.action = null;
+    e.mode = 'hunt';
+    e.readyAt = now + (e.type.attack?.cooldown ?? 1.4);
+    const p = preyNow.find((q) => q.id === e.prey);
+    const reach = e.type.attack?.reach ?? 1.5;
+    const hit = !!p && !p.dead && dist(e.x, e.z, p.x, p.z) <= reach * 1.25;
+    events.push({ type: 'bite', enemy: e, prey: e.prey ?? '', hit, damage: e.type.hunt!.bite });
   }
 
   /**
@@ -282,7 +431,8 @@ export function createEnemies(area: Area, kinds: EnemyKind[], camps: Camp[], ai:
       dx = -dx;
       dz = -dz;
     }
-    const stepLen = Math.min(len, e.type.speed * e.status.move * dt);
+    const sprint = e.mode === 'hunt' && e.type.hunt ? e.type.hunt.sprint : 1;
+    const stepLen = Math.min(len, e.type.speed * sprint * e.status.move * dt);
     if (stepLen <= 0) return true; // стоит в путах — это не «упёрся»
     for (const turn of [0, 0.785, -0.785, 1.571, -1.571]) {
       const c = Math.cos(turn);
@@ -324,8 +474,10 @@ export function createEnemies(area: Area, kinds: EnemyKind[], camps: Camp[], ai:
 
   function alertCamp(e: Enemy, events: EnemyEvent[]) {
     for (const m of campState[e.camp].members) {
-      if (m.mode !== 'idle' || dist(m.x, m.z, e.x, e.z) > ai.alert) continue;
+      if ((m.mode !== 'idle' && m.mode !== 'hunt' && m.mode !== 'feed') || dist(m.x, m.z, e.x, e.z) > ai.alert) continue;
       m.mode = 'chase';
+      m.prey = null;
+      if (m.action?.kind === 'bite') m.action = null;
       m.surfaced = true;
       events.push({ type: 'notice', enemy: m });
     }
@@ -436,12 +588,28 @@ export function createEnemies(area: Area, kinds: EnemyKind[], camps: Camp[], ai:
     if (e.mode === 'windup') {
       if (!e.status.act) {
         // Оглушили или сбили с ног во время замаха — удар сорвался.
+        e.mode = e.action?.kind === 'bite' ? 'hunt' : 'chase';
         e.action = null;
-        e.mode = 'chase';
         e.readyAt = now + 0.5;
         events.push({ type: 'interrupt', enemy: e });
-      } else if (now >= e.actAt) release(e, hero, now, events);
+      } else if (now >= e.actAt) {
+        if (e.action?.kind === 'bite') releaseBite(e, now, events);
+        else release(e, hero, now, events);
+      }
       return;
+    }
+
+    if (e.mode === 'hunt' || e.mode === 'feed') {
+      // Герой рядом важнее добычи.
+      if (hero.alive && d < k.sight * e.status.sight * hero.hidden) {
+        e.mode = 'chase';
+        e.prey = null;
+        events.push({ type: 'notice', enemy: e });
+        alertCamp(e, events);
+      } else {
+        thinkHunt(e, now, dt, events);
+        return;
+      }
     }
 
     if (e.mode === 'idle') {
@@ -544,6 +712,7 @@ export function createEnemies(area: Area, kinds: EnemyKind[], camps: Camp[], ai:
     /** Шаг мира врагов. dt — секунды с прошлого шага (не больше 0,1 — иначе дробите). */
     update(now: number, dt: number, hero: HeroView): EnemyEvent[] {
       const events: EnemyEvent[] = [];
+      preyNow = hero.prey ?? [];
       turnedCount = 0;
       for (const e of list) if (e.mode !== 'dead' && e.status.turned) turnedCount++;
       campState.forEach((c, ci) => {
@@ -557,6 +726,7 @@ export function createEnemies(area: Area, kinds: EnemyKind[], camps: Camp[], ai:
         }
         // Далеко от героя и все дома — лагерь спит (подчинённого рядом с героем это не касается).
         if (far > ai.wake && c.members.every((m) => m.mode === 'idle' || m.mode === 'dead')) return;
+        if (preyNow.length) maybeHunt(ci, dt, hero.night ?? 0, events);
         for (const e of c.members) {
           if (e.mode === 'dead') continue;
           prune(e.states, now);

@@ -1,7 +1,8 @@
 // Расстановка объектов мира — перенос placeProps из src/world/props.ts:
 //   1) model у точки — объект на месте точки;
 //   2) placed — поставлены руками (дома, ряды стен вдоль линии);
-//   3) россыпь по поверхностям: карта бьётся на клетки, в клетке не больше одного объекта в случайном месте.
+//   3) россыпь по поверхностям: карта бьётся на клетки, в клетке не больше одного объекта в случайном месте;
+//   4) рощицы (groves): группы вокруг центра по типу места — у воды, на бугре, на склоне; россыпь их обходит.
 // Случайность — тот же целочисленный хеш (Noise.Hash), что и в TS: один seed — те же объекты.
 
 using System;
@@ -135,6 +136,22 @@ namespace OpenFW.World
             fixedReach += maxSize + 1.5;
             var near = new List<Prop>();
 
+            // Общие запреты россыпи и рощиц: круча, вода, тропа, точка, чистая зона, поставленный объект рядом.
+            bool Blocked(double x, double z, double size)
+            {
+                if (t.SlopeAt(x, z) > maxSlope || !Dry(x, z)) return true;
+                if (NearRoad(roads, roadBoxes, x, z, roadMargin, size)) return true;
+                if (NearPoint(area.Points, x, z, pointRadius)) return true;
+                if (InClearZone(clearZones, clearBoxes, x, z)) return true;
+                fixedIndex.Near(x, z, fixedReach, near);
+                foreach (var f in near) if (Geo.Hypot(x - f.X, z - f.Z) < fixedRadius[f] + size + 1.5) return true;
+                return false;
+            }
+
+            var groved = PlaceGroves(area, t, p, kinds, surfaceIndex, Blocked);
+            var groveIndex = new PropIndex(groved, 16);
+            double groveReach = maxSize * 2 + 1.5;
+
             var scattered = new List<Prop>();
             for (int r = 0; r < p.Scatter.Count; r++)
             {
@@ -172,15 +189,12 @@ namespace OpenFW.World
                         double scale = kind.Scale.Min + (kind.Scale.Max - kind.Scale.Min) * Noise.Hash(ix, iz, seed + 3);
                         double size = kind.Radius * scale;
 
-                        if (t.SlopeAt(x, z) > maxSlope || !Dry(x, z)) continue;
-                        if (NearRoad(roads, roadBoxes, x, z, roadMargin, size)) continue;
-                        if (NearPoint(area.Points, x, z, pointRadius)) continue;
-                        if (InClearZone(clearZones, clearBoxes, x, z)) continue;
-                        fixedIndex.Near(x, z, fixedReach, near);
+                        if (Blocked(x, z, size)) continue;
+                        groveIndex.Near(x, z, groveReach, near);
                         bool blocked = false;
-                        foreach (var f in near)
+                        foreach (var g in near)
                         {
-                            if (Geo.Hypot(x - f.X, z - f.Z) < fixedRadius[f] + size + 1.5)
+                            if (Geo.Hypot(x - g.X, z - g.Z) < Need(kinds, g.Kind).Radius * g.Scale + size + 1.5)
                             {
                                 blocked = true;
                                 break;
@@ -201,8 +215,157 @@ namespace OpenFW.World
                     }
                 }
             }
+            // Рощицы — после россыпи: первые объекты россыпи идут сразу за поставленными (на этом стоят сверки).
             fixed_.AddRange(scattered);
+            fixed_.AddRange(groved);
             return fixed_;
+        }
+
+        /// <summary>Восемь направлений по кругу (без тригонометрии — одинаково в TS и C#).</summary>
+        private static readonly double[,] Dirs8 =
+        {
+            { 1, 0 }, { 0.7071067811865476, 0.7071067811865476 }, { 0, 1 }, { -0.7071067811865476, 0.7071067811865476 },
+            { -1, 0 }, { -0.7071067811865476, -0.7071067811865476 }, { 0, -1 }, { 0.7071067811865476, -0.7071067811865476 },
+        };
+
+        /// <summary>Подходит ли место рощице: у воды, на бугре, на ровном или на склоне — как сказано в where.</summary>
+        public static bool GroveFits(Terrain t, GroveType g, double x, double z)
+        {
+            if (g.MaxSlope.HasValue && t.SlopeAt(x, z) > g.MaxSlope.Value) return false;
+            if (g.MinSlope.HasValue && t.SlopeAt(x, z) < g.MinSlope.Value) return false;
+            if (g.Rise.HasValue)
+            {
+                double r = g.Radius * 1.5;
+                double around = (t.HeightAt(x + r, z) + t.HeightAt(x - r, z) + t.HeightAt(x, z + r) + t.HeightAt(x, z - r)) / 4;
+                if (t.HeightAt(x, z) - around < g.Rise.Value) return false;
+            }
+            if (g.Water.HasValue)
+            {
+                bool wet = false;
+                for (double d = 4; d <= g.Water.Value && !wet; d += 4)
+                {
+                    for (int k = 0; k < 8; k++)
+                    {
+                        if (t.IsWet(x + Dirs8[k, 0] * d, z + Dirs8[k, 1] * d))
+                        {
+                            wet = true;
+                            break;
+                        }
+                    }
+                }
+                if (!wet) return false;
+            }
+            return true;
+        }
+
+        /// <summary>
+        /// Рощицы — перенос placeGroves из src/world/props.ts: сетка на поверхности, тип среди подходящих месту по весу,
+        /// объекты по кольцам вокруг центра с теми же запретами, что у россыпи, и без наездов на соседей.
+        /// </summary>
+        private static List<Prop> PlaceGroves(Area area, Terrain t, PropsParams p, Dictionary<string, PropKind> kinds,
+            Dictionary<string, int> surfaceIndex, Func<double, double, double, bool> blocked)
+        {
+            var out_ = new List<Prop>();
+            var types = new Dictionary<string, GroveType>();
+            foreach (var g in p.GroveTypes) types[g.Id] = g;
+            const double Cell = 8;
+            var grid = new Dictionary<long, List<Prop>>();
+            long Key(long cx, long cz) => cx * 100003 + cz;
+            double maxR = MaxSolidRadius(p);
+
+            bool Free(double x, double z, double size)
+            {
+                double reach = size + maxR + 1.5;
+                for (long cz = (long)Math.Floor((z - reach) / Cell); cz <= (long)Math.Floor((z + reach) / Cell); cz++)
+                {
+                    for (long cx = (long)Math.Floor((x - reach) / Cell); cx <= (long)Math.Floor((x + reach) / Cell); cx++)
+                    {
+                        if (!grid.TryGetValue(Key(cx, cz), out var list)) continue;
+                        foreach (var q in list)
+                        {
+                            double qs = Need(kinds, q.Kind).Radius * q.Scale;
+                            if (Geo.Hypot(x - q.X, z - q.Z) < qs + size + (qs > 0 && size > 0 ? 1.5 : 0.9)) return false;
+                        }
+                    }
+                }
+                return true;
+            }
+
+            var fit = new List<GroveType>();
+            for (int r = 0; r < p.Groves.Count; r++)
+            {
+                var rule = p.Groves[r];
+                if (!surfaceIndex.TryGetValue(rule.Surface, out int si)) continue;
+                var list = new List<GroveType>();
+                foreach (var id in rule.Types) list.Add(types[id]);
+                int seed = p.Seed * 1000 + 5000 + r * 1009;
+                int n = (int)Math.Ceiling(area.Size / rule.Cell);
+                for (int iz = 0; iz < n; iz++)
+                {
+                    for (int ix = 0; ix < n; ix++)
+                    {
+                        double cx = (ix + 0.2 + 0.6 * Noise.Hash(ix, iz, seed)) * rule.Cell;
+                        double cz = (iz + 0.2 + 0.6 * Noise.Hash(ix, iz, seed + 1)) * rule.Cell;
+                        if (cx >= area.Size || cz >= area.Size || t.SurfaceAt(cx, cz) != si) continue;
+                        if (Noise.Hash(ix, iz, seed + 2) >= rule.Chance * ClumpFactor(p, cx, cz)) continue;
+                        fit.Clear();
+                        double total = 0;
+                        foreach (var c in list)
+                        {
+                            if (!GroveFits(t, c, cx, cz)) continue;
+                            fit.Add(c);
+                            total += c.Weight;
+                        }
+                        if (fit.Count == 0) continue;
+                        double roll = Noise.Hash(ix, iz, seed + 3) * total;
+                        var g = fit[fit.Count - 1];
+                        foreach (var c in fit)
+                        {
+                            if (roll < c.Weight)
+                            {
+                                g = c;
+                                break;
+                            }
+                            roll -= c.Weight;
+                        }
+                        for (int j = 0; j < g.Items.Count; j++)
+                        {
+                            var it = g.Items[j];
+                            var k = Need(kinds, it.Kind);
+                            int lo = it.CountMin, hi = it.CountMax;
+                            int s0 = seed + 10 + j * 97;
+                            int count = lo + Math.Min(hi - lo, (int)Math.Floor(Noise.Hash(ix, iz, s0) * (hi - lo + 1)));
+                            for (int m = 0; m < count; m++)
+                            {
+                                int s = s0 + 1 + m * 5;
+                                double a = Noise.Hash(ix, iz, s) * Math.PI * 2;
+                                double d = g.Radius * (it.RingFrom + (it.RingTo - it.RingFrom) * Math.Sqrt(Noise.Hash(ix, iz, s + 1)));
+                                double x = cx + Math.Cos(a) * d;
+                                double z = cz + Math.Sin(a) * d;
+                                if (x < 0 || z < 0 || x >= area.Size || z >= area.Size || t.SurfaceAt(x, z) != si) continue;
+                                double scale = k.Scale.Min + (k.Scale.Max - k.Scale.Min) * (it.SizeFrom + (it.SizeTo - it.SizeFrom) * Noise.Hash(ix, iz, s + 2));
+                                double size = k.Radius * scale;
+                                if (blocked(x, z, size) || !Free(x, z, size)) continue;
+                                var pr = new Prop
+                                {
+                                    Kind = k.Id,
+                                    X = x,
+                                    Z = z,
+                                    Y = BaseHeight(t, x, z, Math.Max(0.3, size)),
+                                    Rot = Noise.Hash(ix, iz, s + 3) * Math.PI * 2,
+                                    Scale = scale,
+                                    From = "scatter",
+                                };
+                                out_.Add(pr);
+                                long gk = Key((long)Math.Floor(x / Cell), (long)Math.Floor(z / Cell));
+                                if (!grid.TryGetValue(gk, out var cellList)) grid[gk] = cellList = new List<Prop>();
+                                cellList.Add(pr);
+                            }
+                        }
+                    }
+                }
+            }
+            return out_;
         }
 
         private static bool NearRoad(Road[] roads, Box[] boxes, double x, double z, double margin, double size)

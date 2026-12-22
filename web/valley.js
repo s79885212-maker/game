@@ -20,11 +20,15 @@ import { validateArea } from './world/area.js';
 import { expandSettlements } from './world/settlement.js';
 import { generateTerrain, heightAt, surfaceAt, waterAt } from './world/terrain.js';
 import { indexProps, kindHeight, maxSolidRadius, placeProps, propVariant, solidAt, validateProps } from './world/props.js';
-import { makeWalker } from './world/walk.js';
+import { greedyReach, makeWalker } from './world/walk.js';
 import { createWorldMagic, validateEffects } from './world/effects.js';
 import { createMagicView } from './valley-magic.js';
 import { createCombat, validateCombat } from './world/combat.js';
 import { createEnemyView } from './valley-enemies.js';
+import { createCreatureView, createLootView, loadCreatureModels } from './valley-creatures.js';
+import { placeCreatures, validateCreatures } from './world/creatures.js';
+import { createFauna, validateFauna } from './world/fauna.js';
+import { createLoot, validateLoot } from './world/loot.js';
 import { makeHumanoid, makeMannequin, mergeColored, meshColor, partsGeometry, UNIT_GEOMETRY, vertexColorMaterial, foliageMaterial, flowMaterial, windTime } from './models.js';
 import { placeLabel } from './labels.js';
 import { loadPropModels } from './prop-models.js';
@@ -90,7 +94,7 @@ function buildTerrain(area, params) {
  * enemySpell(chain) — заклинание врага-мага (ядро: cast → enemySpellFrom), pool() — его запас энергии (createCaster).
  */
 export async function loadValley(base, { react, reactionIds, enemySpell, pool, defense, guard }) {
-  const [rawArea, settlements, params, propsParams, tags, render, effects, combat, paths, clutter, look, waterMath] = await Promise.all([
+  const [rawArea, settlements, params, propsParams, tags, render, effects, combat, paths, clutter, look, waterMath, creatures, loot] = await Promise.all([
     fetchJson(base, 'area.json'),
     // Поселения (город Рунгард): зоны, улицы, стены и участки — в мировые координаты, как в npm run terrain.
     fetchJson(base, 'settlements.json').catch(() => null),
@@ -106,6 +110,10 @@ export async function loadValley(base, { react, reactionIds, enemySpell, pool, d
     // Вид воды и дна: цвета и числа общие с Unity, формулы — тоже (web/valley-water.js).
     fetchJson(base, 'look.json'),
     fetchShader(base, 'WaterMath.hlsl'),
+    // Существа (росолени, мохоспины, модели волков и болотников, мотыльки). Нет файла — без них.
+    fetchJson(base, 'creatures.json').catch(() => null),
+    // Добыча с павших (src/world/loot.ts). Нет файла — без добычи.
+    fetchJson(base, 'loot.json').catch(() => null),
   ]);
   const area = expandSettlements(rawArea, settlements);
   const known = Object.keys(tags.names);
@@ -121,10 +129,24 @@ export async function loadValley(base, { react, reactionIds, enemySpell, pool, d
   if (pathProblems.length) throw new Error('В data/paths.json есть ошибки:\n- ' + pathProblems.join('\n- '));
   const clutterProblems = clutter ? validateClutter(clutter, area) : [];
   if (clutterProblems.length) throw new Error('В data/clutter.json есть ошибки:\n- ' + clutterProblems.join('\n- '));
+  const creatureProblems = creatures ? validateCreatures(creatures, area, propsParams) : [];
+  if (creatureProblems.length) throw new Error('В data/creatures.json есть ошибки:\n- ' + creatureProblems.join('\n- '));
+  if (creatures?.behavior) {
+    const lootTables = new Set(Object.keys(loot?.tables ?? {}));
+    // Без loot.json таблицы добычи не проверяем: существа живут, но ничего не роняют.
+    const faunaProblems = validateFauna(creatures.behavior, creatures.species, new Set(known), loot ? lootTables : new Set(Object.values(creatures.behavior.species).map((b) => b.loot)));
+    if (faunaProblems.length) throw new Error('В data/creatures.json → behavior есть ошибки:\n- ' + faunaProblems.join('\n- '));
+  }
+  const lootProblems = loot ? validateLoot(loot, [...combat.enemies.map((e) => e.id), ...Object.values(creatures?.behavior?.species ?? {}).map((b) => b.loot)]) : [];
+  if (lootProblems.length) throw new Error('В data/loot.json есть ошибки:\n- ' + lootProblems.join('\n- '));
   // Модели объектов (webModel в props.json) грузятся, пока строится рельеф. Папка art/models лежит рядом с data.
   const artBase = `${base.replace(/\/?data\/?$/, '') || '.'}/art/models`;
-  const [terrain, propModels] = await Promise.all([buildTerrain(area, params), loadPropModels(artBase, [...propsParams.kinds, ...clutterModelKinds(clutter)])]);
-  return createValley(area, params, terrain, propsParams, render, effects, react, { data: combat, enemySpell, pool, defense, guard }, propModels, { paths, clutter, look, waterMath });
+  const [terrain, propModels, creatureModels] = await Promise.all([
+    buildTerrain(area, params),
+    loadPropModels(artBase, [...propsParams.kinds, ...clutterModelKinds(clutter)]),
+    creatures ? loadCreatureModels(artBase, creatures) : null,
+  ]);
+  return createValley(area, params, terrain, propsParams, render, effects, react, { data: combat, enemySpell, pool, defense, guard }, propModels, { paths, clutter, look, waterMath }, creatures && creatureModels && { data: creatures, models: creatureModels, loot });
 }
 
 /** Псевдослучайный разброс 0..1 для оттенка травы — чтобы земля не была плоской заливкой. */
@@ -148,7 +170,7 @@ function freeze(o) {
   return o;
 }
 
-function createValley(area, params, t, propsParams, render, effects, react, combatSetup, propModels = new Map(), nature = {}) {
+function createValley(area, params, t, propsParams, render, effects, react, combatSetup, propModels = new Map(), nature = {}, creatureSetup = null) {
   const anchor = area.points.find((p) => p.id === area.arena) ?? area.points.find((p) => p.kind === 'start');
   const [ax, az] = anchor.pos;
   const ay = heightAt(t, ax, az);
@@ -904,8 +926,37 @@ function createValley(area, params, t, propsParams, render, effects, react, comb
   });
   group.add(magicView.group);
 
+  // ---------- мирные существа: жизнь (src/world/fauna.ts) и добыча (src/world/loot.ts) ----------
+  // Ядро считает в координатах области, как бой. Час дня — ?hour= (0–24, по умолчанию полдень: свет в долине
+  // не меняется, и ночь была бы видна только по оленям); ?day=N — сутки за N минут, начиная с ?hour=.
+  // ?hunt=1 — стадо оленей ставится рядом с логовом волков, и стая быстро голодает: так видно охоту
+  // (в долине волкам до стад не дойти — docs/world/creature-behavior.md).
+  const query = new URLSearchParams(globalThis.location?.search ?? '');
+  const startHour = Number(query.get('hour') ?? 12) || 0;
+  const dayMinutes = Number(query.get('day') ?? 0);
+  const hourAt = (t) => (dayMinutes > 0 ? (startHour + (t / 60 / dayMinutes) * 24) % 24 : startHour);
+  const places = creatureSetup ? placeCreatures(area, t, props, propsParams, creatureSetup.data) : null;
+  const behavior = creatureSetup?.data.behavior ?? null;
+  let combatData = combatSetup.data;
+  if (places && behavior && query.has('hunt')) combatData = huntDemo(places, combatData, area, walker);
+  const fauna = places && behavior ? createFauna(places.creatures, places.swarms, behavior, combatData.states, walker, creatureSetup.data.seed) : null;
+  const loot = fauna && creatureSetup.loot ? createLoot(creatureSetup.loot) : null;
+  /** События существ и добычи с прошлого кадра: забирает сцена (wild.drain). */
+  const wildEvents = [];
+
   // ---------- враги и бой ----------
-  const combat = createCombat(area, combatSetup.data, walker, {
+  const combat = createCombat(area, combatData, walker, {
+    // Волки охотятся на оленей (enemies.ts → hunt): добыча — из fauna, укус — fauna.hurt.
+    wild: fauna
+      ? {
+          prey: (now) => fauna.prey(now),
+          night: () => fauna.night,
+          bite: (id, damage, fx, fz, now) => {
+            const a = fauna.byId(id);
+            if (a) wildEvents.push(...fauna.hurt(a, damage, fx, fz, now, 'predator'));
+          },
+        }
+      : undefined,
     tagsAt: magic.tagsAt,
     harmAt: (x, z) => magic.stateAt(x, z)?.harm ?? null,
     spell: combatSetup.enemySpell,
@@ -919,6 +970,41 @@ function createValley(area, params, t, propsParams, render, effects, react, comb
   const standY = (x, z) => (magic.holdsAt(x + ax, z + az) ? topAt(x, z) : groundAt(x, z));
   const enemyView = createEnemyView(combat, { ax, az, groundAt: standY, far: render.enemies.far });
   group.add(enemyView.group);
+
+  // ---------- существа ----------
+  // Мирные — по data/creatures.json (src/world/creatures.ts), врагам с моделью — модель поверх их сущности:
+  // фигуры-заглушки остаются невидимыми, по ним целится клик.
+  let creatureView = null;
+  let lootView = null;
+  if (creatureSetup) {
+    creatureView = createCreatureView({
+      places,
+      models: creatureSetup.models,
+      enemies: enemyView.entities,
+      data: creatureSetup.data,
+      fauna,
+      ax,
+      az,
+      groundAt: standY,
+      far: render.enemies.far,
+      corpse: combatSetup.data.ai.corpse,
+    });
+    const unseen = new THREE.MeshBasicMaterial({ visible: false });
+    for (const m of enemyView.meshes) {
+      if (!m.userData.entities.every((e) => creatureView.modeled.has(e))) continue;
+      m.material = unseen;
+      m.castShadow = false;
+    }
+    group.add(creatureView.group);
+  }
+  if (loot) {
+    lootView = createLootView({ loot, ax, az, groundAt: standY });
+    group.add(lootView.group);
+  }
+  /** Хищники для оленей — живые охотники (у вида есть hunt). */
+  const hunters = combat.enemies.list.filter((e) => e.type.hunt);
+  const predators = [];
+  const faunaView = { hero: { x: 0, z: 0, alive: true, hidden: 1 }, predators, hour: 12 };
   let lastUpdate = 0;
 
   return {
@@ -931,6 +1017,21 @@ function createValley(area, params, t, propsParams, render, effects, react, comb
     /** Бой (src/world/combat.ts) и враги на экране (valley-enemies.js). Координаты боя — области. */
     combat,
     enemyView,
+    /** Существа на экране (valley-creatures.js) или null, если нет data/creatures.json или моделей. */
+    creatureView,
+    /**
+     * Мирные существа и добыча или null: fauna и loot — ядро, animals — существа с узлами сцены (цели),
+     * drain() — события с прошлого кадра (ранен, пал, подобрал…), hour() — час дня сейчас.
+     */
+    wild: fauna
+      ? {
+          fauna,
+          loot,
+          animals: creatureView?.animals ?? [],
+          drain: () => wildEvents.splice(0),
+          hour: () => faunaView.hour,
+        }
+      : null,
     /** Точка сцены → координаты области ([x, z]) и обратно (Vector3 на нулевой высоте). */
     toArea,
     toLocal,
@@ -968,6 +1069,20 @@ function createValley(area, params, t, propsParams, render, effects, react, comb
       magicView.update(t, dt);
       windTime.value = t; // ветер в листве и траве
       enemyView.update(t, dt, camera.position);
+      if (fauna) {
+        // Жизнь существ: герой — по координатам области, хищники — живые волки.
+        const hero = faunaView.hero;
+        if (playerPos) [hero.x, hero.z] = toArea(playerPos.x, playerPos.z);
+        hero.alive = !!playerPos && combat.hero.alive;
+        hero.hidden = combat.hero.status.hidden;
+        predators.length = 0;
+        for (const e of hunters) if (e.mode !== 'dead') predators.push(e);
+        faunaView.hour = hourAt(t);
+        wildEvents.push(...fauna.update(t, dt, faunaView));
+        if (loot) wildEvents.push(...loot.update(t, hero.x, hero.z, hero.alive));
+      }
+      creatureView?.update(t, dt, camera.position);
+      lootView?.update(t);
       ground.update(camera.position);
       water?.update(camera.position);
       water?.view.update(t, camera.position, playerPos, (waterLevelAt(playerPos.x, playerPos.z) ?? -Infinity) - playerPos.y);
@@ -1002,4 +1117,38 @@ function createValley(area, params, t, propsParams, render, effects, react, comb
       return pos;
     },
   };
+}
+
+/**
+ * ?hunt=1: показать охоту. Стадо оленей переезжает в ~140 м от логова волков (туда, куда волк дойдёт без
+ * поиска дороги), стая голодает раз в 5–10 с. Данные боя копируются — файлы не меняются.
+ */
+function huntDemo(places, combatData, area, walker) {
+  const den = area.points.find((p) => p.id === 'wolves')?.pos;
+  const deer = places.creatures.filter((c) => c.species === 'deer');
+  if (!den || !deer.length) return combatData;
+  let spot = null;
+  for (let r = 140; r >= 60 && !spot; r -= 20) {
+    for (let a = 0; a < Math.PI * 2 && !spot; a += 0.05) {
+      const x = den[0] + Math.cos(a) * r;
+      const z = den[1] + Math.sin(a) * r;
+      if (walker.canStand(x, z) && greedyReach(walker, den[0], den[1], x, z)) spot = [x, z];
+    }
+  }
+  if (!spot) {
+    console.warn('?hunt=1: у логова волков нет места, куда волк дойдёт без поиска дороги.');
+    return combatData;
+  }
+  const herd = deer[0].herd;
+  const [lx, lz] = [deer[0].x, deer[0].z];
+  for (const c of places.creatures) {
+    if (c.herd !== herd) continue;
+    c.x = spot[0] + (c.x - lx);
+    c.z = spot[1] + (c.z - lz);
+    if (!walker.canStand(c.x, c.z)) [c.x, c.z] = spot;
+  }
+  const data = structuredClone(combatData);
+  for (const k of data.enemies) if (k.hunt) k.hunt.every = [5, 10];
+  console.info(`?hunt=1: стадо оленей у (${spot[0].toFixed(0)}, ${spot[1].toFixed(0)}), в ${Math.hypot(spot[0] - den[0], spot[1] - den[1]).toFixed(0)} м от логова.`);
+  return data;
 }

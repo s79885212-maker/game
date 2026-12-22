@@ -23,8 +23,9 @@ import { kindModelVariants, placeProps, propVariant, validateProps } from '../sr
 import { naturalPaths, pathRibbon, validatePaths } from '../src/world/paths.ts';
 import { validateLook } from '../src/world/look.ts';
 import { fallPoints, waterLookMap } from '../src/world/water-look.ts';
-import { loadArea, loadKnownTags, loadLook, loadPaths, loadProps, loadSettlements, loadTerrainParams } from '../src/world/load.ts';
+import { loadArea, loadCreatures, loadKnownTags, loadLook, loadPaths, loadProps, loadSettlements, loadTerrainParams } from '../src/world/load.ts';
 import { settlementLots } from '../src/world/settlement.ts';
+import { placeCreatures, validateCreatures } from '../src/world/creatures.ts';
 import { encodePng } from './png.ts';
 import { renderPreview } from './preview.ts';
 
@@ -141,6 +142,9 @@ const propsOut = {
     far: render.props.far,
     smallHeight: render.props.smallHeight,
     smallFar: render.props.smallFar,
+    // Только Unity: высокие деревья с дальним уровнем модели видны до bigFar (дымка там дальше). Нет поля — 0, как раньше.
+    bigHeight: render.props.bigHeight ?? 0,
+    bigFar: render.props.bigFar ?? 0,
     casterHeight: render.shadow.casterHeight,
   },
   // Папка моделей (поле model у видов) — относительно этой папки выгрузки, чтобы движок нашёл её на любой машине.
@@ -165,6 +169,25 @@ const propsOut = {
   })),
 };
 writeFileSync(join(OUT_DIR, 'props.json'), JSON.stringify(propsOut) + '\n');
+
+// Существа (data/creatures.json): мирные стада и рои мотыльков. Враги (волки, болотники) — в лагерях combat.json.
+// Координаты движковые, как у props.json; rotY — градусы, 0 — лицом на юг (+z), как у моделей art/models/creatures.
+const creaturesData = loadCreatures();
+const creatureProblems = validateCreatures(creaturesData, area, propsParams);
+if (creatureProblems.length) {
+  console.error('В data/creatures.json есть ошибки:\n- ' + creatureProblems.join('\n- '));
+  process.exit(1);
+}
+const places = placeCreatures(area, t, props, propsParams, creaturesData);
+const creaturesOut = {
+  _note: 'Сгенерировано npm run terrain из data/creatures.json. Не править руками.',
+  modelsDir: relative(OUT_DIR, join(MODELS_DIR, 'creatures')).split(sep).join('/'),
+  species: Object.entries(creaturesData.species).map(([id, sp]) => ({ id, name: sp.name, file: sp.file, enemy: sp.enemy ?? '', height: sp.height, lodDistances: sp.lods.map((l) => l.distance) })),
+  moth: creaturesData.moth.file,
+  creatures: places.creatures.map((c) => ({ species: c.species, x: round(c.x - half), y: round(c.y), z: round(c.z - half), rotY: Math.round((c.rot * 180) / Math.PI), scale: Math.round(c.scale * 100) / 100, herd: c.herd })),
+  swarms: places.swarms.map((w) => ({ at: w.at, x: round(w.x - half), y: round(w.y), z: round(w.z - half), count: w.count, radius: w.radius, heightMin: w.height[0], heightMax: w.height[1] })),
+};
+writeFileSync(join(OUT_DIR, 'creatures.json'), JSON.stringify(creaturesOut) + '\n');
 
 // Натуральные тропинки (data/paths.json): готовые ленты — точки и цвет с прозрачностью, как в песочнице.
 // Движок строит из них меш поверх земли (PathBuilder.cs). Координаты движковые; z — на юг.

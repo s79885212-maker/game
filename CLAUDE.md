@@ -184,7 +184,7 @@
   `Enchanting`, `Inner`, `Gear`, `Learning`, `Scene`; вход — `MagicKit.Load`; `Core/World/` — мир и бой,
   с 17 дек целиком: рельеф, объекты, `GroundMagic` (`effects.ts`), `Walker` + `WalkGrid` (`walk.ts`), `States`, `Defense`, `Hero`, `Enemies`, `Allies`, `Combat`,
   `Puzzles` (проверки данных `routes.ts` и `findTraps` остались в TS), с 18 дек `HeroArms` и `StrikeLook` (`RageGlow`, `SlashShape` — вид ярости и взмаха без движка; оружие и тело героя: приёмы, мастерство,
-  рост, ярость, броня, зачарование — тесты `HeroArmsTests`). Игра поверх ядра (с 17 дек) — `Runtime/Game/`: `GameWorld`
+  рост, ярость, броня, зачарование — тесты `HeroArmsTests`), с 22 дек `Fauna` и `Loot` (перенос `fauna.ts`, `loot.ts`; эталон — `tools/golden-life.ts`; в Unity — `Runtime/CreatureLife.cs`, охоты волков в C# нет). Игра поверх ядра (с 17 дек) — `Runtime/Game/`: `GameWorld`
   (ядро в Play, шаг мира), `RageView` и `SlashView` (вид ярости и ударов, числа — `warrior.json → strikeLook`), `GrimoireView` (гримуар K и круг Tab на IMGUI; правила — `Core/Spell/Grimoire.cs` и `RadialMenu.cs`), `GrimoireStore` (сохранение гримуара и знаний), `PopupView` (подписи урона и слов над целью, правила — `Core/World/Popups.cs`, числа — `visual.json → popups`), `ProgressStore` (сохранение мастерства и роста: `Core/Spell/ProgressSave.cs`, файл `openfw-progress.json`), `HeroMagic` (слоты `visual.json → slots`, полёт `flight`, оружие: приёмы F Z H, рывок C, блок X, броня B, ярость M, цифры — оружие), `SpellLook`, `EnemyViews`,
   `GroundView` и `PropViews` (магия на земле и объектах), `AimMarker` (куда упадёт), `GameHud`; полёт — `Core/World/ShotPath`;
   таблицы — `StreamingAssets/OpenFW/data` (копирует импорт, `Editor/GameDataSync.cs`). TypeScript — эталон: правила меняются сначала в TS, потом в C#. Сверка — golden-файлы: `tools/golden.ts`
@@ -219,6 +219,7 @@ npm run summons -- <папка rpg-summons>        # модели призван
 npm run golden                                # эталон магии для C# → build/golden/spell.json, book.json, magic.json
 npm run golden:world                          # эталон рельефа и объектов для C# → build/golden/world.json
 npm run golden:combat                         # эталон мира и боя для C# → build/golden/combat.json
+npm run golden:life                           # эталон жизни существ для C# → build/golden/life.json
 dotnet test engine/dotnet/OpenFW.Core.Tests   # C#-ядро: сборка и сверка с build/golden/ (нужен .NET SDK 10;
                                               #   на этой Windows — ~/.dotnet/dotnet.exe, не в PATH)
 ```
@@ -231,6 +232,7 @@ dotnet test engine/dotnet/OpenFW.Core.Tests   # C#-ядро: сборка и с�
 Решения головоломок и заклинания врагов — тоже магия: после изменения `data/magic/` — ещё `npm run walk`.
 Перенос на C#: после изменения `data/magic/` или `src/spell/` — ещё `npm run golden && dotnet test engine/dotnet/OpenFW.Core.Tests`;
 после изменения `src/world/` или данных мира и боя — `npm run golden:world && npm run golden:combat` и те же тесты;
+после изменения `creatures.json`, `loot.json`, `fauna.ts`, `loot.ts` или `status.ts` — `npm run golden:life` и тот же `dotnet test`;
 не совпало — правило поменялось в TS, догнать его в `Runtime/Core/` (или поправить ошибку переноса).
 После изменения `web/` или `data/render.json` — открыть `?place=valley&stats` и сравнить вызовы отрисовки
 и к/с с таблицей в `docs/world/performance.md`. В цикле кадра — никаких новых объектов, поиска по DOM

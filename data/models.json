@@ -75,11 +75,12 @@
       ]
     },
     "spruce": {
-      "name": "Ель", "file": "nature/spruce", "shape": "spruce", "levels": 3, "budget": [1500, 600, 280],
+      "name": "Ель", "file": "nature/spruce", "shape": "spruce", "levels": 3, "budget": [2800, 1450, 480],
       "colors": { "bark": "#4a3b2e", "needles": ["#376b3c", "#2e5b35", "#4a7d4f", "#376b3c"] },
       "variants": [
-        { "name": "высокая", "seed": 41, "height": 8.4, "trunk": 0.24, "tiers": 8, "crownStart": 0.1, "crown": 1.9 },
-        { "name": "широкая", "seed": 53, "height": 7.2, "trunk": 0.24, "tiers": 7, "crownStart": 0.08, "crown": 2.1, "lean": 0.15 }
+        { "name": "высокая", "seed": 41, "height": 8.6, "trunk": 0.24, "tiers": 10, "crownStart": 0.07, "crown": 2.15 },
+        { "name": "широкая", "seed": 53, "height": 7.4, "trunk": 0.25, "tiers": 9, "crownStart": 0.06, "crown": 2.35, "lean": 0.12, "colorShift": 1 },
+        { "name": "молодая", "seed": 61, "height": 4.6, "trunk": 0.15, "tiers": 7, "crownStart": 0.05, "crown": 1.45, "taper": 1.05, "colorShift": 2 }
       ]
     },
     "oak": {
@@ -109,19 +110,28 @@
       ]
     },
     "stump": {
-      "name": "Обгоревший пень", "file": "nature/stump", "shape": "stump", "levels": 2, "budget": [400, 120],
-      "colors": { "bark": "#3a2e24", "char": "#1d1915", "ember": "#f08a2a" },
+      "name": "Обгоревший пень", "file": "nature/stump", "shape": "stump", "levels": 2, "budget": [1500, 320],
+      "colors": { "bark": "#3a2e24", "char": "#1d1915", "ember": "#f08a2a", "ash": "#8a8780" },
       "variants": [
-        { "name": "широкий", "seed": 137, "height": 0.55, "radius": 0.3 },
-        { "name": "высокий", "seed": 139, "height": 0.7, "radius": 0.26 }
+        { "name": "широкий", "seed": 137, "height": 0.6, "radius": 0.3, "spike": 0.38, "charFrom": 0.3, "roots": 5 },
+        { "name": "высокий", "seed": 139, "height": 0.85, "radius": 0.26, "spike": 0.42, "charFrom": 0.45, "roots": 4 }
+      ]
+    },
+    "old_stump": {
+      "name": "Старый пень", "file": "nature/old_stump", "shape": "old_stump", "levels": 2, "budget": [1700, 300],
+      "colors": { "bark": "#5e4029", "cut": "#c9bda2", "moss": ["#5a9744", "#7fb058"], "stem": "#ddd2b8", "cap": "#c9824a", "fungus": "#a8865a", "leaf": "#7fb058" },
+      "variants": [
+        { "name": "мшистый", "seed": 211, "height": 0.42, "radius": 0.36, "tilt": 0.07, "rings": 9, "mossTop": 0.45, "mushrooms": 3, "fungus": true },
+        { "name": "свежий спил", "seed": 223, "height": 0.34, "radius": 0.3, "tilt": 0.04, "rings": 7, "mossTop": 0.12, "mushrooms": 1, "sprout": true },
+        { "name": "высокий", "seed": 227, "height": 0.62, "radius": 0.27, "tilt": 0.12, "rings": 6, "mossTop": 0.3, "mushrooms": 2, "fungus": true, "sprout": true }
       ]
     },
     "log": {
-      "name": "Упавшее бревно", "file": "nature/log", "shape": "log", "levels": 2, "budget": [500, 160],
-      "colors": { "bark": "#5e4029", "cut": "#c9bda2", "moss": ["#4f8a3c", "#5a9744"] },
+      "name": "Упавшее бревно", "file": "nature/log", "shape": "log", "levels": 2, "budget": [2200, 380],
+      "colors": { "bark": "#5e4029", "cut": "#c9bda2", "broken": "#8a6a3a", "moss": ["#4f8a3c", "#5a9744"], "fungus": "#a8865a" },
       "variants": [
-        { "name": "длинное", "seed": 149, "length": 2.6, "radius": 0.3, "bend": 0.12, "moss": 2 },
-        { "name": "короткое", "seed": 151, "length": 1.9, "radius": 0.26, "bend": -0.08, "moss": 1 }
+        { "name": "длинное", "seed": 149, "length": 2.6, "radius": 0.3, "bend": 0.12, "mossCover": 0.5, "knots": 2, "fungus": true, "fern": true },
+        { "name": "короткое", "seed": 151, "length": 1.9, "radius": 0.26, "bend": -0.08, "mossCover": 0.3, "knots": 1 }
       ]
     },
     "bush": {

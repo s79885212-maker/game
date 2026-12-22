@@ -65,7 +65,13 @@ namespace OpenFW.Import
         public float far;
         public float smallHeight;
         public float smallFar;
+        /// <summary>Высокие деревья (не ниже bigHeight) с дальним уровнем модели видны до bigFar; 0 — как far.</summary>
+        public float bigHeight;
+        public float bigFar;
         public float casterHeight;
+
+        /// <summary>Дальше этого Terrain не рисует деревья вовсе: наибольшая из дальностей.</summary>
+        public float TreeDistance => Math.Max(far, bigFar);
     }
 
     [Serializable]

@@ -32,7 +32,10 @@
         { "shape": "sphere", "size": [1.6, 1.1, 1.6], "y": -0.15, "color": "#4c7f3a" } ] },
     { "id": "stump", "name": "Обгоревший пень", "tags": ["dead", "dry"], "radius": 0.25, "scale": [0.8, 1.4], "modelSet": "nature/stump", "modelVariants": 2, "modelLods": [30], "modelFit": "origin",
       "parts": [
-        { "shape": "cylinder", "size": [0.42, 0.55, 0.42], "color": "#2b2420" } ] },
+        { "shape": "cylinder", "size": [0.42, 0.75, 0.42], "color": "#2b2420" } ] },
+    { "id": "old_stump", "name": "Старый пень", "tags": ["flammable", "dead", "organic"], "radius": 0.3, "scale": [0.8, 1.3], "modelSet": "nature/old_stump", "modelVariants": 3, "modelLods": [30], "modelFit": "origin", "becomes": { "scorched": "stump" },
+      "parts": [
+        { "shape": "cylinder", "size": [0.6, 0.5, 0.6], "color": "#5e4029" } ] },
     { "id": "boulder", "name": "Валун", "tags": ["solid", "heavy"], "radius": 0.9, "scale": [0.6, 1.8], "modelSet": "nature/boulder", "modelVariants": 3, "modelLods": [60], "modelFit": "origin",
       "parts": [
         { "shape": "rock", "size": [2.2, 1.6, 1.8], "y": -0.35, "color": "#8a8780" } ] },
@@ -44,7 +47,7 @@
         { "shape": "cone", "size": [0.14, 1.7, 0.14], "color": "#9a9a52" },
         { "shape": "cone", "size": [0.12, 1.4, 0.12], "x": 0.25, "z": 0.1, "color": "#8c8c48" },
         { "shape": "cone", "size": [0.12, 1.5, 0.12], "x": -0.15, "z": 0.25, "color": "#a3a35a" } ] },
-    { "id": "spruce", "name": "Ель", "tags": ["flammable", "organic"], "radius": 0.3, "scale": [0.8, 1.3], "becomes": { "scorched": "stump" }, "modelSet": "nature/spruce", "modelVariants": 2, "modelLods": [40, 110], "modelFit": "origin",
+    { "id": "spruce", "name": "Ель", "tags": ["flammable", "organic"], "radius": 0.3, "scale": [0.8, 1.3], "becomes": { "scorched": "stump" }, "modelSet": "nature/spruce", "modelVariants": 3, "modelLods": [40, 110], "modelFit": "origin",
       "parts": [
         { "shape": "cylinder", "size": [0.4, 1.4, 0.4], "color": "#4a3b2e" },
         { "shape": "cone", "size": [3.6, 5.2, 3.6], "y": 0.6, "color": "#22452a" },
@@ -532,9 +535,9 @@
 
   "_scatter": "Россыпь по поверхностям (id из area.json surfaces). Карта бьётся на клетки cell×cell м, в каждой — не больше одного объекта, в случайном месте клетки. items — вероятность каждого вида на клетку (сумма ≤ 1, остаток — пусто).",
   "scatter": {
-    "forest":  { "cell": 6,  "items": { "pine": 0.3, "spruce": 0.18, "oak": 0.17, "birch": 0.08, "bush": 0.12, "log": 0.025, "stone": 0.015 } },
-    "meadow":  { "cell": 10, "items": { "oak": 0.04, "birch": 0.02, "bush": 0.07, "stone": 0.05, "boulder": 0.02 } },
-    "highland": { "cell": 11, "items": { "pine": 0.06, "spruce": 0.06, "bush": 0.05, "stone": 0.06, "boulder": 0.04, "crag": 0.012 } },
+    "forest":  { "cell": 6,  "items": { "pine": 0.3, "spruce": 0.18, "oak": 0.17, "birch": 0.08, "bush": 0.12, "log": 0.025, "old_stump": 0.012, "stone": 0.015 } },
+    "meadow":  { "cell": 10, "items": { "oak": 0.012, "birch": 0.008, "bush": 0.025, "stone": 0.02, "boulder": 0.008 } },
+    "highland": { "cell": 11, "items": { "pine": 0.05, "spruce": 0.045, "bush": 0.045, "stone": 0.05, "boulder": 0.03, "crag": 0.012 } },
     "rock":    { "cell": 9,  "items": { "boulder": 0.16, "stone": 0.1, "crag": 0.04, "pine": 0.03, "spruce": 0.03 } },
     "marsh":   { "cell": 3,  "items": { "reed": 0.45, "dead_tree": 0.03, "log": 0.004 } },
     "sand":    { "cell": 4,  "items": { "reed": 0.12, "stone": 0.05 } },
@@ -543,6 +546,58 @@
     "tar":     { "cell": 5,  "items": { "barrel": 0.15 } },
     "field":   { "cell": 16, "items": { "haystack": 0.06, "bush": 0.03 } }
   },
+
+  "_groves": "Рощицы — группы вокруг одного центра, чтобы луга и нагорья не были ровной редкой россыпью. Сетка cell×cell м, в клетке не больше одной рощицы (chance × пятна clumps). Тип выбирается среди подходящих месту (groveTypes.where) по weight. Рощицы ставятся раньше россыпи, россыпь их обходит. Подробно — docs/world/nature.md.",
+  "groves": {
+    "meadow":   { "cell": 46, "chance": 0.6, "types": ["oak_copse", "birch_stand", "lone_oak", "stone_outcrop", "bush_island"] },
+    "highland": { "cell": 60, "chance": 0.45, "types": ["spruce_copse", "rock_group", "stone_outcrop"] }
+  },
+
+  "_groveTypes": "where: water — вода не дальше N м; rise — центр выше окрестностей (на 1.5 радиуса) на N м; maxSlope/minSlope — склон в центре, градусы. items: count — [мин, макс] штук, ring — [от, до] в долях радиуса, size — доля разброса размера вида (1 — самый крупный).",
+  "groveTypes": [
+    { "id": "oak_copse", "name": "Дубовый островок: старый дуб, молодняк, подлесок", "weight": 5, "radius": 13, "where": { "maxSlope": 22 },
+      "items": [
+        { "kind": "oak", "count": [1, 1], "ring": [0, 0.12], "size": [0.75, 1] },
+        { "kind": "oak", "count": [2, 4], "ring": [0.4, 0.85], "size": [0, 0.7] },
+        { "kind": "birch", "count": [0, 1], "ring": [0.5, 0.95] },
+        { "kind": "bush", "count": [2, 4], "ring": [0.55, 1.05] },
+        { "kind": "stone", "count": [0, 2], "ring": [0.3, 1] },
+        { "kind": "old_stump", "count": [0, 1], "ring": [0.4, 0.9] } ] },
+    { "id": "birch_stand", "name": "Березняк у воды", "weight": 10, "radius": 10, "where": { "water": 40, "maxSlope": 25 },
+      "items": [
+        { "kind": "birch", "count": [3, 6], "ring": [0, 0.9] },
+        { "kind": "bush", "count": [2, 4], "ring": [0.5, 1.1] },
+        { "kind": "log", "count": [0, 1], "ring": [0.3, 0.8] } ] },
+    { "id": "lone_oak", "name": "Старый дуб на бугре", "weight": 8, "radius": 7, "where": { "rise": 0.35, "maxSlope": 20 },
+      "items": [
+        { "kind": "oak", "count": [1, 1], "ring": [0, 0.05], "size": [0.85, 1] },
+        { "kind": "stone", "count": [2, 4], "ring": [0.55, 1] },
+        { "kind": "bush", "count": [1, 3], "ring": [0.6, 1.1] } ] },
+    { "id": "stone_outcrop", "name": "Каменная гряда на склоне", "weight": 2, "radius": 8, "where": { "minSlope": 8 },
+      "items": [
+        { "kind": "boulder", "count": [2, 3], "ring": [0, 0.7] },
+        { "kind": "stone", "count": [3, 6], "ring": [0.3, 1.1] },
+        { "kind": "bush", "count": [1, 2], "ring": [0.6, 1.1] } ] },
+    { "id": "bush_island", "name": "Кустарник с берёзкой", "weight": 1.5, "radius": 7, "where": { "maxSlope": 25 },
+      "items": [
+        { "kind": "bush", "count": [3, 6], "ring": [0, 1] },
+        { "kind": "birch", "count": [1, 2], "ring": [0, 0.6] },
+        { "kind": "stone", "count": [0, 2], "ring": [0.4, 1] } ] },
+    { "id": "spruce_copse", "name": "Ельник: старая ель, молодые ели, валежник", "weight": 4, "radius": 12, "where": { "maxSlope": 30 },
+      "items": [
+        { "kind": "spruce", "count": [1, 1], "ring": [0, 0.1], "size": [0.7, 1] },
+        { "kind": "spruce", "count": [2, 5], "ring": [0.35, 0.95] },
+        { "kind": "pine", "count": [0, 2], "ring": [0.5, 1] },
+        { "kind": "bush", "count": [1, 3], "ring": [0.6, 1.1] },
+        { "kind": "old_stump", "count": [0, 1], "ring": [0.3, 0.9] },
+        { "kind": "log", "count": [0, 1], "ring": [0.4, 0.9] } ] },
+    { "id": "rock_group", "name": "Скальная группа с сосной", "weight": 3, "radius": 10, "where": { "minSlope": 10 },
+      "items": [
+        { "kind": "crag", "count": [1, 1], "ring": [0, 0.2] },
+        { "kind": "boulder", "count": [1, 3], "ring": [0.4, 0.9] },
+        { "kind": "stone", "count": [2, 4], "ring": [0.5, 1.1] },
+        { "kind": "pine", "count": [0, 1], "ring": [0.6, 1] } ] }
+  ],
 
   "_clumps": "Рощи и поляны: вероятность умножается на шум от 1 − strength до 1 + strength с размером пятен scale м.",
   "clumps": { "scale": 28, "strength": 0.7 },

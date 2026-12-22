@@ -143,6 +143,10 @@ namespace OpenFW.Import
             float height = KindHeight(kind);
             bool castsShadow = height >= draw.casterHeight && kind.radius > 0f;
             float farLimit = height < draw.smallHeight ? draw.smallFar : draw.far;
+            // Высокое дерево с дальним уровнем (_far, сотни треугольников) видно до bigFar: в Unity дымка доходит до
+            // ~1100 м (look.json), и лес, оборванный на far, виден как край. Ближние уровни переключаются как раньше.
+            bool hasFar = lods.Length >= 1 && models.Get(kind.modelSet + "_far.obj") != null;
+            if (hasFar && draw.bigFar > farLimit && draw.bigHeight > 0f && height >= draw.bigHeight) farLimit = draw.bigFar;
             List<Renderer[]> levels = new List<Renderer[]>();
             List<float> until = new List<float>();
             for (int i = 0; i < files.Count; i++)
@@ -628,10 +632,11 @@ namespace OpenFW.Import
                 td.SetTreeInstances(trees.ToArray(), false); // высоту не трогать: y — из выгрузки, как у объектов
                 td.RefreshPrototypes();
                 EditorUtility.SetDirty(td);
-                // Дальше far (render.json → props.far) деревья не рисуются; мелочь пропадает по LODGroup префаба (smallFar).
-                // Билборды у мешей-деревьев не строятся, поэтому граница билбордов — там же.
-                terrain.treeDistance = draw.far;
-                terrain.treeBillboardDistance = draw.far;
+                // Дальше far (render.json → props.far) деревья не рисуются; мелочь пропадает по LODGroup префаба (smallFar),
+                // высокие деревья с дальним уровнем — дальше, до bigFar (тоже по LODGroup). Поэтому Terrain отсекает
+                // только за наибольшей дальностью. Билборды у мешей-деревьев не строятся — граница билбордов там же.
+                terrain.treeDistance = draw.TreeDistance;
+                terrain.treeBillboardDistance = draw.TreeDistance;
                 terrain.treeMaximumFullLODCount = Mathf.Max(1, trees.Count); // все в полной подробности (по умолчанию — 50)
                 terrain.drawTreesAndFoliage = true;
                 ScatterCount = trees.Count;

@@ -1,0 +1,395 @@
+{
+  "_note": "Существа мира (docs/world/creatures.md). species — виды с моделями: цвета из палитры (docs/art/style-guide.md, раздел 4), уровни детализации и бюджет треугольников на уровень. Модели строит npm run models creatures → art/models/creatures/<вид>_lod<N>.glb (скелет, плавная привязка, анимации). Волк и болотник — враги из combat.json: модель заменяет их фигуры-заглушки.",
+  "seed": 9137,
+  "_lods": "Уровни: h — шаг решётки поля (м, меньше — мельче формы), tris — треугольников у тела после упрощения, detail — full (глаза с бликами, клыки, папоротник, наклейки) или low, distance — с какого расстояния (м) включается уровень. budget — предел всех треугольников уровня.",
+  "species": {
+    "deer": {
+      "name": "Росолень",
+      "file": "creatures/deer",
+      "enemy": null,
+      "height": 1.64,
+      "lods": [
+        {
+          "h": 0.009,
+          "tris": 5200,
+          "detail": "full",
+          "distance": 0,
+          "budget": 8000
+        },
+        {
+          "h": 0.014,
+          "tris": 1600,
+          "detail": "full",
+          "distance": 18,
+          "budget": 4000
+        },
+        {
+          "h": 0.022,
+          "tris": 500,
+          "detail": "low",
+          "distance": 45,
+          "budget": 1000
+        }
+      ],
+      "colors": {
+        "coat": "#c9824a",
+        "back": "#a8865a",
+        "belly": "#ddd2b8",
+        "spot": "#ddd2b8",
+        "dark": "#8a6b4a",
+        "hoof": "#3a2e24",
+        "nose": "#2b2520",
+        "inner": "#c9bda2",
+        "antler": "#c9bda2",
+        "antlerTip": "#ddd2b8",
+        "leaf": "#7fb058",
+        "leafDark": "#4f8a3c",
+        "iris": "#5e4029",
+        "pupil": "#1d1915"
+      }
+    },
+    "wolf": {
+      "name": "Волк",
+      "file": "creatures/wolf",
+      "enemy": "wolf",
+      "height": 1.1,
+      "lods": [
+        {
+          "h": 0.009,
+          "tris": 5200,
+          "detail": "full",
+          "distance": 0,
+          "budget": 8000
+        },
+        {
+          "h": 0.014,
+          "tris": 1600,
+          "detail": "full",
+          "distance": 18,
+          "budget": 4000
+        },
+        {
+          "h": 0.022,
+          "tris": 500,
+          "detail": "low",
+          "distance": 45,
+          "budget": 1000
+        }
+      ],
+      "colors": {
+        "fur": "#4b5568",
+        "side": "#6f7f99",
+        "back": "#353c4a",
+        "stripe": "#2b2520",
+        "belly": "#ddd2b8",
+        "ruff": "#b0ada6",
+        "nose": "#1d1915",
+        "mouth": "#7a3b2a",
+        "tooth": "#e8f3fa",
+        "iris": "#f08a2a",
+        "irisLight": "#ffd76a",
+        "pupil": "#1d1915"
+      }
+    },
+    "mossback": {
+      "name": "Мохоспин",
+      "file": "creatures/mossback",
+      "enemy": null,
+      "height": 1.75,
+      "lods": [
+        {
+          "h": 0.017,
+          "tris": 5200,
+          "detail": "full",
+          "distance": 0,
+          "budget": 8000
+        },
+        {
+          "h": 0.026,
+          "tris": 1600,
+          "detail": "full",
+          "distance": 25,
+          "budget": 4000
+        },
+        {
+          "h": 0.04,
+          "tris": 500,
+          "detail": "low",
+          "distance": 60,
+          "budget": 1000
+        }
+      ],
+      "colors": {
+        "skin": "#a3a35a",
+        "skinDark": "#8a6b4a",
+        "belly": "#c9c477",
+        "muzzle": "#ddd2b8",
+        "mouth": "#5e4029",
+        "bark": "#6b4a2b",
+        "barkDark": "#4a3b2e",
+        "moss": "#4f8a3c",
+        "mossDark": "#2e5b35",
+        "mossLight": "#7fb058",
+        "fern": "#5a9744",
+        "stone": "#96928a",
+        "iris": "#6b4a2b",
+        "pupil": "#1d1915"
+      }
+    },
+    "bog_thing": {
+      "name": "Болотник",
+      "file": "creatures/bog_thing",
+      "enemy": "bog_thing",
+      "height": 2.2,
+      "lods": [
+        {
+          "h": 0.013,
+          "tris": 5200,
+          "detail": "full",
+          "distance": 0,
+          "budget": 8000
+        },
+        {
+          "h": 0.02,
+          "tris": 1600,
+          "detail": "full",
+          "distance": 20,
+          "budget": 4000
+        },
+        {
+          "h": 0.03,
+          "tris": 500,
+          "detail": "low",
+          "distance": 50,
+          "budget": 1000
+        }
+      ],
+      "colors": {
+        "peat": "#5e4029",
+        "peatDark": "#3a2e24",
+        "mud": "#2b2520",
+        "moss": "#3d5a2a",
+        "mossLight": "#4f8a3c",
+        "socket": "#1d1915",
+        "glow": "#f2d14a",
+        "reed": "#8c8c48",
+        "reedDry": "#c9c477",
+        "cattail": "#6b4a2b"
+      }
+    }
+  },
+  "_moth": "Рунный мотылёк: одна маленькая модель (крылья машут клипом flap), светится цветом руны.",
+  "moth": {
+    "file": "creatures/rune_moth",
+    "budget": 400,
+    "colors": {
+      "body": "#9fe6f5",
+      "wing": "#b8f0fa",
+      "wingEdge": "#7fd0e6"
+    }
+  },
+  "_herds": "Где пасутся мирные: поверхность (surfaces), клетка поиска cell (м, в клетке не больше одной группы, место в клетке случайное по seed) и вероятность chance. size — сколько в группе, spread — радиус группы (м). near — рядом должно быть не меньше min объектов этих видов в радиусе radius (рощица, ельник, скалы). water — вода не дальше (м). avoid — не ближе radius к точке area.json (лагерь волков, болото) или к поверхности. minGap — между группами одного вида не ближе (м). maxSlope — склон под каждым существом, градусы.",
+  "herds": [
+    {
+      "species": "deer",
+      "surfaces": [
+        "meadow",
+        "field"
+      ],
+      "cell": 60,
+      "chance": 0.7,
+      "size": [
+        2,
+        4
+      ],
+      "spread": 7,
+      "near": {
+        "kinds": [
+          "oak",
+          "birch",
+          "bush"
+        ],
+        "radius": 24,
+        "min": 3
+      },
+      "water": 60,
+      "avoid": [
+        {
+          "point": "wolves",
+          "radius": 120
+        },
+        {
+          "point": "forest_wolves",
+          "radius": 120
+        },
+        {
+          "point": "bog_things",
+          "radius": 120
+        },
+        {
+          "surface": "marsh",
+          "radius": 40
+        }
+      ],
+      "minGap": 90,
+      "maxSlope": 20,
+      "max": 14
+    },
+    {
+      "species": "mossback",
+      "surfaces": [
+        "highland"
+      ],
+      "cell": 110,
+      "chance": 0.5,
+      "size": [
+        1,
+        2
+      ],
+      "spread": 9,
+      "near": {
+        "kinds": [
+          "spruce",
+          "boulder",
+          "crag",
+          "stone"
+        ],
+        "radius": 26,
+        "min": 3
+      },
+      "avoid": [
+        {
+          "point": "bog_things",
+          "radius": 80
+        }
+      ],
+      "minGap": 160,
+      "maxSlope": 18,
+      "max": 8
+    }
+  ],
+  "_swarms": "Рои рунных мотыльков: у объектов этих видов (святилище, ворота руин, печать, путевые камни, кристаллы), не больше max роёв и не ближе minGap друг к другу. count — мотыльков в рое, radius — радиус кружения (м), height — высота над землёй (м).",
+  "swarms": {
+    "kinds": [
+      "shrine",
+      "gate",
+      "seal",
+      "waystone",
+      "crystal"
+    ],
+    "count": [
+      5,
+      9
+    ],
+    "radius": 6,
+    "height": [
+      0.8,
+      2.6
+    ],
+    "minGap": 35,
+    "max": 24
+  },
+  "_behavior": "Поведение (docs/world/creature-behavior.md, код — src/world/fauna.ts). wake — дальше этого (м) от героя существо стоит и не считается. heroRun — с какой скорости (м/с) герой считается бегущим. day — ночь по часу: рассвет dawn и закат dusk (часы начала и конца перехода). species: hp и tags (метки реагируют с магией, как у врагов), speed (шаг и бег, м/с), roam — радиус прогулки у дома (м), pause — сколько стоит на месте (с), graze — доля остановок, когда пасётся. follow — не-вожак держится не дальше этого от вожака (м), alarm — испуг поднимает стадо в этом радиусе. notice — замечает героя (поднимает голову), flee — убегает от героя ближе, fleeRunning — от бегущего героя, fleePredator — от хищника (м); fleeFor — сколько бежит (с), safe — дальше этого от угрозы перестаёт бежать, calm — сколько стоит после бегства, прежде чем вернуться. rest — ночью (доля ночи ≥ night) лежит у дома, замечает хуже (дальности × sense). hide — прячется в панцирь: от героя ближе near или от удара, на seconds с, урон × damage. hurt — сколько играет клип ранения (с). loot — таблица data/loot.json, corpse — сколько лежит павший (с), respawn — через сколько оживает у дома, если герой дальше respawnFar. moths — рои: scatter — герой ближе к краю роя, чем это (м), рой разлетается; spread — во сколько раз шире, lift — на сколько выше (м); gather и flee — скорость сбора и разлёта (доля в секунду); glow — яркость днём и ночью, wider — ночью радиус шире в (1 + wider) раз.",
+  "behavior": {
+    "wake": 140,
+    "heroRun": 4.5,
+    "day": {
+      "dawn": [
+        5,
+        7
+      ],
+      "dusk": [
+        19,
+        21
+      ]
+    },
+    "species": {
+      "deer": {
+        "hp": 30,
+        "tags": [
+          "organic",
+          "living",
+          "flammable",
+          "fast"
+        ],
+        "speed": {
+          "walk": 1.1,
+          "run": 7.0
+        },
+        "roam": 10,
+        "pause": [
+          4,
+          10
+        ],
+        "graze": 0.65,
+        "follow": 6,
+        "alarm": 25,
+        "notice": 16,
+        "flee": 9,
+        "fleeRunning": 14,
+        "fleePredator": 24,
+        "fleeFor": [
+          5,
+          8
+        ],
+        "safe": 40,
+        "calm": [
+          12,
+          20
+        ],
+        "rest": {
+          "night": 0.9,
+          "sense": 0.6
+        },
+        "hurt": 0.45,
+        "loot": "deer",
+        "corpse": 60,
+        "respawn": 300,
+        "respawnFar": 80
+      },
+      "mossback": {
+        "hp": 160,
+        "tags": [
+          "organic",
+          "living",
+          "heavy"
+        ],
+        "speed": {
+          "walk": 0.35,
+          "run": 0.35
+        },
+        "roam": 14,
+        "pause": [
+          8,
+          20
+        ],
+        "graze": 0.6,
+        "hide": {
+          "near": 2.6,
+          "seconds": [
+            3,
+            6
+          ],
+          "damage": 0.15
+        },
+        "hurt": 0.45,
+        "loot": "mossback",
+        "corpse": 90,
+        "respawn": 600,
+        "respawnFar": 80
+      }
+    },
+    "moths": {
+      "scatter": 3,
+      "spread": 1.2,
+      "lift": 2,
+      "flee": 3,
+      "gather": 0.5,
+      "glow": {
+        "day": 0.55,
+        "night": 1.4
+      },
+      "wider": 0.4
+    }
+  }
+}

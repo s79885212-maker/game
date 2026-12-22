@@ -59,12 +59,13 @@ namespace OpenFW.Import
         }
 
         /// <summary>
-        /// .glb нужны Unity только у призванных существ (summons/): остальные — для песочницы, рядом лежит .obj или .fbx.
+        /// .glb нужны Unity только у призванных (summons/) и зверей (creatures/) — у них скелет и клипы; остальные — для песочницы, рядом лежит .obj или .fbx.
         /// Без этого glTFast стал бы разбирать сотни лишних моделей.
         /// </summary>
         static bool IsExtraGlb(string rel)
         {
-            return rel.EndsWith(".glb") && !rel.Replace('\\', '/').StartsWith("summons/");
+            string path = rel.Replace('\\', '/');
+            return path.EndsWith(".glb") && !path.StartsWith("summons/") && !path.StartsWith("creatures/");
         }
 
         /// <summary>Убирает лишние .glb, скопированные прежними импортами (исходники в art/models не трогает).</summary>

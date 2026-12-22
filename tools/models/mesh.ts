@@ -42,6 +42,12 @@ export interface Geo {
 export interface Piece extends Geo {
   paint: Paint;
   bone: number;
+  /**
+   * Плавная привязка к костям (существа): по 4 кости и 4 веса на вершину, сумма весов 1.
+   * Без них весь кусок привязан к одной кости bone (манекен).
+   */
+  joints?: number[];
+  weights?: number[];
 }
 
 export interface Bone {
@@ -52,11 +58,32 @@ export interface Bone {
   head: Vec3;
 }
 
+/** Дорожка анимации одной кости: время ключей (с), повороты (кватернионы xyzw) и, у корня, сдвиг. */
+export interface Track {
+  bone: number;
+  times: number[];
+  /** Поворот кости относительно родителя: по 4 числа на ключ. */
+  rot?: number[];
+  /** Сдвиг кости относительно родителя (как translation в glTF): по 3 числа на ключ. */
+  pos?: number[];
+}
+
+export interface Clip {
+  name: string;
+  /** Длина, с. */
+  duration: number;
+  /** Повторяется по кругу (шаг, бег) или играется один раз (атака, смерть). */
+  loop: boolean;
+  tracks: Track[];
+}
+
 export interface Model {
   name: string;
   pieces: Piece[];
-  /** Скелет: есть только у моделей для анимации (манекен в T-позе). */
+  /** Скелет: есть только у моделей для анимации (манекен в T-позе, существа). */
   bones?: Bone[];
+  /** Анимации скелета (существа). */
+  animations?: Clip[];
 }
 
 // ---------- матрицы ----------

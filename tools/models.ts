@@ -5,7 +5,7 @@
 
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
-import { buildModels, buildNature } from './models/build.ts';
+import { buildCreatures, buildModels, buildNature } from './models/build.ts';
 import { toGlb, toObj } from './models/export.ts';
 import { bounds, triangleCount } from './models/mesh.ts';
 import { ATLAS_FILE, ATLAS_SIZE, atlasRgba, foliageAtlas } from './models/textures.ts';
@@ -15,11 +15,18 @@ const ROOT = join(import.meta.dirname, '..');
 const data = JSON.parse(readFileSync(join(ROOT, 'data', 'models.json'), 'utf8'));
 // Природа — много файлов (варианты × уровни): печатаем по строке на вид, а не на файл.
 const only = process.argv[2];
-const all = [...buildModels(data.models), ...buildNature(data.nature ?? {})].filter((b) => !only || b.id.startsWith(only) || ('kind' in b && b.kind === only));
+// Существа строятся долго — только когда их просят (npm run models creatures [вид…]) или при полной сборке.
+const creatures = JSON.parse(readFileSync(join(ROOT, 'data', 'creatures.json'), 'utf8'));
+const wantCreatures = !only || only === 'creatures' || only in creatures.species || only === 'moth';
+const creatureOnly = only && only !== 'creatures' ? process.argv.slice(2) : undefined;
+const all = [
+  ...(only === 'creatures' || (only && wantCreatures) ? [] : [...buildModels(data.models), ...buildNature(data.nature ?? {})]),
+  ...(wantCreatures ? buildCreatures(creatures, creatureOnly) : []),
+].filter((b) => !only || wantCreatures || b.id.startsWith(only) || ('kind' in b && b.kind === only));
 
 // Атлас листвы (пучки листьев, хвоя, лист папоротника) — общий для всех крон: одна текстура → один материал.
 // Модели ссылаются на него относительным путём из папки art/models/nature/.
-if (all.some((b) => 'kind' in b)) {
+if (all.some((b) => 'kind' in b && b.kind !== 'creature')) {
   const atlas = join(ROOT, 'art', 'models', 'nature', ATLAS_FILE);
   mkdirSync(dirname(atlas), { recursive: true });
   writeFileSync(atlas, encodePng(ATLAS_SIZE, ATLAS_SIZE, 'rgba8', atlasRgba(foliageAtlas())));
