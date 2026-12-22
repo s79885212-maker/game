@@ -14,6 +14,13 @@ Shader "OpenFW/ToonTerrain"
         _RockLight ("Скала светлая", Color) = (0.66, 0.64, 0.63, 1)
         _RockDark ("Скала тёмная", Color) = (0.55, 0.51, 0.47, 1)
         _Moss ("Мох на уступах", Color) = (0.44, 0.6, 0.29, 1)
+        [NoScaleOffset] _WaterMap ("Вода: берег и болото", 2D) = "black" {}
+        _SandLight ("Дно: песок светлый", Color) = (0.94, 0.88, 0.69, 1)
+        _SandDark ("Дно: песок тёмный", Color) = (0.8, 0.71, 0.48, 1)
+        _StoneLight ("Дно: камни светлые", Color) = (0.87, 0.82, 0.72, 1)
+        _StoneDark ("Дно: камни тёмные", Color) = (0.54, 0.53, 0.5, 1)
+        _WeedLight ("Дно: водоросли светлые", Color) = (0.35, 0.59, 0.27, 1)
+        _WeedDark ("Дно: водоросли тёмные", Color) = (0.18, 0.36, 0.21, 1)
         _RockSlope ("Скала: с какого и до какого уклона (cos)", Vector) = (0.866, 0.72, 3.5, 0)
     }
     SubShader
@@ -22,10 +29,12 @@ Shader "OpenFW/ToonTerrain"
 
         HLSLINCLUDE
         #include "OpenFWToon.hlsl"
+        #include "WaterMath.hlsl"
 
         TEXTURE2D(_BaseTone); SAMPLER(sampler_BaseTone);
         TEXTURE2D(_SecondTone); SAMPLER(sampler_SecondTone);
         TEXTURE2D(_LightTone); SAMPLER(sampler_LightTone);
+        TEXTURE2D(_WaterMap); SAMPLER(sampler_WaterMap);
 
         CBUFFER_START(UnityPerMaterial)
             float4 _GroundRect;
@@ -35,6 +44,12 @@ Shader "OpenFW/ToonTerrain"
             half4 _RockDark;
             half4 _Moss;
             float4 _RockSlope;
+            half4 _SandLight;
+            half4 _SandDark;
+            half4 _StoneLight;
+            half4 _StoneDark;
+            half4 _WeedLight;
+            half4 _WeedDark;
         CBUFFER_END
 
         struct Attributes
@@ -65,7 +80,21 @@ Shader "OpenFW/ToonTerrain"
             // Скала на крутом.
             float rockW = smoothstep(_RockSlope.x, _RockSlope.y, normalWS.y);
             half3 rock = OpenFWRock(positionWS, normalWS, _RockLight.rgb, _RockDark.rgb, _Moss.rgb, _RockSlope.z);
-            return lerp(col, rock, rockW);
+            col = lerp(col, rock, rockW);
+
+            // Дно и мокрая полоса у воды: песок, галька, водоросли — как в песочнице (WaterMath.hlsl).
+            float2 at = (p - _GroundRect.xy) * _GroundRect.z;
+            at.y = 1.0 - at.y; // карта воды — с севера на юг, как координаты области
+            float4 look = SAMPLE_TEXTURE2D(_WaterMap, sampler_WaterMap, (at * (_GroundRect.w - 1.0) + 0.5) / _GroundRect.w);
+            float shore = WtShore(look);
+            if (shore > -2.0)
+            {
+                float2 q = at / _GroundRect.z;
+                float fine = 1.0 - smoothstep(35.0, 80.0, distance(GetCameraPositionWS(), positionWS));
+                float3 bottom = WtBottom(q, shore, WtMurk(look), fine, _SandLight.rgb, _SandDark.rgb, _StoneLight.rgb, _StoneDark.rgb, _WeedLight.rgb, _WeedDark.rgb);
+                col = lerp(col, bottom, WtBank(q, shore, normalWS.y));
+            }
+            return col;
         }
         ENDHLSL
 

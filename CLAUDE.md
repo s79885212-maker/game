@@ -124,6 +124,8 @@
   земля «кистью» и скала на склонах, трава с ветром, вода, дальние горы, небо с облаками и дымка; тени, SSAO и
   постобработка, HDR и огни (`post`, `lights`; `Editor/GraphicsSetup.cs`). Проверка — `src/world/look.ts`,
   выгрузка — `build/terrain/look.json`, шейдеры — `engine/unity/.../Shaders/`. Стиль — `docs/art/style-guide.md`.
+- Вода — `docs/art/water.md`: формулы в одном файле `Shaders/WaterMath.hlsl` (его читают и Unity, и `web/valley-water.js`), карта течения и берега —
+  `src/world/water-look.ts` (в Unity — `waterflow.rgba8`), числа — `look.json → water`, нагрузка песочницы — `render.json → water`. Проверка — `tests/water-look.test.ts`.
 - `data/summons.json` — вид призванных существ в Unity: вещество → модель (`art/models/summons/`, из архива художника через `npm run summons`),
   поверхности (`body`, `flame`, `glass`), свет, частицы, LOD, запасные фигуры. Проверка — `src/world/summon-look.ts`; ядро — `Core/World/SummonLook.cs`,
   `SummonPose.cs` (клипы), `GlbInfo.cs` (сила свечения: glTFast её не читает); Unity — `Editor/SummonBuilder.cs`, `Game/AllyViews.cs`, `SummonFigure.cs`,

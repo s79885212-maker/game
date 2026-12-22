@@ -30,8 +30,11 @@ test('вид: проверка ловит ошибки', () => {
   broken.post.bloom.scatter = 2;
   broken.lights.max = 40;
   broken.water.edge = 10;
+  broken.water.clear = 9;
+  broken.water.reflect.steps = 500;
+  broken.water.murk.deep = 'тина';
   const problems = validateLook(broken, ids);
-  for (const part of ['toon.shadowColor', 'grass.density.lava', 'grass.density.meadow', 'grass.height', 'water.opacity', 'sky.fog', 'ground.surfaces.moon', 'grass.chunk', 'trees.far', 'clouds.cover', 'shadows.cascades', 'shadows.resolution', 'ssao.radius', 'post.contrast', 'post.tonemapping', 'post.bloom.scatter', 'lights.max', 'water.edge']) {
+  for (const part of ['toon.shadowColor', 'grass.density.lava', 'grass.density.meadow', 'grass.height', 'water.opacity', 'sky.fog', 'ground.surfaces.moon', 'grass.chunk', 'trees.far', 'clouds.cover', 'shadows.cascades', 'shadows.resolution', 'ssao.radius', 'post.contrast', 'post.tonemapping', 'post.bloom.scatter', 'lights.max', 'water.edge', 'water.clear', 'water.reflect.steps', 'water.murk.deep']) {
     assert.ok(problems.some((p) => p.includes(part)), `нет проблемы про «${part}»:\n${problems.join('\n')}`);
   }
 });

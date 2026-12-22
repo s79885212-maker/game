@@ -30,13 +30,27 @@ export interface LookParams {
   water: {
     shallow: string;
     deep: string;
+    /** До этой глубины (м) дно видно целиком. */
+    clear: number;
+    /** С этой глубины вода полностью тёмная. */
     deepAt: number;
     opacity: [number, number];
+    /** width — ширина пены у берега, м. */
     foam: { width: number; color: string; strength: number };
     sparkle: number;
     ripple: { size: number; speed: number; strength: number };
     /** Мягкая кромка у берега: с этой глубины, м, вода полностью видна. */
     edge: number;
+    /** Отражение: сила, доля при взгляде сверху, степень (меньше — раньше к скользящему взгляду), насколько рябь его ломает; steps и reach — луч в Unity. */
+    reflect: { strength: number; base: number; power: number; distort: number; steps: number; reach: number };
+    /** Сдвиг дна рябью, м. */
+    refract: number;
+    /** Солнечная сетка на мелком дне, 0 — нет. */
+    caustics: number;
+    /** Дно под водой: светлый и тёмный тон. */
+    bottom: { sand: [string, string]; stone: [string, string]; weed: [string, string] };
+    /** Болотная вода: у берега и на глубине. */
+    murk: { shallow: string; deep: string };
   };
   clouds: { color: string; shade: string; cover: number; softness: number; scale: number; speed: number; opacity: number };
   shadows: { enabled: boolean; distance: number; cascades: number; resolution: number; soft: boolean };
@@ -125,6 +139,15 @@ export function validateLook(look: LookParams, surfaceIds: Iterable<string>): st
   positive(w.deepAt, 'water.deepAt');
   range(w.opacity, 'water.opacity');
   need(w.opacity[0] >= 0 && w.opacity[1] <= 1, 'water.opacity: 0..1');
+  need(w.clear >= 0 && w.clear < w.deepAt, 'water.clear: от 0 до deepAt');
+  positive(w.foam.width, 'water.foam.width');
+  positive(w.ripple.size, 'water.ripple.size');
+  need(w.reflect.strength >= 0 && w.reflect.strength <= 1, 'water.reflect.strength: 0..1');
+  need(w.reflect.base >= 0 && w.reflect.base < 1, 'water.reflect.base: 0..1');
+  positive(w.reflect.power, 'water.reflect.power');
+  need(Number.isInteger(w.reflect.steps) && w.reflect.steps >= 0 && w.reflect.steps <= 64, 'water.reflect.steps: целое 0..64 (0 — отражается одно небо)');
+  positive(w.reflect.reach, 'water.reflect.reach');
+  for (const k of ['sand', 'stone', 'weed'] as const) need(Array.isArray(w.bottom[k]) && w.bottom[k].length === 2, `water.bottom.${k}: [светлый, тёмный]`);
 
   const m = look.mountains;
   positive(m.cell, 'mountains.cell');

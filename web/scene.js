@@ -142,6 +142,7 @@ export function createScene(container, labelsEl, { onSelect, onStrike, onCast, o
   if (quality.software && isSoftwareRenderer(renderer)) {
     renderer.setPixelRatio(Math.min(devicePixelRatio, quality.software.maxPixelRatio));
     renderer.shadowMap.enabled = quality.software.shadows;
+    if (quality.software.reflection === false && quality.water?.reflection) quality.water.reflection.enabled = false;
     const note = document.createElement('div');
     note.className = 'perf-hud software';
     note.textContent = 'рисует процессор — тени выключены (см. docs/world/performance.md)';

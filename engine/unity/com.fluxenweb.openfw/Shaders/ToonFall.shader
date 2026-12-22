@@ -27,8 +27,10 @@ Shader "OpenFW/ToonFall"
             #pragma multi_compile_fragment _ _SHADOWS_SOFT _SHADOWS_SOFT_LOW _SHADOWS_SOFT_MEDIUM _SHADOWS_SOFT_HIGH
             #pragma multi_compile_fog
             #include "OpenFWToon.hlsl"
+            #include "WaterMath.hlsl"
 
             TEXTURE2D(_BaseMap); SAMPLER(sampler_BaseMap);
+            half4 _OpenFWWaterTint; // цвет воды у берега (look.json → water.shallow), раздаёт ValleyLook
             CBUFFER_START(UnityPerMaterial)
                 float _Speed;
             CBUFFER_END
@@ -56,15 +58,18 @@ Shader "OpenFW/ToonFall"
                 o.positionWS = TransformObjectToWorld(v.positionOS.xyz);
                 o.positionCS = TransformWorldToHClip(o.positionWS);
                 o.normalWS = TransformObjectToWorldNormal(v.normalOS);
-                // В OBJ v растёт вверх: картинка едет вниз, когда v прибавляется.
-                o.uv = v.uv + float2(0.0, frac(_Time.y * _Speed));
+                o.uv = v.uv;
                 o.fog = ComputeFogFactor(o.positionCS.z);
                 return o;
             }
 
             half4 Frag(Varyings i) : SV_Target
             {
-                half4 tex = SAMPLE_TEXTURE2D(_BaseMap, sampler_BaseMap, i.uv);
+                // В OBJ v растёт вверх: картинка едет вниз, когда v прибавляется. Вторая выборка — реже и быстрее (WtFall).
+                float t = _Time.y;
+                float4 a = SAMPLE_TEXTURE2D(_BaseMap, sampler_BaseMap, i.uv + float2(0.0, frac(t * _Speed)));
+                float4 b = SAMPLE_TEXTURE2D(_BaseMap, sampler_BaseMap, float2(i.uv.x * 0.71 + 0.37, i.uv.y * 0.63 + frac(t * _Speed * 1.5)));
+                half4 tex = WtFall(a, b, float2(i.uv.x, -i.uv.y), t, _OpenFWWaterTint.rgb);
                 half3 col = OpenFWToonShade(tex.rgb, normalize(i.normalWS), i.positionWS, 0.0);
                 return half4(MixFog(col, i.fog), tex.a);
             }

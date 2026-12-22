@@ -5,6 +5,7 @@
 //   heightmap.png   — высоты, 16-bit оттенки серого, 0 = 0 м, 65535 = maxHeight
 //   heightmap.r16   — то же сырыми байтами (little-endian) для Unity: Import Raw, Depth 16, Byte Order Windows
 //   water.png       — уровень воды в той же шкале, 0 = воды нет (water.r16 — то же сырыми байтами)
+//   waterflow.rgba8 — вид воды: течение, бурление и муть, метры до берега (src/world/water-look.ts), 4 байта на узел
 //   surfaces.png    — номер поверхности (8-bit), расшифровка в terrain.json (surfaces.r8 — сырыми байтами)
 //   terrain.json    — размеры, шкала высот, список поверхностей с метками и цветами, правила ходьбы
 //   props.json      — объекты (деревья, камни, дома, объекты на точках) в координатах движка + их виды
@@ -21,6 +22,7 @@ import { generateTerrain, heightAt, slopeAt, waterAt } from '../src/world/terrai
 import { kindModelVariants, placeProps, propVariant, validateProps } from '../src/world/props.ts';
 import { naturalPaths, pathRibbon, validatePaths } from '../src/world/paths.ts';
 import { validateLook } from '../src/world/look.ts';
+import { fallPoints, waterLookMap } from '../src/world/water-look.ts';
 import { loadArea, loadKnownTags, loadLook, loadPaths, loadProps, loadSettlements, loadTerrainParams } from '../src/world/load.ts';
 import { settlementLots } from '../src/world/settlement.ts';
 import { encodePng } from './png.ts';
@@ -77,6 +79,7 @@ const raw16 = (v: Uint16Array) => {
 mkdirSync(OUT_DIR, { recursive: true });
 writeFileSync(join(OUT_DIR, 'heightmap.png'), encodePng(res, res, 'gray16', h16));
 writeFileSync(join(OUT_DIR, 'heightmap.r16'), raw16(h16));
+writeFileSync(join(OUT_DIR, 'waterflow.rgba8'), waterLookMap(area, t, fallPoints(area, propsParams.kinds)));
 writeFileSync(join(OUT_DIR, 'water.png'), encodePng(res, res, 'gray16', w16));
 writeFileSync(join(OUT_DIR, 'water.r16'), raw16(w16));
 writeFileSync(join(OUT_DIR, 'surfaces.png'), encodePng(res, res, 'gray8', surface));

@@ -25,6 +25,9 @@ namespace OpenFW
         public float rimStrength = 0.25f;
         public float rimPower = 4f;
 
+        [Header("Вода")]
+        [Tooltip("Цвет воды у берега — для водопада (у глади свой материал)")] public Color waterTint = new Color(0.5f, 0.9f, 0.85f);
+
         [Header("Ветер (трава)")]
         [Tooltip("Наклон кончика, м")] public float windStrength = 0.22f;
         public float windSpeed = 1.3f;
@@ -70,6 +73,7 @@ namespace OpenFW
             rim.a = rimStrength;
             Shader.SetGlobalColor("_OpenFWToonRim", rim);
             Shader.SetGlobalVector("_OpenFWToonRimPower", new Vector4(rimPower, 0f, 0f, 0f));
+            Shader.SetGlobalColor("_OpenFWWaterTint", waterTint);
             Shader.SetGlobalVector("_OpenFWWind", new Vector4(windStrength, windSpeed, windGust, 0f));
         }
     }

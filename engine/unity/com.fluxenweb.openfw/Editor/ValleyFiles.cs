@@ -271,6 +271,8 @@ namespace OpenFW.Import
         public TerrainMeta terrain;
         public PropsFile props;
         public PointsFile points;
+        /// <summary>Вид воды: течение, бурление, муть, метры до берега — 4 байта на узел, строки с севера на юг; null — старая выгрузка.</summary>
+        public byte[] waterLook;
         /// <summary>Высоты 0..65535, строки — с севера на юг.</summary>
         public ushort[] heights;
         /// <summary>Уровень воды 0..65535 (0 — суша) — и те же байты как есть, для ValleyData.</summary>
@@ -312,6 +314,13 @@ namespace OpenFW.Import
             f.waterRaw = File.ReadAllBytes(Path.Combine(dir, "water.r16"));
             f.water = ReadR16(Path.Combine(dir, "water.r16"), n);
             f.surfaces = File.ReadAllBytes(Path.Combine(dir, "surfaces.r8"));
+            // Карта вида воды — только картинка: в старой выгрузке её нет, тогда вода без течения и пены.
+            string flow = Path.Combine(dir, "waterflow.rgba8");
+            if (File.Exists(flow))
+            {
+                f.waterLook = File.ReadAllBytes(flow);
+                if (f.waterLook.Length != n * 4) f.waterLook = null;
+            }
             if (f.surfaces.Length != n)
             {
                 throw new Exception(string.Format("surfaces.r8: ожидалось {0} байт, а их {1}. Пересоберите npm run terrain.", n, f.surfaces.Length));

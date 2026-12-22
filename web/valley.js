@@ -31,6 +31,8 @@ import { loadPropModels } from './prop-models.js';
 import { clutterModelKinds, createNatureView } from './valley-nature.js';
 import { pathGround, validatePaths } from './world/paths.js';
 import { validateClutter } from './world/clutter.js';
+import { fallPoints, spreadWater } from './world/water-look.js';
+import { createWaterView } from './valley-water.js';
 
 /** Как выглядят точки интереса из area.json (цвет маркера и подпись типа). */
 const POI_STYLE = {
@@ -44,6 +46,14 @@ const POI_STYLE = {
 const LABEL_DISTANCE = 90;
 /** Размер мини-карты в пикселях холста. */
 const MINIMAP_PX = 200;
+
+/** Общая с Unity математика воды (WaterMath.hlsl) — лежит рядом с data. */
+async function fetchShader(base, file) {
+  const url = `${base.replace(/\/?data\/?$/, '') || '.'}/shaders/${file}`;
+  const res = await fetch(url, { cache: 'no-store' });
+  if (!res.ok) throw new Error(`Не удалось загрузить ${url}: ${res.status}`);
+  return res.text();
+}
 
 async function fetchJson(base, file) {
   const res = await fetch(`${base.replace(/\/$/, '')}/${file}`, { cache: 'no-store' });
@@ -80,7 +90,7 @@ function buildTerrain(area, params) {
  * enemySpell(chain) — заклинание врага-мага (ядро: cast → enemySpellFrom), pool() — его запас энергии (createCaster).
  */
 export async function loadValley(base, { react, reactionIds, enemySpell, pool, defense, guard }) {
-  const [rawArea, settlements, params, propsParams, tags, render, effects, combat, paths, clutter] = await Promise.all([
+  const [rawArea, settlements, params, propsParams, tags, render, effects, combat, paths, clutter, look, waterMath] = await Promise.all([
     fetchJson(base, 'area.json'),
     // Поселения (город Рунгард): зоны, улицы, стены и участки — в мировые координаты, как в npm run terrain.
     fetchJson(base, 'settlements.json').catch(() => null),
@@ -93,6 +103,9 @@ export async function loadValley(base, { react, reactionIds, enemySpell, pool, d
     // Природа: натуральные тропинки и мелочь под ногами. Нет файла — без них, как раньше.
     fetchJson(base, 'paths.json').catch(() => null),
     fetchJson(base, 'clutter.json').catch(() => null),
+    // Вид воды и дна: цвета и числа общие с Unity, формулы — тоже (web/valley-water.js).
+    fetchJson(base, 'look.json'),
+    fetchShader(base, 'WaterMath.hlsl'),
   ]);
   const area = expandSettlements(rawArea, settlements);
   const known = Object.keys(tags.names);
@@ -111,7 +124,7 @@ export async function loadValley(base, { react, reactionIds, enemySpell, pool, d
   // Модели объектов (webModel в props.json) грузятся, пока строится рельеф. Папка art/models лежит рядом с data.
   const artBase = `${base.replace(/\/?data\/?$/, '') || '.'}/art/models`;
   const [terrain, propModels] = await Promise.all([buildTerrain(area, params), loadPropModels(artBase, [...propsParams.kinds, ...clutterModelKinds(clutter)])]);
-  return createValley(area, params, terrain, propsParams, render, effects, react, { data: combat, enemySpell, pool, defense, guard }, propModels, { paths, clutter });
+  return createValley(area, params, terrain, propsParams, render, effects, react, { data: combat, enemySpell, pool, defense, guard }, propModels, { paths, clutter, look, waterMath });
 }
 
 /** Псевдослучайный разброс 0..1 для оттенка травы — чтобы земля не была плоской заливкой. */
@@ -294,7 +307,8 @@ function createValley(area, params, t, propsParams, render, effects, react, comb
     const h = t.heights;
     const colors = new Float32Array(n * 3);
     const normals = new Float32Array(n * 3);
-    const surf = area.surfaces.map((s) => new THREE.Color(s.color));
+    // Дно под водой — своего цвета (look.json → base): синеву даёт сама вода, иначе прозрачной ей не быть.
+    const surf = area.surfaces.map((s) => new THREE.Color((s.id === 'water' && nature.look.ground.surfaces.water?.base) || s.color));
     // Под натуральной тропой — цвет соседней травы: саму тропу рисует лента (valley-nature.js).
     const colorSurface = underPaths?.surface ?? t.surface;
     for (let iz = 0; iz < res; iz++) {
@@ -326,40 +340,66 @@ function createValley(area, params, t, propsParams, render, effects, react, comb
    */
   function buildWater() {
     const wet = t.water;
-    let wy = Float32Array.from(wet);
     const reach = Math.max(...render.water.lod.map((l) => l.step));
-    for (let ring = 0; ring < reach; ring++) {
-      const next = Float32Array.from(wy);
-      for (let iz = 0; iz < res; iz++) {
-        for (let ix = 0; ix < res; ix++) {
-          const i = ix + iz * res;
-          if (!Number.isNaN(wy[i])) continue;
-          let best = NaN;
-          for (let dz = -1; dz <= 1; dz++) {
-            for (let dx = -1; dx <= 1; dx++) {
-              const jx = ix + dx;
-              const jz = iz + dz;
-              if (jx < 0 || jz < 0 || jx >= res || jz >= res) continue;
-              const w = wy[jx + jz * res];
-              if (!Number.isNaN(w) && !(w <= best)) best = w;
-            }
-          }
-          next[i] = best;
-        }
-      }
-      wy = next;
-    }
+    const wy = spreadWater(t, reach);
     // Клетка рисуется, если все её углы получили уровень и внутри есть настоящая вода.
     const keep = (x0, z0, x1, z1) => {
       for (const [x, z] of [[x0, z0], [x1, z0], [x0, z1], [x1, z1]]) if (Number.isNaN(wy[x + z * res])) return false;
       for (let z = z0; z <= z1; z++) for (let x = x0; x <= x1; x++) if (!Number.isNaN(wet[x + z * res])) return true;
       return false;
     };
-    const color = area.surfaces.find((s) => s.id === 'water')?.color ?? '#3d7fc0';
-    // Phong: блик на воде остаётся, но без PBR. Прозрачная гладь рисуется поверх земли — её пикселей
-    // и так много, поэтому сетка у воды реже, чем у земли.
-    const material = new THREE.MeshPhongMaterial({ color, transparent: true, opacity: 0.78, shininess: 60, specular: 0x334455 });
-    return stitchedChunks('water', render.water.lod, material, { y: wy, keep });
+    // Твёрдое в воде (валуны, сваи) — вокруг него кольцо пены. Деревья стоят на берегу, им оно не нужно.
+    const stones = props
+      .filter((p) => kindById.get(p.kind).radius > 0 && waterAt(t, p.x, p.z) !== null)
+      .map((p) => ({ x: p.x, z: p.z, r: kindById.get(p.kind).radius * p.scale }));
+    const view = createWaterView({
+      area, t, ax, ay, az, level: wy, stones,
+      look: nature.look,
+      quality: render.water,
+      math: nature.waterMath,
+      falls: fallPoints(area, propsParams.kinds),
+      // Трава, мелочь и далёкие объекты в отражении почти не видны, а стоят дорого.
+      hide: () => [natureView.group, ...propMeshes.filter((m) => m.userData.far < render.props.far || m.userData.nearest > render.water.reflection.props)],
+    });
+    const water = stitchedChunks('water', render.water.lod, view.material, { y: wy, keep });
+    if (!water) return null;
+    view.bind(water.mesh);
+    view.paintGround(ground.mesh.material); // песок, галька и водоросли под водой
+    // Куски глади — чтобы знать, есть ли вода в кадре и на каком уровне ближайшая: для неё снимается отражение.
+    const size = render.terrain.chunk;
+    const pieces = [];
+    for (let z0 = 0; z0 < res - 1; z0 += size) {
+      for (let x0 = 0; x0 < res - 1; x0 += size) {
+        const levels = new Map(); // уровень → [x0, z0, x1, z1] в узлах
+        for (let z = z0; z <= Math.min(z0 + size, res - 1); z++) {
+          for (let x = x0; x <= Math.min(x0 + size, res - 1); x++) {
+            const w = wet[x + z * res];
+            if (Number.isNaN(w)) continue;
+            const b = levels.get(w);
+            if (!b) levels.set(w, [x, z, x, z]);
+            else (b[0] = Math.min(b[0], x)), (b[1] = Math.min(b[1], z)), (b[2] = Math.max(b[2], x)), (b[3] = Math.max(b[3], z));
+          }
+        }
+        for (const [w, b] of levels) {
+          const y = w - ay;
+          pieces.push({ y, box: new THREE.Box3(new THREE.Vector3(b[0] * cell - ax, y, b[1] * cell - az), new THREE.Vector3(b[2] * cell - ax, y, b[3] * cell - az)) });
+        }
+      }
+    }
+    const until = render.water.reflection.until;
+    /** Уровень ближайшей глади в кадре (сцена) или null: воды не видно или она далеко. */
+    function levelInView(camera) {
+      let best = until;
+      let y = null;
+      for (const p of pieces) {
+        const d = p.box.distanceToPoint(camera.position);
+        if (d >= best || !frustum.intersectsBox(p.box)) continue;
+        best = d;
+        y = p.y;
+      }
+      return y;
+    }
+    return { ...water, view, levelInView };
   }
 
   // ---------- объекты: деревья, камни, дома, объекты на точках (data/props.json) ----------
@@ -416,10 +456,15 @@ function createValley(area, params, t, propsParams, render, effects, react, comb
     // Модели с текстурой (атлас набора зданий): один материал на текстуру — все дома с атласом одним материалом.
     const textured = new Map();
     // Природа (атлас листвы) — свой материал: вырез по альфе и ветер (foliageMaterial), тоже один на атлас.
+    const fallMaterial = (map) => {
+      const m = flowMaterial(map);
+      water?.view.paintFall(m); // струи разной скорости — valley-water.js
+      return m;
+    };
     const materialFor = (map, foliage, flow) => {
       if (!map) return material;
       const key = flow ? `flow:${map.uuid}` : foliage ? `foliage:${map.uuid}` : map.uuid;
-      if (!textured.has(key)) textured.set(key, flow ? flowMaterial(map) : foliage ? foliageMaterial(map) : new THREE.MeshLambertMaterial({ map, vertexColors: true, side: THREE.DoubleSide }));
+      if (!textured.has(key)) textured.set(key, flow ? fallMaterial(map) : foliage ? foliageMaterial(map) : new THREE.MeshLambertMaterial({ map, vertexColors: true, side: THREE.DoubleSide }));
       return textured.get(key);
     };
     const offset = new THREE.Vector3();
@@ -484,7 +529,7 @@ function createValley(area, params, t, propsParams, render, effects, react, comb
 
   const frustum = new THREE.Frustum();
   const projView = new THREE.Matrix4();
-  const lastCam = { pos: new THREE.Vector3(NaN, 0, 0), quat: new THREE.Quaternion(), player: new THREE.Vector3(), props: -1 };
+  const lastCam = { pos: new THREE.Vector3(NaN, 0, 0), quat: new THREE.Quaternion(), player: new THREE.Vector3(), props: -1, mirror: null };
   const stateColors = effects.states.map((s) => new THREE.Color(s.color));
   const sphere = new THREE.Sphere();
 
@@ -496,7 +541,12 @@ function createValley(area, params, t, propsParams, render, effects, react, comb
    */
   function cullProps(camera, playerPos) {
     camera.updateMatrixWorld();
+    frustum.setFromProjectionMatrix(projView.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
+    // Вода в кадре отражает и то, что само в кадр не попало (верхушки деревьев над экраном).
+    const mirrorY = render.water.reflection.enabled ? (water?.levelInView(camera) ?? null) : null;
+    water?.view.setLevel(mirrorY);
     const moved =
+      lastCam.mirror !== mirrorY ||
       lastCam.pos.distanceTo(camera.position) > 0.25 ||
       lastCam.quat.angleTo(camera.quaternion) > 0.01 ||
       lastCam.player.distanceTo(playerPos) > 0.5 ||
@@ -506,7 +556,7 @@ function createValley(area, params, t, propsParams, render, effects, react, comb
     lastCam.quat.copy(camera.quaternion);
     lastCam.player.copy(playerPos);
     lastCam.props = magic.propVersion;
-    frustum.setFromProjectionMatrix(projView.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
+    lastCam.mirror = mirrorY;
     const shadowReach = render.shadow.radius * 1.5;
     // Пока магия ничего не изменила (почти всегда), вид объекта не спрашиваем: запасные меши пусты.
     const changed = magic.activeProps.size > 0;
@@ -516,6 +566,7 @@ function createValley(area, params, t, propsParams, render, effects, react, comb
       const mat = mesh.instanceMatrix.array;
       const col = mesh.instanceColor.array;
       let n = 0;
+      let nearest = Infinity;
       for (let i = 0; i < spheres.length; i++) {
         if (alt && !changed) break;
         let state = null;
@@ -534,9 +585,14 @@ function createValley(area, params, t, propsParams, render, effects, react, comb
         sphere.center.set(s.x, s.y, s.z);
         sphere.radius = s.r;
         const d = sphere.center.distanceTo(camera.position) - s.r;
-        const inView = d < far && frustum.intersectsSphere(sphere);
+        let inView = d < far && frustum.intersectsSphere(sphere);
+        if (!inView && mirrorY !== null && d < render.water.reflection.props && far >= render.props.far) {
+          sphere.center.y = 2 * mirrorY - s.y;
+          inView = frustum.intersectsSphere(sphere);
+        }
         const castsHere = mesh.castShadow && Math.hypot(s.x - playerPos.x, s.z - playerPos.z) - s.r < shadowReach;
         if (!inView && !castsHere) continue;
+        if (d < nearest) nearest = d;
         if (slots[n] !== i || state || tinted[n]) {
           // В ячейке n лежал другой экземпляр (или цвет состояния) — переписываем.
           mat.set(all.matrix.subarray(i * 16, i * 16 + 16), n * 16);
@@ -554,6 +610,7 @@ function createValley(area, params, t, propsParams, render, effects, react, comb
         n++;
       }
       mesh.count = n;
+      mesh.userData.nearest = nearest; // дальние меши не отражаются (valley-water.js)
       mesh.visible = n > 0;
       mesh.instanceMatrix.needsUpdate = true;
       mesh.instanceColor.needsUpdate = true;
@@ -913,6 +970,7 @@ function createValley(area, params, t, propsParams, render, effects, react, comb
       enemyView.update(t, dt, camera.position);
       ground.update(camera.position);
       water?.update(camera.position);
+      water?.view.update(t, camera.position, playerPos, (waterLevelAt(playerPos.x, playerPos.z) ?? -Infinity) - playerPos.y);
       natureView.update(camera.position);
       cullProps(camera, playerPos);
     },
