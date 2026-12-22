@@ -138,8 +138,6 @@ export function createLoot(d: LootData) {
   };
 }
 
-export type Loot = ReturnType<typeof createLoot>;
-
 /** Проверка data/loot.json: предметы в таблицах есть, числа в пределах; owners — у кого таблица должна быть. */
 export function validateLoot(d: LootData, owners: string[]): string[] {
   const problems: string[] = [];

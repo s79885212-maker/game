@@ -204,6 +204,3 @@ export function fallPoints(area: Area, kinds: { id: string; tags: string[]; part
   const falling = new Set(kinds.filter((k) => k.tags.includes('liquid') && k.tags.includes('wet') && k.parts.some((p) => p.size[1] > 5)).map((k) => k.id));
   return area.points.filter((p) => p.model && falling.has(p.model)).map((p) => p.pos);
 }
-
-export type WaterStreams = Stream[];
-export const waterStreams = streams;

@@ -25,6 +25,8 @@ namespace OpenFW.Game
             public float Left;
             /// <summary>Наведённое на врага — летит за ним; null — по прямой.</summary>
             public Enemy Target;
+            /// <summary>Наведённое на мирного зверя (врага впереди не было).</summary>
+            public Animal Prey;
             public Transform Look;
             /// <summary>Что получилось и чем колдовали — для опытов (открывают блоки), когда долетит.</summary>
             public CastFacts Facts;
@@ -169,6 +171,7 @@ namespace OpenFW.Game
                         {
                             Log.Add(e.Enemy.Kind.Name + " повержен", Palette.Good);
                             core.Popups.Word("dead", null, e.Enemy.X, e.Enemy.Z, game.Now);
+                            EnemyLoot(e.Enemy);
                         }
                         break;
                     case CombatEventType.Windup:
@@ -176,6 +179,9 @@ namespace OpenFW.Game
                         break;
                     case CombatEventType.Notice:
                         if (e.Enemy != null) Log.Add(e.Enemy.Kind.Name + " заметил вас", Palette.Warn);
+                        break;
+                    case CombatEventType.Feed:
+                        core.Popups.Word("react", "ест", e.Enemy.X, e.Enemy.Z, game.Now);
                         break;
                     case CombatEventType.Discover:
                         if (e.Point != null) Log.Add("Точка возрождения: " + e.Point.Name, Palette.Info);
@@ -199,6 +205,7 @@ namespace OpenFW.Game
             slash.Setup(c.Warrior);
             keys.AddRange(kit.VisualRules.SlotKeys);
             InitBook(c);
+            WildInit();
             Log.Add("Магия готова: " + string.Join(" ", keys.ConvertAll(k => k.Replace("Key", ""))) + " — слоты, " + KeyName(c.GrimoireKey) + " — гримуар, " + KeyName(kit.VisualRules.RadialKey) + " — круг, ЛКМ — удар, " + KeyName(c.Keys.Moves) + " — приёмы, " + KeyName(c.Keys.Dodge) + " — рывок, " + KeyName(c.Keys.Block) + " — блок, " + KeyName(c.Keys.Armor) + " — броня, " + KeyName(c.Keys.Inner) + " — ярость, 1–9 — оружие.", Palette.Info);
         }
 
@@ -280,19 +287,23 @@ namespace OpenFW.Game
             Vector3 dir = hero.LookDir;
             hero.Face(dir);
             Enemy target = null;
+            Animal prey = null;
             if (sc.Aim == "enemy")
             {
                 target = Nearest(transform.position, Flat(dir), (float)core.FlightRange, (float)core.Cone);
-                if (target == null) Log.Add("Нет цели впереди — летит, куда смотрите", Palette.Info);
+                if (target == null) prey = NearestWild(Flat(dir), core.FlightRange, core.Cone);
+                if (target == null && prey == null) Log.Add("Нет цели впереди — летит, куда смотрите", Palette.Info);
             }
             else if (sc.Visual.Geometry == "projectile")
             {
                 // Снаряд «Вперёд»: враг на линии взгляда — летит в него, а не в землю перед ним. Стена и прочее — куда смотрите.
                 Enemy e = OnLine(hand, dir);
+                Animal a = e == null ? WildOnLine(hand, dir) : null;
                 if (e != null) dir = Chest(e) - hand;
+                else if (a != null) dir = Chest(a) - hand;
             }
             dir.Normalize();
-            var f = new Flight { Cast = sc, Chain = chain, Pos = hand, Dir = dir, Left = (float)core.FlightRange, Target = target, Facts = facts };
+            var f = new Flight { Cast = sc, Chain = chain, Pos = hand, Dir = dir, Left = (float)core.FlightRange, Target = target, Prey = prey, Facts = facts };
             if (look != null) f.Look = look.Show(sc.Visual, hand);
             flights.Add(f);
         }
@@ -323,6 +334,11 @@ namespace OpenFW.Game
                 Vector3 d = Chest(f.Target) - f.Pos;
                 if (d.sqrMagnitude > 1e-4f) f.Dir = d.normalized;
             }
+            else if (f.Prey != null && f.Prey.Mode != "dead")
+            {
+                Vector3 d = Chest(f.Prey) - f.Pos;
+                if (d.sqrMagnitude > 1e-4f) f.Dir = d.normalized;
+            }
             float left = Mathf.Min(f.Left, (float)core.FlightSpeed * dt);
             f.Left -= left;
             while (left > 0f)
@@ -335,6 +351,12 @@ namespace OpenFW.Game
                 if (hit != null)
                 {
                     HitEnemy(f, hit, now);
+                    return false;
+                }
+                Animal beast = TouchingWild(f.Pos, (float)core.AimRadius);
+                if (beast != null)
+                {
+                    HitWild(f, beast, now);
                     return false;
                 }
                 if (end.Hit)

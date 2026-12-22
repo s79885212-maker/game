@@ -28,6 +28,12 @@ namespace OpenFW.World
         Discover,
         /// <summary>Герой получил удар: HeroHit.</summary>
         HeroHit,
+        /// <summary>Лагерь Camp вышел на охоту за существом Prey.</summary>
+        Hunt,
+        /// <summary>Укус добычи Prey: Hit, Amount — урон.</summary>
+        Bite,
+        /// <summary>Добыча Prey пала — враг ест.</summary>
+        Feed,
     }
 
     public sealed class CombatEvent
@@ -44,6 +50,8 @@ namespace OpenFW.World
         /// <summary>Враг, которого ударил враг (подчинённый — своих или свои — подчинённого); null — нет.</summary>
         public Enemy Victim;
         public int Camp;
+        /// <summary>id мирного существа — для Hunt, Bite, Feed.</summary>
+        public string Prey;
         public AreaPoint Point;
         public HeroHit HeroHit;
     }

@@ -58,7 +58,8 @@
   есть лишь на бумаге).
 - `src/world/` — мир без привязки к движку и без Node API (кроме `load.ts`): `area.ts` (схема области: типы,
   геометрия, `validateArea`), `terrain.ts` (генератор рельефа: высоты, вода, поверхности; `heightAt`, `tagsAt`,
-  `maxPathSlope`), `props.ts` (объекты: россыпь по поверхностям + объекты на точках и `placed`; `placeProps`,
+  `maxPathSlope`), `edges.ts` (быстрая геометрия рельефа: ближайшее ребро, контур по строкам, зоны по клеткам — только отсев,
+  карта обязана совпадать до бита, `tests/edges.test.ts`), `props.ts` (объекты: россыпь по поверхностям + объекты на точках и `placed`; `placeProps`,
   `validateProps`, `solidAt` для столкновений и попаданий), `walk.ts` (правило шага `makeWalker` — одно на песочницу
   и проверку: край, стволы, брод, крутизна склона, прыжок на уступ, лазание у метки `climbable`; поиск путей по сетке,
   ловушки), `routes.ts` (`checkRoutes`:
@@ -85,7 +86,7 @@
 - `data/effects.json` — как магия меняет мир: формы следа (`magic/world.json → geometry`), состояния (из какой реакции,
   какие метки добавляют/снимают, длительность, что дальше, распространение, держит ли над водой, цвет).
   У видов в `props.json` — `becomes` (во что превращается в состоянии) и `hp`.
-- `data/terrain.json` — параметры генератора: разрешение 513, seed, шум, ширина переходов, обрывы, тропы, берега;
+- `data/terrain.json` — параметры генератора: разрешение 1025 (шаг 2 м), seed, шум, ширина переходов, обрывы, тропы, берега;
   правила шага героя: уклон, брод, `jump` (уступ, падение), `climb` (метка лазания, близость, скорость).
 - `data/props.json` — объекты-заглушки: виды (фигуры, метки, радиус ствола), россыпь по поверхностям
   (клетка + вероятности), где россыпи нет, бюджет. Новый вид дерева = одна запись с фигурами и метками.
@@ -138,7 +139,7 @@
 - `data/render.json` — качество картинки песочницы: предел pixel ratio, туман и дальность, тени, уровни
   подробности земли и воды, дальность объектов, упрощения для браузера без видеокарты. Дальность объектов,
   высота отбрасывающих тень и шаг воды уходят и в выгрузку для Unity.
-- `data/area.json` — схема области среза 400×400 м: поверхности с метками, зоны с высотами, реки, обрывы,
+- `data/area.json` — схема области среза 2048×2048 м (старая долина 400×400 м — её часть): поверхности с метками, зоны с высотами, реки, обрывы,
   тропы, точки (NPC, враги, головоломки с 3+ решениями — `chain` заклинание или `weapon`; `model` — объект на точке), квесты, `placed` —
   дома и шатры, поставленные руками, и ряды вдоль линии (`along` + `spacing`: изгородь вокруг лагеря).
   Досягаемость и квесты `npm run walk` считает с решёнными головоломками, обходы — с нерешёнными. Описание — `docs/world/area.md`.
@@ -186,7 +187,7 @@
   `Enchanting`, `Inner`, `Gear`, `Learning`, `Scene`; вход — `MagicKit.Load`; `Core/World/` — мир и бой,
   с 17 дек целиком: рельеф, объекты, `GroundMagic` (`effects.ts`), `Walker` + `WalkGrid` (`walk.ts`), `States`, `Defense`, `Hero`, `Enemies`, `Allies`, `Combat`,
   `Puzzles` (проверки данных `routes.ts` и `findTraps` остались в TS), с 18 дек `HeroArms` и `StrikeLook` (`RageGlow`, `SlashShape` — вид ярости и взмаха без движка; оружие и тело героя: приёмы, мастерство,
-  рост, ярость, броня, зачарование — тесты `HeroArmsTests`), с 22 дек `Fauna` и `Loot` (перенос `fauna.ts`, `loot.ts`; эталон — `tools/golden-life.ts`; в Unity — `Runtime/CreatureLife.cs`, охоты волков в C# нет). Игра поверх ядра (с 17 дек) — `Runtime/Game/`: `GameWorld`
+  рост, ярость, броня, зачарование — тесты `HeroArmsTests`), с 22 дек `Fauna` и `Loot` (перенос `fauna.ts`, `loot.ts`; эталон — `tools/golden-life.ts`; в Unity — `Runtime/CreatureLife.cs`, ставит импорт `Editor/CreatureBuilder.cs`, удары и добыча — `HeroMagic.Wild.cs`, шейдер `ToonCreature`; охота волков — `Enemies.Hunt.cs`, добычу даёт `IWild`, эталон — `tools/golden/hunts.ts`). Игра поверх ядра (с 17 дек) — `Runtime/Game/`: `GameWorld`
   (ядро в Play, шаг мира), `RageView` и `SlashView` (вид ярости и ударов, числа — `warrior.json → strikeLook`), `GrimoireView` (гримуар K и круг Tab на IMGUI; правила — `Core/Spell/Grimoire.cs` и `RadialMenu.cs`), `GrimoireStore` (сохранение гримуара и знаний), `PopupView` (подписи урона и слов над целью, правила — `Core/World/Popups.cs`, числа — `visual.json → popups`), `ProgressStore` (сохранение мастерства и роста: `Core/Spell/ProgressSave.cs`, файл `openfw-progress.json`), `HeroMagic` (слоты `visual.json → slots`, полёт `flight`, оружие: приёмы F Z H, рывок C, блок X, броня B, ярость M, цифры — оружие), `SpellLook`, `EnemyViews`,
   `GroundView` и `PropViews` (магия на земле и объектах), `AimMarker` (куда упадёт), `GameHud`; полёт — `Core/World/ShotPath`;
   таблицы — `StreamingAssets/OpenFW/data` (копирует импорт, `Editor/GameDataSync.cs`). TypeScript — эталон: правила меняются сначала в TS, потом в C#. Сверка — golden-файлы: `tools/golden.ts`

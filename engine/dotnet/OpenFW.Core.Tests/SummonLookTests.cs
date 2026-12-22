@@ -43,6 +43,17 @@ namespace OpenFW.Tests
         }
 
         [Test]
+        public void Glb_CreaturePaints()
+        {
+            string file = Path.Combine(Golden.DataDir, "..", "art", "models", "creatures", "deer_lod0.glb");
+            if (!File.Exists(file)) Assert.Ignore("нет моделей: npm run models creatures");
+            var mats = GlbInfo.Materials(File.ReadAllBytes(file));
+            Assert.That(mats["gloss"].Roughness, Is.EqualTo(0.3).Within(1e-6));
+            Assert.That(mats["matte"].DoubleSided, Is.False);
+            Assert.That(mats["matte_2s"].DoubleSided, Is.True);
+        }
+
+        [Test]
         public void Figure_ByMaterialTagsAndIllusion()
         {
             SummonLook l = Look();

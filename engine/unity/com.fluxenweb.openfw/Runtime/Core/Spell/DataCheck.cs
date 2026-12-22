@@ -2,7 +2,6 @@
 // Проверка идёт по сырому JSON и собирает ВСЕ проблемы списком — теми же словами и в том же порядке, что TS
 // (сверяется с build/golden/magic.json → errors). Сравнения — как в JS: нет значения → любое сравнение ложно.
 
-using System;
 using System.Collections.Generic;
 using System.Linq;
 using OpenFW.Core;

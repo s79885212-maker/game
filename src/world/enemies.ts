@@ -845,5 +845,3 @@ export function createEnemies(area: Area, kinds: EnemyKind[], camps: Camp[], ai:
     },
   };
 }
-
-export type Enemies = ReturnType<typeof createEnemies>;

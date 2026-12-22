@@ -35,7 +35,8 @@ namespace OpenFW.World
                 dx = -dx;
                 dz = -dz;
             }
-            double stepLen = Math.Min(len, e.Kind.Speed * e.Status.Move * dt);
+            double sprint = e.Mode == EnemyMode.Hunt && e.Kind.Hunt != null ? e.Kind.Hunt.Sprint : 1;
+            double stepLen = Math.Min(len, e.Kind.Speed * sprint * e.Status.Move * dt);
             if (stepLen <= 0) return true; // стоит в путах — это не «упёрся»
             foreach (double turn in Turns)
             {
@@ -137,6 +138,8 @@ namespace OpenFW.World
             events.Add(new CombatEvent { Type = CombatEventType.Windup, Enemy = e });
         }
 
+        private static bool Biting(Enemy e) => e.Action != null && e.Action.Bite;
+
         private void Think(Enemy e, Target hero, double now, double dt, List<CombatEvent> events)
         {
             var k = e.Kind;
@@ -148,13 +151,31 @@ namespace OpenFW.World
                 if (!e.Status.Act)
                 {
                     // Оглушили или сбили с ног во время замаха — удар сорвался.
+                    e.Mode = Biting(e) ? EnemyMode.Hunt : EnemyMode.Chase;
                     e.Action = null;
-                    e.Mode = EnemyMode.Chase;
                     e.ReadyAt = now + 0.5;
                     events.Add(new CombatEvent { Type = CombatEventType.Interrupt, Enemy = e });
                 }
-                else if (now >= e.ActAt) Release(e, hero, now, events);
+                else if (now >= e.ActAt)
+                {
+                    if (Biting(e)) ReleaseBite(e, now, events);
+                    else Release(e, hero, now, events);
+                }
                 return;
+            }
+
+            if (e.Mode == EnemyMode.Hunt || e.Mode == EnemyMode.Feed)
+            {
+                if (!hero.Alive || d >= k.Sight * e.Status.Sight * hero.Hidden)
+                {
+                    ThinkHunt(e, home, now, dt, events);
+                    return;
+                }
+                // Герой рядом важнее добычи.
+                e.Mode = EnemyMode.Chase;
+                e.Prey = null;
+                events.Add(new CombatEvent { Type = CombatEventType.Notice, Enemy = e });
+                AlertCamp(e, events);
             }
 
             if (e.Mode == EnemyMode.Idle)

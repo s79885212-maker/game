@@ -8,7 +8,7 @@ import { doubleSided, rings, spline, tube, unit3, cross3, add3, mul3, sub3 } fro
 import type { Blob } from './sdf.ts';
 import { noise3 } from './sdf.ts';
 import type { ClipSpec, Extra, Pose, Species } from './creatures.ts';
-import { lift, mix, smooth, tone, wave } from './creatures.ts';
+import { mix, smooth, tone } from './creatures.ts';
 
 export interface DeerColors {
   coat: string;

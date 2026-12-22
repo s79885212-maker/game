@@ -23,6 +23,33 @@ namespace OpenFW.World
         public bool WhenHurt;
     }
 
+    /// <summary>Охота на мирных существ (docs/world/creature-behavior.md): числа — combat.json → enemies[].hunt.</summary>
+    public sealed class HuntDef
+    {
+        /// <summary>Виды существ (creatures.json), на которых охотится.</summary>
+        public List<string> Prey;
+        /// <summary>Ищет добычу не дальше Range от логова, бросает охоту дальше Leash от него, м.</summary>
+        public double Range, Leash;
+        /// <summary>Охотится раз в [EveryMin, EveryMax] с, ночью в Night раз чаще; не нашли добычу — снова через Retry с.</summary>
+        public double EveryMin, EveryMax, Night, Retry;
+        /// <summary>Урон за укус; бежит в Sprint раз быстрее обычного; ест у туши Feed с.</summary>
+        public double Bite, Sprint, Feed;
+
+        public static HuntDef FromJson(Json j) => new HuntDef
+        {
+            Prey = JsonGet.Strings(j["prey"]),
+            Range = JsonGet.Num(j["range"]),
+            Leash = JsonGet.Num(j["leash"]),
+            EveryMin = JsonGet.Num(j["every"][0]),
+            EveryMax = JsonGet.Num(j["every"][1]),
+            Night = JsonGet.Num(j["night"]),
+            Retry = JsonGet.Num(j["retry"]),
+            Bite = JsonGet.Num(j["bite"]),
+            Sprint = JsonGet.Num(j["sprint"]),
+            Feed = JsonGet.Num(j["feed"]),
+        };
+    }
+
     public sealed class EnemyKind
     {
         public string Id, Name;
@@ -41,6 +68,8 @@ namespace OpenFW.World
         public List<string> Habitat;
         /// <summary>Прячется под водой, пока герой не подойдёт.</summary>
         public bool Lurk;
+        /// <summary>Охота на мирных существ; null — не охотится.</summary>
+        public HuntDef Hunt;
         /// <summary>Фигуры-заглушки, как в props.json.</summary>
         public List<PropPart> Parts = new List<PropPart>();
 
@@ -60,6 +89,7 @@ namespace OpenFW.World
                 Range = JsonGet.OptNum(j["range"]) ?? 20,
                 Habitat = j["habitat"].IsArray ? JsonGet.Strings(j["habitat"]) : null,
                 Lurk = j["lurk"].AsBool,
+                Hunt = j["hunt"].IsObject ? HuntDef.FromJson(j["hunt"]) : null,
             };
             k.Keep = JsonGet.OptNum(j["keep"]) ?? k.Range / 2;
             foreach (var s in j["spells"].Items) k.Spells.Add(new EnemySpellDef { Chain = s["chain"].AsString, WhenHurt = s["when"].AsString == "hurt" });
@@ -147,12 +177,14 @@ namespace OpenFW.World
         }
     }
 
-    public enum EnemyMode { Idle, Chase, Windup, Return, Flee, Dead }
+    /// <summary>Hunt — бежит за добычей, Feed — ест у туши (Enemies.Hunt.cs).</summary>
+    public enum EnemyMode { Idle, Chase, Windup, Return, Flee, Dead, Hunt, Feed }
 
-    /// <summary>Что враг готовит: удар (Spell = null) или заклинание по линии, заданной в начале каста.</summary>
+    /// <summary>Что враг готовит: удар (Spell = null), укус добычи (Bite) или заклинание по линии, заданной в начале каста.</summary>
     public sealed class EnemyAction
     {
         public EnemyCast Spell;
+        public bool Bite;
         public double DirX, DirZ, FromX, FromZ;
     }
 
@@ -187,6 +219,9 @@ namespace OpenFW.World
         public double DotShown;
         /// <summary>Был ли подчинён на прошлом шаге.</summary>
         public bool WasTurned;
+        /// <summary>На кого охотится (id существа) или null; до FeedUntil ест у туши.</summary>
+        public string Prey;
+        public double FeedUntil;
     }
 
     /// <summary>Лагерь в мире: где стоит, кто в нём и когда оживёт (бесконечность — не ждёт).</summary>
@@ -196,6 +231,9 @@ namespace OpenFW.World
         public Vec2 Pos;
         public readonly List<Enemy> Members = new List<Enemy>();
         public double RespawnAt = double.PositiveInfinity;
+        /// <summary>Через сколько секунд снова охота (NaN — ещё не считали) и сколько охот уже назначено.</summary>
+        public double Hunger = double.NaN;
+        public int Hunts;
     }
 
     /// <summary>Что враги знают о герое.</summary>
@@ -207,5 +245,9 @@ namespace OpenFW.World
         public double Hidden = 1;
         /// <summary>Призванные существа героя: враг бьёт того, кто ближе; null — нет.</summary>
         public IReadOnlyList<Ally> Decoys;
+        /// <summary>Мирные существа и туши — добыча для охоты; null — нет.</summary>
+        public IReadOnlyList<PreyView> Prey;
+        /// <summary>Доля ночи 0…1: ночью охотятся чаще.</summary>
+        public double Night;
     }
 }

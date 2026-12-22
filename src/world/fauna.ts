@@ -674,8 +674,6 @@ export function createFauna(spawns: readonly AnimalSpawn[], swarms: readonly Swa
   };
 }
 
-export type Fauna = ReturnType<typeof createFauna>;
-
 /** Проверка data/creatures.json → behavior: виды, метки, числа, таблицы добычи. */
 export function validateFauna(p: FaunaParams, species: Record<string, { enemy: string | null }>, knownTags: Set<string>, lootTables: Set<string>): string[] {
   const problems: string[] = [];

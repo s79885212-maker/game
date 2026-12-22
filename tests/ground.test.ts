@@ -160,7 +160,8 @@ test('трава у дороги: стоит только на нарисова�
 
 test('шейдеры: числа, вписанные в код, те же, что в формулах TypeScript', () => {
   const root = join(import.meta.dirname, '..', 'engine', 'unity', 'com.fluxenweb.openfw', 'Shaders');
-  const hlsl = readFileSync(join(root, 'OpenFWGround.hlsl'), 'utf8') + readFileSync(join(root, 'ToonPath.shader'), 'utf8');
+  // На Windows git ставит концы строк CRLF — приводим к \n.
+  const hlsl = ['OpenFWGround.hlsl', 'ToonPath.shader'].map((f) => readFileSync(join(root, f), 'utf8')).join('').replace(/\r\n/g, '\n');
   for (const v of [
     `${NOISE_TILE.broad.toFixed(1)}, px)`, `${NOISE_TILE.clump.toFixed(1)}, px)`, `${NOISE_TILE.fray}, px)`, `* ${NOISE_SIZE.toFixed(1)}`,
     `k <= ${VIEW_STEPS}`, `j < ${REFINE_STEPS}`, `i < ${SUN_STEPS}`,

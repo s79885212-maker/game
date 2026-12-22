@@ -111,7 +111,7 @@ namespace OpenFW.Import
         }
 
         /// <summary>Узел, от которого отсчитаны пути кривых: на него и ставится Animator.</summary>
-        static Transform ClipRoot(Transform root, AnimationClip clip)
+        internal static Transform ClipRoot(Transform root, AnimationClip clip)
         {
             EditorCurveBinding[] curves = AnimationUtility.GetCurveBindings(clip);
             if (curves.Length == 0) return null;

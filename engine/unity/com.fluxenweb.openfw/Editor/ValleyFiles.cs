@@ -277,6 +277,50 @@ namespace OpenFW.Import
         public string note;
     }
 
+    /// <summary>Звери: виды, особи и рои мотыльков (creatures.json). Координаты — как в props.json; rotY 0 — лицом на юг.</summary>
+    [Serializable]
+    public class CreaturesFile
+    {
+        public SpeciesMeta[] species;
+        /// <summary>Модель мотылька: путь без расширения внутри art/models.</summary>
+        public string moth;
+        public CreatureMeta[] creatures;
+        public SwarmMeta[] swarms;
+    }
+
+    [Serializable]
+    public class SpeciesMeta
+    {
+        public string id;
+        public string name;
+        /// <summary>Путь внутри art/models без уровня и расширения ("creatures/deer" → deer_lod0.glb…).</summary>
+        public string file;
+        /// <summary>Вид врага из combat.json; пусто — мирный.</summary>
+        public string enemy;
+        public float height;
+        /// <summary>С какого расстояния включается каждый уровень, м.</summary>
+        public float[] lodDistances;
+    }
+
+    [Serializable]
+    public class CreatureMeta
+    {
+        public string species;
+        public float x, y, z;
+        public float rotY;
+        public float scale;
+        public int herd;
+    }
+
+    [Serializable]
+    public class SwarmMeta
+    {
+        public string at;
+        public float x, y, z;
+        public int count;
+        public float radius, heightMin, heightMax;
+    }
+
     /// <summary>Всё содержимое build/terrain/ в памяти.</summary>
     public class ValleyFiles
     {
@@ -299,6 +343,8 @@ namespace OpenFW.Import
         public SettlementsFile settlements;
         /// <summary>Натуральные тропинки-ленты; null — в выгрузке нет paths.json (она старее троп).</summary>
         public PathsFile paths;
+        /// <summary>Звери и мотыльки; null — в выгрузке нет creatures.json (она старее зверей).</summary>
+        public CreaturesFile creatures;
         /// <summary>
         /// Поверхность для цвета земли: под дорогами — соседняя трава (саму дорогу рисует лента). Нет файла — surfaces.
         /// Магия, шаги и ходьба по-прежнему читают surfaces.
@@ -370,6 +416,9 @@ namespace OpenFW.Import
             // Тропинки — тоже необязательны.
             string pathsPath = Path.Combine(dir, "paths.json");
             if (File.Exists(pathsPath)) f.paths = JsonUtility.FromJson<PathsFile>(File.ReadAllText(pathsPath));
+            // Звери — тоже.
+            string creaturesPath = Path.Combine(dir, "creatures.json");
+            if (File.Exists(creaturesPath)) f.creatures = JsonUtility.FromJson<CreaturesFile>(File.ReadAllText(creaturesPath));
             return f;
         }
 

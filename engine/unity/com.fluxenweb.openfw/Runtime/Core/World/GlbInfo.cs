@@ -16,6 +16,7 @@ namespace OpenFW.World
         public double[] Color = { 1, 1, 1, 1 };
         public double[] Glow = { 0, 0, 0 };
         public double Roughness = 1, Metallic = 1;
+        public bool DoubleSided;
         /// <summary>Имена карт в textures/ (без .png) или null.</summary>
         public string BaseMap, NormalMap, RoughnessMap, GlowMap;
     }
@@ -38,6 +39,7 @@ namespace OpenFW.World
                     Name = j["name"].AsString,
                     Roughness = Or(pbr["roughnessFactor"], 1),
                     Metallic = Or(pbr["metallicFactor"], 1),
+                    DoubleSided = j["doubleSided"].AsBool,
                     BaseMap = maps["base"].AsString,
                     NormalMap = maps["normal"].AsString,
                     RoughnessMap = maps["roughness"].AsString,

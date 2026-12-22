@@ -10,7 +10,7 @@
 
 import type { Geo, Vec3 } from './mesh.ts';
 import { random } from './mesh.ts';
-import { add3, cross3, dot3, foliageBlob, merge, mul3, sub3, TAU, unit3, warp, len3 } from './organic.ts';
+import { add3, cross3, dot3, foliageBlob, mul3, sub3, TAU, unit3, warp, len3 } from './organic.ts';
 import type { Region } from './textures.ts';
 import { SOLID_UV } from './textures.ts';
 
@@ -186,16 +186,6 @@ export function frameOf(clumps: Clump[]): CrownFrame {
   return { c: mul3(add3(lo, hi), 0.5), r: [(hi[0] - lo[0]) / 2, (hi[1] - lo[1]) / 2, (hi[2] - lo[2]) / 2] };
 }
 
-/** Вся крона: облака карточек и сердцевины комков одним куском (один материал). */
-export function cloudCrown(clumps: Clump[], region: Region, o: CloudOptions, core: { k: number; segments: number; rows: number } | null, frame = frameOf(clumps)): Geo {
-  const parts: Geo[] = [];
-  for (const cl of clumps) {
-    if (core) parts.push(clumpCore(cl, frame, core.k, core.segments, core.rows));
-    parts.push(clumpCards(cl, frame, region, o));
-  }
-  return merge(...parts);
-}
-
 // ---------- хвоя ----------
 
 /**
@@ -231,40 +221,6 @@ export function pineTier(c: Vec3, r: number, h: number, count: number, rand: () 
     const t = cloudTint(p, n, tierFrame, j);
     const g = cloudTint(p, n, frame);
     return [t[0] * (0.55 + 0.45 * g[0]), t[1] * (0.55 + 0.45 * g[1]), t[2] * (0.55 + 0.45 * g[2])];
-  });
-}
-
-/**
- * Ярус ели: лапы от оси наружу и чуть вниз (картинка лапы: основание слева, кончик справа).
- * Лапа лежит почти горизонтально, кончик свисает. Нормали — от конуса ели: наружу и вверх.
- */
-export function spruceTier(c: Vec3, r: number, h: number, count: number, droop: number, rand: () => number, region: Region, frame: CrownFrame, sizeK = 1): Geo {
-  const cards: Card[] = [];
-  for (let k = 0; k < count; k++) {
-    const a = (TAU * k) / count + rand() * 0.4;
-    const radial: Vec3 = [Math.cos(a), 0, Math.sin(a)];
-    const tang: Vec3 = [-Math.sin(a), 0, Math.cos(a)];
-    const dr = droop + (rand() - 0.5) * 0.25 + (k % 2) * 0.15;
-    const along = unit3(add3(mul3(radial, Math.cos(dr)), [0, -Math.sin(dr), 0]));
-    const len = r * (0.95 + rand() * 0.2) * sizeK;
-    const y = (k % 2) * h * 0.25 + (rand() - 0.5) * h * 0.15;
-    const at = add3(add3(c, mul3(along, len * 0.5)), [0, y, 0]);
-    const roll = (rand() - 0.5) * 0.5;
-    const across = unit3(add3(mul3(tang, Math.cos(roll)), [0, Math.sin(roll), 0]));
-    // Картинка: u — вдоль лапы (основание у оси), v — поперёк.
-    cards.push({ at, right: along, down: across, hw: len / 2, hh: len * 0.28, jitter: hueJitter(rand) });
-  }
-  const coneN = (p: Vec3): Vec3 => {
-    const d = sub3(p, [frame.c[0], p[1], frame.c[2]]);
-    const rad = len3(d) > 1e-6 ? unit3(d) : ([1, 0, 0] as Vec3);
-    return unit3(lerpV(unit3(add3(rad, [0, 0.75, 0])), cloudNormal(p, frame), 0.3));
-  };
-  return cardsGeo(cards, region, coneN, (p, n, j) => {
-    const t = cloudTint(p, n, frame, j);
-    // Ближе к стволу — темнее (тень от верхних лап).
-    const d = Math.hypot(p[0] - c[0], p[2] - c[2]) / (r || 1);
-    const k = 0.62 + 0.38 * clamp01(d);
-    return [t[0] * k, t[1] * k, t[2] * k];
   });
 }
 

@@ -7,6 +7,7 @@
 //   Props   — дома, стены, объекты на точках — объекты сцены по видам (префабы в Assets/OpenFW/Generated/Props);
 //             россыпь (лес, кусты, камни) — деревья Terrain, их виды — ScatterProps на Props;
 //   Points  — точки области (AreaPoint): старт, NPC, враги, головоломки;
+//   Creatures — звери и рои мотыльков (CreatureLife), если в выгрузке есть creatures.json;
 //   Settlements — поселения (SettlementInfo) и участки под постройки (LotInfo), если в выгрузке есть settlements.json.
 // На самом Valley — ValleyRoot со ссылкой на ValleyData (поверхности, вода, правила ходьбы, квесты).
 using System;
@@ -123,6 +124,10 @@ namespace OpenFW.Import
                 Progress("Призванные существа", 0.85f);
                 string summons = SummonBuilder.Build(files.dataDir, models, root);
 
+                // Звери (creatures.json): стада, рои мотыльков, модели волка и болотника.
+                Progress("Звери", 0.88f);
+                string creatures = CreatureBuilder.Build(files, models, root);
+
                 Progress("Точки", 0.9f);
                 PropBuilder.PlacePoints(files.points.points).transform.SetParent(root.transform, false);
 
@@ -152,6 +157,7 @@ namespace OpenFW.Import
                 else if (copiedData > 0) summary += " Таблиц data/ для игры обновлено: " + copiedData + ".";
                 if (props.ModelsUsed > 0) summary += " Видов с 3D-моделью: " + props.ModelsUsed + ".";
                 if (summons != null) summary += " " + summons;
+                if (creatures != null) summary += " " + creatures;
                 if (skipped > 0) summary += " Пропущено объектов неизвестных видов: " + skipped + ".";
                 Debug.Log(summary);
             }

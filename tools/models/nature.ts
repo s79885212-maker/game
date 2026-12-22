@@ -15,9 +15,9 @@ import { compose, createModel, hexToRgb, random, rotateY, rotateZ, rotateX, scal
 import { topCover } from './organic.ts';
 import { clumpCards, clumpCore, firTier, frameOf, grassTint, pineTier, skirtCore, softTwoSided } from './foliage.ts';
 import type { Clump, CrownFrame } from './foliage.ts';
-import { ATLAS_FILE, REGIONS, SOLID_UV } from './textures.ts';
+import { ATLAS_FILE, REGIONS } from './textures.ts';
 import type { RegionName } from './textures.ts';
-import { add3, blade, chiseledRock, cross3, sub3, conTier, foliageBlob, frond, lerp3, merge, mul3, petalDisc, rings, rockGeo, spline, TAU, tube, unit3, warp, smoothNormals } from './organic.ts';
+import { add3, blade, chiseledRock, cross3, sub3, conTier, frond, lerp3, merge, mul3, petalDisc, rings, rockGeo, spline, TAU, tube, unit3, warp, smoothNormals } from './organic.ts';
 
 /** Уровень подробности: 0 — вблизи, 1 — средний план, 2 — вдали (общий на все варианты вида). */
 export type Lod = 0 | 1 | 2;

@@ -121,5 +121,3 @@ export function createHero(area: Area, params: HeroParams, defs: StateDefs, star
   };
   return hero;
 }
-
-export type Hero = ReturnType<typeof createHero>;

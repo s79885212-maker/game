@@ -128,6 +128,7 @@ namespace OpenFW.Game
             foreach (Enemy e in core.Combat.Enemies.List)
             {
                 if (e.Mode == EnemyMode.Idle || e.Mode == EnemyMode.Dead || e.Mode == EnemyMode.Return) continue;
+                if (e.Mode == EnemyMode.Hunt || e.Mode == EnemyMode.Feed || (e.Action != null && e.Action.Bite)) continue; // занят оленем, а не героем
                 double dx = e.X - me.x, dz = e.Z - me.y, d = dx * dx + dz * dz;
                 if (d >= bestD) continue;
                 best = e;

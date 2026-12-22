@@ -66,6 +66,13 @@ namespace OpenFW.World
             c.Need(attack || k["spells"].Count > 0, $"{where}: нет ни attack, ни spells — ему нечем драться");
             if (attack) foreach (var f in new[] { "damage", "reach", "cooldown" }) c.Need(Pos(k["attack"][f]), $"{where}: attack.{f} должен быть > 0");
             c.Need(k["parts"].IsArray && k["parts"].Count > 0, $"{where}: нет фигур (parts)");
+            var hunt = k["hunt"];
+            if (!Js.Truthy(hunt)) return;
+            foreach (var f in new[] { "range", "night", "retry", "bite", "sprint", "leash", "feed" }) c.Need(Pos(hunt[f]), $"{where}: hunt.{f} должен быть > 0");
+            var every = hunt["every"];
+            c.Need(Pos(every[0]) && every[1].IsNumber && every[1].AsNumber >= every[0].AsNumber, $"{where}: hunt.every — [от > 0, до ≥ от]");
+            c.Need(hunt["prey"].Count > 0, $"{where}: hunt.prey — на кого охотится");
+            c.Need(attack, $"{where}: охотнику нужен attack (замах и перерыв укуса)");
         }
 
         /// <summary>Заклинания врагов: каждое кастуется чисто. check(запись) — null, если всё хорошо, иначе — что не так.</summary>

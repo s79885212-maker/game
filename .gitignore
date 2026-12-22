@@ -17,6 +17,11 @@ build/
 # Архивы с моделями от художника: больше 100 МБ, GitHub их не примет (в игру — npm run summons)
 /rpg-*.zip
 
+# Посылки с ветками и моделями (бандлы, архивы LFS): после установки в репозитории не нужны
+/game-models.bin
+/gamedesign-*.zip
+/*.bundle
+
 # Сборка C#-ядра вне Unity (engine/dotnet, `dotnet test`)
 engine/dotnet/**/bin/
 engine/dotnet/**/obj/

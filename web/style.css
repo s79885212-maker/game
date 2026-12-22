@@ -8,13 +8,7 @@
   --accent: #f0b85a;
   --danger: #ff6b6b;
   --ok: #6fe07a;
-  --energy: #ff7a45;
-  --object: #9fb3c8;
-  --form: #7fb8ff;
-  --action: #d58cff;
-  --target: #f0b85a;
   --amplifier: #4fd1c5;
-  --condition: #ff8fb1;
   color-scheme: dark;
 }
 
@@ -43,41 +37,6 @@ body {
 .sub { margin: 2px 0 0; color: var(--muted); font-size: 12px; }
 h2 { margin: 0 0 8px; font-size: 12px; text-transform: uppercase; letter-spacing: .08em; color: var(--muted); font-weight: 600; }
 
-.chain-box {
-  background: var(--panel-2);
-  border: 1px solid var(--line);
-  border-radius: 10px;
-  padding: 12px;
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-}
-.chain-label { display: flex; justify-content: space-between; color: var(--muted); font-size: 12px; }
-.slot-hint { color: var(--accent); }
-.chips { display: flex; flex-wrap: wrap; gap: 4px; min-height: 30px; }
-.chip {
-  border-radius: 6px;
-  padding: 4px 8px;
-  border: 1px solid var(--line);
-  background: #232a3a;
-  cursor: pointer;
-  font-size: 12px;
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-}
-.chip:hover { border-color: var(--danger); }
-.chip.bad { border-color: var(--danger); color: var(--danger); }
-.chip .x { opacity: .4; }
-.chip[data-cat=energy] { border-left: 3px solid var(--energy); }
-.chip[data-cat=object] { border-left: 3px solid var(--object); }
-.chip[data-cat=form]   { border-left: 3px solid var(--form); }
-.chip[data-cat=action] { border-left: 3px solid var(--action); }
-.chip[data-cat=target] { border-left: 3px solid var(--target); }
-.chip[data-cat=amplifier] { border-left: 3px solid var(--amplifier); }
-.chip[data-cat=condition] { border-left: 3px solid var(--condition); }
-.chips .empty { color: var(--muted); font-style: italic; padding: 4px 0; }
-
 .chain-input {
   width: 100%;
   background: #0d1016;
@@ -104,67 +63,7 @@ h2 { margin: 0 0 8px; font-size: 12px; text-transform: uppercase; letter-spacing
 .btn.primary:hover { filter: brightness(1.08); }
 .btn.small { padding: 3px 8px; font-size: 11px; }
 
-/* ---------- предпросмотр ---------- */
-.preview { display: flex; flex-direction: column; gap: 8px; }
-.meter { height: 8px; background: #0d1016; border-radius: 4px; overflow: hidden; border: 1px solid var(--line); }
-.meter > div { height: 100%; background: linear-gradient(90deg, #6fb7ff, var(--accent)); transition: width .2s; }
-.meter.over > div { background: var(--danger); }
-.kv { display: grid; grid-template-columns: auto 1fr; gap: 2px 10px; }
-.kv dt { color: var(--muted); }
-.kv dd { margin: 0; font-variant-numeric: tabular-nums; }
-.tags { display: flex; flex-wrap: wrap; gap: 4px; }
-.tag { font-size: 11px; padding: 1px 6px; border-radius: 10px; background: #232a3a; color: var(--muted); }
-.tag.reaction { background: #3a2c14; color: var(--accent); }
-.note { padding: 8px 10px; border-radius: 8px; font-size: 12px; }
-.note.warn { background: #3a1f1f; color: #ffb4b4; }
-.note.err { background: #2a1d2c; color: #f0a8ff; }
-.note.ok { background: #1b2e1f; color: #a9f0b1; }
-.note b { display: block; margin-bottom: 2px; }
-
-/* ---------- руны ---------- */
-.runes { display: flex; flex-direction: column; gap: 12px; }
-.rune-group h2 { display: flex; align-items: center; gap: 6px; }
-.rune-group h2::before { content: ""; width: 8px; height: 8px; border-radius: 2px; background: var(--c); }
-.rune-group[data-cat=energy] { --c: var(--energy); }
-.rune-group[data-cat=object] { --c: var(--object); }
-.rune-group[data-cat=form]   { --c: var(--form); }
-.rune-group[data-cat=action] { --c: var(--action); }
-.rune-group[data-cat=target] { --c: var(--target); }
-.rune-group[data-cat=amplifier] { --c: var(--amplifier); }
-.rune-group[data-cat=condition] { --c: var(--condition); }
-.rune-group.dim { opacity: .45; }
-.rune-group.next h2 { color: var(--text); }
-.rune-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; }
-.rune {
-  background: #1f2533;
-  border: 1px solid var(--line);
-  border-radius: 6px;
-  padding: 6px;
-  cursor: pointer;
-  text-align: left;
-  color: var(--text);
-  font: inherit;
-  display: flex;
-  flex-direction: column;
-  gap: 1px;
-  position: relative;
-}
-.rune:hover { border-color: var(--c); background: #252c3c; }
-.rune .nm { font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.rune .id { font: 10px ui-monospace, Menlo, monospace; color: var(--muted); }
-.rune .cost { position: absolute; top: 5px; right: 6px; font-size: 10px; color: var(--muted); }
-.rune .dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 4px; vertical-align: 0; }
-
-/* ---------- рецепты и журнал ---------- */
-.recipe-list { display: flex; flex-direction: column; gap: 4px; }
-.recipe {
-  display: flex; justify-content: space-between; gap: 8px;
-  background: #1f2533; border: 1px solid var(--line); border-radius: 6px;
-  padding: 6px 8px; cursor: pointer; color: var(--text); font: inherit; text-align: left;
-}
-.recipe:hover { border-color: var(--accent); }
-.recipe code { color: var(--muted); font-size: 10px; }
-
+/* ---------- журнал ---------- */
 .log-head { display: flex; justify-content: space-between; align-items: center; }
 .log-actions { display: flex; gap: 4px; }
 .stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; margin-bottom: 8px; }
@@ -231,7 +130,7 @@ h2 { margin: 0 0 8px; font-size: 12px; text-transform: uppercase; letter-spacing
 .toast.react { border-left-color: var(--accent); }
 .toast b { display: block; }
 @keyframes in { from { opacity: 0; transform: translateY(-6px); } }
-#error {  /* по id: класс .error занят уровнем проблемы */
+#error {
   position: absolute; inset: 40px; background: #2a1414; border: 1px solid var(--danger);
   border-radius: 10px; padding: 16px; white-space: pre-wrap; font: 12px ui-monospace, Menlo, monospace;
 }
@@ -243,57 +142,6 @@ h2 { margin: 0 0 8px; font-size: 12px; text-transform: uppercase; letter-spacing
   .toasts { width: auto; left: 12px; }
   .stage-help { font-size: 10px; }
 }
-
-/* ---------- подсветка рун-виновников ---------- */
-.chip.warn { border-color: #e0b040; color: #ffd98a; }
-.lvl { font-size: 11px; padding: 0 4px; border-radius: 4px; margin-left: 2px; }
-.lvl.pos { background: #173b38; color: var(--amplifier); }
-.lvl.neg { background: #2a2342; color: #b8a6ff; }
-
-/* ---------- шкала усилителей ---------- */
-.scales { display: flex; flex-direction: column; gap: 6px; }
-.scales h2 { margin: 2px 0 0; }
-.scale { background: #13171f; border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px; }
-.scale-head { display: flex; justify-content: space-between; align-items: center; }
-.scale-name { font-weight: 600; }
-.scale input[type=range] {
-  width: 100%;
-  margin: 8px 0 2px;
-  accent-color: var(--amplifier);
-  -webkit-appearance: none;
-  appearance: none;
-  height: 6px;
-  border-radius: 3px;
-  background: linear-gradient(90deg, #7a64d8 0%, #3a3550 var(--zero), #1f4a46 var(--zero), var(--amplifier) 100%);
-}
-.scale input[type=range]::-webkit-slider-thumb {
-  -webkit-appearance: none;
-  width: 16px; height: 16px; border-radius: 50%;
-  background: #e7e9ee; border: 2px solid var(--amplifier); cursor: pointer;
-}
-.scale input[type=range]::-moz-range-thumb {
-  width: 14px; height: 14px; border-radius: 50%;
-  background: #e7e9ee; border: 2px solid var(--amplifier); cursor: pointer;
-}
-.scale.neg input[type=range]::-webkit-slider-thumb { border-color: #b8a6ff; }
-.scale.neg input[type=range]::-moz-range-thumb { border-color: #b8a6ff; }
-.scale-ends { display: flex; justify-content: space-between; font-size: 10px; color: var(--muted); }
-.scale-fx { font-size: 12px; margin-top: 4px; color: #cfd5e2; }
-
-/* ---------- что мешает заклинанию ---------- */
-.issues { display: flex; flex-direction: column; gap: 6px; }
-.issues h2 { margin-bottom: 0; }
-.issue { border-radius: 8px; padding: 8px 10px; font-size: 12px; border-left: 3px solid; }
-.issue.error    { background: #2a1d2c; border-color: #f0a8ff; }
-.issue.backfire { background: #3a1f1f; border-color: var(--danger); }
-.issue.empty    { background: #262a35; border-color: var(--muted); }
-.issue.weak     { background: #322a16; border-color: #e0b040; }
-.issue.tip      { background: #172430; border-color: #6fb7ff; }
-.issue-head { display: flex; gap: 6px; align-items: center; font-weight: 600; margin-bottom: 2px; }
-.issue-text { color: var(--text); }
-.issue-fix { margin-top: 4px; color: #a9f0b1; }
-.issue-fix b { color: #a9f0b1; }
-.issue-bf { margin-top: 4px; color: var(--muted); font-style: italic; }
 
 /* ---------- долина: локация, что под ногами, мини-карта, точки интереса ---------- */
 .place-switch {
@@ -416,8 +264,6 @@ h2 { margin: 0 0 8px; font-size: 12px; text-transform: uppercase; letter-spacing
 .growth-info { font-size: 12px; color: var(--muted); }
 .growth-info b { color: #e8dcc0; font-weight: 600; }
 .growth-info .g-style { color: #c3a6ff; }
-.enchant { font-size: 12px; color: var(--muted); padding: 6px 8px; border-radius: 6px; background: #13171f; }
-.enchant.on { color: var(--text); border-left: 3px solid var(--glow); box-shadow: inset 0 0 18px -10px var(--glow); }
 
 /* ---------- прицел: живой, а не статичный ---------- */
 .crosshair {
@@ -453,9 +299,6 @@ body.full .panel { visibility: hidden; }
 .stage.full #scene, .stage.full #scene canvas { cursor: none; }
 
 /* ---------- гримуар новой магии (этап М7) ---------- */
-.magic-switch { display: flex; gap: 4px; margin-top: 8px; }
-.magic-switch button { flex: 1; background: var(--panel-2); color: var(--muted); border: 1px solid var(--line); border-radius: 6px; padding: 4px 8px; cursor: pointer; font: inherit; font-size: 12px; }
-.magic-switch button.on { color: var(--text); border-color: var(--accent); }
 .grimoire { background: var(--panel-2); border: 1px solid var(--line); border-radius: 10px; padding: 12px; display: flex; flex-direction: column; gap: 8px; }
 .grimoire[hidden] { display: none; }
 .g-head { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }

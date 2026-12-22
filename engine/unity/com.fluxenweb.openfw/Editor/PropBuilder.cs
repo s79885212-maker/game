@@ -505,7 +505,7 @@ namespace OpenFW.Import
         }
 
         /// <summary>Доля высоты экрана, которую объект размера size занимает с расстояния distance.</summary>
-        static float ScreenHeightAt(float size, float distance)
+        internal static float ScreenHeightAt(float size, float distance)
         {
             return size / (distance * 2f * Mathf.Tan(AssumedFov * 0.5f * Mathf.Deg2Rad));
         }

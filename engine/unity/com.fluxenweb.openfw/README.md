@@ -239,23 +239,33 @@
    и не заходит в глубокую воду, камера не проваливается в землю.
 5. Окно **Stats** в Game: вызовов отрисовки (Batches) — порядок сотни, не тысячи.
 
-## Жизнь существ (`Runtime/CreatureLife.cs`, декабрь 2026)
+## Звери (декабрь 2026)
 
-Компонент `CreatureLife` на любом объекте сцены оживляет животных и мотыльков по ядру `OpenFW.Core`
-(`Core/World/Fauna.cs`, `Loot.cs`, `States.cs` — перенос `src/world/fauna.ts`, `loot.ts`, `status.ts`). Входы:
-`creatures.json`, `combat.json`, `loot.json` (TextAsset), герой, `ValleyData`, слой препятствий, хищники (Transform),
-час суток. Тела — список `bodies` (объект, вид, стадо), рои — `swarms`. Животные пасутся, держатся стадом,
-убегают от героя и хищников, ночью ложатся; клипы `idle/walk/run/graze/hurt/death/rest` играют через `Animation` или
-`Animator`. `Hurt(тело, урон, от кого)` ранит, у мёртвого — добыча (`OnLoot`, модель `dropModel`). Охоты волков
-нет — ждёт переноса боя. Шаг проверяет границу Terrain, уклон, глубину воды и луч по слою препятствий.
-**Не проверено в Unity** — собрано только на заглушках API.
+**Импорт долины ставит зверей сам** (`Editor/CreatureBuilder.cs`): читает `build/terrain/creatures.json` и
+`art/models/creatures/*.glb` (их разбирает glTFast), собирает префабы в `Generated/Creatures` и создаёт в Valley объект
+**Creatures** — стада росоленей, мохоспины и рои мотыльков с `CreatureLife`. Нужны `npm run terrain` и модели
+(`npm run models creatures` или `git lfs pull`); нет модели — предупреждение в Console, остальное импортируется.
+
+- **Префаб.** Скелет один на все уровни подробности: дальние сетки сидят на костях ближнего, клип играет один раз.
+  Дальности — `creatures.json → lods`, последний уровень — до `render.json → props.far`. Краски — `OpenFW/ToonCreature`.
+- **Жизнь** — `CreatureLife` по ядру (`Core/World/Fauna.cs`, `Loot.cs`, `States.cs`). Таблицы — из той же копии `data/`, что у
+  игры; шаг — общий `Walker`; боятся героя и живых волков (вид с `hunt`). Час суток — поле `hour` (22 — ночь).
+- **Волк и болотник** — враги: `EnemyViews` ставит им модель вместо фигур (`CreatureModels` на Valley) и включает клипы по
+  состоянию — шаг, бег, замах, рана, смерть.
+- **Бой и добыча** — `HeroMagic.Wild.cs`: заклинания и оружие попадают по зверям (враг впереди важнее), павшие звери и враги
+  роняют добычу — ромб цвета предмета; герой подбирает её, проходя рядом (строка в журнале). Сумка пока не сохраняется.
+
+- **Охота** — `Core/World/Enemies.Hunt.cs`: голодная стая гонит оленя, кусает и ест у туши; добычу бой видит через `IWild`,
+  его даёт `CreatureLife`. Стая просыпается, когда герой ближе 90 м (`combat.json → ai.wake`). Числа — `enemies[].hunt`.
+
+**В Unity не проверено** — собрано на заглушках API.
 
 ## Ядро игры без движка (`Runtime/Core/`, перенос на C#)
 
 Сборка `OpenFW.Core` (`noEngineReferences: true`) — правила игры на чистом C# 9 без UnityEngine: перенос
 TypeScript-ядра из `src/spell/` и `src/world/` один в один. Есть JSON (`Core/Json/`) и вся магия (`Core/Spell/`:
 заклинания, их действие в мире, призыв, оружие, предметы, мастерство и рост); вход — `MagicKit.Load`.
-Жизнь мирных существ — `Core/World/Fauna`, `Loot` (эталон — `npm run golden:life` → `build/golden/life.json`), в сцене — `CreatureLife`.
+Жизнь мирных зверей — `Core/World/Fauna`, `Loot` (эталон — `npm run golden:life` → `build/golden/life.json`), в сцене — `CreatureLife`.
 Unity-код пакета будет вызывать ядро; данные — те же `data/*.json` (`DataFiles` принимает любой способ достать текст файла).
 
 Мир и бой — `Core/World/`: `GroundMagic` (магия меняет землю и объекты), `Walker` (правило шага), `Defense`, `Hero`, `Enemies`, `Allies`,

@@ -100,7 +100,9 @@
 
 ## Unity
 
-- Ядро перенесено: `Runtime/Core/World/Fauna.cs`, `Loot.cs`, `Status.cs` — шаг в шаг как `fauna.ts`, `loot.ts`,
-  `status.ts`, те же броски по seed. Охота волков (`enemies.ts`) — после переноса боя.
+- Ядро перенесено: `Runtime/Core/World/Fauna.cs`, `Loot.cs`, `States.cs` — шаг в шаг как `fauna.ts`, `loot.ts`,
+  `status.ts`, те же броски по seed. Охота волков — `Enemies.Hunt.cs`, сверяется в
+  `npm run golden:combat` (`tools/golden/hunts.ts`): 9 историй, от удачной охоты до добычи, до которой не дойти.
 - `Runtime/CreatureLife.cs` ведёт тела в сцене: место, поворот, клип, скрытие туши, мотыльки со свечением, добыча
-  (`OnLoot`). Описание — README пакета, раздел «Жизнь существ». В Unity ещё не открывался.
+  (`OnLoot`). Зверей ставит импорт (`Editor/CreatureBuilder.cs`), удары героя — `Game/HeroMagic.Wild.cs`. Описание — README
+  пакета, раздел «Звери». В Unity ещё не открывался.

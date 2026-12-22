@@ -1,5 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { existsSync, readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { inZone } from '../src/world/area.ts';
 import { generateTerrain, slopeAt, surfaceAt, waterAt } from '../src/world/terrain.ts';
 import { placeProps } from '../src/world/props.ts';
@@ -142,5 +144,23 @@ test('существа: в повторяющихся клипах ноги на
       const m = posed(model, sp, 'walk', ph);
       assert.ok(bounds(m)[0][1] > -0.03, `${species}.walk ${ph}: низ ${bounds(m)[0][1].toFixed(3)}`);
     }
+  }
+});
+
+// Unity собирает префаб с одним скелетом на все уровни (Editor/CreatureBuilder.cs): дальние сетки садятся на кости ближнего.
+test('существа: у всех уровней вида один и тот же скелет', (ctx) => {
+  const dir = join(import.meta.dirname, '..', 'art', 'models');
+  const header = (file: string) => {
+    const b = readFileSync(file);
+    return b.readUInt32LE(0) === 0x46546c67 ? JSON.parse(b.subarray(20, 20 + b.readUInt32LE(12)).toString('utf8')) : null;
+  };
+  const skeleton = (g: any) =>
+    g.skins[0].joints.map((i: number) => { const { name, translation, rotation, scale } = g.nodes[i]; return { name, translation, rotation, scale }; });
+  for (const [id, s] of Object.entries(data.species)) {
+    const files = s.lods.map((_, k) => join(dir, `${s.file}_lod${k}.glb`));
+    if (!files.every(existsSync)) return ctx.skip('нет моделей: npm run models creatures');
+    const levels = files.map(header);
+    if (levels.includes(null)) return ctx.skip('модели не скачаны: git lfs pull');
+    for (const g of levels.slice(1)) assert.deepEqual(skeleton(g), skeleton(levels[0]), `${id}: другой скелет у дальнего уровня`);
   }
 });

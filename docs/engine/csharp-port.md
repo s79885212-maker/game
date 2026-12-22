@@ -14,7 +14,7 @@
 | **Магия — ядро**: проверка данных, разбор, шаги, цена, сила, стабильность, сбой, генератор | `src/spell/` `book`, `parse`, `run`, `cast` | ✅ `Runtime/Core/Spell/` — 13 дек, совпадает с golden (dotnet; в Unity ещё не открывалось) |
 | **Магия — остальное**: мастерство, уровень мага, получение блоков, мир, призыв, зачарование, оружие, предметы, мана воина, рост, запас маны, перевод для сцены, kit | `src/spell/` (остальные модули) | ✅ `Runtime/Core/Spell/` — 16 дек, совпадает с golden (dotnet; в Unity ещё не открывалось) |
 | **Мир и бой**: защита и выносливость, здоровье, враги и ИИ, союзники, магия на земле, головоломки | `src/world/` (combat, enemies, defense, hero, allies, effects, status, puzzles, walk) | ✅ `Runtime/Core/World/` — 17 дек, совпадает с golden (dotnet; в Unity ещё не открывалось) |
-| **Жизнь существ**: стада, бегство, ночь, рои мотыльков, состояния, добыча | `src/world/fauna.ts`, `loot.ts`, `status.ts` | ✅ `Runtime/Core/World/` `Fauna`, `Loot`, `States` — 17 дек, совпадает с `build/golden/life.json`; в Unity — `Runtime/CreatureLife.cs` (не открывался) |
+| **Жизнь существ**: стада, бегство, ночь, рои мотыльков, состояния, добыча | `src/world/fauna.ts`, `loot.ts`, `status.ts` | ✅ `Runtime/Core/World/` `Fauna`, `Loot`, `States` — 17 дек, совпадает с `build/golden/life.json`; в Unity — `Runtime/CreatureLife.cs`, ставит импорт (не открывался) |
 | **Интерфейс и показ**: гримуар, слоты, оружие и приёмы, эффекты из `visual.json`, ярость | `web/` | ❌ |
 
 Все числа — в `data/*.json`: C# читает те же файлы (выгрузкой или напрямую), своих чисел не заводит.
@@ -250,7 +250,8 @@
   FNV-1a, проверка данных с теми же сообщениями), `Fauna.cs` (животные и рои, порядок шагов и бросков как в `fauna.ts`).
 - Эталон: `npm run golden:life` (`tools/golden-life.ts`) → `build/golden/life.json`: 400 с сценария (стада, рана,
   хищник, ночь, горение, замедление), броски добычи, проверка испорченных данных. Тест — `LifeGoldenTests` (4 теста).
-- Охота волков (`enemies.ts → hunt`) пока только в TypeScript: бой в C# уже перенесён, охоту в `Enemies.cs` надо дописать.
+- Охота волков (`enemies.ts → hunt`, `greedyReach`) — с 22 дек в `Enemies.Hunt.cs` и `Walker.GreedyReach`. Эталон — раздел `hunts` в
+  `npm run golden:combat` (`tools/golden/hunts.ts`, 9 историй), тест — `CombatGoldenTests.Hunt.cs`.
 
 ### Дальше
 
