@@ -58,7 +58,8 @@
   есть лишь на бумаге).
 - `src/world/` — мир без привязки к движку и без Node API (кроме `load.ts`): `area.ts` (схема области: типы,
   геометрия, `validateArea`), `terrain.ts` (генератор рельефа: высоты, вода, поверхности; `heightAt`, `tagsAt`,
-  `maxPathSlope`), `props.ts` (объекты: россыпь по поверхностям + объекты на точках и `placed`; `placeProps`,
+  `maxPathSlope`), `edges.ts` (быстрая геометрия рельефа: ближайшее ребро, контур по строкам, зоны по клеткам — только отсев,
+  карта обязана совпадать до бита, `tests/edges.test.ts`), `props.ts` (объекты: россыпь по поверхностям + объекты на точках и `placed`; `placeProps`,
   `validateProps`, `solidAt` для столкновений и попаданий), `walk.ts` (правило шага `makeWalker` — одно на песочницу
   и проверку: край, стволы, брод, крутизна склона, прыжок на уступ, лазание у метки `climbable`; поиск путей по сетке,
   ловушки), `routes.ts` (`checkRoutes`:
@@ -66,7 +67,7 @@
   состояния клеток земли и объектов из реакций — горит, лёд, корни; распространение пятном, всё временно;
   `WalkOverlay` для ходьбы), `puzzles.ts` (`checkPuzzles`: кастует заклинания решений в головоломку с `passage`
   и ищет путь), `combat.ts` (бой: связывает героя, врагов и магию мира; `validateCombat`), `enemies.ts` (лагеря
-  и ИИ врагов: замечают, бегут, замах, удар или каст той же магией, бросают погоню, оживают), `hero.ts` (здоровье,
+  и ИИ врагов: замечают, бегут (упёрлись — ищут дорогу: `path.ts`, числа — `combat.json → ai.path`), замах, удар или каст той же магией, бросают погоню, оживают), `hero.ts` (здоровье,
   смерть, возрождение у последней значимой точки), `allies.ts` (призванные существа: держатся у мага, бьют ближайшую цель, живут `lasts` с; враги бьют их как приманку —
   `HeroView.decoys`), `defense.ts` (выносливость — «мана воина», рывок, блок, парирование,
   броня; удар по герою проходит через `resolveHit`), `status.ts` (как складываются временные состояния),
@@ -85,7 +86,7 @@
 - `data/effects.json` — как магия меняет мир: формы следа (`magic/world.json → geometry`), состояния (из какой реакции,
   какие метки добавляют/снимают, длительность, что дальше, распространение, держит ли над водой, цвет).
   У видов в `props.json` — `becomes` (во что превращается в состоянии) и `hp`.
-- `data/terrain.json` — параметры генератора: разрешение 513, seed, шум, ширина переходов, обрывы, тропы, берега;
+- `data/terrain.json` — параметры генератора: разрешение 1025 (шаг 2 м), seed, шум, ширина переходов, обрывы, тропы, берега;
   правила шага героя: уклон, брод, `jump` (уступ, падение), `climb` (метка лазания, близость, скорость).
 - `data/props.json` — объекты-заглушки: виды (фигуры, метки, радиус ствола), россыпь по поверхностям
   (клетка + вероятности), где россыпи нет, бюджет. Новый вид дерева = одна запись с фигурами и метками.
@@ -95,14 +96,22 @@
   `webLods` — уровни подробности песочницы (дальше `from` м — другая `.glb`), каждый уровень — свой `InstancedMesh`.
   Описание — `art/models/README.md`. `modelSet` (+ `modelVariants`, `modelLods`) — набор моделей природы
   `art/models/nature/` с вариантами и уровнями подробности (вариант экземпляра — `propVariant` по месту).
+- `art/models/buildings/landmarks/` — большие постройки Рунгарда: `temple`, `town_hall`, `guild_hall`, `barracks`, `castle_keep`,
+  `city_wall`, `wall_tower`, `city_gate`, `stone_bridge` (свой генератор `source/run.py`, свой атлас, LOD0/1/2). Правила стыковки
+  и пересборка — `README.md` в этой папке, проверка — `tests/landmarks.test.ts`.
 - `data/paths.json` — тропинки-ленты вдоль грунтовых дорог (`src/world/paths.ts`: края, колеи, цвета),
   `data/clutter.json` — мелочь под ногами вокруг камеры (`src/world/clutter.ts`); песочница — `web/valley-nature.js`,
   Unity — `Core/World/Clutter.cs` (то же правило) и `Runtime/ClutterField.cs`;
   Unity — `build/terrain/paths.json` → `Editor/PathBuilder.cs`. Описание — `docs/world/nature.md`, проверка — `tests/nature.test.ts`.
+- `data/ground.json` — земля вблизи: 10 рисунков (`src/world/ground-drawings.ts`, новый — только в конец списка), дороги, склоны; формулы
+  `src/world/ground-shade.ts` — те же в `web/ground-material.js` и `Shaders/OpenFWGround.hlsl` (менять вместе). Проверка — `tests/ground.test.ts`.
 - `art/models/buildings/` — модульный набор зданий (Blender-генератор в `source/`, 82 детали + их LOD1, атлас
   `textures/town_atlas.png`): 5 домов-примеров одной сеткой с LOD0/LOD1/LOD2 (`houses/lod/`) стоят в долине как виды
   `cottage`, `tavern`, `smithy`, `manor`, `farmhouse`; `houses/houses.json` — те же дома списком деталей (для сборки
   из данных — `docs/art/building-kit.md`). Описание и замеры — `art/models/buildings/README.md`, проверка — `tests/buildings.test.ts`.
+- `art/models/buildings/town/` — дома Рунгарда: `townhouse_a/b/c`, `poor_house`, `corner_house`, `shop_house`, `workshop`,
+  `warehouse` по 3–4 фасада, у каждого свои LOD0/1/2. Код — `buildings/source/town_*.py` (Blender как модуль), подключение —
+  `modelSet` + `modelFar: "own"`, описание — `art/models/buildings/TOWN.md`, проверка — `tests/buildings.test.ts`.
 - `data/models.json` — рецепты простых моделей окружения, которые строит код (`npm run models` → `art/models/`
   `.glb` + `.obj`/`.mtl`): бочка, фонарь, плитка дорожки, скамейка, манекен (и манекен в T-позе со скелетом);
   раздел `nature` — природа (форма — `tools/models/nature.ts`, `organic.ts`; витрина — `npm run models:sheet`,
@@ -111,18 +120,29 @@
   в Unity природа читается своим разбором OBJ (`Runtime/Core/World/ObjModel.cs`, `Editor/NatureMeshes.cs`, шейдер `ToonNature`).
   Числа и цвета палитры — в рецепте, форма деталей — `tools/models/recipes.ts`; ядро сетки — `tools/models/mesh.ts`,
   запись файлов — `tools/models/export.ts`.
+- `art/models/items/` (сундук, костёр, палатка, колодец, прилавок, телега, плетень, стог) и `art/models/weapons/` (оружие, поле `mesh`
+  в `data/weapons.json`) — модели из кода на Python: `items/source/run.py`, описание — `art/models/items/README.md`, проверка —
+  `tests/items.test.ts`. В руку мага оружие ставит `web/weapon-models.js` + `web/equipment.js`; в Unity руки пока нет.
 - `data/look.json` — вид мира в Unity в духе Genshin (cel-shading): ступенька света и цветная тень, солнце,
   земля «кистью» и скала на склонах, трава с ветром, вода, дальние горы, небо с облаками и дымка; тени, SSAO и
   постобработка, HDR и огни (`post`, `lights`; `Editor/GraphicsSetup.cs`). Проверка — `src/world/look.ts`,
   выгрузка — `build/terrain/look.json`, шейдеры — `engine/unity/.../Shaders/`. Стиль — `docs/art/style-guide.md`.
+- `data/daycycle.json` — смена дня и ночи: `dayMinutes` (минут на сутки), `nightBrightness`, фазы, путь солнца и луны, огни. Правила — `src/world/daycycle.ts`
+  (общие часы: по ним свет, небо, вода, звери), песочница — `web/valley-daylight.js`, `valley-sky.js`, Unity — `Core/World/DayCycle.cs`, `Runtime/DayNight.cs`.
+  Ясный день берётся из `look.json` и не меняется. Описание — `docs/world/day-night.md`, проверка — `tests/daycycle.test.ts`.
+- Вода — `docs/art/water.md`: формулы в одном файле `Shaders/WaterMath.hlsl` (его читают и Unity, и `web/valley-water.js`), карта течения и берега —
+  `src/world/water-look.ts` (в Unity — `waterflow.rgba8`), числа — `look.json → water`, нагрузка песочницы — `render.json → water`. Проверка — `tests/water-look.test.ts`.
 - `data/summons.json` — вид призванных существ в Unity: вещество → модель (`art/models/summons/`, из архива художника через `npm run summons`),
   поверхности (`body`, `flame`, `glass`), свет, частицы, LOD, запасные фигуры. Проверка — `src/world/summon-look.ts`; ядро — `Core/World/SummonLook.cs`,
-  `SummonPose.cs` (клипы), `GlbInfo.cs` (сила свечения: glTFast её не читает); Unity — `Editor/SummonBuilder.cs`, `Game/AllyViews.cs`, `SummonFigure.cs`,
+  `SummonPose.cs` (клипы), `GlbInfo.cs` (сила свечения: glTFast её не читает); бегущие руны, покачивание листвы и до трёх огоньков (древень) — тоже числа `surfaces` и `lights`; Unity — `Editor/SummonBuilder.cs`, `Game/AllyViews.cs`, `SummonFigure.cs`,
   шейдеры `Summon*`. Описание и «проверить на Mac» — `docs/art/summons.md`.
+- `art/models/ruins/` — руины, водопад и мельница: `shrine`, `gate`, `column`, `crystal`, `seal`, `ore_door`, `ore_door_open`,
+  `waterfall`, `windmill` (генератор `source/run.py`, свой атлас, LOD0/1/2). Светящиеся грани и бегущая вода — особые материалы:
+  `web/prop-models.js`, `flowMaterial`, `Editor/ModelMaterials.cs`. Описание — `README.md` там же, проверка — `tests/ruins.test.ts`.
 - `data/render.json` — качество картинки песочницы: предел pixel ratio, туман и дальность, тени, уровни
   подробности земли и воды, дальность объектов, упрощения для браузера без видеокарты. Дальность объектов,
   высота отбрасывающих тень и шаг воды уходят и в выгрузку для Unity.
-- `data/area.json` — схема области среза 400×400 м: поверхности с метками, зоны с высотами, реки, обрывы,
+- `data/area.json` — схема области среза 2048×2048 м (старая долина 400×400 м — её часть): поверхности с метками, зоны с высотами, реки, обрывы,
   тропы, точки (NPC, враги, головоломки с 3+ решениями — `chain` заклинание или `weapon`; `model` — объект на точке), квесты, `placed` —
   дома и шатры, поставленные руками, и ряды вдоль линии (`along` + `spacing`: изгородь вокруг лагеря).
   Досягаемость и квесты `npm run walk` считает с решёнными головоломками, обходы — с нерешёнными. Описание — `docs/world/area.md`.
@@ -137,18 +157,24 @@
 - `web/` — веб-песочница (three.js из CDN, без сборщика): `app.js` — интерфейс, оружие, бой и журнал,
   `grimoire.js` — гримуар: сборка из блоков, шкала стабильности, закрытые блоки с подсказкой, готовые заклинания,
   сохранённые заклинания и части, слоты Q E R T G и круг на Tab, мастерство и знания мага (localStorage; в долине блоки
-  открываются по ходу, на полигоне известны все), `scene.js` — сцена, манекены, поверхности с метками, эффекты из `SceneCast.visual`,
-  камера: обзор / 3-е лицо / 1-е лицо (V, WASD, перетаскивание мышью), полный экран на Shift;
+  открываются по ходу, на полигоне известны все), `scene.js` — сцена: собирает части `scene-*.js` и крутит цикл кадра
+  (что в какой части — в начале файла: выбор цели, камера, ходьба, каст, особые заклинания, удар, бой, эффекты из `SceneCast.visual`).
+  Часть — `createX(stage)`: берёт из общего объекта `stage` готовое, отдаёт в него своё; меняющееся и общее — в `stage.state`.
+  Созданное позже себя зовёт через `stage.имя`. Связи проверяет `tests/web-modules.test.ts`;
   `models.js` — гуманоид, манекен, меч, гримуар из фигур three.js; `equipment.js` — меч и гримуар в руках,
   позы (стойка, удар, каст из гримуара, ходьба) собираются каждый кадр из состояния `pose`.
+  `prop-grid.js` — отбор объектов квадратами карты, `cell-instances.js` — трава и мелочь только в кадре, `frame-slices.js` — её пересборка порциями по кадрам
+  (числа — `render.json → props.cell, grass`);
   `valley-magic.js` — пятна магии на земле (один меш) и искры (одно облако частиц); `rage.js` — ярость воина, пока горит
   усиление (аура и угли — один набор частиц, вид из `warrior.json → inner.look`);
   `valley-enemies.js` — враги (один InstancedMesh на вид врага, далёкие не рисуются);
-  `valley.js` — долина (`?place=valley`): земля и вода — квадраты с уровнями подробности, сшитые в один меш
+  `valley.js` — долина (`?place=valley`), собрана так же из частей `valley-*.js` (общий объект — `valley`; загрузка данных — `valley-load.js`,
+  координаты и правила места — `valley-world.js`, враги, существа и добыча — `valley-life.js`): земля и вода — квадраты с уровнями подробности, сшитые в один меш
   (пересборка, когда камера отошла), объекты из `props.json` (один InstancedMesh на вид, в кадр попадают только
   видимые экземпляры), маркеры точек склеены, клик по земле — луч по карте высот (`rayGround`), мини-карта,
   ходьба по `makeWalker` из `src/world/walk.ts`; `terrain-worker.js` строит рельеф в фоне; `labels.js` — подписи
-  через transform. Качество (дальности, тени, туман) — `data/render.json`; `?stats` — счётчик к/с и вызовов
+  через transform; `model-stream.js` — подробные модели догружаются по расстоянию (`render.json → props.ahead`,
+  `tests/model-stream.test.ts`), `shared-textures.js` — одна картинка на все модели. Качество (дальности, тени, туман) — `data/render.json`; `?stats` — счётчик к/с и вызовов
   отрисовки. Правила скорости — `docs/world/performance.md`. Полигон с манекенами стоит на
   точке `arena` области; заклинание без цели-манекена реагирует с метками поверхности под точкой попадания.
   Магия отдаётся в браузер как `/spell/*.js`, мир — как `/world/*.js` (типы срезаются `tools/web.ts`);
@@ -170,8 +196,8 @@
   `Enchanting`, `Inner`, `Gear`, `Learning`, `Scene`; вход — `MagicKit.Load`; `Core/World/` — мир и бой,
   с 17 дек целиком: рельеф, объекты, `GroundMagic` (`effects.ts`), `Walker` + `WalkGrid` (`walk.ts`), `States`, `Defense`, `Hero`, `Enemies`, `Allies`, `Combat`,
   `Puzzles` (проверки данных `routes.ts` и `findTraps` остались в TS), с 18 дек `HeroArms` и `StrikeLook` (`RageGlow`, `SlashShape` — вид ярости и взмаха без движка; оружие и тело героя: приёмы, мастерство,
-  рост, ярость, броня, зачарование — тесты `HeroArmsTests`). Игра поверх ядра (с 17 дек) — `Runtime/Game/`: `GameWorld`
-  (ядро в Play, шаг мира), `RageView` и `SlashView` (вид ярости и ударов, числа — `warrior.json → strikeLook`), `GrimoireView` (гримуар K и круг Tab на IMGUI; правила — `Core/Spell/Grimoire.cs` и `RadialMenu.cs`), `GrimoireStore` (сохранение гримуара и знаний), `PopupView` (подписи урона и слов над целью, правила — `Core/World/Popups.cs`, числа — `visual.json → popups`), `ProgressStore` (сохранение мастерства и роста: `Core/Spell/ProgressSave.cs`, файл `openfw-progress.json`), `HeroMagic` (слоты `visual.json → slots`, полёт `flight`, оружие: приёмы F Z H, рывок C, блок X, броня B, ярость M, цифры — оружие), `SpellLook`, `EnemyViews`,
+  рост, ярость, броня, зачарование — тесты `HeroArmsTests`), с 22 дек `Fauna` и `Loot` (перенос `fauna.ts`, `loot.ts`; эталон — `tools/golden-life.ts`; в Unity — `Runtime/CreatureLife.cs`, ставит импорт `Editor/CreatureBuilder.cs`, удары и добыча — `HeroMagic.Wild.cs`, шейдер `ToonCreature`; охота волков — `Enemies.Hunt.cs`, добычу даёт `IWild`; дорога врагов — `PathSearch.cs`, `Enemies.Path.cs`; эталон — `tools/golden/hunts.ts`). Игра поверх ядра (с 17 дек) — `Runtime/Game/`: `GameWorld`
+  (ядро в Play, шаг мира), `RageView` и `SlashView` (вид ярости и ударов, числа — `warrior.json → strikeLook`), `GrimoireView` (гримуар K и круг Tab на IMGUI; правила — `Core/Spell/Grimoire.cs` и `RadialMenu.cs`), `GrimoireStore` (сохранение гримуара и знаний), `PopupView` (подписи урона и слов над целью, правила — `Core/World/Popups.cs`, числа — `visual.json → popups`), `ProgressStore` (сохранение мастерства и роста: `Core/Spell/ProgressSave.cs`, файл `openfw-progress.json`), `HeroMagic` (слоты `visual.json → slots`, полёт `flight`, оружие: приёмы F Z H, рывок C, блок X, броня B, ярость M, цифры — оружие), `SpellLook`, `EnemyViews`, `HeroMagic.Foes.cs` (вид заклинаний врагов), `HeroMagic.Items.cs` (предметы мага),
   `GroundView` и `PropViews` (магия на земле и объектах), `AimMarker` (куда упадёт), `GameHud`; полёт — `Core/World/ShotPath`;
   таблицы — `StreamingAssets/OpenFW/data` (копирует импорт, `Editor/GameDataSync.cs`). TypeScript — эталон: правила меняются сначала в TS, потом в C#. Сверка — golden-файлы: `tools/golden.ts`
   (+ `tools/golden/`: цепочки из тестов, отчёта автопроверки, данных мира, перебора и случайные; опции каста; порча данных; сцена; оружие; истории роста)
@@ -205,6 +231,9 @@ npm run summons -- <папка rpg-summons>        # модели призван
 npm run golden                                # эталон магии для C# → build/golden/spell.json, book.json, magic.json
 npm run golden:world                          # эталон рельефа и объектов для C# → build/golden/world.json
 npm run golden:combat                         # эталон мира и боя для C# → build/golden/combat.json
+npm run golden:life                           # эталон жизни существ для C# → build/golden/life.json
+npm run golden:day                            # эталон смены дня и ночи для C# → build/golden/day.json
+npm run shots:day                             # одни места утром, днём, вечером и ночью → build/shots/day/
 dotnet test engine/dotnet/OpenFW.Core.Tests   # C#-ядро: сборка и сверка с build/golden/ (нужен .NET SDK 10;
                                               #   на этой Windows — ~/.dotnet/dotnet.exe, не в PATH)
 ```
@@ -217,6 +246,8 @@ dotnet test engine/dotnet/OpenFW.Core.Tests   # C#-ядро: сборка и с�
 Решения головоломок и заклинания врагов — тоже магия: после изменения `data/magic/` — ещё `npm run walk`.
 Перенос на C#: после изменения `data/magic/` или `src/spell/` — ещё `npm run golden && dotnet test engine/dotnet/OpenFW.Core.Tests`;
 после изменения `src/world/` или данных мира и боя — `npm run golden:world && npm run golden:combat` и те же тесты;
+после изменения `creatures.json`, `loot.json`, `fauna.ts`, `loot.ts` или `status.ts` — `npm run golden:life` и тот же `dotnet test`;
+после изменения `daycycle.json`, `look.json` или `daycycle.ts` — `npm run golden:day` и тот же `dotnet test`;
 не совпало — правило поменялось в TS, догнать его в `Runtime/Core/` (или поправить ошибку переноса).
 После изменения `web/` или `data/render.json` — открыть `?place=valley&stats` и сравнить вызовы отрисовки
 и к/с с таблицей в `docs/world/performance.md`. В цикле кадра — никаких новых объектов, поиска по DOM

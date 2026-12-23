@@ -396,7 +396,7 @@
     {"kind": "cottage", "pos": [1458, 1426], "rot": 0},
     {"kind": "barrel", "pos": [1470, 1436]},
     {"kind": "bench", "pos": [1500, 1432], "rot": 180},
-    {"kind": "stone_bridge", "pos": [1068, 1170.6], "rot": -2},
+    {"kind": "stone_bridge", "pos": [1068, 1171], "rot": -0.5},
     {"kind": "cottage", "pos": [530, 456], "rot": 160},
     {"kind": "tent", "pos": [552, 452], "rot": 200},
     {"kind": "campfire", "pos": [544, 466]},

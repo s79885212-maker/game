@@ -13,6 +13,8 @@ namespace OpenFW.Import
     {
         const string TerrainShader = "OpenFW/ToonTerrain";
         const string WaterShader = "OpenFW/ToonWater";
+        // Мелкая рябь и солнечная сетка на дне — до стольких метров (в песочнице — render.json → water.detail).
+        const float WaterDetail = 120f;
         const string GrassShader = "OpenFW/ToonGrass";
         const string MountainsShader = "OpenFW/ToonMountains";
         const string SkyShader = "OpenFW/SkyGradient";
@@ -24,17 +26,19 @@ namespace OpenFW.Import
             if (look == null) reason = "в папке выгрузки нет look.json — запустите npm run terrain";
             else if (GraphicsSettings.currentRenderPipeline == null || !GraphicsSettings.currentRenderPipeline.GetType().Name.Contains("Universal"))
                 reason = "вид в духе аниме сделан под URP, а в проекте другой конвейер";
+            else if (look.water == null || look.water.murk == null || string.IsNullOrEmpty(look.water.murk.shallow))
+                reason = "look.json от старой версии (нет новых чисел воды) — запустите npm run terrain";
             else if (Shader.Find(TerrainShader) == null) reason = "не найден шейдер " + TerrainShader;
             return reason == null;
         }
 
         /// <summary>Собирает вид поверх уже построенных земли и воды; трава и горы — под root.</summary>
-        public static void Build(ValleyFiles f, LookFile look, GameObject root, Terrain terrain, GameObject water, ValleyData data)
+        public static void Build(ValleyFiles f, LookFile look, GroundDetail detail, GameObject root, Terrain terrain, GameObject water, ValleyData data)
         {
             TerrainMeta m = f.terrain;
             Vector4 rect = new Vector4(-m.size / 2f, -m.size / 2f, 1f / m.size, m.resolution);
             Texture2D baseTone, second, lightTone;
-            GroundTones(f, look.ground, out baseTone, out second, out lightTone);
+            GroundTones(f, look.ground, detail, out baseTone, out second, out lightTone);
 
             ValleyLook vl = root.AddComponent<ValleyLook>();
             ApplyToon(vl, look);
@@ -47,14 +51,19 @@ namespace OpenFW.Import
             ground.SetVector("_Blotch", new Vector4(look.ground.blotch.size, look.ground.blotch.strength, look.ground.fine.size, look.ground.fine.strength));
             ground.SetFloat("_EdgeNoise", look.ground.edgeNoise);
             SetRock(ground, look.rock);
+            Texture2D waterMap = WaterMap(f);
+            SetBottom(ground, look.water, waterMap);
+            if (detail != null) detail.ApplyShared(ground);
             terrain.drawInstanced = false; // свой шейдер земли — обычные меши Terrain
             terrain.basemapDistance = 100000f; // без «упрощённой» земли вдали: шейдер и так дешёвый
             terrain.materialTemplate = GeneratedAssets.Save(ground, "Materials", "Terrain");
 
-            BuildWater(f, look.water, water, rect);
+            BuildWater(f, look, water, rect, waterMap);
             BuildGrass(f, look, root, terrain, data, baseTone, second, rect);
             BuildMountains(f, look, root);
             BuildSky(look);
+            // Время суток: в игре свет, небо и дымку ведёт DayNight (data/daycycle.json); сцена в редакторе — ясный день.
+            root.AddComponent<DayNight>().sun = RenderSettings.sun;
             GraphicsSetup.Apply(look, vl, root);
         }
 
@@ -71,6 +80,7 @@ namespace OpenFW.Import
             vl.rimColor = ValleyFiles.ParseColor(t.rim.color);
             vl.rimStrength = t.rim.strength;
             vl.rimPower = t.rim.power;
+            vl.waterTint = ValleyFiles.ParseColor(look.water.shallow);
             vl.windStrength = look.grass.wind.strength;
             vl.windSpeed = look.grass.wind.speed;
             vl.windGust = look.grass.wind.gust;
@@ -92,15 +102,17 @@ namespace OpenFW.Import
         /// Карты по узлам сетки (строка 0 — юг, как uv Terrain): основной тон — цвет поверхности из area.json,
         /// тёмный и светлый — из look.json или выведенные из основного. Билинейное чтение даёт мягкие границы.
         /// </summary>
-        static void GroundTones(ValleyFiles f, GroundMeta g, out Texture2D baseTone, out Texture2D second, out Texture2D lightTone)
+        static void GroundTones(ValleyFiles f, GroundMeta g, GroundDetail detail, out Texture2D baseTone, out Texture2D second, out Texture2D lightTone)
         {
             TerrainMeta m = f.terrain;
             int n = m.surfaces.Length;
             Color[] b = new Color[n];
             Color[] s = new Color[n];
             Color[] l = new Color[n];
+            float[] layer = new float[n];
             foreach (SurfaceMeta sm in m.surfaces)
             {
+                layer[sm.index] = detail != null ? detail.LayerNumber(sm.id) : 1f;
                 Color c = ValleyFiles.ParseColor(sm.color);
                 b[sm.index] = c;
                 // Тёмный тон: темнее и чуть холоднее (hue < 0) или теплее (hue > 0).
@@ -117,6 +129,7 @@ namespace OpenFW.Import
                     if (!string.IsNullOrEmpty(t.light)) l[sm.index] = ValleyFiles.ParseColor(t.light);
                 }
             }
+            for (int i = 0; i < n; i++) b[i].a = layer[i]; // какой рисунок вблизи (ToonTerrain читает альфу)
             baseTone = ToneMap(f, b, "GroundBase");
             second = ToneMap(f, s, "GroundSecond");
             lightTone = ToneMap(f, l, "GroundLight");
@@ -131,10 +144,8 @@ namespace OpenFW.Import
                 int row = res - 1 - iz; // файл — с севера, текстура — с юга
                 for (int ix = 0; ix < res; ix++)
                 {
-                    int s = f.surfaces[ix + iz * res];
-                    Color c = s < bySurface.Length ? bySurface[s] : Color.magenta;
-                    c.a = 1f;
-                    px[ix + row * res] = c;
+                    int s = f.lookSurfaces[ix + iz * res];
+                    px[ix + row * res] = s < bySurface.Length ? bySurface[s] : Color.magenta;
                 }
             }
             Texture2D tex = new Texture2D(res, res, TextureFormat.RGBA32, false);
@@ -153,23 +164,74 @@ namespace OpenFW.Import
 
         // ---------- Вода ----------
 
-        /// <summary>Материал воды: глубину шейдер считает сам по карте высот земли (метры).</summary>
-        static void BuildWater(ValleyFiles f, WaterMeta w, GameObject water, Vector4 rect)
+        /// <summary>Материал воды: глубину шейдер считает сам по карте высот земли (метры), течение и берег — по карте вида воды.</summary>
+        static void BuildWater(ValleyFiles f, LookFile look, GameObject water, Vector4 rect, Texture2D waterMap)
         {
+            WaterMeta w = look.water;
+            // Снимок кадра и глубины (GraphicsSetup.Lights) нужен для отражения берегов и преломления; нет его — обычная прозрачность.
+            bool sceneCopy = look.lights != null && look.lights.sceneCopy;
             Material mat = new Material(Shader.Find(WaterShader));
             mat.SetTexture("_HeightMap", HeightMap(f));
+            mat.SetTexture("_WaterMap", waterMap);
             mat.SetVector("_GroundRect", rect);
-            mat.SetFloat("_DeepAt", w.deepAt);
-            mat.SetFloat("_Edge", w.edge);
+            mat.SetVector("_Depths", new Vector4(w.clear, w.deepAt, w.edge, sceneCopy ? 1f : 0f));
+            mat.SetVector("_Opacity", new Vector4(w.opacity[0], w.opacity[1], 0f, 0f));
             mat.SetColor("_Shallow", ValleyFiles.ParseColor(w.shallow));
             mat.SetColor("_Deep", ValleyFiles.ParseColor(w.deep));
-            mat.SetVector("_Opacity", new Vector4(w.opacity[0], w.opacity[1], 0f, 0f));
+            mat.SetColor("_MurkShallow", ValleyFiles.ParseColor(w.murk.shallow));
+            mat.SetColor("_MurkDeep", ValleyFiles.ParseColor(w.murk.deep));
             mat.SetColor("_Foam", ValleyFiles.ParseColor(w.foam.color));
-            mat.SetVector("_FoamParams", new Vector4(w.foam.width / w.deepAt, w.foam.strength, 0f, 0f));
+            mat.SetVector("_FoamParams", new Vector4(w.foam.width, w.foam.strength, w.refract, w.caustics));
             mat.SetVector("_Ripple", new Vector4(w.ripple.size, w.ripple.speed, w.ripple.strength, w.sparkle));
+            mat.SetVector("_Reflect", new Vector4(w.reflect.strength, w.reflect.@base, w.reflect.power, w.reflect.distort));
+            mat.SetVector("_Trace", new Vector4(w.reflect.steps, w.reflect.reach, WaterDetail, 0f));
+            mat.SetColor("_Zenith", ValleyFiles.ParseColor(look.sky.zenith));
+            mat.SetColor("_Horizon", ValleyFiles.ParseColor(look.sky.horizon));
+            CloudsMeta cl = look.clouds;
+            if (cl != null && !string.IsNullOrEmpty(cl.color))
+            {
+                mat.SetColor("_CloudColor", ValleyFiles.ParseColor(cl.color));
+                mat.SetVector("_Clouds", new Vector4(cl.cover, cl.softness, cl.scale, cl.speed));
+            }
             mat = GeneratedAssets.Save(mat, "Materials", "Water");
             // Вода — несколько квадратов-кусков (TerrainBuilder.BuildWater): материал всем.
             foreach (MeshRenderer r in water.GetComponentsInChildren<MeshRenderer>()) r.sharedMaterial = mat;
+        }
+
+        /// <summary>Дно под водой: песок, камни, водоросли — рисует шейдер земли (WaterMath.hlsl → WtBottom).</summary>
+        static void SetBottom(Material ground, WaterMeta w, Texture2D waterMap)
+        {
+            ground.SetTexture("_WaterMap", waterMap);
+            ground.SetColor("_SandLight", ValleyFiles.ParseColor(w.bottom.sand[0]));
+            ground.SetColor("_SandDark", ValleyFiles.ParseColor(w.bottom.sand[1]));
+            ground.SetColor("_StoneLight", ValleyFiles.ParseColor(w.bottom.stone[0]));
+            ground.SetColor("_StoneDark", ValleyFiles.ParseColor(w.bottom.stone[1]));
+            ground.SetColor("_WeedLight", ValleyFiles.ParseColor(w.bottom.weed[0]));
+            ground.SetColor("_WeedDark", ValleyFiles.ParseColor(w.bottom.weed[1]));
+        }
+
+        /// <summary>Карта вида воды (src/world/water-look.ts): строка 0 — север, как в файле; числа, а не цвет (linear).</summary>
+        static Texture2D WaterMap(ValleyFiles f)
+        {
+            int res = f.terrain.resolution;
+            byte[] px = f.waterLook;
+            if (px == null)
+            {
+                // Старая выгрузка: стоячая чистая вода, берег по глубине.
+                Debug.LogWarning("OpenFW: нет waterflow.rgba8 — вода без течения, дно без песка. Запустите npm run terrain.");
+                px = new byte[res * res * 4];
+                for (int i = 0; i < res * res; i++)
+                {
+                    px[i * 4] = px[i * 4 + 1] = px[i * 4 + 2] = 128;
+                    px[i * 4 + 3] = f.water[i] != 0 ? (byte)255 : (byte)0;
+                }
+            }
+            Texture2D tex = new Texture2D(res, res, TextureFormat.RGBA32, false, true);
+            tex.wrapMode = TextureWrapMode.Clamp;
+            tex.filterMode = FilterMode.Bilinear;
+            tex.LoadRawTextureData(px);
+            tex.Apply();
+            return GeneratedAssets.Save(tex, "Layers", "WaterMap");
         }
 
         /// <summary>Высоты земли в метрах (строка 0 — юг), без сжатия и гаммы — для глубины воды.</summary>
@@ -219,6 +281,20 @@ namespace OpenFW.Import
             field.height = new Vector2(g.height[0], g.height[1]);
             field.minUp = Mathf.Cos(look.rock.slope[0] * Mathf.Deg2Rad);
             field.seed = look.mountains.seed;
+            field.tufts = PathTufts(f, g);
+        }
+
+        // Пучок (GrassClump) — высотой 1 м, а размер пучка у дороги в выгрузке — доля обычной травы: переводим в метры.
+        static GrassTufts PathTufts(ValleyFiles f, GrassMeta g)
+        {
+            float[] t = f.paths == null ? null : f.paths.tufts;
+            if (t == null || t.Length < 4) return null;
+            Vector4[] list = new Vector4[t.Length / 4];
+            for (int i = 0; i < list.Length; i++)
+                list[i] = new Vector4(t[i * 4], -t[i * 4 + 1], t[i * 4 + 2], t[i * 4 + 3] * (g.height[0] + g.height[1]) * 0.5f); // z в файле — на юг
+            GrassTufts tufts = ScriptableObject.CreateInstance<GrassTufts>();
+            tufts.places = list;
+            return GeneratedAssets.Save(tufts, null, "GrassTufts");
         }
 
         /// <summary>Пучок высотой 1 м: травинки-ленты из трёх отрезков, сужаются к кончику и чуть гнутся.</summary>

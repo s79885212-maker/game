@@ -16,6 +16,7 @@ struct SummonAttributes
     float3 normalOS : NORMAL;
     float4 tangentOS : TANGENT;
     float2 uv : TEXCOORD0;
+    float2 loose : TEXCOORD1; // x — расстояние до коры, м (tools/models/summon-sway.ts); у остальных моделей 0
     UNITY_VERTEX_INPUT_INSTANCE_ID
 };
 

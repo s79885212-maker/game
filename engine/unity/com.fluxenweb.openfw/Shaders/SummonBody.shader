@@ -19,6 +19,11 @@ Shader "OpenFW/SummonBody"
         _HeatPower ("Жар: степень", Float) = 1
         _Gleam ("Блик по краю", Vector) = (0, 0, 0, 1)
         _GleamPower ("Блик: степень", Float) = 3
+        _Runes ("Руны: середина, размах, на метр, скорость", Vector) = (1, 0, 0, 0)
+        _Rage ("Руны на замахе и ударе: во сколько раз", Float) = 1
+        _Fury ("Замах и удар, 0..1", Float) = 0
+        _Sway ("Покачивание: м, скорость, размер м, от коры м", Vector) = (0, 0, 1, 1)
+        _Through ("Просвечивание листа", Float) = 0
         _EdgeGlow ("Кромка появления", Vector) = (4, 2, 0.6, 1)
         _Origin ("Точка опоры (мир)", Vector) = (0, 0, 0, 3)
         _State ("Появление, вспышка, зерно, призрак", Vector) = (1, 0, 0, 0)
@@ -49,10 +54,23 @@ Shader "OpenFW/SummonBody"
             half4 _GhostColor;
             float4 _Origin;
             float4 _State;
+            float4 _Runes;
+            float4 _Sway;
+            float _Rage;
+            float _Fury;
+            float _Through;
             float _HeatPower;
             float _GleamPower;
             float _Cull;
         CBUFFER_END
+
+        // Место вершины в мире; листва и лозы качаются — одинаково в кадре, в тени и в глубине.
+        float3 SummonPlace(SummonAttributes v)
+        {
+            float3 p = TransformObjectToWorld(v.positionOS.xyz);
+            if (_Sway.x <= 0.0) return p;
+            return p + SmSway(p - _Origin.xyz, _Time.y + _State.z * 40.0, v.loose.x, _Sway.x, _Sway.y, _Sway.z, _Sway.w);
+        }
 
         // Ещё не проявилось — не рисуем; призрак — сетка через пиксель (сквозь него видно, а сортировать нечего).
         float SummonClip(float3 local, float4 positionCS)
@@ -84,7 +102,7 @@ Shader "OpenFW/SummonBody"
             SummonVaryings Vert(SummonAttributes v)
             {
                 UNITY_SETUP_INSTANCE_ID(v);
-                return SummonVertex(v, TransformObjectToWorld(v.positionOS.xyz), _Origin.xyz);
+                return SummonVertex(v, SummonPlace(v), _Origin.xyz);
             }
 
             half4 Frag(SummonVaryings i, bool front : SV_IsFrontFace) : SV_Target
@@ -106,6 +124,7 @@ Shader "OpenFW/SummonBody"
                 half3 glowMap = SAMPLE_TEXTURE2D(_GlowMap, sampler_GlowMap, i.uv + shift).rgb;
                 half3 glow = glowMap * _Glow.rgb;
                 glow *= SmPulse(t, _Pulse.x, _Pulse.y, seed) * SmFlowGlow(i.local, t + seed * 40.0, _Flow.x * 2.0, _Flow.y, _Flow.w);
+                glow *= SmRunes(i.positionWS.y, t, _Runes.x, _Runes.y, _Runes.z, _Runes.w) * lerp(1.0, _Rage, _Fury);
                 glow *= SmHeat(ndv, _HeatCenter.rgb, _HeatEdge.rgb, _HeatPower);
                 glow += _Gleam.rgb * SmFresnel(ndv, _GleamPower);
 
@@ -123,7 +142,13 @@ Shader "OpenFW/SummonBody"
                 s.emission = lerp(s.emission, ghost, _State.w * 0.8);
                 s.emission += _State.y * half3(1.5, 1.4, 1.3);
 
-                half3 col = UniversalFragmentPBR(SummonInput(i, n, view), s).rgb;
+                InputData d = SummonInput(i, n, view);
+                half3 col = UniversalFragmentPBR(d, s).rgb;
+                if (_Through > 0.0)
+                {
+                    Light sun = GetMainLight(d.shadowCoord);
+                    col += s.albedo * sun.color * (sun.shadowAttenuation * _Through * SmThrough(n, view, sun.direction));
+                }
                 return half4(MixFog(col, i.fog), 1);
             }
             ENDHLSL
@@ -145,7 +170,7 @@ Shader "OpenFW/SummonBody"
             {
                 UNITY_SETUP_INSTANCE_ID(v);
                 V o;
-                float3 p = TransformObjectToWorld(v.positionOS.xyz);
+                float3 p = SummonPlace(v);
                 o.positionCS = OpenFWShadowPosition(p, TransformObjectToWorldNormal(v.normalOS));
                 o.local = p - _Origin.xyz;
                 return o;
@@ -173,7 +198,7 @@ Shader "OpenFW/SummonBody"
             {
                 UNITY_SETUP_INSTANCE_ID(v);
                 V o;
-                float3 p = TransformObjectToWorld(v.positionOS.xyz);
+                float3 p = SummonPlace(v);
                 o.positionCS = TransformWorldToHClip(p);
                 o.local = p - _Origin.xyz;
                 return o;

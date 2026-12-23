@@ -268,6 +268,3 @@ export function atlasRgba(a: Atlas): Uint8Array {
   }
   return out;
 }
-
-/** Точка участка (s, t ∈ 0..1 внутри участка) → uv атласа. */
-export const regionUv = (r: Region, s: number, t: number): [number, number] => [r.u0 + (r.u1 - r.u0) * s, r.v0 + (r.v1 - r.v0) * t];

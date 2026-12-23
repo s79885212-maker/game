@@ -12,6 +12,7 @@ half4 _OpenFWToonShadow;   // цвет, на который умножается
 float4 _OpenFWToonRamp;    // x — порог света по N·L, y — мягкость границы, z — доля света неба
 half4 _OpenFWToonRim;      // rgb — цвет каймы, a — сила
 float4 _OpenFWToonRimPower;// x — степень (тоньше при большей)
+float4 _OpenFWDay;         // время суток (DayNight): x — сила света и теней 0..1, y — 1/x для цвета солнца, z — свечение, w — звёзды
 float4 _OpenFWWind;        // x — сила (м), y — скорость, z — размер порыва (м)
 
 // ---------- Шум: детерминированный, без текстур ----------
@@ -111,7 +112,9 @@ half3 OpenFWToonShade(half3 albedo, float3 normalWS, float3 positionWS, half rim
 {
     Light light;
     half lit = OpenFWLitAmount(normalWS, positionWS, light);
-    half3 sun = light.color * _OpenFWToonLight.rgb;
+    // У горизонта солнце сменяется луной: x гасит ступеньку, а цвет света (он уже ослаблен в x раз) возвращается к полному.
+    lit *= _OpenFWDay.x;
+    half3 sun = light.color * _OpenFWDay.y * _OpenFWToonLight.rgb;
     half3 shade = lerp(_OpenFWToonShadow.rgb, sun, lit);
     half3 sky = SampleSH(normalWS) * _OpenFWToonRamp.z;
     half3 col = albedo * (shade + sky + OpenFWLamps(positionWS, normalWS));

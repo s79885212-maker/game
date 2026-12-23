@@ -7,6 +7,8 @@
 // Всё склеивается в одну геометрию — как фигуры (partsGeometry), поэтому уровень вида рисуется одним
 // InstancedMesh. Модель без текстуры — цвет материалов уходит в цвет вершин; с текстурой (дома из набора
 // зданий: один атлас на все детали) — остаются UV, а текстура одна на все модели, что на неё ссылаются.
+// Бегущая вода (водопад): материал с extras.flow — отдельный слой со своей картинкой (поле water), её двигает flowMaterial.
+// Долина открывается с дальними уровнями, подробные догружаются по расстоянию (loadPropModels, model-stream.js).
 // Не загрузилась модель (нет файла, Git LFS не скачал его) — вид остаётся фигурами.
 
 import * as THREE from 'three';
@@ -14,34 +16,37 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { kindHeight, kindModelVariants } from './world/props.js';
 import { mergeColored } from './models.js';
+import { shareTextures } from './shared-textures.js';
 
 const DEG = Math.PI / 180;
 /** Свечение (emissive у материала) — ярче цвет, как glow у фигур: свет в песочнице не настоящий. */
 const GLOW_BOOST = 1.8;
 
 /**
- * Загружает модели всех видов с моделями: webModel (и webLods) или набор modelSet (природа из
- * npm run models: варианты × уровни). base — папка моделей ('./art/models').
- * Возвращает Map: id вида → варианты, у каждого — уровни по возрастанию from: [[{ geometry, map, from }]].
- * map — текстура (общая для моделей с одним файлом атласа) или null — цвет в вершинах. Первый уровень — from 0.
- * Не загрузился ближний уровень варианта — варианта нет; ни одного варианта — вида в Map нет (фигуры).
- * Не загрузился дальний — ближний виден дальше. Один файл (общий дальний уровень набора) грузится один раз.
+ * Модели всех видов: webModel (и webLods) или набор modelSet (природа из npm run models: варианты × уровни).
+ * base — папка моделей ('./art/models'). Возвращает { models, load }.
+ * models — Map: id вида → варианты, у каждого — уровни по возрастанию from: [[{ from, ready, geometry, map, foliage, water }]].
+ * map — текстура (одна на все модели с этим файлом атласа) или null — цвет в вершинах; water — { geometry, map }
+ * бегущей воды уровня или null. Первый уровень — from 0.
+ * Сразу грузится только самый дальний (простой) уровень варианта; остальные — ready: false, пока долина не позовёт
+ * load(level), когда маг подойдёт (model-stream.js). Дальний не загрузился — берём следующий, поближе; не загрузился
+ * ни один — варианта нет, ни одного варианта — вида в Map нет (фигуры). Один файл грузится один раз.
  */
 export async function loadPropModels(base, kinds) {
-  const loader = new GLTFLoader();
+  const loader = shareTextures(new GLTFLoader());
   const root = base.replace(/\/$/, '');
-  const textures = new Map(); // адрес картинки → текстура: атлас грузится в каждую модель, оставляем один
   const cache = new Map(); // id вида + файл → обещание модели
-  const load = (kind, file) => {
+  const sources = new Map(); // уровень → { kind, file }: откуда его грузить
+  const loadFile = (kind, file) => {
     const key = `${kind.id}|${file}`;
     if (!cache.has(key)) {
       const url = `${root}/${file}.glb`;
       cache.set(
         key,
         loader.loadAsync(url).then(
-          (gltf) => fitToKind(gltf, kind, new URL(url, location.href), textures),
+          (gltf) => fitToKind(gltf, kind),
           (err) => {
-            console.warn(`Модель ${url} (вид ${kind.id}) не загрузилась — стоят фигуры.`, err);
+            console.warn(`Модель ${url} (вид ${kind.id}) не загрузилась.`, err);
             return null;
           },
         ),
@@ -49,30 +54,44 @@ export async function loadPropModels(base, kinds) {
     }
     return cache.get(key);
   };
-  const out = new Map();
+  const load = async (level) => {
+    const { kind, file } = sources.get(level);
+    const model = await loadFile(kind, file);
+    if (model) Object.assign(level, model, { ready: true });
+    else level.failed = true;
+    return level.ready;
+  };
+  const models = new Map();
   await Promise.all(
     kinds.map(async (kind) => {
-      const variants = [];
-      for (const files of kindModelVariants(kind)) {
-        const loaded = await Promise.all(files.map((f) => load(kind, f.file)));
-        if (!loaded[0]) continue;
-        const levels = [];
-        loaded.forEach((m, i) => m && levels.push({ ...m, from: files[i].from }));
-        variants.push(levels);
-      }
-      if (variants.length) out.set(kind.id, variants);
+      const variants = await Promise.all(
+        kindModelVariants(kind).map(async (files) => {
+          const levels = files.map(({ file, from }) => {
+            const level = { from, ready: false };
+            sources.set(level, { kind, file });
+            return level;
+          });
+          for (let i = levels.length - 1; i >= 0; i--) if (await load(levels[i])) return levels;
+          return null;
+        }),
+      );
+      const found = variants.filter(Boolean);
+      if (found.length) models.set(kind.id, found);
     }),
   );
-  return out;
+  return { models, load };
 }
 
-/** Сцена glTF → { geometry, map }: одна геометрия, поставленная по modelFit вида. */
-function fitToKind(gltf, kind, url, textures) {
+/** Сцена glTF → { geometry, map, foliage, water }: одна геометрия, поставленная по modelFit вида. */
+function fitToKind(gltf, kind) {
   const scene = gltf.scene;
   scene.updateMatrixWorld(true);
-  const meshes = [];
-  scene.traverse((o) => o.isMesh && meshes.push(o));
+  const all = [];
+  scene.traverse((o) => o.isMesh && all.push(o));
   const firstMat = (o) => (Array.isArray(o.material) ? o.material[0] : o.material);
+  // Вода (материал с extras.flow) — отдельно: у неё своя картинка, прозрачность и движение.
+  const flowing = all.filter((o) => firstMat(o)?.userData?.flow);
+  const meshes = flowing.length ? all.filter((o) => !flowing.includes(o)) : all;
   const map = firstMat(meshes[0])?.map ?? null;
   // Текстура остаётся, только если она у всех частей одна (набор зданий: один атлас) — иначе цвет в вершинах.
   // Сравнение по картинке: загрузчик может дать каждой детали свою копию текстуры одного файла.
@@ -93,7 +112,15 @@ function fitToKind(gltf, kind, url, textures) {
   }
   geo.computeBoundingBox();
   geo.computeBoundingSphere();
-  return { geometry: geo, map: textured ? sharedTexture(gltf, map, url, textures) : null, foliage };
+  let water = null;
+  if (flowing.length) {
+    // Вода стоит как сделана — вместе с остальной моделью (modelFit: origin).
+    const g = texturedGeometry(flowing, firstMat, false);
+    if (kind.modelYaw) g.rotateY(kind.modelYaw * DEG);
+    g.computeBoundingSphere();
+    water = { geometry: g, map: firstMat(flowing[0]).map };
+  }
+  return { geometry: geo, map: textured ? map : null, foliage, water };
 }
 
 /** Части без текстуры: цвет материала → цвет вершин (как у фигур). */
@@ -102,7 +129,8 @@ function coloredGeometry(meshes, firstMat) {
     const mat = firstMat(o);
     const color = mat.color ? mat.color.clone() : new THREE.Color(1, 1, 1);
     // Светящееся: цвет свечения вместо цвета вершин не берём — он и так в вершинах, просто ярче.
-    if (mat.emissive && mat.emissive.getHex() !== 0) color.multiplyScalar(GLOW_BOOST);
+    const glows = !!mat.emissive && mat.emissive.getHex() !== 0;
+    if (glows) color.multiplyScalar(GLOW_BOOST);
     let geometry = o.geometry;
     if (!geometry.attributes.color) {
       geometry = geometry.clone();
@@ -110,7 +138,7 @@ function coloredGeometry(meshes, firstMat) {
       geometry.setAttribute('color', new THREE.BufferAttribute(new Float32Array(n * 3).fill(1), 3));
     }
     // У модели со скелетом (манекен в T-позе) берём позу привязки: матрица узла сетки.
-    return { geometry, matrix: o.matrixWorld, color };
+    return { geometry, matrix: o.matrixWorld, color, glow: glows ? 1 : 0 };
   });
   return mergeColored(items);
 }
@@ -122,6 +150,8 @@ function coloredGeometry(meshes, firstMat) {
  */
 function texturedGeometry(meshes, firstMat, foliage) {
   const indexed = meshes.every((o) => o.geometry.index);
+  // Есть светящееся — атрибут glow у всех частей: склейке нужны одинаковые атрибуты (models.js → glowMaterial).
+  const anyGlow = meshes.some((o) => (firstMat(o)?.emissive?.getHex() ?? 0) !== 0);
   const parts = meshes.map((o) => {
     const src = o.geometry;
     const g = new THREE.BufferGeometry();
@@ -131,27 +161,18 @@ function texturedGeometry(meshes, firstMat, foliage) {
     if (!g.attributes.normal) g.computeVertexNormals();
     const n = g.attributes.position.count;
     const own = foliage ? src.attributes.color : null;
-    const col = new Float32Array(n * 3).fill(1);
+    const lit = firstMat(o)?.emissive; // светящееся (пламя, кристалл) — ярче цвета атласа, как у моделей без текстуры
+    const col = new Float32Array(n * 3).fill(lit && lit.getHex() !== 0 ? GLOW_BOOST : 1);
     if (own) for (let i = 0; i < n; i++) (col[i * 3] = own.getX(i)), (col[i * 3 + 1] = own.getY(i)), (col[i * 3 + 2] = own.getZ(i));
     g.setAttribute('color', new THREE.BufferAttribute(col, 3));
     g.setAttribute('sway', new THREE.BufferAttribute(new Float32Array(n).fill(firstMat(o)?.userData?.foliage ? 1 : 0), 1));
+    if (anyGlow) g.setAttribute('glow', new THREE.BufferAttribute(new Float32Array(n).fill(lit && lit.getHex() !== 0 ? 1 : 0), 1));
+    // Своего света у общего материала днём нет: светящимся граням — нормаль вверх, чтобы на теневой стороне они не гасли.
+    if (lit && lit.getHex() !== 0) for (let i = 0; i < n; i++) g.attributes.normal.setXYZ(i, 0, 1, 0);
     return g;
   });
   if (parts.length === 1) return parts[0];
   const merged = mergeGeometries(indexed ? parts : parts.map((g) => g.toNonIndexed()));
   for (const g of parts) g.dispose();
   return merged;
-}
-
-/** Одна текстура на файл картинки: дома с одним атласом рисуются одним материалом. */
-function sharedTexture(gltf, map, url, textures) {
-  const uri = gltf.parser.json.images?.[0]?.uri;
-  const key = uri ? new URL(uri, url).href : map.uuid;
-  const known = textures.get(key);
-  if (known) {
-    map.dispose();
-    return known;
-  }
-  textures.set(key, map);
-  return map;
 }

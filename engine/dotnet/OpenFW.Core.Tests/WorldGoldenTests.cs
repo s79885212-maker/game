@@ -416,5 +416,45 @@ namespace OpenFW.Tests
             TestContext.Out.WriteLine($"Россыпь: первые {first.Count} и каждый сотый — не совпало {firstBad}");
             Assert.That(firstBad, Is.LessThanOrEqualTo(allowed), string.Join("\n", bad));
         }
+
+        // ---------- существа ----------
+
+        [Test]
+        public void Creatures_MatchGolden()
+        {
+            var g = G["creatures"];
+            var t = Terrain;
+            var props = PropPlacer.Place(AreaWithCity, t, WorldData.LoadProps(Files));
+            var sw = Stopwatch.StartNew();
+            var places = CreaturePlacer.Place(AreaWithCity, t, props, WorldData.LoadProps(Files), WorldData.LoadCreatures(Files));
+            double ms = sw.Elapsed.TotalMilliseconds;
+            var exp = g["creatures"];
+            TestContext.Out.WriteLine($"Существа: C# {places.Creatures.Count} за {ms:F0} мс (TS {exp.Count} за {G["timing"]["creaturesMs"]} мс), роёв {places.Swarms.Count} (TS {g["swarms"].Count})");
+
+            // Стада зависят от поверхности и россыпи, а они могут разойтись в редких узлах (см. Props_MatchGolden): терпим одно-два расхождения.
+            var bad = new List<string>();
+            int mismatch = Math.Abs(places.Creatures.Count - exp.Count);
+            for (int i = 0; i < Math.Min(exp.Count, places.Creatures.Count); i++)
+            {
+                var diff = JsonCompare.Diff(exp[i], places.Creatures[i].ToJson(), $"creatures[{i}]");
+                if (diff.Count == 0) continue;
+                mismatch++;
+                if (bad.Count < 10) bad.AddRange(diff);
+            }
+            Assert.That(mismatch, Is.LessThanOrEqualTo(2), string.Join("\n", bad));
+
+            var sw2 = g["swarms"];
+            Assert.That(places.Swarms.Count, Is.EqualTo(sw2.Count), "роёв");
+            for (int i = 0; i < sw2.Count; i++)
+            {
+                var e = sw2[i];
+                var a = places.Swarms[i];
+                Assert.That(a.At, Is.EqualTo(e["at"].AsString), $"swarms[{i}].at");
+                Assert.That(a.Count, Is.EqualTo((int)e["count"].AsNumber), $"swarms[{i}].count");
+                Assert.That(a.X, Is.EqualTo(e["x"].AsNumber).Within(1e-6), $"swarms[{i}].x");
+                Assert.That(a.Z, Is.EqualTo(e["z"].AsNumber).Within(1e-6), $"swarms[{i}].z");
+                Assert.That(a.Y, Is.EqualTo(e["y"].AsNumber).Within(1e-3), $"swarms[{i}].y");
+            }
+        }
     }
 }

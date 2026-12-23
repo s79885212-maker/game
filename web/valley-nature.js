@@ -9,14 +9,18 @@
 //
 // Мелочь (data/clutter.json, src/world/clutter.ts): пучки травы, цветы, папоротник, грибы, галька и
 // камешки по краям троп — только в круге radius вокруг камеры. Один InstancedMesh на вариант модели;
-// пересчёт — когда камера сдвинулась на rebuild метров. К краю круга мелочь уменьшается до нуля, чтобы
+// пересчёт — когда камера сдвинулась на rebuild метров, порциями по кадрам (frame-slices.js), а рисуются только
+// квадраты в кадре (cell-instances.js). К краю круга мелочь уменьшается до нуля, чтобы
 // не выскакивала. Моделей нет (не запускали npm run models) — мелочи нет, остальное работает.
 
 import * as THREE from 'three';
-import { naturalPaths, pathPebbles, pathRibbon, ribbonIndex } from './world/paths.js';
-import { clutterAround, groundTint } from './world/clutter.js';
+import { grassyGround, naturalPaths, pathPebbles, pathRibbon, pathTuftSteps, ribbonIndex } from './world/paths.js';
+import { mipTexture, NOISE_TILE, roadGrass, sampleTexture } from './world/ground-shade.js';
+import { clutterRows, groundTint } from './world/clutter.js';
 import { hash } from './world/noise.js';
 import { grassMaterial } from './models.js';
+import { createCellInstances } from './cell-instances.js';
+import { createFrameSlices } from './frame-slices.js';
 
 /** Сэмплов ленты в одном куске (шаг 0,8 м → ~60 м). */
 const PIECE = 76;
@@ -42,22 +46,27 @@ export function clutterModelKinds(clutter) {
  * @param o.area, o.t — область и рельеф; o.ax, o.ay, o.az — начало координат сцены в области;
  * o.paths — data/paths.json или null; o.clutter — data/clutter.json или null; o.models — Map из loadPropModels
  * (с псевдовидами clutterModelKinds); o.onPath — маска узлов тропы (pathGround); o.blocked(x, z) — место
- * занято (координаты области); o.far — дальше этого ленту не рисовать; o.seed — сид мира.
+ * занято (координаты области); o.groundLook, o.groundParams — рисунок земли (ground-material.js, data/ground.json) или null; o.far — дальше этого ленту не рисовать; o.grass — отбор и пересборка мелочи (render.json → grass); o.seed — сид мира.
  */
 export function createNatureView(o) {
-  const { area, t, ax, ay, az, paths: pathParams, clutter, models, onPath, blocked, far, seed } = o;
+  const { area, t, ax, ay, az, paths: pathParams, clutter, models, onPath, blocked, far, grass, seed, groundLook, groundParams } = o;
   const group = new THREE.Group();
   group.name = 'nature';
   const pieces = [];
   const trails = pathParams ? naturalPaths(area, pathParams, seed) : [];
+  // Вокруг дороги трава (1) или голая земля города (0): там нет ни обрыва, ни травы посередине.
+  const turfAt = pathParams ? grassyGround(area, t, o.colorSurface ?? t.surface) : () => 1;
   if (pathParams) buildRibbons();
+  const roadMask = pathParams && groundLook ? buildRoadMask() : null;
+  /** Пересборка мелочи: обоим слоям вместе — не больше grass.budget мс за кадр. */
+  const slices = createFrameSlices(grass.budget);
   const clutterView = clutter ? buildClutter(clutter, 'clutter:', true) : null;
   // Ковёр травы (clutter.json → field): густые площадки травы ближе к герою, подкрашенные под цвет земли.
   const fieldView = clutter?.field ? buildClutter(clutter.field, 'field:', false) : null;
 
   // ---------- тропинки ----------
   function buildRibbons() {
-    const material = new THREE.MeshLambertMaterial({
+    const material = groundLook?.road ?? new THREE.MeshLambertMaterial({
       vertexColors: true,
       transparent: true,
       depthWrite: false,
@@ -68,7 +77,7 @@ export function createNatureView(o) {
     });
     const wet = (x, z) => !Number.isNaN(t.water[Math.round(x / t.cell) + Math.round(z / t.cell) * t.res]);
     trails.forEach((trail, k) => {
-      const r = pathRibbon(trail, k, pathParams, seed, heightAtArea, wet);
+      const r = pathRibbon(trail, k, pathParams, seed, heightAtArea, wet, turfAt);
       for (let start = 0; start < r.rows - 1; start += PIECE) {
         const end = Math.min(r.rows - 1, start + PIECE);
         const n = (end - start + 1) * r.across;
@@ -81,6 +90,8 @@ export function createNatureView(o) {
         const geo = new THREE.BufferGeometry();
         geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
         geo.setAttribute('color', new THREE.BufferAttribute(r.rgba.slice(start * r.across * 4, start * r.across * 4 + n * 4), 4));
+        if (groundLook) geo.setAttribute('road', new THREE.BufferAttribute(r.road.slice(start * r.across * 4, start * r.across * 4 + n * 4), 4));
+        if (groundLook) geo.setAttribute('turf', new THREE.BufferAttribute(r.turf.slice(start * r.across, start * r.across + n), 1));
         geo.setIndex(ribbonIndex(r, start, end));
         geo.computeVertexNormals();
         geo.computeBoundingSphere();
@@ -93,6 +104,13 @@ export function createNatureView(o) {
         pieces.push(mesh);
       }
     });
+  }
+
+  /** Где на дороге трава — та же маска, что в шейдере: живые пучки встают ровно на нарисованные клочья. */
+  function buildRoadMask() {
+    const noise = mipTexture(groundLook.noise);
+    const at = (x, z, tile) => sampleTexture(noise, x, z, tile);
+    return (x, z, e, q) => roadGrass(groundParams.road, e, q, at(x, z, NOISE_TILE.clump)[0], at(x, z, NOISE_TILE.fray)[1], at(x, z, NOISE_TILE.broad)[2], 0.5);
   }
 
   function heightAtArea(x, z) {
@@ -119,13 +137,15 @@ export function createNatureView(o) {
         const mesh = new THREE.InstancedMesh(geo, material, cap);
         mesh.count = 0;
         mesh.receiveShadow = true;
-        mesh.frustumCulled = false; // все экземпляры рядом с камерой
+        mesh.frustumCulled = false; // отбор — свой, по квадратам (cell-instances.js)
         mesh.name = `${prefix}${id}:${v}`;
         group.add(mesh);
         meshes.set(`${id}:${v}`, mesh);
       }
     }
     if (!meshes.size) return null;
+    const R = clutter.radius;
+    const instances = createCellInstances([...meshes.values()], cap, R, grass.cell);
     const pebbles = withPebbles && pathParams ? pathPebbles(trails, pathParams, seed) : [];
     const pebbleKind = withPebbles && clutter.kinds.pebbles ? 'pebbles' : null;
     const last = new THREE.Vector3(NaN, 0, 0);
@@ -135,66 +155,95 @@ export function createNatureView(o) {
     const at = new THREE.Vector3();
     const sc = new THREE.Vector3();
     const tint = new THREE.Color();
-    const R = clutter.radius;
 
-    function rebuild(cam) {
-      const cx = cam.x + ax, cz = cam.z + az;
-      const items = clutterAround(area, t, clutter, cx, cz, R, onPath ? (i) => onPath[i] === 1 : undefined, blocked);
+    /** Собрать мелочь вокруг места (cx, cz) области: генератор — прерваться можно после каждого yield. */
+    function* rebuild(cx, cz) {
+      instances.begin(cx - ax, cz - az);
+      for (const row of clutterRows(area, t, clutter, cx, cz, R, onPath ? (i) => onPath[i] === 1 : undefined, blocked)) {
+        for (const it of row) place(it, cx, cz);
+        yield;
+      }
       if (pebbleKind) {
         const kind = clutter.kinds[pebbleKind];
         pebbles.forEach((p, i) => {
           if ((p.x - cx) ** 2 + (p.z - cz) ** 2 > R * R) return;
-          items.push({ kind: pebbleKind, variant: kind.variants[i % kind.variants.length], x: p.x, z: p.z, rot: p.rot, scale: p.scale });
+          place({ kind: pebbleKind, variant: kind.variants[i % kind.variants.length], x: p.x, z: p.z, rot: p.rot, scale: p.scale }, cx, cz);
         });
+        yield;
       }
-      for (const mesh of meshes.values()) mesh.count = 0;
-      for (const it of items) {
-        const mesh = meshes.get(`${it.kind}:${it.variant}`);
-        if (!mesh || mesh.count >= cap) continue;
-        // К краю круга — меньше, у самого края — ноль: мелочь не выскакивает из ниоткуда.
-        const d = Math.sqrt((it.x - cx) ** 2 + (it.z - cz) ** 2) / R;
-        const fade = d < 0.7 ? 1 : Math.max(0, (1 - d) / 0.3);
-        if (fade <= 0.02) continue;
-        q.setFromAxisAngle(up, it.rot);
-        // Сам наклон склона не повторяем: пучок травы и так «стоит» — но опускаем на 3 см, чтобы не висел.
-        m.compose(at.set(it.x - ax, heightAtArea(it.x, it.z) - ay - 0.03, it.z - az), q, sc.setScalar(it.scale * fade));
-        mesh.setMatrixAt(mesh.count, m);
-        tint.setScalar(0.85 + hash(Math.round(it.x * 7), Math.round(it.z * 7), 31) * 0.25);
-        if (surfTint) {
-          const g = surfTint[t.surface[Math.round(it.x / t.cell) + Math.round(it.z / t.cell) * t.res]] ?? [1, 1, 1];
-          tint.setRGB(tint.r * g[0], tint.g * g[1], tint.b * g[2]);
+      // Живая трава на клочьях у дороги и между колеями — в слое ковра.
+      if (!withPebbles && roadMask && clutter.kinds.lush && clutter.kinds.dry) {
+        const near = (x, z, r) => (x - cx) ** 2 + (z - cz) ** 2 < (R + r) ** 2;
+        for (const tufts of pathTuftSteps(trails, pathParams, groundParams.tufts, seed, roadMask, near, turfAt)) {
+          for (const it of tufts) {
+            if (!Number.isNaN(t.water[Math.round(it.x / t.cell) + Math.round(it.z / t.cell) * t.res]) || blocked?.(it.x, it.z)) continue;
+            const kind = it.dry ? 'dry' : 'lush';
+            place({ kind, variant: clutter.kinds[kind].variants[0], x: it.x, z: it.z, rot: it.rot, scale: it.scale, tuft: true }, cx, cz);
+          }
+          yield;
         }
-        mesh.setColorAt(mesh.count, tint);
-        mesh.count++;
       }
-      for (const mesh of meshes.values()) {
-        mesh.instanceMatrix.needsUpdate = true;
-        if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
-      }
+      instances.end();
     }
+
+    /** Одна штука мелочи: размер (к краю круга — меньше), место на рельефе, оттенок. */
+    function place(it, cx, cz) {
+      const mesh = meshes.get(`${it.kind}:${it.variant}`);
+      if (!mesh) return;
+      // К краю круга — меньше, у самого края — ноль: мелочь не выскакивает из ниоткуда.
+      const d = Math.sqrt((it.x - cx) ** 2 + (it.z - cz) ** 2) / R;
+      const fade = d < 0.7 ? 1 : Math.max(0, (1 - d) / 0.3);
+      if (fade <= 0.02) return;
+      q.setFromAxisAngle(up, it.rot);
+      // Сам наклон склона не повторяем: пучок травы и так «стоит» — но опускаем на 3 см, чтобы не висел.
+      m.compose(at.set(it.x - ax, heightAtArea(it.x, it.z) - ay + (it.tuft ? 0.02 : -0.03), it.z - az), q, sc.setScalar(it.scale * fade));
+      tint.setScalar(0.85 + hash(Math.round(it.x * 7), Math.round(it.z * 7), 31) * 0.25);
+      if (surfTint) {
+        // Под дорогой узел — «земля», а трава там та же, что рядом: цвет берём без дороги.
+        const g = surfTint[(o.colorSurface ?? t.surface)[Math.round(it.x / t.cell) + Math.round(it.z / t.cell) * t.res]] ?? [1, 1, 1];
+        tint.setRGB(tint.r * g[0], tint.g * g[1], tint.b * g[2]);
+      }
+      instances.put(mesh, at, m, it.scale * fade, tint);
+    }
+
+    let job = null; // последняя начатая пересборка; доделанную finish() просто пропустит
     return {
-      update(cam) {
-        if (Number.isFinite(last.x) && Math.hypot(cam.x - last.x, cam.z - last.z) < clutter.rebuild) return;
+      /** Камера ушла на rebuild метров — начать пересборку. */
+      follow(cam) {
+        const moved = Math.hypot(cam.x - last.x, cam.z - last.z);
+        if (moved < clutter.rebuild) return;
+        // Прошлая не успела (кадры редкие) — доделать: иначе трава отстанет от героя.
+        if (job) slices.finish(job);
         last.copy(cam);
-        rebuild(cam);
+        job = rebuild(cam.x + ax, cam.z + az);
+        // Первый раз или герой перенёсся: прежней мелочи тут нет, ждать нельзя.
+        if (!(moved < clutter.rebuild * 2)) slices.finish(job);
+        else slices.add(job);
       },
-      count: () => [...meshes.values()].reduce((s, m) => s + m.count, 0),
+      cull: instances.cull,
+      count: instances.total,
     };
   }
 
   const tmpV = new THREE.Vector3();
   return {
     group,
-    /** Каждый кадр: дальние куски ленты прячутся, мелочь пересобирается, когда камера ушла. */
-    update(cameraPos) {
+    /** Каждый кадр: дальние куски ленты прячутся, мелочь понемногу пересобирается, когда камера ушла. */
+    update(camera) {
+      const cameraPos = camera.position;
       for (const p of pieces) {
         const bs = p.geometry.boundingSphere;
         p.visible = tmpV.copy(bs.center).distanceTo(cameraPos) - bs.radius < far;
       }
-      clutterView?.update(cameraPos);
-      fieldView?.update(cameraPos);
+      fieldView?.follow(cameraPos);
+      clutterView?.follow(cameraPos);
+      slices.run();
+      clutterView?.cull(camera);
+      fieldView?.cull(camera);
     },
-    /** Сколько мелочи сейчас нарисовано (для отладки и тестов). */
+    /** Сколько пересборок мелочи ещё не доделано (для замеров и проверок). */
+    clutterLeft: slices.left,
+    /** Сколько мелочи сейчас вокруг камеры (для отладки и тестов). */
     clutterCount: () => (clutterView?.count() ?? 0) + (fieldView?.count() ?? 0),
   };
 }

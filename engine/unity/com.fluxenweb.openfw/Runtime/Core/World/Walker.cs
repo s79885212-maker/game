@@ -164,5 +164,43 @@ namespace OpenFW.World
             // Прыжок: уступ не выше JumpHeight, а там, куда приземлился (SlopeProbe вперёд), — ровно.
             return airborne && rise <= _p.JumpHeight && Steepness(px, pz) <= _maxRise;
         }
+
+        /// <summary>
+        /// Дойдёт ли тот, кто дороги не ищет (враг: идёт прямо, упёрся — в обход под ±45° и ±90°), из (fx, fz) до (tx, tz):
+        /// greedyReach из walk.ts. Топчется на месте 12 шагов подряд или упёрся совсем — не дойдёт.
+        /// </summary>
+        public bool GreedyReach(double fx, double fz, double tx, double tz, double step = 1)
+        {
+            double x = fx, z = fz;
+            double best = Geo.Hypot(tx - x, tz - z);
+            int idle = 0;
+            double limit = (best / step) * 3 + 20;
+            for (int i = 0; i < limit; i++)
+            {
+                double len = Geo.Hypot(tx - x, tz - z);
+                if (len < step * 2) return true;
+                double dx = ((tx - x) / len) * step, dz = ((tz - z) / len) * step;
+                bool moved = false;
+                foreach (double turn in Enemies.Turns)
+                {
+                    double c = Math.Cos(turn), s = Math.Sin(turn);
+                    double nx = x + dx * c - dz * s, nz = z + dx * s + dz * c;
+                    if (!CanStep(x, z, nx, nz)) continue;
+                    x = nx;
+                    z = nz;
+                    moved = true;
+                    break;
+                }
+                if (!moved) return false;
+                double d = Geo.Hypot(tx - x, tz - z);
+                if (d < best - step / 2)
+                {
+                    best = d;
+                    idle = 0;
+                }
+                else if (++idle > 12) return false;
+            }
+            return false;
+        }
     }
 }

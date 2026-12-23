@@ -26,6 +26,8 @@ namespace OpenFW.World
         public Defense Defense;
         /// <summary>Чем сейчас держат блок (оружие в руке); null — нечем.</summary>
         public Func<Weapon> Guard;
+        /// <summary>Мирные существа — добыча волков; null — волки не охотятся.</summary>
+        public IWild Wild;
 
         public static CombatTools From(MagicKit kit, GroundMagic ground, Defense defense = null, Func<Weapon> guard = null) =>
             new CombatTools { Ground = ground, Spell = kit.ForEnemy, Pool = kit.Pool(), React = kit.React, Defense = defense, Guard = guard };
@@ -42,6 +44,12 @@ namespace OpenFW.World
         public CombatData Data { get; }
         public Hero Hero { get; }
         public Enemies Enemies { get; }
+        /// <summary>Мирные существа: в игре они появляются позже боя (CreatureLife.Start), поэтому ставятся отдельно.</summary>
+        public IWild Wild
+        {
+            get => _tools.Wild;
+            set => _tools.Wild = value;
+        }
 
         public Combat(Area area, CombatData data, Walker walker, CombatTools tools)
         {
@@ -71,11 +79,14 @@ namespace OpenFW.World
                 _view.Z = z;
                 _view.Alive = Hero.Alive;
                 _view.Hidden = Hero.Status.Hidden;
+                _view.Prey = _tools.Wild?.Prey(t);
+                _view.Night = _tools.Wild?.Night ?? 0;
                 _stepEvents.Clear();
                 Enemies.Update(t, h, _view, _stepEvents);
                 foreach (var e in _stepEvents)
                 {
                     events.Add(e);
+                    if (e.Type == CombatEventType.Bite && e.Hit) _tools.Wild?.Bite(e.Prey, e.Amount, e.Enemy.X, e.Enemy.Z, t);
                     bool strikes = e.Type == CombatEventType.Attack || (e.Type == CombatEventType.Cast && e.Spell.Aim != SpellAim.Self);
                     if (!strikes || !e.Hit) continue;
                     // Враг ударил врага (подчинённый — своих или свои — подчинённого): урон и состояния сразу здесь.

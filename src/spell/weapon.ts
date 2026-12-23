@@ -32,6 +32,8 @@ export interface Weapon {
   glow: string | null;
   /** Длина клинка (для модели), м. */
   length: number;
+  /** 3D-модель внутри art/models без расширения; нет — фигура из кода (web/models.js). */
+  mesh?: string;
   /** Выносливость за удар (data/warrior.json — запас). */
   stamina: number;
   /** Доля урона спереди, которую держит блок этим оружием. */

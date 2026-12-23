@@ -17,6 +17,11 @@ seed; форма деталей — `tools/models/recipes.ts`). Поправил
 Head, Left/Right Arm, ForeArm, Hand, UpLeg, Leg, Foot; каждый кусок жёстко привязан к своей кости). Его можно
 загрузить в Mixamo (`.obj` — для авто-скелета Mixamo, `.glb` — уже со своим скелетом) или в Blender и анимировать.
 
+### Мелкие предметы и оружие (`items/`, `weapons/`)
+
+Сундук, костёр, палатка, колодец, прилавок, телега, плетень, стог (`items/`, поле `modelSet` в `data/props.json`) и всё оружие
+(`weapons/`, поле `mesh` в `data/weapons.json`) строит `python items/source/run.py`. Варианты, хват, стыковка — `items/README.md`.
+
 ### Природа (`nature/`)
 
 Деревья (сосна, ель, дуб, берёза, сухое), камни, валуны, скалы, кусты, пни, брёвна, тростник и мелочь под ногами
@@ -26,6 +31,11 @@ Head, Left/Right Arm, ForeArm, Hand, UpLeg, Leg, Foot; каждый кусок �
 Листва — карточки с атласом `nature/textures/foliage.png` (тоже рисуется кодом в `npm run models`, лицензия наша,
 сторонних текстур нет): вырез по альфе, цвет и светотень — в вершинах.
 Посмотреть без Unity — `npm run models:sheet`; подробно — `docs/world/nature.md`.
+
+### Руины, водопад и мельница (`ruins/`)
+
+Строит `python ruins/source/run.py`; ставятся как дома набора, `"modelFit": "origin"`. Два особых материала: `RuinsGlow`
+(светится) и `RuinsFlow` (бегущая вода). Описание и пересборка — `ruins/README.md`.
 
 ## Как подключить модель к виду
 
@@ -52,6 +62,16 @@ Head, Left/Right Arm, ForeArm, Hand, UpLeg, Leg, Foot; каждый кусок �
 Текстура — общий атлас `buildings/textures/` (`.glb` ссылаются на него относительным путём, папки держать рядом):
 песочница грузит его один раз на все дома. `tests/buildings.test.ts` проверяет, что файлы на месте, фигуры в размер
 модели и уровни подробности совпадают.
+
+**Дома Рунгарда** (`buildings/town/`, 8 видов по 3–4 фасада) подключены набором, как природа: какой фасад у дома,
+решает его место (`propVariant`), одинаково в песочнице и в Unity. `modelFar: "own"` — у каждого фасада свой дальний
+уровень `_a_lod2` (а не общий `_far`), и модель берёт цвет из текстуры, а не из материалов-палитры:
+
+```json
+"modelSet": "buildings/town/townhouse_a", "modelVariants": 4, "modelLods": [25, 60], "modelFar": "own", "modelFit": "origin"
+```
+
+Описание и пересборка — `buildings/TOWN.md`.
 
 ## Что делает импорт
 

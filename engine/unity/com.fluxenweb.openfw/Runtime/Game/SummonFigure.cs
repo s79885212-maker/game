@@ -1,4 +1,4 @@
-// Одно призванное существо на глазах: модель (или простая фигура), клипы, свет у груди, частицы, появление и исчезание.
+// Одно призванное существо на глазах: модель (или простая фигура), клипы, огоньки на костях, частицы, появление и исчезание.
 // Что делает существо — решает ядро (Allies), какой клип и когда удар — SummonPose; здесь только показ.
 using System.Collections.Generic;
 using UnityEngine;
@@ -16,13 +16,20 @@ namespace OpenFW.Game
 
         static readonly int State = Shader.PropertyToID("_State"), Origin = Shader.PropertyToID("_Origin");
         static readonly int GhostColor = Shader.PropertyToID("_GhostColor"), EdgeGlow = Shader.PropertyToID("_EdgeGlow");
-        static readonly int BodyColor = Shader.PropertyToID("_Color"), Glow = Shader.PropertyToID("_Glow");
+        static readonly int BodyColor = Shader.PropertyToID("_Color"), Glow = Shader.PropertyToID("_Glow"), Fury = Shader.PropertyToID("_Fury");
 
         sealed class Spot
         {
             public SummonFxSpot Look;
             public SummonEffect Effect;
             public ParticleSystem System;
+            public Transform Bone;
+        }
+
+        sealed class Lamp
+        {
+            public SummonLightLook Look;
+            public Light Light;
             public Transform Bone;
         }
 
@@ -43,8 +50,7 @@ namespace OpenFW.Game
         PlayableGraph graph;
         AnimationMixerPlayable mixer;
         AnimationClipPlayable[] clips;
-        Light light;
-        Transform lightBone;
+        readonly List<Lamp> lamps = new List<Lamp>();
         double lastX, lastZ, lastHp;
         float speed, flashUntil, doneAt = -1f;
         bool fxOn = true;
@@ -82,7 +88,7 @@ namespace OpenFW.Game
                 height = rig.height * (float)model.Scale;
                 edge = Linear(model.Edge, 3f);
                 pose = new SummonPose(Play(rig), model, look);
-                BuildLight();
+                BuildLights();
                 BuildFx(models);
             }
             else
@@ -137,17 +143,20 @@ namespace OpenFW.Game
             return list;
         }
 
-        void BuildLight()
+        void BuildLights()
         {
-            lightBone = Bone(model.Light.Bone);
-            var go = new GameObject("Light");
-            go.transform.SetParent(root.transform, false);
-            light = go.AddComponent<Light>();
-            light.type = LightType.Point;
-            light.color = Shapes.Parse(model.Light.Color);
-            light.range = (float)model.Light.Range;
-            light.shadows = LightShadows.None;
-            light.intensity = 0f;
+            foreach (SummonLightLook l in model.Lights)
+            {
+                var go = new GameObject("Light " + l.Bone);
+                go.transform.SetParent(root.transform, false);
+                Light light = go.AddComponent<Light>();
+                light.type = LightType.Point;
+                light.color = Shapes.Parse(l.Color);
+                light.range = (float)l.Range;
+                light.shadows = LightShadows.None;
+                light.intensity = 0f;
+                lamps.Add(new Lamp { Look = l, Light = light, Bone = Bone(l.Bone) });
+            }
         }
 
         void BuildFx(SummonModels models)
@@ -190,13 +199,13 @@ namespace OpenFW.Game
 
             bool near = (t.position - eye).sqrMagnitude < look.FxDistance * look.FxDistance;
             Effects(near && ally.Mode != AllyMode.Gone);
-            if (light != null) Shine(near);
+            for (int i = 0; i < lamps.Count; i++) Shine(lamps[i], i, near);
             Paint(block, t.position);
 
             if (!pose.Done) return;
             doneAt = Time.time;
             body.gameObject.SetActive(false);
-            if (light != null) light.enabled = false;
+            foreach (Lamp l in lamps) l.Light.enabled = false;
         }
 
         void Animate()
@@ -242,14 +251,17 @@ namespace OpenFW.Game
             foreach (Spot s in spots) if (s.Look.On == moment) s.System.Emit(s.Effect.Burst);
         }
 
-        void Shine(bool near)
+        void Shine(Lamp lamp, int index, bool near)
         {
+            Light light = lamp.Light;
             if (light.enabled != near) light.enabled = near;
             if (!near) return;
-            SummonLightLook l = model.Light;
-            double t = Time.timeAsDouble;
-            light.intensity = (float)(l.Intensity * l.Power(t, seed) * pose.Appear);
-            light.transform.position = At(lightBone, l.At) + new Vector3((float)l.Sway(t, seed, 0), (float)l.Sway(t, seed, 1), (float)l.Sway(t, seed, 2));
+            SummonLightLook l = lamp.Look;
+            double t = Time.timeAsDouble, own = seed + index * 0.31; // огоньки одного существа не мигают в такт
+            Vector3 at = At(lamp.Bone, l.At) + new Vector3((float)l.Sway(t, own, 0), (float)l.Sway(t, own, 1), (float)l.Sway(t, own, 2));
+            light.transform.position = at;
+            // Волна рун — по часам шейдера (_Time.y), иначе свет разошёлся бы с корой.
+            light.intensity = (float)(l.Intensity * l.Power(t, own) * l.Beat(at.y, Time.timeSinceLevelLoad, pose.Fury) * pose.Appear);
         }
 
         void Paint(MaterialPropertyBlock block, Vector3 at)
@@ -259,6 +271,7 @@ namespace OpenFW.Game
             block.SetVector(Origin, new Vector4(at.x, at.y, at.z, height));
             block.SetVector(GhostColor, ghostColor);
             block.SetVector(EdgeGlow, edge);
+            block.SetFloat(Fury, (float)pose.Fury);
             for (int i = 0; i < renderers.Length; i++)
             {
                 if (colors != null)

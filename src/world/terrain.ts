@@ -11,7 +11,12 @@
 
 import type { Area, Relief, Vec2, Zone } from './area.ts';
 import { inZone } from './area.ts';
+import { boxOf, edgeIndex, nearEdgeDistance, polylineDistance, rowCrossings, segmentDistance, segmentsOf, topZone, zoneGrid } from './edges.ts';
+import type { Box, EdgeIndex, Segment } from './edges.ts';
 import { fbm, ridged, valueNoise } from './noise.ts';
+
+export { boxOf, polylineDistance } from './edges.ts';
+export type { Box } from './edges.ts';
 
 export interface NoiseLayer {
   scale: number;
@@ -78,34 +83,6 @@ const smooth01 = (v: number) => {
 };
 const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
 
-/** Расстояние от точки до отрезка. */
-function segmentDistance(x: number, z: number, [ax, az]: Vec2, [bx, bz]: Vec2): number {
-  const dx = bx - ax;
-  const dz = bz - az;
-  const len2 = dx * dx + dz * dz;
-  const t = len2 === 0 ? 0 : clamp01(((x - ax) * dx + (z - az) * dz) / len2);
-  return Math.hypot(x - (ax + t * dx), z - (az + t * dz));
-}
-
-/** Расстояние до ломаной (реки, тропы, обрыва). */
-export function polylineDistance(x: number, z: number, pts: Vec2[]): number {
-  let d = Infinity;
-  for (let i = 1; i < pts.length; i++) d = Math.min(d, segmentDistance(x, z, pts[i - 1], pts[i]));
-  return d;
-}
-
-/** Прямоугольник [minX, minZ, maxX, maxZ] вокруг точек, расширенный на pad метров. */
-export type Box = [number, number, number, number];
-export function boxOf(pts: Vec2[], pad = 0): Box {
-  let x0 = Infinity, z0 = Infinity, x1 = -Infinity, z1 = -Infinity;
-  for (const [x, z] of pts) {
-    if (x < x0) x0 = x;
-    if (z < z0) z0 = z;
-    if (x > x1) x1 = x;
-    if (z > z1) z1 = z;
-  }
-  return [x0 - pad, z0 - pad, x1 + pad, z1 + pad];
-}
 /** Прямоугольник вокруг зоны: снаружи него зона точно не действует (быстрый отсев на большой карте). */
 export function zoneBox(zone: Zone, pad = 0): Box {
   if (zone.circle) {
@@ -115,7 +92,6 @@ export function zoneBox(zone: Zone, pad = 0): Box {
   }
   return boxOf(zone.polygon ?? [], pad);
 }
-const inBox = (b: Box, x: number, z: number) => x >= b[0] && z >= b[1] && x <= b[2] && z <= b[3];
 
 /** Насколько глубоко точка внутри зоны, в метрах: > 0 внутри, < 0 снаружи. */
 export function insideDistance(zone: Zone, x: number, z: number): number {
@@ -147,8 +123,6 @@ function reliefHeight(relief: Relief, [lo, hi]: [number, number], x: number, z: 
   return lo + (hi - lo) * clamp01((n - 0.5) * p.noise.contrast + 0.5);
 }
 
-type Segment = [Vec2, Vec2];
-
 /** Зона, подготовленная к расчёту: рёбра многоугольника разделены на пологие и обрывы. */
 interface ZoneShape {
   zone: Zone;
@@ -160,50 +134,6 @@ interface ZoneShape {
   /** Рёбра, разложенные по клеткам: ищем только ближние (дальше blend вес всё равно 1). */
   slopeIndex: EdgeIndex;
   cliffIndex: EdgeIndex;
-}
-
-/**
- * Рёбра многоугольника по клеткам сетки со стороной cell ≥ радиуса поиска: чтобы найти все рёбра ближе
- * radius, хватает своей клетки и восьми соседних. У длинных рваных контуров (лес, озеро) так в десятки
- * раз меньше рёбер на точку, а ответ тот же: дальние рёбра дали бы вес 1, как и «рёбер рядом нет».
- */
-interface EdgeIndex {
-  cell: number;
-  x0: number;
-  z0: number;
-  nx: number;
-  nz: number;
-  buckets: Segment[][];
-}
-
-function edgeIndex(edges: Segment[], radius: number): EdgeIndex {
-  const cell = Math.max(radius, 8);
-  if (!edges.length) return { cell, x0: 0, z0: 0, nx: 0, nz: 0, buckets: [] };
-  const [x0, z0, x1, z1] = boxOf(edges.flat());
-  const nx = Math.floor((x1 - x0) / cell) + 1;
-  const nz = Math.floor((z1 - z0) / cell) + 1;
-  const buckets: Segment[][] = Array.from({ length: nx * nz }, () => []);
-  for (const e of edges) {
-    const [ex0, ez0, ex1, ez1] = boxOf(e);
-    for (let iz = Math.floor((ez0 - z0) / cell); iz <= Math.floor((ez1 - z0) / cell); iz++) {
-      for (let ix = Math.floor((ex0 - x0) / cell); ix <= Math.floor((ex1 - x0) / cell); ix++) buckets[ix + iz * nx].push(e);
-    }
-  }
-  return { cell, x0, z0, nx, nz, buckets };
-}
-
-/** Расстояние до ближайшего ребра, если оно ближе index.cell; иначе Infinity. */
-function nearEdgeDistance(index: EdgeIndex, x: number, z: number): number {
-  let d = Infinity;
-  if (!index.nx) return d;
-  const cx = Math.floor((x - index.x0) / index.cell);
-  const cz = Math.floor((z - index.z0) / index.cell);
-  for (let iz = Math.max(0, cz - 1); iz <= Math.min(index.nz - 1, cz + 1); iz++) {
-    for (let ix = Math.max(0, cx - 1); ix <= Math.min(index.nx - 1, cx + 1); ix++) {
-      for (const [a, b] of index.buckets[ix + iz * index.nx]) d = Math.min(d, segmentDistance(x, z, a, b));
-    }
-  }
-  return d;
 }
 
 /**
@@ -229,18 +159,42 @@ function prepareZone(zone: Zone, area: Area, p: TerrainParams): ZoneShape {
   return { zone, box: zoneBox(zone), blend, slopeEdges, cliffEdges, slopeIndex: edgeIndex(slopeEdges, blend), cliffIndex: edgeIndex(cliffEdges, p.cliff.blend) };
 }
 
-/** Насколько точка «внутри» зоны: 0 — снаружи или на краю, 1 — полностью во власти зоны. */
-function zoneWeight(s: ZoneShape, x: number, z: number, p: TerrainParams): number {
-  const { zone } = s;
-  if (!inBox(s.box, x, z)) return 0;
-  if (zone.circle) {
-    const inside = zone.circle.radius - Math.hypot(x - zone.circle.center[0], z - zone.circle.center[1]);
-    return inside <= 0 ? 0 : smooth01(inside / s.blend);
-  }
-  if (!inZone([x, z], zone)) return 0;
+/** Вес зоны в точке внутри контура: 0 — на краю, 1 — полностью во власти зоны. */
+function weightInside(s: ZoneShape, x: number, z: number, p: TerrainParams): number {
   let w = smooth01(nearEdgeDistance(s.slopeIndex, x, z) / s.blend);
   if (s.cliffEdges.length) w = Math.min(w, smooth01(nearEdgeDistance(s.cliffIndex, x, z) / p.cliff.blend));
   return w;
+}
+
+/**
+ * Накладывает зону на строку сетки: row[ix] — высоты строки z, посчитанные зонами до неё. Внутри ли узел,
+ * видно по пересечениям строки с контуром (rowCrossings) — контур перебирается раз на строку, а не на узел.
+ */
+function applyZoneRow(s: ZoneShape, row: Float64Array, z: number, cell: number, p: TerrainParams) {
+  const { zone, box } = s;
+  if (z < box[1] || z > box[3]) return;
+  const ix0 = Math.max(0, Math.floor(box[0] / cell));
+  const ix1 = Math.min(row.length - 1, Math.ceil(box[2] / cell));
+  const raise = (ix: number, x: number, a: number) => {
+    if (a > 0) row[ix] = lerp(row[ix], reliefHeight(zone.relief, zone.height!, x, z, p), a);
+  };
+  if (zone.circle) {
+    const { center, radius } = zone.circle;
+    for (let ix = ix0; ix <= ix1; ix++) {
+      const x = ix * cell;
+      const inside = radius - Math.hypot(x - center[0], z - center[1]);
+      if (inside > 0) raise(ix, x, smooth01(inside / s.blend));
+    }
+    return;
+  }
+  const cross = rowCrossings(zone.polygon ?? [], z);
+  let passed = 0; // пересечений слева от узла или ровно в нём
+  for (let ix = ix0; ix <= ix1; ix++) {
+    const x = ix * cell;
+    while (passed < cross.length && cross[passed] <= x) passed++;
+    if (passed === cross.length) return;
+    if ((cross.length - passed) % 2) raise(ix, x, weightInside(s, x, z, p));
+  }
 }
 
 /** Расстояние до края карты. */
@@ -255,9 +209,13 @@ function smooth(h: Float32Array, res: number) {
   const src = h.slice();
   for (let iz = 1; iz < res - 1; iz++) {
     for (let ix = 1; ix < res - 1; ix++) {
-      let s = 0;
-      for (let dz = -1; dz <= 1; dz++) for (let dx = -1; dx <= 1; dx++) s += src[ix + dx + (iz + dz) * res];
-      h[ix + iz * res] = s / 9;
+      const i = ix + iz * res;
+      // Девять соседей по строкам, без циклов: узлов миллион, проходов несколько.
+      const s =
+        src[i - res - 1] + src[i - res] + src[i - res + 1] +
+        src[i - 1] + src[i] + src[i + 1] +
+        src[i + res - 1] + src[i + res] + src[i + res + 1];
+      h[i] = s / 9;
     }
   }
 }
@@ -343,40 +301,41 @@ function gradeRoad(h: Float32Array, res: number, cell: number, road: { width: nu
 /**
  * Расстояние (м) от каждой клетки до ближайшей клетки набора `from` и уровень воды той клетки.
  * Два прохода «фаской» по сетке (соседи по стороне и по диагонали) — быстро и достаточно точно.
+ * Дальше limit метров расстояние не нужно: там может остаться Infinity.
  */
-function distanceTo(from: (i: number) => boolean, level: Float32Array, res: number, cell: number) {
+function distanceTo(from: (i: number) => boolean, level: Float32Array, res: number, cell: number, limit = Infinity) {
   const n = res * res;
   const dist = new Float32Array(n);
-  const lvl = new Float32Array(n);
-  for (let i = 0; i < n; i++) {
-    dist[i] = from(i) ? 0 : Infinity;
-    lvl[i] = level[i];
-  }
+  const lvl = level.slice();
+  for (let i = 0; i < n; i++) dist[i] = from(i) ? 0 : Infinity;
   const diag = cell * Math.SQRT2;
-  const relax = (i: number, jx: number, jz: number, w: number) => {
-    if (jx < 0 || jz < 0 || jx >= res || jz >= res) return;
-    const j = jx + jz * res;
-    if (dist[j] + w < dist[i]) {
-      dist[i] = dist[j] + w;
+  const relax = (i: number, j: number, w: number) => {
+    const d = dist[j];
+    if (d < limit && d + w < dist[i]) {
+      dist[i] = d + w;
       lvl[i] = lvl[j];
     }
   };
   for (let iz = 0; iz < res; iz++) {
     for (let ix = 0; ix < res; ix++) {
       const i = ix + iz * res;
-      relax(i, ix - 1, iz, cell);
-      relax(i, ix - 1, iz - 1, diag);
-      relax(i, ix, iz - 1, cell);
-      relax(i, ix + 1, iz - 1, diag);
+      if (dist[i] === 0) continue; // ближе не бывает
+      if (ix > 0) relax(i, i - 1, cell);
+      if (iz === 0) continue;
+      if (ix > 0) relax(i, i - res - 1, diag);
+      relax(i, i - res, cell);
+      if (ix < res - 1) relax(i, i - res + 1, diag);
     }
   }
   for (let iz = res - 1; iz >= 0; iz--) {
     for (let ix = res - 1; ix >= 0; ix--) {
       const i = ix + iz * res;
-      relax(i, ix + 1, iz, cell);
-      relax(i, ix + 1, iz + 1, diag);
-      relax(i, ix, iz + 1, cell);
-      relax(i, ix - 1, iz + 1, diag);
+      if (dist[i] === 0) continue;
+      if (ix < res - 1) relax(i, i + 1, cell);
+      if (iz === res - 1) continue;
+      if (ix < res - 1) relax(i, i + res + 1, diag);
+      relax(i, i + res, cell);
+      if (ix > 0) relax(i, i + res - 1, diag);
     }
   }
   return { dist, lvl };
@@ -399,12 +358,13 @@ function limitShores(
 ) {
   const tan = Math.tan((p.river.bankSlope * Math.PI) / 180);
   const wet = (i: number) => !Number.isNaN(water[i]) && water[i] > heights[i];
-  const out = distanceTo(wet, water, res, cell); // от суши до воды
+  const out = distanceTo(wet, water, res, cell, p.river.bank); // от суши до воды
   const inside = distanceTo((i) => !wet(i), water, res, cell); // от воды до суши
   const cliffGap = p.cliff.edgeTolerance + 6;
+  const cliffs = edgeIndex(area.cliffs.flatMap((c) => segmentsOf(c.points)), cliffGap);
   const nearCliff = (i: number) => {
     const [x, z] = coord(i);
-    return area.cliffs.some((c) => polylineDistance(x, z, c.points) < cliffGap);
+    return nearEdgeDistance(cliffs, x, z) < cliffGap;
   };
   // Кромка воды лежит посередине между последним сухим и первым мокрым узлом — расстояния считаем от неё.
   const edge = cell / 2;
@@ -441,26 +401,6 @@ function bridgeDecks(area: Area, res: number, cell: number, bank: number): Uint8
     }
   }
   return deck;
-}
-
-/** Зоны, разложенные по клеткам ZONE_BUCKET м (номера по убыванию): точке нужны только зоны её клетки. */
-const ZONE_BUCKET = 64;
-interface ZoneGrid { nb: number; list: number[][] }
-function zoneBuckets(boxes: Box[], size: number): ZoneGrid {
-  const nb = Math.floor(size / ZONE_BUCKET) + 1;
-  const list: number[][] = Array.from({ length: nb * nb }, () => []);
-  const cl = (v: number) => Math.min(nb - 1, Math.max(0, Math.floor(v / ZONE_BUCKET)));
-  for (let k = boxes.length - 1; k >= 0; k--) {
-    const [x0, z0, x1, z1] = boxes[k];
-    for (let bz = cl(z0); bz <= cl(z1); bz++) for (let bx = cl(x0); bx <= cl(x1); bx++) list[bx + bz * nb].push(k);
-  }
-  return { nb, list };
-}
-/** Клетка точки (за краем карты — крайняя клетка: туда же попали и зоны, чей прямоугольник выходит за край). */
-function bucketOf(g: ZoneGrid, x: number, z: number): number {
-  const bx = Math.min(g.nb - 1, Math.max(0, Math.floor(x / ZONE_BUCKET)));
-  const bz = Math.min(g.nb - 1, Math.max(0, Math.floor(z / ZONE_BUCKET)));
-  return bx + bz * g.nb;
 }
 
 /**
@@ -502,19 +442,20 @@ export function generateTerrain(area: Area, p: TerrainParams): Terrain {
   // 1–3. Основа, зоны, горы по краю.
   const [blo, bhi] = area.border.height;
   const shapes = area.zones.filter((z) => z.relief !== 'keep' && z.height).map((z) => prepareZone(z, area, p));
-  for (let i = 0; i < n; i++) {
-    const [x, z] = coord(i);
-    let h = reliefHeight(area.base.relief, area.base.height, x, z, p);
-    for (const s of shapes) {
-      const a = zoneWeight(s, x, z, p);
-      if (a > 0) h = lerp(h, reliefHeight(s.zone.relief, s.zone.height!, x, z, p), a);
+  const row = new Float64Array(res);
+  for (let iz = 0; iz < res; iz++) {
+    const z = iz * cell;
+    for (let ix = 0; ix < res; ix++) row[ix] = reliefHeight(area.base.relief, area.base.height, ix * cell, z, p);
+    for (const s of shapes) applyZoneRow(s, row, z, cell, p);
+    for (let ix = 0; ix < res; ix++) {
+      const x = ix * cell;
+      const tb = borderWeight(area, x, z);
+      if (tb > 0) {
+        const r = ridged(x / p.noise.border.scale, z / p.noise.border.scale, p.seed * 31 + RELIEF_SEED.border, p.noise.border.octaves);
+        row[ix] = lerp(row[ix], blo + (bhi - blo) * r, tb);
+      }
+      heights[ix + iz * res] = row[ix];
     }
-    const tb = borderWeight(area, x, z);
-    if (tb > 0) {
-      const r = ridged(x / p.noise.border.scale, z / p.noise.border.scale, p.seed * 31 + RELIEF_SEED.border, p.noise.border.octaves);
-      h = lerp(h, blo + (bhi - blo) * r, tb);
-    }
-    heights[i] = h;
   }
 
   // 4. Сглаживание лесенки от сетки.
@@ -536,11 +477,12 @@ export function generateTerrain(area: Area, p: TerrainParams): Terrain {
     const ix1 = Math.min(res - 1, Math.ceil(bx1 / cell));
     const iz0 = Math.max(0, Math.floor(bz0 / cell));
     const iz1 = Math.min(res - 1, Math.ceil(bz1 / cell));
+    const course = edgeIndex(segmentsOf(river.points), reach);
     for (let iz = iz0; iz <= iz1; iz++) for (let ix = ix0; ix <= ix1; ix++) {
       const i = ix + iz * res;
       if (deck[i]) continue;
       const [x, z] = coord(i);
-      const d = polylineDistance(x, z, river.points);
+      const d = nearEdgeDistance(course, x, z);
       if (d >= reach) continue;
       const shallow = (river.shallows ?? []).some((s) => Math.hypot(x - s[0], z - s[1]) < river.width);
       const depth = shallow ? p.river.shallowDepth : river.depth;
@@ -582,7 +524,10 @@ export function generateTerrain(area: Area, p: TerrainParams): Terrain {
   const js = p.surfaces.jitterScale;
   const t: Terrain = { size, res, cell, heights, water, surface };
   const zoneBoxes = area.zones.map((zone) => zoneBox(zone));
-  const zoneGrid = zoneBuckets(zoneBoxes, size);
+  const zonesAt = zoneGrid(area.zones, zoneBoxes, size);
+  const zoneSurface = area.zones.map((zone) => ids.get(zone.surface)!);
+  const baseSurface = ids.get(area.base.surface)!;
+  const isRock = steeperThan(t, p.surfaces.rockSlope);
   const roadSurface = area.roads.map((road) => (road.surface !== undefined ? ids.get(road.surface) : undefined) ?? earth!);
   const roadAt = roadIndexGrid(area, res, cell);
   for (let i = 0; i < n; i++) {
@@ -590,22 +535,14 @@ export function generateTerrain(area: Area, p: TerrainParams): Terrain {
     // Рваные края зон: проверяем зону в слегка сдвинутой точке.
     const jx = x + (valueNoise(x / js, z / js, p.seed * 31 + RELIEF_SEED.jitterX) - 0.5) * 2 * p.surfaces.jitter;
     const jz = z + (valueNoise(x / js, z / js, p.seed * 31 + RELIEF_SEED.jitterZ) - 0.5) * 2 * p.surfaces.jitter;
-    let s = ids.get(area.base.surface)!;
-    let top: Zone | null = null;
-    // Действует последняя по списку зона, в которой точка: перебираем зоны её клетки с конца до первой.
-    for (const k of zoneGrid.list[bucketOf(zoneGrid, jx, jz)]) {
-      const zone = area.zones[k];
-      if (inBox(zoneBoxes[k], jx, jz) && inZone([jx, jz], zone)) {
-        s = ids.get(zone.surface)!;
-        top = zone;
-        break;
-      }
-    }
-    if (top?.relief !== 'keep' && (slopeAtIndex(t, i) > p.surfaces.rockSlope || borderWeight(area, x, z) > 0.5)) s = rock;
+    // Действует последняя по списку зона, в которой точка.
+    const top = topZone(zonesAt, area.zones, zoneBoxes, jx, jz);
+    let s = top < 0 ? baseSurface : zoneSurface[top];
+    if ((top < 0 || area.zones[top].relief !== 'keep') && (isRock(i) || borderWeight(area, x, z) > 0.5)) s = rock;
     if (earth !== undefined && roadAt[i] >= 0) s = roadSurface[roadAt[i]];
     if (waterSurf !== undefined) {
       if (!Number.isNaN(water[i])) s = waterSurf;
-      else if (s === waterSurf) s = ids.get(p.surfaces.shore) ?? ids.get(area.base.surface)!; // зона «вода», а здесь сухо — берег
+      else if (s === waterSurf) s = ids.get(p.surfaces.shore) ?? baseSurface; // зона «вода», а здесь сухо — берег
     }
     surface[i] = s;
   }
@@ -625,6 +562,27 @@ function slopeAtIndex(t: Terrain, i: number): number {
   const gx = (x1 - x0) / (2 * cell);
   const gz = (z1 - z0) / (2 * cell);
   return (Math.atan(Math.hypot(gx, gz)) * 180) / Math.PI;
+}
+
+/**
+ * Круче ли узел, чем degrees. Сравниваем квадраты уклона, а арктангенс (дорогой) берём только у самого порога,
+ * где округление могло бы решить иначе, — ответ всегда тот же, что у slopeAtIndex(t, i) > degrees.
+ */
+function steeperThan(t: Terrain, degrees: number): (i: number) => boolean {
+  const { res, heights, cell } = t;
+  const exact = (i: number) => slopeAtIndex(t, i) > degrees;
+  if (!(degrees > 0 && degrees < 89)) return exact;
+  const g2 = Math.tan((degrees * Math.PI) / 180) ** 2 * (2 * cell) ** 2;
+  const lo = g2 * (1 - 1e-9);
+  const hi = g2 * (1 + 1e-9);
+  return (i) => {
+    const ix = i % res;
+    if (ix === 0 || ix === res - 1 || i < res || i >= res * (res - 1)) return exact(i);
+    const dx = heights[i + 1] - heights[i - 1];
+    const dz = heights[i + res] - heights[i - res];
+    const d2 = dx * dx + dz * dz;
+    return d2 < lo ? false : d2 > hi ? true : exact(i);
+  };
 }
 
 const toIndex = (t: Terrain, x: number, z: number) => {

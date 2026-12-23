@@ -1,0 +1,16 @@
+newmtl Ruins
+Kd 1 1 1
+Ks 0 0 0
+Ke 0 0 0
+d 1
+illum 1
+map_Kd ../textures/ruins_atlas.png
+
+newmtl RuinsGlow
+Kd 1 1 1
+Ks 0 0 0
+Ke 1 1 1
+d 1
+illum 1
+map_Kd ../textures/ruins_atlas.png
+map_Ke ../textures/ruins_atlas.png

@@ -106,6 +106,66 @@ namespace OpenFW.World
         public List<KeyValuePair<string, double>> Items = new List<KeyValuePair<string, double>>();
     }
 
+    /// <summary>Один вид в рощице: сколько штук, на каком кольце (доли радиуса) и какой доли разброса размера.</summary>
+    public sealed class GroveItem
+    {
+        public string Kind;
+        public int CountMin, CountMax;
+        public double RingFrom, RingTo;
+        public double SizeFrom = 0, SizeTo = 1;
+    }
+
+    /// <summary>Тип рощицы (props.json → groveTypes): где уместна (where) и из чего состоит (items).</summary>
+    public sealed class GroveType
+    {
+        public string Id, Name;
+        public double Weight, Radius;
+        public double? Water, Rise, MaxSlope, MinSlope;
+        public List<GroveItem> Items = new List<GroveItem>();
+
+        public static GroveType FromJson(Json j)
+        {
+            var w = j["where"];
+            var g = new GroveType
+            {
+                Id = j["id"].AsString,
+                Name = j["name"].AsString,
+                Weight = JsonGet.Num(j["weight"]),
+                Radius = JsonGet.Num(j["radius"]),
+                Water = w.IsObject ? JsonGet.OptNum(w["water"]) : null,
+                Rise = w.IsObject ? JsonGet.OptNum(w["rise"]) : null,
+                MaxSlope = w.IsObject ? JsonGet.OptNum(w["maxSlope"]) : null,
+                MinSlope = w.IsObject ? JsonGet.OptNum(w["minSlope"]) : null,
+            };
+            foreach (var it in j["items"].Items)
+            {
+                var item = new GroveItem
+                {
+                    Kind = it["kind"].AsString,
+                    CountMin = (int)JsonGet.Num(it["count"][0]),
+                    CountMax = (int)JsonGet.Num(it["count"][1]),
+                    RingFrom = JsonGet.Num(it["ring"][0]),
+                    RingTo = JsonGet.Num(it["ring"][1]),
+                };
+                if (it["size"].IsArray)
+                {
+                    item.SizeFrom = JsonGet.Num(it["size"][0]);
+                    item.SizeTo = JsonGet.Num(it["size"][1]);
+                }
+                g.Items.Add(item);
+            }
+            return g;
+        }
+    }
+
+    /// <summary>Рощицы на поверхности: сетка Cell×Cell, в клетке не больше одной (Chance × пятна clumps).</summary>
+    public sealed class GroveRule
+    {
+        public string Surface;
+        public double Cell, Chance;
+        public List<string> Types = new List<string>();
+    }
+
     public sealed class PropsParams
     {
         public int Seed;
@@ -114,6 +174,9 @@ namespace OpenFW.World
         public List<PropKind> Kinds = new List<PropKind>();
         /// <summary>Поверхность → правило россыпи, в порядке файла (номер правила входит в seed).</summary>
         public List<ScatterRule> Scatter = new List<ScatterRule>();
+        /// <summary>Поверхность → рощицы, в порядке файла (номер правила входит в seed).</summary>
+        public List<GroveRule> Groves = new List<GroveRule>();
+        public List<GroveType> GroveTypes = new List<GroveType>();
         public double ClumpScale, ClumpStrength;
         public double ClearRoadMargin, ClearPointRadius, ClearMaxSlope, ClearWaterMargin;
         public List<string> ClearZones = new List<string>();
@@ -141,6 +204,20 @@ namespace OpenFW.World
                 foreach (var it in kv.Value["items"].Entries) rule.Items.Add(new KeyValuePair<string, double>(it.Key, JsonGet.Num(it.Value)));
                 p.Scatter.Add(rule);
             }
+            if (j["groves"].IsObject)
+            {
+                foreach (var kv in j["groves"].Entries)
+                {
+                    p.Groves.Add(new GroveRule
+                    {
+                        Surface = kv.Key,
+                        Cell = JsonGet.Num(kv.Value["cell"]),
+                        Chance = JsonGet.Num(kv.Value["chance"]),
+                        Types = JsonGet.Strings(kv.Value["types"]),
+                    });
+                }
+            }
+            if (j["groveTypes"].IsArray) foreach (var g in j["groveTypes"].Items) p.GroveTypes.Add(GroveType.FromJson(g));
             return p;
         }
 

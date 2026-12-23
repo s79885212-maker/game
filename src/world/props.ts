@@ -93,6 +93,11 @@ export interface PropKind {
   modelVariants?: number;
   /** С каких расстояний (м) включаются следующие уровни набора: [] — один уровень, [40] — lod0 и _far, [40, 110] — lod0, lod1, _far. */
   modelLods?: number[];
+  /**
+   * Дальний уровень набора. "shared" (по умолчанию) — один _far на все варианты (лес вдали одинаков);
+   * "own" — у каждого варианта свой _a_lod2, _b_lod2… (дома Рунгарда: фасады разного цвета и силуэта).
+   */
+  modelFar?: 'shared' | 'own';
 }
 
 /** Уровень модели вида: файл без расширения (внутри art/models) и с какого расстояния он виден. */
@@ -113,7 +118,7 @@ export function kindModelVariants(kind: PropKind): ModelLevel[][] {
       const letter = String.fromCharCode(97 + v);
       const levels: ModelLevel[] = [{ file: `${kind.modelSet}_${letter}_lod0`, from: 0 }];
       if (lods.length >= 2) levels.push({ file: `${kind.modelSet}_${letter}_lod1`, from: lods[0] });
-      if (lods.length >= 1) levels.push({ file: `${kind.modelSet}_far`, from: lods[lods.length - 1] });
+      if (lods.length >= 1) levels.push({ file: kind.modelFar === 'own' ? `${kind.modelSet}_${letter}_lod2` : `${kind.modelSet}_far`, from: lods[lods.length - 1] });
       return levels;
     });
   }
@@ -141,6 +146,50 @@ export interface ScatterRule {
   items: Record<string, number>;
 }
 
+/** Один вид в рощице: сколько штук, на каком удалении от центра и какого размера. */
+export interface GroveItem {
+  kind: string;
+  /** [мин, макс] штук. */
+  count: [number, number];
+  /** Кольцо: [от, до] в долях radius рощицы (0 — центр, 1 — край). */
+  ring: [number, number];
+  /** Доля разброса размера вида: [от, до] внутри kind.scale (0 — самый мелкий, 1 — самый крупный). Нет — весь разброс. */
+  size?: [number, number];
+}
+
+/**
+ * Рощица — группа объектов вокруг одного центра (дубрава с подлеском, березняк у воды, каменная гряда).
+ * where — где такая рощица уместна: у воды, на бугре, на ровном. Не подошло ни одно условие — рощицы нет.
+ */
+export interface GroveType {
+  id: string;
+  name: string;
+  /** Вес при выборе среди подходящих. */
+  weight: number;
+  /** Радиус рощицы, м. */
+  radius: number;
+  where?: {
+    /** Вода не дальше стольких метров (березняк, ивняк). */
+    water?: number;
+    /** Центр выше окрестностей (на радиусе × 1.5) хотя бы на столько метров — бугор, холм. */
+    rise?: number;
+    /** Склон в центре не круче, градусы. */
+    maxSlope?: number;
+    /** Склон в центре не положе, градусы (каменные гряды на склонах). */
+    minSlope?: number;
+  };
+  items: GroveItem[];
+}
+
+/** Рощицы на поверхности: сетка cell×cell м, в клетке — не больше одной рощицы. */
+export interface GroveRule {
+  cell: number;
+  /** Вероятность рощицы на клетку (умножается на пятна clumps). */
+  chance: number;
+  /** id типов из groveTypes. */
+  types: string[];
+}
+
 export interface PropsParams {
   seed: number;
   budget: number;
@@ -148,6 +197,9 @@ export interface PropsParams {
   kinds: PropKind[];
   /** Поверхность (id из area.surfaces) → правило россыпи. */
   scatter: Record<string, ScatterRule>;
+  /** Поверхность → рощицы (ставятся раньше россыпи, россыпь их обходит). */
+  groves?: Record<string, GroveRule>;
+  groveTypes?: GroveType[];
   clumps: { scale: number; strength: number };
   clear: { roadMargin: number; pointRadius: number; zones: string[]; maxSlope: number; waterMargin: number };
 }
@@ -217,7 +269,9 @@ export function validateProps(p: PropsParams, area: Area, knownTags: Iterable<st
       if (!(Number.isInteger(k.modelVariants) && k.modelVariants! >= 1 && k.modelVariants! <= 26)) problems.push(`${where}: modelVariants — целое от 1 до 26`);
       const lods = k.modelLods ?? [];
       if (!Array.isArray(lods) || lods.length > 2 || lods.some((d, i) => !num(d) || d <= (i ? lods[i - 1] : 0))) problems.push(`${where}: modelLods — 0–2 расстояния в метрах по возрастанию`);
-    }
+      if (k.modelFar !== undefined && k.modelFar !== 'shared' && k.modelFar !== 'own') problems.push(`${where}: modelFar — shared или own`);
+      if (k.modelFar === 'own' && lods.length !== 2) problems.push(`${where}: modelFar own — нужны два расстояния modelLods (_lod1 и _lod2)`);
+    } else if (k.modelFar !== undefined) problems.push(`${where}: modelFar без modelSet`);
     if (k.modelFit !== undefined && !MODEL_FITS.includes(k.modelFit)) problems.push(`${where}: modelFit — ${MODEL_FITS.join(' или ')}`);
     if (k.webLods !== undefined) {
       if (!k.webModel) problems.push(`${where}: webLods без webModel — нечего показывать вблизи`);
@@ -252,6 +306,38 @@ export function validateProps(p: PropsParams, area: Area, knownTags: Iterable<st
       sum += prob;
     }
     if (sum > 1 + 1e-9) problems.push(`${where}: сумма вероятностей ${sum.toFixed(2)} > 1`);
+  }
+
+  const groveTypes = new Set<string>();
+  for (const g of p.groveTypes ?? []) {
+    const where = `рощица ${g.id}`;
+    if (groveTypes.has(g.id)) problems.push(`${where}: id повторяется`);
+    groveTypes.add(g.id);
+    if (!g.name) problems.push(`${where}: нет name`);
+    if (!(num(g.weight) && g.weight > 0)) problems.push(`${where}: weight должен быть > 0`);
+    if (!(num(g.radius) && g.radius > 0)) problems.push(`${where}: radius должен быть > 0`);
+    for (const [key, v] of Object.entries(g.where ?? {})) {
+      if (!['water', 'rise', 'maxSlope', 'minSlope'].includes(key)) problems.push(`${where}: where.${key} — неизвестное условие (есть water, rise, maxSlope, minSlope)`);
+      else if (!num(v)) problems.push(`${where}: where.${key} — число`);
+    }
+    if (!g.items?.length) problems.push(`${where}: нет items`);
+    for (const [i, it] of (g.items ?? []).entries()) {
+      const at = `${where}, items[${i}]`;
+      if (!kinds.has(it.kind)) problems.push(`${at}: нет вида ${it.kind}`);
+      if (!(Array.isArray(it.count) && Number.isInteger(it.count[0]) && Number.isInteger(it.count[1]) && it.count[0] >= 0 && it.count[1] >= it.count[0] && it.count[1] <= 12)) {
+        problems.push(`${at}: count — [мин ≥ 0, макс ≥ мин, не больше 12]`);
+      }
+      if (!(Array.isArray(it.ring) && num(it.ring[0]) && num(it.ring[1]) && it.ring[0] >= 0 && it.ring[1] >= it.ring[0] && it.ring[1] <= 1.5)) problems.push(`${at}: ring — [от ≥ 0, до ≥ от, до ≤ 1.5]`);
+      if (it.size !== undefined && !(Array.isArray(it.size) && it.size[0] >= 0 && it.size[1] >= it.size[0] && it.size[1] <= 1)) problems.push(`${at}: size — [от, до] внутри 0..1`);
+    }
+  }
+  for (const [surface, rule] of Object.entries(p.groves ?? {})) {
+    const where = `рощицы на ${surface}`;
+    if (!surfaces.has(surface)) problems.push(`${where}: нет такой поверхности в area.json`);
+    if (!(rule.cell > 0)) problems.push(`${where}: cell должен быть > 0`);
+    if (!(num(rule.chance) && rule.chance >= 0 && rule.chance <= 1)) problems.push(`${where}: chance — от 0 до 1`);
+    if (!rule.types?.length) problems.push(`${where}: нет types`);
+    for (const id of rule.types ?? []) if (!groveTypes.has(id)) problems.push(`${where}: нет рощицы ${id} в groveTypes`);
   }
 
   const zones = new Set(area.zones.map((z) => z.id));
@@ -351,6 +437,19 @@ export function placeProps(area: Area, t: Terrain, p: PropsParams): Prop[] {
   const fixedIndex = indexProps(fixed, 16);
   const fixedReach = Math.max(0, ...fixed.map((f) => kinds.get(f.kind)!.radius * f.scale)) + maxSize + 1.5;
 
+  // Общие запреты россыпи и рощиц: круча, вода, тропа, точка, чистая зона, поставленный объект рядом.
+  const blocked = (x: number, z: number, size: number) =>
+    slopeAt(t, x, z) > maxSlope ||
+    !dry(x, z) ||
+    area.roads.some((road, k) => inBox(roadBoxes[k], x, z) && polylineDistance(x, z, road.points) < road.width / 2 + roadMargin + size) ||
+    area.points.some(({ pos: [px, pz] }) => Math.hypot(x - px, z - pz) < pointRadius) ||
+    clearZones.some((zone, k) => inBox(clearBoxes[k], x, z) && inZone([x, z] as Vec2, zone)) ||
+    fixedIndex.near(x, z, fixedReach).some((f) => Math.hypot(x - f.x, z - f.z) < kinds.get(f.kind)!.radius * f.scale + size + 1.5);
+
+  const groved = placeGroves(area, t, p, kinds, surfaceIndex, blocked);
+  const groveIndex = indexProps(groved, 16);
+  const groveReach = maxSize * 2 + 1.5;
+
   const scattered: Prop[] = [];
   Object.entries(p.scatter).forEach(([surface, rule], r) => {
     const si = surfaceIndex.get(surface);
@@ -375,11 +474,8 @@ export function placeProps(area: Area, t: Terrain, p: PropsParams): Prop[] {
         const scale = k.scale[0] + (k.scale[1] - k.scale[0]) * hash(ix, iz, seed + 3);
         const size = k.radius * scale;
 
-        if (slopeAt(t, x, z) > maxSlope || !dry(x, z)) continue;
-        if (area.roads.some((road, k) => inBox(roadBoxes[k], x, z) && polylineDistance(x, z, road.points) < road.width / 2 + roadMargin + size)) continue;
-        if (area.points.some(({ pos: [px, pz] }) => Math.hypot(x - px, z - pz) < pointRadius)) continue;
-        if (clearZones.some((zone, k) => inBox(clearBoxes[k], x, z) && inZone([x, z] as Vec2, zone))) continue;
-        if (fixedIndex.near(x, z, fixedReach).some((f) => Math.hypot(x - f.x, z - f.z) < kinds.get(f.kind)!.radius * f.scale + size + 1.5)) continue;
+        if (blocked(x, z, size)) continue;
+        if (groveIndex.near(x, z, groveReach).some((g) => Math.hypot(x - g.x, z - g.z) < kinds.get(g.kind)!.radius * g.scale + size + 1.5)) continue;
 
         scattered.push({
           kind: k.id,
@@ -393,7 +489,126 @@ export function placeProps(area: Area, t: Terrain, p: PropsParams): Prop[] {
       }
     }
   });
-  return [...fixed, ...scattered];
+  // Рощицы — после россыпи: первые объекты россыпи идут сразу за поставленными (на этом стоят сверки с Unity).
+  return [...fixed, ...scattered, ...groved];
+}
+
+/** Восемь направлений по кругу (без тригонометрии — одинаково в TS и C#). */
+const DIRS8: readonly [number, number][] = [
+  [1, 0], [0.7071067811865476, 0.7071067811865476], [0, 1], [-0.7071067811865476, 0.7071067811865476],
+  [-1, 0], [-0.7071067811865476, -0.7071067811865476], [0, -1], [0.7071067811865476, -0.7071067811865476],
+];
+
+/** Подходит ли место рощице: у воды, на бугре, на ровном или на склоне — как сказано в where. */
+export function groveFits(t: Terrain, g: GroveType, x: number, z: number): boolean {
+  const w = g.where ?? {};
+  if (w.maxSlope !== undefined && slopeAt(t, x, z) > w.maxSlope) return false;
+  if (w.minSlope !== undefined && slopeAt(t, x, z) < w.minSlope) return false;
+  if (w.rise !== undefined) {
+    const r = g.radius * 1.5;
+    const around = (heightAt(t, x + r, z) + heightAt(t, x - r, z) + heightAt(t, x, z + r) + heightAt(t, x, z - r)) / 4;
+    if (heightAt(t, x, z) - around < w.rise) return false;
+  }
+  if (w.water !== undefined) {
+    let wet = false;
+    for (let d = 4; d <= w.water && !wet; d += 4) {
+      for (const [dx, dz] of DIRS8) {
+        if (waterAt(t, x + dx * d, z + dz * d) !== null) {
+          wet = true;
+          break;
+        }
+      }
+    }
+    if (!wet) return false;
+  }
+  return true;
+}
+
+/**
+ * Рощицы: сетка cell×cell на поверхности, в клетке — не больше одной рощицы. Тип выбирается среди
+ * подходящих месту (groveFits) по весу; объекты — по кольцам вокруг центра. Каждый объект проходит те же
+ * запреты, что и россыпь (blocked), на той же поверхности, и не наезжает на соседей по рощицам:
+ * между твёрдыми частями — 1.5 м (герой проходит), куст или камень — не ближе 0.9 м.
+ */
+function placeGroves(
+  area: Area,
+  t: Terrain,
+  p: PropsParams,
+  kinds: Map<string, PropKind>,
+  surfaceIndex: Map<string, number>,
+  blocked: (x: number, z: number, size: number) => boolean,
+): Prop[] {
+  const out: Prop[] = [];
+  const types = new Map((p.groveTypes ?? []).map((g) => [g.id, g]));
+  // Сетка уже поставленных объектов рощиц (пополняется по ходу).
+  const CELL = 8;
+  const grid = new Map<number, Prop[]>();
+  const key = (cx: number, cz: number) => cx * 100003 + cz;
+  const maxR = Math.max(0, ...p.kinds.map((k) => k.radius * k.scale[1]));
+  const free = (x: number, z: number, size: number) => {
+    const reach = size + maxR + 1.5;
+    for (let cz = Math.floor((z - reach) / CELL); cz <= Math.floor((z + reach) / CELL); cz++) {
+      for (let cx = Math.floor((x - reach) / CELL); cx <= Math.floor((x + reach) / CELL); cx++) {
+        for (const q of grid.get(key(cx, cz)) ?? []) {
+          const qs = kinds.get(q.kind)!.radius * q.scale;
+          if (Math.hypot(x - q.x, z - q.z) < qs + size + (qs > 0 && size > 0 ? 1.5 : 0.9)) return false;
+        }
+      }
+    }
+    return true;
+  };
+
+  Object.entries(p.groves ?? {}).forEach(([surface, rule], r) => {
+    const si = surfaceIndex.get(surface);
+    if (si === undefined) return;
+    const list = rule.types.map((id) => types.get(id)!);
+    const seed = p.seed * 1000 + 5000 + r * 1009;
+    const n = Math.ceil(area.size / rule.cell);
+    for (let iz = 0; iz < n; iz++) {
+      for (let ix = 0; ix < n; ix++) {
+        const cx = (ix + 0.2 + 0.6 * hash(ix, iz, seed)) * rule.cell;
+        const cz = (iz + 0.2 + 0.6 * hash(ix, iz, seed + 1)) * rule.cell;
+        if (cx >= area.size || cz >= area.size || surfaceAt(t, cx, cz) !== si) continue;
+        if (hash(ix, iz, seed + 2) >= rule.chance * clumpFactor(p, cx, cz)) continue;
+        const fit = list.filter((g) => groveFits(t, g, cx, cz));
+        if (!fit.length) continue;
+        let roll = hash(ix, iz, seed + 3) * fit.reduce((a, g) => a + g.weight, 0);
+        let g = fit[fit.length - 1];
+        for (const c of fit) {
+          if (roll < c.weight) {
+            g = c;
+            break;
+          }
+          roll -= c.weight;
+        }
+        g.items.forEach((it, j) => {
+          const k = kinds.get(it.kind)!;
+          const [lo, hi] = it.count;
+          const s0 = seed + 10 + j * 97;
+          const count = lo + Math.min(hi - lo, Math.floor(hash(ix, iz, s0) * (hi - lo + 1)));
+          const [sz0, sz1] = it.size ?? [0, 1];
+          for (let m = 0; m < count; m++) {
+            const s = s0 + 1 + m * 5;
+            const a = hash(ix, iz, s) * Math.PI * 2;
+            const d = g.radius * (it.ring[0] + (it.ring[1] - it.ring[0]) * Math.sqrt(hash(ix, iz, s + 1)));
+            const x = cx + Math.cos(a) * d;
+            const z = cz + Math.sin(a) * d;
+            if (x < 0 || z < 0 || x >= area.size || z >= area.size || surfaceAt(t, x, z) !== si) continue;
+            const scale = k.scale[0] + (k.scale[1] - k.scale[0]) * (sz0 + (sz1 - sz0) * hash(ix, iz, s + 2));
+            const size = k.radius * scale;
+            if (blocked(x, z, size) || !free(x, z, size)) continue;
+            const pr: Prop = { kind: k.id, x, z, y: baseHeight(t, x, z, Math.max(0.3, size)), rot: hash(ix, iz, s + 3) * Math.PI * 2, scale, from: 'scatter' };
+            out.push(pr);
+            const gk = key(Math.floor(x / CELL), Math.floor(z / CELL));
+            let cell = grid.get(gk);
+            if (!cell) grid.set(gk, (cell = []));
+            cell.push(pr);
+          }
+        });
+      }
+    }
+  });
+  return out;
 }
 
 /** Быстрый поиск объектов рядом с точкой: сетка клеток по cell метров. */

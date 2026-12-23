@@ -42,6 +42,7 @@ namespace OpenFW.World
                 c.Need(Pos(kv.Value["seconds"]), $"states.{kv.Key}: seconds должен быть > 0");
                 if (!kv.Value["move"].IsUndefined) c.Need(DataCheck.Ge(kv.Value["move"], 0), $"states.{kv.Key}: move ≥ 0");
             }
+            foreach (var f in new[] { "after", "every", "repath", "detour", "slack", "cells", "maxCells" }) c.Need(Pos(data["ai"]["path"][f]), $"ai.path.{f} должен быть > 0");
             var ids = new HashSet<string>();
             foreach (var k in data["enemies"].Items) CheckEnemy(c, k, ids, tags);
             foreach (var camp in data["camps"].Items)
@@ -66,6 +67,13 @@ namespace OpenFW.World
             c.Need(attack || k["spells"].Count > 0, $"{where}: нет ни attack, ни spells — ему нечем драться");
             if (attack) foreach (var f in new[] { "damage", "reach", "cooldown" }) c.Need(Pos(k["attack"][f]), $"{where}: attack.{f} должен быть > 0");
             c.Need(k["parts"].IsArray && k["parts"].Count > 0, $"{where}: нет фигур (parts)");
+            var hunt = k["hunt"];
+            if (!Js.Truthy(hunt)) return;
+            foreach (var f in new[] { "range", "night", "retry", "bite", "sprint", "leash", "feed" }) c.Need(Pos(hunt[f]), $"{where}: hunt.{f} должен быть > 0");
+            var every = hunt["every"];
+            c.Need(Pos(every[0]) && every[1].IsNumber && every[1].AsNumber >= every[0].AsNumber, $"{where}: hunt.every — [от > 0, до ≥ от]");
+            c.Need(hunt["prey"].Count > 0, $"{where}: hunt.prey — на кого охотится");
+            c.Need(attack, $"{where}: охотнику нужен attack (замах и перерыв укуса)");
         }
 
         /// <summary>Заклинания врагов: каждое кастуется чисто. check(запись) — null, если всё хорошо, иначе — что не так.</summary>

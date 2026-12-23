@@ -1,9 +1,10 @@
-// Сохранение роста героя: мастерство заклинаний (MageState), мастерство оружия (ArmsMastery), стиль и тело (GrowthState).
-// Один json: {"mage": …, "arms": …, "growth": …} — каждая часть в том же виде, что у веб-песочницы.
+// Сохранение роста героя: мастерство заклинаний (MageState), мастерство оружия (ArmsMastery), стиль и тело (GrowthState),
+// надетые предметы мага (id). Один json: {"mage": …, "arms": …, "growth": …, "items": […]} — каждая часть в том же виде, что у веб-песочницы.
 // Чтение не бросает: испорченная или чужая часть заменяется новой, остальное берётся; числа приводятся к разумным.
 
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using OpenFW.Core;
 
 namespace OpenFW.Spell
@@ -13,6 +14,8 @@ namespace OpenFW.Spell
         public MageState Mage;
         public ArmsMastery Arms;
         public GrowthState Growth;
+        /// <summary>Надетые предметы мага, по порядку: лишние кольца не действуют.</summary>
+        public List<string> Items = new List<string>();
 
         /// <summary>Новый герой: мастерства нет.</summary>
         public static ProgressSave Fresh(MagicKit kit) => new ProgressSave
@@ -37,10 +40,22 @@ namespace OpenFW.Spell
             catch (Exception) { /* испорченное мастерство оружия */ }
             try { if (j["growth"].IsObject) p.Growth = CleanGrowth(GrowthState.FromJson(j["growth"])); }
             catch (Exception) { /* испорченный рост */ }
+            // Только то, что есть в данных и что надевают (посох — оружие), без повторов.
+            foreach (Json id in j["items"].Items)
+            {
+                if (id.IsString && !p.Items.Contains(id.AsString) && kit.ItemRules.Wearable.Any(x => x.Id == id.AsString)) p.Items.Add(id.AsString);
+            }
             return p;
         }
 
-        public Json ToJson() => Json.NewObject().Set("mage", Mage.ToJson()).Set("arms", Arms.ToJson()).Set("growth", Growth.ToJson());
+        public Json ToJson() => Json.NewObject().Set("mage", Mage.ToJson()).Set("arms", Arms.ToJson()).Set("growth", Growth.ToJson()).Set("items", ItemsJson());
+
+        private Json ItemsJson()
+        {
+            var list = Json.NewArray();
+            foreach (string id in Items) list.Add(Json.Str(id));
+            return list;
+        }
 
         /// <summary>Текст для файла; одинаковый, пока ничего не изменилось (по нему игра решает, писать ли на диск).</summary>
         public string ToText() => ToJson().ToString();

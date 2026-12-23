@@ -13,7 +13,6 @@ namespace OpenFW.Game
     public partial class HeroMagic
     {
         /// <summary>Предметов мага в игре пока нет — руки считаются по одному оружию (посох — фокус сам).</summary>
-        static readonly string[] NoItems = new string[0];
 
         // Больше этого — не «цифра», а опечатка в данных: оружия на цифрах 1–9, как в песочнице.
         const int WeaponKeys = 9;
@@ -132,8 +131,9 @@ namespace OpenFW.Game
                     + (use.Ranged ? ", стрела " + use.Reach + " м" : use.Arc >= 360 ? ", вокруг" : "")
                     + (use.Push != 0 ? ", отбрасывает " + use.Push + " м" : ""), Palette.Info);
             }
-            Gear gear = kit.GearFor(w.Id, NoItems);
-            if (gear.BusyHands != null) Log.Add("Руки заняты: " + gear.BusyHands, Palette.Warn);
+            RefreshGear(game.Now);
+            if (Gear.BusyHands != null) Log.Add("Руки заняты: " + Gear.BusyHands, Palette.Warn);
+            SayIdle();
         }
 
         /// <summary>Тело выросло или вид оружия вырос — коротко в журнал.</summary>
@@ -199,11 +199,17 @@ namespace OpenFW.Game
             if (use.Ranged)
             {
                 Enemy target = Arrow(me, fx, fz, use);
+                Animal prey = target == null ? NearestWild(fwd, use.Reach, use.Arc) : null;
                 Vector3 from = transform.position + Vector3.up * slash.ArrowHeight;
                 if (target != null)
                 {
                     HitFoe(use, target, me, now, hits);
                     slash.Arrow(from, Chest(target), tint);
+                }
+                else if (prey != null)
+                {
+                    slash.Arrow(from, Chest(prey), tint);
+                    HitWild(use, prey, hits);
                 }
                 else
                 {
@@ -223,6 +229,7 @@ namespace OpenFW.Game
                     if (d > 0.3 && use.Arc < 360 && (dx * fx + dz * fz) / d < cosHalf) continue;
                     HitFoe(use, e, me, now, hits);
                 }
+                StrikeWild(use, fwd, hits);
                 // Заросли рубятся, пламенный клинок поджигает дерево (props.json → hp).
                 ImpactReport place = core.Ground.Strike(new Vec2(me.x, me.y), new Vec2(fx, fz), use.Reach, System.Math.Min(use.Arc, 359), tags => use.Hit(tags), now);
                 Report(Arms.Weapon.Weapon.Name, place);

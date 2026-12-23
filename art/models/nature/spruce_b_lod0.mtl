@@ -8,16 +8,6 @@ Ns 10
 d 1
 illum 2
 
-newmtl matte_376b3c_foliage
-Kd 0.2157 0.4196 0.2353
-Ka 0 0 0
-Ks 0 0 0
-Ns 10
-map_Kd textures/foliage.png
-map_d textures/foliage.png
-d 1
-illum 2
-
 newmtl matte_2e5b35_foliage
 Kd 0.1804 0.3569 0.2078
 Ka 0 0 0
@@ -35,5 +25,23 @@ Ks 0 0 0
 Ns 10
 map_Kd textures/foliage.png
 map_d textures/foliage.png
+d 1
+illum 2
+
+newmtl matte_376b3c_foliage
+Kd 0.2157 0.4196 0.2353
+Ka 0 0 0
+Ks 0 0 0
+Ns 10
+map_Kd textures/foliage.png
+map_d textures/foliage.png
+d 1
+illum 2
+
+newmtl matte_4a7d4f
+Kd 0.2902 0.4902 0.3098
+Ka 0 0 0
+Ks 0 0 0
+Ns 10
 d 1
 illum 2

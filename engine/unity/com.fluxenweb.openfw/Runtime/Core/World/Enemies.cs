@@ -2,7 +2,8 @@
 //
 // Каждый враг — небольшой автомат (Enemies.Think.cs): idle → chase → windup → … → return / flee → idle; dead — лагерь
 // оживает через Respawn с, если героя нет рядом. Подчинённый дерётся за героя; остановленный замирает целиком — его замах,
-// перерыв и другие состояния ждут. Движение — по правилу шага героя (Walker): склоны, брод, стволы.
+// перерыв и другие состояния ждут. Охота на мирных существ (hunt, feed) — Enemies.Hunt.cs. Движение — по правилу шага героя (Walker): склоны, брод, стволы;
+// упёрся — ищет дорогу в обход (Enemies.Path.cs).
 // Числа — data/combat.json. Маг колдует той же магией, что герой: заклинание считает MagicKit.
 
 using System;
@@ -61,6 +62,8 @@ namespace OpenFW.World
                         X = spot.X,
                         Z = spot.Z,
                         Yaw = a,
+                        LegX = spot.X,
+                        LegZ = spot.Z,
                         Hp = k.Hp,
                         Surfaced = !k.Lurk,
                         Pool = k.Spells.Count > 0 ? new Caster(_tools.Pool) : null,
@@ -112,6 +115,10 @@ namespace OpenFW.World
             e.Action = null;
             e.StuckFor = e.ReadyAt = e.DotShown = 0;
             e.WasTurned = false;
+            e.Prey = null;
+            e.FeedUntil = 0;
+            DropPath(e);
+            e.SearchAt = 0;
             e.Surfaced = !e.Kind.Lurk;
             e.Pool?.Reset();
         }
@@ -121,6 +128,8 @@ namespace OpenFW.World
         /// <summary>Шаг мира врагов. dt — секунды с прошлого шага, не больше 0,1 (дробит Combat.Update).</summary>
         public void Update(double now, double dt, HeroView hero, List<CombatEvent> events)
         {
+            RunSearches();
+            _prey = hero.Prey ?? NoPrey;
             _turnedCount = 0;
             foreach (var e in List) if (e.Mode != EnemyMode.Dead && e.Status.Turned) _turnedCount++;
             for (int ci = 0; ci < Camps.Count; ci++)
@@ -139,6 +148,7 @@ namespace OpenFW.World
                 }
                 // Далеко от героя и все дома — лагерь спит.
                 if (far > _ai.Wake && Asleep(c)) continue;
+                if (_prey.Count > 0) MaybeHunt(ci, dt, hero.Night, events);
                 foreach (var e in c.Members) if (e.Mode != EnemyMode.Dead) UpdateOne(e, c, now, dt, hero, events);
                 Separate(c.Members);
             }
@@ -255,8 +265,10 @@ namespace OpenFW.World
         {
             foreach (var m in Camps[e.Camp].Members)
             {
-                if (m.Mode != EnemyMode.Idle || Dist(m.X, m.Z, e.X, e.Z) > _ai.Alert) continue;
+                bool calm = m.Mode == EnemyMode.Idle || m.Mode == EnemyMode.Hunt || m.Mode == EnemyMode.Feed;
+                if (!calm || Dist(m.X, m.Z, e.X, e.Z) > _ai.Alert) continue;
                 m.Mode = EnemyMode.Chase;
+                m.Prey = null;
                 m.Surfaced = true;
                 events?.Add(new CombatEvent { Type = CombatEventType.Notice, Enemy = m });
             }

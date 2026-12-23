@@ -49,6 +49,7 @@
     "life": 1.4, "rise": 1.0, "fadeFrom": 0.55, "merge": 0.25, "max": 24,
     "kinds": {
       "hit":     { "color": "#ff8a5a", "size": 15, "height": 2.4, "sign": "−" },
+      "dot":     { "color": "#ff8a5a", "size": 12, "height": 2.2, "sign": "−" },
       "ally":    { "color": "#c9a7ff", "size": 13, "height": 2.4, "sign": "−" },
       "heal":    { "color": "#ffd84a", "size": 15, "height": 2.4, "sign": "+" },
       "taken":   { "color": "#ff5a5a", "size": 17, "height": 2.4, "sign": "−" },
@@ -58,8 +59,11 @@
       "blocked": { "color": "#9fb8ff", "size": 12, "height": 3.4, "sign": "" },
       "broken":  { "color": "#ff8a5a", "size": 12, "height": 3.4, "sign": "" },
       "miss":    { "color": "#8b93a7", "size": 12, "height": 2.4, "sign": "" },
+      "interrupt": { "color": "#6fe07a", "size": 12, "height": 2.6, "sign": "" },
+      "turned":  { "color": "#c9a7ff", "size": 12, "height": 3.0, "sign": "" },
+      "freed":   { "color": "#ff6b6b", "size": 12, "height": 3.0, "sign": "" },
       "dead":    { "color": "#ff6b6b", "size": 12, "height": 2.6, "sign": "" }
     },
-    "words": { "dodged": "увернулся", "parried": "парировал!", "blocked": "блок", "broken": "защита пробита", "miss": "мимо", "dead": "повержен" }
+    "words": { "dodged": "увернулся", "parried": "парировал!", "blocked": "блок", "broken": "защита пробита", "miss": "мимо", "interrupt": "сбит!", "turned": "на вашей стороне", "freed": "очнулся!", "dead": "повержен" }
   }
 }

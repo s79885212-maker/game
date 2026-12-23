@@ -65,7 +65,13 @@ namespace OpenFW.Import
         public float far;
         public float smallHeight;
         public float smallFar;
+        /// <summary>Высокие деревья (не ниже bigHeight) с дальним уровнем модели видны до bigFar; 0 — как far.</summary>
+        public float bigHeight;
+        public float bigFar;
         public float casterHeight;
+
+        /// <summary>Дальше этого Terrain не рисует деревья вовсе: наибольшая из дальностей.</summary>
+        public float TreeDistance => Math.Max(far, bigFar);
     }
 
     [Serializable]
@@ -82,6 +88,8 @@ namespace OpenFW.Import
         public string name;
         public string[] tags;
         public float radius;
+        /// <summary>Виды, в которые этот превращается от магии (значения becomes без «исчез»).</summary>
+        public string[] becomesKinds;
         /// <summary>Как близко можно лезть к объекту с меткой лазания, м; 0 — общее climbReach.</summary>
         public float climb;
         public PropPart[] parts;
@@ -110,6 +118,11 @@ namespace OpenFW.Import
         public int modelVariants;
         /// <summary>С каких расстояний (м) — следующий уровень подробности: [lod1, дальний] или [дальний].</summary>
         public float[] modelLods;
+        /// <summary>
+        /// Дальний уровень набора: пусто или "shared" — общий _far; "own" — у каждого варианта свой _lod2 (дома Рунгарда),
+        /// такие модели ставятся обычным импортом Unity — со своей текстурой (атлас домов), а не разбором природы.
+        /// </summary>
+        public string modelFar;
     }
 
     /// <summary>Фигура вида: size — [x, высота, z], y — низ над основанием, x/z — сдвиг (z — на юг).</summary>
@@ -146,6 +159,8 @@ namespace OpenFW.Import
     {
         public float lift;
         public PathTrail[] trails;
+        /// <summary>Живая трава у дорог и между колеями: x, z (от центра карты, z — на юг), поворот в градусах, размер — подряд.</summary>
+        public float[] tufts;
     }
 
     /// <summary>
@@ -160,6 +175,10 @@ namespace OpenFW.Import
         public int rows;
         public float[] pos;
         public int[] rgba;
+        /// <summary>Место точки на дороге, по 4 числа: м от края, м от колеи, вбок от середины по x и z (z — на юг).</summary>
+        public float[] at;
+        /// <summary>Вокруг точки трава (1) или голая земля города (0).</summary>
+        public float[] turf;
     }
 
     [Serializable]
@@ -258,12 +277,58 @@ namespace OpenFW.Import
         public string note;
     }
 
+    /// <summary>Звери: виды, особи и рои мотыльков (creatures.json). Координаты — как в props.json; rotY 0 — лицом на юг.</summary>
+    [Serializable]
+    public class CreaturesFile
+    {
+        public SpeciesMeta[] species;
+        /// <summary>Модель мотылька: путь без расширения внутри art/models.</summary>
+        public string moth;
+        public CreatureMeta[] creatures;
+        public SwarmMeta[] swarms;
+    }
+
+    [Serializable]
+    public class SpeciesMeta
+    {
+        public string id;
+        public string name;
+        /// <summary>Путь внутри art/models без уровня и расширения ("creatures/deer" → deer_lod0.glb…).</summary>
+        public string file;
+        /// <summary>Вид врага из combat.json; пусто — мирный.</summary>
+        public string enemy;
+        public float height;
+        /// <summary>С какого расстояния включается каждый уровень, м.</summary>
+        public float[] lodDistances;
+    }
+
+    [Serializable]
+    public class CreatureMeta
+    {
+        public string species;
+        public float x, y, z;
+        public float rotY;
+        public float scale;
+        public int herd;
+    }
+
+    [Serializable]
+    public class SwarmMeta
+    {
+        public string at;
+        public float x, y, z;
+        public int count;
+        public float radius, heightMin, heightMax;
+    }
+
     /// <summary>Всё содержимое build/terrain/ в памяти.</summary>
     public class ValleyFiles
     {
         public TerrainMeta terrain;
         public PropsFile props;
         public PointsFile points;
+        /// <summary>Вид воды: течение, бурление, муть, метры до берега — 4 байта на узел, строки с севера на юг; null — старая выгрузка.</summary>
+        public byte[] waterLook;
         /// <summary>Высоты 0..65535, строки — с севера на юг.</summary>
         public ushort[] heights;
         /// <summary>Уровень воды 0..65535 (0 — суша) — и те же байты как есть, для ValleyData.</summary>
@@ -278,6 +343,13 @@ namespace OpenFW.Import
         public SettlementsFile settlements;
         /// <summary>Натуральные тропинки-ленты; null — в выгрузке нет paths.json (она старее троп).</summary>
         public PathsFile paths;
+        /// <summary>Звери и мотыльки; null — в выгрузке нет creatures.json (она старее зверей).</summary>
+        public CreaturesFile creatures;
+        /// <summary>
+        /// Поверхность для цвета земли: под дорогами — соседняя трава (саму дорогу рисует лента). Нет файла — surfaces.
+        /// Магия, шаги и ходьба по-прежнему читают surfaces.
+        /// </summary>
+        public byte[] lookSurfaces;
 
         static readonly string[] Required =
         {
@@ -305,6 +377,13 @@ namespace OpenFW.Import
             f.waterRaw = File.ReadAllBytes(Path.Combine(dir, "water.r16"));
             f.water = ReadR16(Path.Combine(dir, "water.r16"), n);
             f.surfaces = File.ReadAllBytes(Path.Combine(dir, "surfaces.r8"));
+            // Карта вида воды — только картинка: в старой выгрузке её нет, тогда вода без течения и пены.
+            string flow = Path.Combine(dir, "waterflow.rgba8");
+            if (File.Exists(flow))
+            {
+                f.waterLook = File.ReadAllBytes(flow);
+                if (f.waterLook.Length != n * 4) f.waterLook = null;
+            }
             if (f.surfaces.Length != n)
             {
                 throw new Exception(string.Format("surfaces.r8: ожидалось {0} байт, а их {1}. Пересоберите npm run terrain.", n, f.surfaces.Length));
@@ -331,9 +410,15 @@ namespace OpenFW.Import
                     if (f.settlements.lots == null) f.settlements.lots = new LotMeta[0];
                 }
             }
+            string lookPath = Path.Combine(dir, "surfaces_look.r8");
+            f.lookSurfaces = File.Exists(lookPath) ? File.ReadAllBytes(lookPath) : f.surfaces;
+            if (f.lookSurfaces.Length != n) f.lookSurfaces = f.surfaces;
             // Тропинки — тоже необязательны.
             string pathsPath = Path.Combine(dir, "paths.json");
             if (File.Exists(pathsPath)) f.paths = JsonUtility.FromJson<PathsFile>(File.ReadAllText(pathsPath));
+            // Звери — тоже.
+            string creaturesPath = Path.Combine(dir, "creatures.json");
+            if (File.Exists(creaturesPath)) f.creatures = JsonUtility.FromJson<CreaturesFile>(File.ReadAllText(creaturesPath));
             return f;
         }
 

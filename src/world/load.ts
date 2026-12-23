@@ -7,13 +7,17 @@ import type { Area } from './area.ts';
 import type { WarriorParams } from './defense.ts';
 import type { TerrainParams } from './terrain.ts';
 import type { PropsParams } from './props.ts';
+import type { GroundParams } from './ground-shade.ts';
 import type { PathParams } from './paths.ts';
 import type { ClutterParams } from './clutter.ts';
 import type { EffectsParams } from './effects.ts';
 import type { CombatData } from './combat.ts';
 import type { LookParams } from './look.ts';
+import type { DayParams } from './daycycle.ts';
 import type { SummonLookData } from './summon-look.ts';
 import type { SettlementsData } from './settlement.ts';
+import type { CreaturesData } from './creatures.ts';
+import type { LootData } from './loot.ts';
 import { expandSettlements } from './settlement.ts';
 
 export const DATA_DIR = join(import.meta.dirname, '..', '..', 'data');
@@ -70,6 +74,11 @@ export function loadLook(): LookParams {
   return readJson('look.json') as LookParams;
 }
 
+/** Смена дня и ночи: часы мира, путь солнца и луны, свет по времени суток (data/daycycle.json). */
+export function loadDayCycle(): DayParams {
+  return readJson('daycycle.json') as DayParams;
+}
+
 /** Вид призванных существ: модели, поверхности, свет, частицы (data/summons.json). */
 export function loadSummonLook(): SummonLookData {
   return readJson('summons.json') as SummonLookData;
@@ -85,7 +94,22 @@ export function loadPaths(): PathParams {
   return readJson('paths.json') as PathParams;
 }
 
+/** Земля вблизи: рисованные текстуры, рельеф, дорога (data/ground.json). */
+export function loadGround(): GroundParams {
+  return readJson('ground.json') as GroundParams;
+}
+
 /** Мелочь под ногами вокруг камеры (data/clutter.json). */
 export function loadClutter(): ClutterParams {
   return readJson('clutter.json') as ClutterParams;
+}
+
+/** Существа: виды, модели, где пасутся и где рои мотыльков (data/creatures.json). */
+export function loadCreatures(): CreaturesData {
+  return readJson('creatures.json') as CreaturesData;
+}
+
+/** Добыча: предметы и таблицы (data/loot.json). */
+export function loadLoot(): LootData {
+  return readJson('loot.json') as LootData;
 }

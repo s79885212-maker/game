@@ -16,6 +16,8 @@ namespace OpenFW.Spell
     {
         public int MaxRings;
         public List<MageItem> Items = new List<MageItem>();
+        /// <summary>Что надевают: без посохов-оружия (weapons.json → focus) — их берут в руки как оружие.</summary>
+        public List<MageItem> Wearable = new List<MageItem>();
 
         private static readonly string[] Kinds = { "staff", "wand", "ring" };
 
@@ -52,7 +54,7 @@ namespace OpenFW.Spell
                 else c.Need(!DataCheck.Is(it["kind"], "ring"), $"оружие {w.Id}: focus — посох или жезл, не кольцо");
             }
             c.ThrowIfAny("data/magic/items.json");
-            return new ItemRules
+            var rules = new ItemRules
             {
                 MaxRings = (int)raw["maxRings"].AsNumber,
                 Items = items.Select(it => new MageItem
@@ -69,6 +71,8 @@ namespace OpenFW.Spell
                     Text = it["text"].AsString,
                 }).ToList(),
             };
+            rules.Wearable = rules.Items.FindAll(it => weapons.All(w => w.Focus != it.Id));
+            return rules;
         }
     }
 

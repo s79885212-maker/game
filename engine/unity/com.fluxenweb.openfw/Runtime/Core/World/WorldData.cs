@@ -39,5 +39,8 @@ namespace OpenFW.World
 
         /// <summary>Выносливость, защита, броня и усиление воина (data/warrior.json).</summary>
         public static WarriorParams LoadWarrior(DataFiles files) => WarriorParams.FromJson(files.Read("warrior.json"));
+
+        /// <summary>Существа (data/creatures.json): виды, стада и рои — для CreaturePlacer.</summary>
+        public static CreaturesData LoadCreatures(DataFiles files) => CreaturesData.FromJson(files.Read("creatures.json"));
     }
 }

@@ -25,6 +25,8 @@ namespace OpenFW.Game
             public float Left;
             /// <summary>Наведённое на врага — летит за ним; null — по прямой.</summary>
             public Enemy Target;
+            /// <summary>Наведённое на мирного зверя (врага впереди не было).</summary>
+            public Animal Prey;
             public Transform Look;
             /// <summary>Что получилось и чем колдовали — для опытов (открывают блоки), когда долетит.</summary>
             public CastFacts Facts;
@@ -101,6 +103,7 @@ namespace OpenFW.Game
                 if (look != null) look.Hide(flights[i].Look);
                 flights.RemoveAt(i);
             }
+            FoesTick(Time.deltaTime, now);
             Log.Prune();
         }
 
@@ -169,13 +172,36 @@ namespace OpenFW.Game
                         {
                             Log.Add(e.Enemy.Kind.Name + " повержен", Palette.Good);
                             core.Popups.Word("dead", null, e.Enemy.X, e.Enemy.Z, game.Now);
+                            EnemyLoot(e.Enemy);
                         }
                         break;
                     case CombatEventType.Windup:
-                        if (e.Enemy != null && e.Enemy.Action != null && e.Enemy.Action.Spell != null) Seen(e.Enemy);
+                        if (e.Enemy != null && e.Enemy.Action != null && e.Enemy.Action.Spell != null)
+                        {
+                            Seen(e.Enemy);
+                            FoeCharging(e.Enemy, game.Now);
+                        }
+                        break;
+                    case CombatEventType.Cast:
+                        FoeCast(e, game.Now);
+                        break;
+                    case CombatEventType.Attack:
+                        FoeStruck(e, game.Now);
+                        break;
+                    case CombatEventType.Dot:
+                        Smoulder(e, game.Now);
+                        break;
+                    case CombatEventType.Interrupt:
+                        core.Popups.Word("interrupt", null, e.Enemy.X, e.Enemy.Z, game.Now);
+                        break;
+                    case CombatEventType.Turned:
+                        core.Popups.Word(e.On ? "turned" : "freed", null, e.Enemy.X, e.Enemy.Z, game.Now);
                         break;
                     case CombatEventType.Notice:
                         if (e.Enemy != null) Log.Add(e.Enemy.Kind.Name + " заметил вас", Palette.Warn);
+                        break;
+                    case CombatEventType.Feed:
+                        core.Popups.Word("react", "ест", e.Enemy.X, e.Enemy.Z, game.Now);
                         break;
                     case CombatEventType.Discover:
                         if (e.Point != null) Log.Add("Точка возрождения: " + e.Point.Name, Palette.Info);
@@ -195,10 +221,13 @@ namespace OpenFW.Game
             Mage = saved.Mage;
             Pool = new Caster(kit.Pool(Mastery.Stats(Mage, kit.MasteryRules).Level));
             Arms = new HeroArms(kit, c.Defense, c.Warrior, c.Held.Weapon.Id, () => Mage.Talent, saved.Arms, saved.Growth);
+            worn = saved.Items;
+            RefreshGear(game.Now);
             savedProgress = saved.ToText();
             slash.Setup(c.Warrior);
             keys.AddRange(kit.VisualRules.SlotKeys);
             InitBook(c);
+            WildInit();
             Log.Add("Магия готова: " + string.Join(" ", keys.ConvertAll(k => k.Replace("Key", ""))) + " — слоты, " + KeyName(c.GrimoireKey) + " — гримуар, " + KeyName(kit.VisualRules.RadialKey) + " — круг, ЛКМ — удар, " + KeyName(c.Keys.Moves) + " — приёмы, " + KeyName(c.Keys.Dodge) + " — рывок, " + KeyName(c.Keys.Block) + " — блок, " + KeyName(c.Keys.Armor) + " — броня, " + KeyName(c.Keys.Inner) + " — ярость, 1–9 — оружие.", Palette.Info);
         }
 
@@ -220,8 +249,8 @@ namespace OpenFW.Game
                 Log.Add("Не изучено: " + string.Join(", ", unknown.ConvertAll(Grimoire.BlockName)) + " — " + Grimoire.Hint(unknown[0], PointName, EnemyName), Palette.Warn);
                 return;
             }
-            // Руки заняты двуручным без посоха — стабильность ниже (kit.GearFor), как в песочнице.
-            var options = new CastOptions { Seed = Random.Range(0, int.MaxValue), Gear = GearNow(), Penalty = ready ? core.LearningRules.ReadyPenalty : null };
+            // Руки заняты двуручным без посоха — стабильность ниже (HeroMagic.Items.cs), как в песочнице.
+            var options = new CastOptions { Seed = Random.Range(0, int.MaxValue), Gear = Gear, Penalty = ready ? core.LearningRules.ReadyPenalty : null };
             SpellCast spell = Mastery.CastAsMage(chain, Mage, kit.Book, kit.MasteryRules, options);
             SceneCast sc = kit.ToScene(spell);
             if (sc.Aim == null && sc.Teleport)
@@ -280,19 +309,23 @@ namespace OpenFW.Game
             Vector3 dir = hero.LookDir;
             hero.Face(dir);
             Enemy target = null;
+            Animal prey = null;
             if (sc.Aim == "enemy")
             {
                 target = Nearest(transform.position, Flat(dir), (float)core.FlightRange, (float)core.Cone);
-                if (target == null) Log.Add("Нет цели впереди — летит, куда смотрите", Palette.Info);
+                if (target == null) prey = NearestWild(Flat(dir), core.FlightRange, core.Cone);
+                if (target == null && prey == null) Log.Add("Нет цели впереди — летит, куда смотрите", Palette.Info);
             }
             else if (sc.Visual.Geometry == "projectile")
             {
                 // Снаряд «Вперёд»: враг на линии взгляда — летит в него, а не в землю перед ним. Стена и прочее — куда смотрите.
                 Enemy e = OnLine(hand, dir);
+                Animal a = e == null ? WildOnLine(hand, dir) : null;
                 if (e != null) dir = Chest(e) - hand;
+                else if (a != null) dir = Chest(a) - hand;
             }
             dir.Normalize();
-            var f = new Flight { Cast = sc, Chain = chain, Pos = hand, Dir = dir, Left = (float)core.FlightRange, Target = target, Facts = facts };
+            var f = new Flight { Cast = sc, Chain = chain, Pos = hand, Dir = dir, Left = (float)core.FlightRange, Target = target, Prey = prey, Facts = facts };
             if (look != null) f.Look = look.Show(sc.Visual, hand);
             flights.Add(f);
         }
@@ -323,6 +356,11 @@ namespace OpenFW.Game
                 Vector3 d = Chest(f.Target) - f.Pos;
                 if (d.sqrMagnitude > 1e-4f) f.Dir = d.normalized;
             }
+            else if (f.Prey != null && f.Prey.Mode != "dead")
+            {
+                Vector3 d = Chest(f.Prey) - f.Pos;
+                if (d.sqrMagnitude > 1e-4f) f.Dir = d.normalized;
+            }
             float left = Mathf.Min(f.Left, (float)core.FlightSpeed * dt);
             f.Left -= left;
             while (left > 0f)
@@ -335,6 +373,12 @@ namespace OpenFW.Game
                 if (hit != null)
                 {
                     HitEnemy(f, hit, now);
+                    return false;
+                }
+                Animal beast = TouchingWild(f.Pos, (float)core.AimRadius);
+                if (beast != null)
+                {
+                    HitWild(f, beast, now);
                     return false;
                 }
                 if (end.Hit)

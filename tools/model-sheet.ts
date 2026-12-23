@@ -2,6 +2,7 @@
 //   npm run models:sheet                       → build/shots/nature-sheet.png (все виды, ближний уровень)
 //   npm run models:sheet -- папка pine oak     → только эти виды
 //   npm run models:sheet -- папка pine --lods  → вид по уровням подробности (lod0, lod1, дальний) рядом
+//   npm run models:sheet -- папка log --zoom=2 → крупнее (камера ближе)
 // Модели строятся из data/models.json в памяти (как npm run models) — файлы в art/models не нужны.
 
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
@@ -18,6 +19,8 @@ const ROOT = join(import.meta.dirname, '..');
 const args = process.argv.slice(2);
 const outDir = args[0] && !/^[a-z_]+$/.test(args[0]) ? args.shift()! : join(ROOT, 'build', 'shots');
 const lods = args.includes('--lods');
+/** --zoom=2 — камера вдвое ближе (крупный план мелких видов: пни, брёвна). */
+const zoom = Number(args.find((a) => a.startsWith('--zoom='))?.slice(7) ?? 1) || 1;
 const only = args.filter((a) => !a.startsWith('--'));
 const data = JSON.parse(readFileSync(join(ROOT, 'data', 'models.json'), 'utf8'));
 const all = buildNature(data.nature);
@@ -56,8 +59,9 @@ for (const [sheet, ids] of Object.entries(sheets)) {
   const hfov = 2 * Math.atan(Math.tan((fov * Math.PI) / 360) * (W / H));
   const centre: V3 = [width / 2, maxH * 0.4, 0];
   const dist = Math.max((width / 2 + 1) / Math.tan(hfov / 2), (maxH * 0.6 + depth * 0.35) / Math.tan((fov * Math.PI) / 360)) + depth * 0.4;
+  const distZ = dist / zoom;
   const el = (25 * Math.PI) / 180;
-  const cam = { eye: [centre[0], centre[1] + dist * Math.sin(el), centre[2] + dist * Math.cos(el)] as V3, at: centre, fov, far: dist * 4, fogNear: dist * 3 };
+  const cam = { eye: [centre[0], centre[1] + distZ * Math.sin(el), centre[2] + distZ * Math.cos(el)] as V3, at: centre, fov, far: dist * 4, fogNear: dist * 3 };
   // Солнце спереди-слева: на витрине видна освещённая сторона.
   const cv = createCanvas(W, H, cam, { ...DEFAULT_LIGHT, sun: norm([-0.55, 0.7, 0.45]) });
 

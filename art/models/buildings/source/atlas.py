@@ -56,7 +56,18 @@ SWATCHES = [
     ('leaf', 'leaf', 1, 'soft'), ('rope', 'dry', 2, 'grain'), ('earth', 'wood', 1, 'soft'),
     ('cloth_blue', 'cold', 0, 'soft'), ('cloth_red', 'warm', 3, 'soft'), ('shingle_wood', 'wood', 1, 'shingle'),
     ('shingle_wood2', 'wood', 2, 'shingle2'), ('glow', 'fire', 1, 'soft'),
+    # --- дома Рунгарда (town_*.py): только в конец, чтобы старые клетки и их UV не сдвинулись.
+    # Окраска штукатурки — «разбел»: светлый тёсаный камень палитры, смешанный с другим цветом палитры (WASH).
+    ('plaster_yel', 'hewn', 0, 'plaster'), ('plaster_peach', 'hewn', 0, 'plaster'), ('plaster_blue', 'hewn', 0, 'plaster'),
+    ('plaster_green', 'hewn', 0, 'plaster'), ('awning_red', 'warm', 3, 'stripes'), ('awning_blue', 'cold', 0, 'stripes'),
+    ('awning_green', 'leaf', 2, 'stripes'), ('glass_lead', 'metal', 1, 'lead'),
+    ('sign_bread', 'wood', 0, 'sign_bread'), ('sign_scissors', 'wood', 0, 'sign_scissors'),
+    ('sign_flask', 'wood', 0, 'sign_flask'), ('sign_boot', 'wood', 0, 'sign_boot'), ('sign_pot', 'wood', 0, 'sign_pot'),
+    ('cloth_yel', 'fire', 1, 'soft'), ('hay', 'dry', 0, 'thatch'), ('door_green', 'leaf', 3, 'grain'),
 ]
+# окраска штукатурки: клетка → (группа палитры, оттенок, доля)
+WASH = {'plaster_yel': ('fire', 1, 0.42), 'plaster_peach': ('warm', 0, 0.42), 'plaster_blue': ('metal', 0, 0.62),
+        'plaster_green': ('leaf', 0, 0.34)}
 
 INDEX = {name: i for i, (name, *_rest) in enumerate(SWATCHES)}
 
@@ -79,6 +90,9 @@ def _blur(a, r):
 
 def paint(name, pal, tone, kind, rng):
     cols = [hx(c) for c in P[pal]]
+    if name in WASH:
+        wp, wt, wk = WASH[name]
+        cols = [c * (1 - wk) + hx(P[wp][wt]) * wk for c in cols]
     base = cols[tone]
     lighter = cols[max(0, tone - 1)]
     darker = cols[min(3, tone + 1)]
@@ -161,6 +175,24 @@ def paint(name, pal, tone, kind, rng):
         img = top * (1 - y[..., None]) + bot * y[..., None]
         streak = np.exp(-((x + y - 0.85) ** 2) / 0.006) * 0.8 + np.exp(-((x + y - 1.05) ** 2) / 0.002) * 0.5
         img = img * (1 - streak[..., None]) + hx(P['crystal'][1]) * streak[..., None]
+    elif kind == 'stripes':  # полосатый навес: ткань цвета и небелёная, полосы вдоль v
+        light = hx(P['hewn'][0])
+        k = np.clip((np.abs(((x * 4) % 1) - 0.5) - 0.25) * 40 + 0.5, 0, 1)[..., None]
+        img = img * k + light * (1.04 - 0.1 * y)[..., None] * (1 - k)
+        img = mix(img, blotches(5, light, 0.12, 30, 70, 25))
+    elif kind == 'lead':  # стекло в свинцовом переплёте ромбами
+        top, bot = hx(P['metal'][0]), hx(P['metal'][2])
+        img = top * (1 - y[..., None]) + bot * y[..., None]
+        for n in range(9):  # отдельные ромбы чуть светлее
+            i, j = rng.randrange(4), rng.randrange(6)
+            cx, cy = (i + 0.5 * (j % 2)) / 4, j / 6
+            d = np.abs(x - cx) * 4 + np.abs(y - cy) * 3
+            m = (d < 0.5)[..., None] * 0.45
+            img = img * (1 - m) + hx(P['crystal'][1]) * m
+        a = np.abs(((x * 4 + y * 3) % 1) - 0.5)
+        b = np.abs(((x * 4 - y * 3) % 1) - 0.5)
+        line = np.clip((np.maximum(a, b) - 0.455) * 60, 0, 1)[..., None]
+        img = img * (1 - line) + hx(P['metal'][3]) * line
     elif kind == 'flowers':
         leafc = [hx(c) for c in P['leaf']]
         img = np.ones((CELL, CELL, 3), np.float32) * leafc[2]
@@ -185,6 +217,8 @@ def paint(name, pal, tone, kind, rng):
             d.ellipse([70, 50, 168, 92], fill=tuple(int(c) for c in hx(P['hewn'][0])), outline=ink, width=6)
             for k in range(3):
                 d.line([(96 + k * 22, 110), (96 + k * 22, 180)], fill=ink, width=5)
+        elif kind != 'sign_anvil':
+            _sign(d, kind, ink, gold, rng)
         else:  # наковальня
             d.polygon([(52, 100), (204, 100), (176, 128), (150, 128), (150, 170), (178, 196), (78, 196),
                        (106, 170), (106, 128), (82, 128)], fill=tuple(int(c) for c in hx(P['metal'][1])), outline=ink)
@@ -193,6 +227,38 @@ def paint(name, pal, tone, kind, rng):
             d.ellipse([110, 40, 146, 76], fill=gold)
         img = np.asarray(im.filter(ImageFilter.GaussianBlur(1.0)), np.float32)
     return np.clip(img, 0, 255)
+
+
+def _sign(d, kind, ink, gold, rng):
+    """Рисунки на вывесках лавок: крупный светлый знак с тёмным контуром."""
+    c = lambda p, t: tuple(int(v) for v in hx(P[p][t]))  # noqa: E731
+    if kind == 'sign_bread':  # каравай с надрезами и колос
+        d.ellipse([46, 84, 210, 188], fill=gold, outline=ink, width=8)
+        for k in range(3):
+            d.arc([74 + k * 36, 92, 124 + k * 36, 172], 200, 330, fill=c('warm', 3), width=9)
+    elif kind == 'sign_scissors':  # ножницы
+        for s in (-1, 1):
+            d.line([(128 - s * 44, 48), (128 + s * 34, 164)], fill=ink, width=24)
+            d.line([(128 - s * 44, 48), (128 + s * 34, 164)], fill=c('hewn', 0), width=12)
+            d.ellipse([128 + s * 42 - 28, 154, 128 + s * 42 + 28, 210], outline=ink, width=20)
+            d.ellipse([128 + s * 42 - 23, 159, 128 + s * 42 + 23, 205], outline=gold, width=10)
+    elif kind == 'sign_flask':  # колба с зельем
+        d.polygon([(108, 48), (148, 48), (148, 104), (194, 190), (180, 208), (76, 208), (62, 190), (108, 104)],
+                  fill=c('hewn', 0), outline=ink)
+        d.polygon([(92, 142), (164, 142), (188, 190), (176, 202), (80, 202), (68, 190)], fill=c('leaf', 1))
+        d.line([(108, 48), (148, 48), (148, 104), (194, 190), (180, 208), (76, 208), (62, 190), (108, 104), (108, 48)],
+               fill=ink, width=8)
+        d.rectangle([100, 34, 156, 54], fill=gold, outline=ink, width=6)
+    elif kind == 'sign_boot':  # сапог
+        pts = [(84, 44), (150, 44), (148, 138), (206, 168), (208, 202), (80, 202)]
+        d.polygon(pts, fill=c('warm', 0), outline=ink)
+        d.line(pts + [pts[0]], fill=ink, width=8)
+        d.rectangle([80, 44, 154, 66], fill=gold, outline=ink, width=6)
+        d.line([(78, 206), (210, 206)], fill=ink, width=12)
+    else:  # горшок
+        d.ellipse([62, 82, 194, 212], fill=c('warm', 0), outline=ink, width=8)
+        d.rectangle([90, 58, 166, 92], fill=c('warm', 0), outline=ink, width=8)
+        d.line([(72, 140), (184, 140)], fill=gold, width=14)
 
 
 def build(path):

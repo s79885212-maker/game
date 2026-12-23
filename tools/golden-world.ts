@@ -8,7 +8,8 @@
 //   settlements — что добавляет город (зоны, тропы, placed, точки), участки в мире и проверка испорченных данных;
 //   terrain    — сетка рельефа: размеры, сводка (высоты, вода, поверхности), выборка узлов, запросы heightAt/slopeAt/waterAt
 //                и вся сетка целиком (base64: Float32 высоты и вода, Uint8 поверхности) — для полной сверки;
-//   props      — объекты мира: сколько каких видов и откуда, первые и каждый сотый.
+//   props      — объекты мира: сколько каких видов и откуда, первые и каждый сотый;
+//   creatures  — стада и рои существ (placeCreatures) поверх тех же объектов.
 // Детерминированно: ни времени, ни Math.random — те же данные дают тот же файл.
 
 import { mkdirSync, writeFileSync } from 'node:fs';
@@ -21,6 +22,8 @@ import { inZone, validateArea } from '../src/world/area.ts';
 import { fbm, hash, ridged, valueNoise } from '../src/world/noise.ts';
 import { generateTerrain, heightAt, insideDistance, slopeAt, waterAt, zoneBox } from '../src/world/terrain.ts';
 import { placeProps } from '../src/world/props.ts';
+import { placeCreatures } from '../src/world/creatures.ts';
+import { loadCreatures } from '../src/world/load.ts';
 
 const ROOT = join(import.meta.dirname, '..');
 const OUT = join(ROOT, 'build', 'golden');
@@ -273,19 +276,26 @@ const propsGolden = {
   everyHundredth: props.flatMap((pr, k) => (k % 100 === 0 ? [{ index: k, ...pr }] : [])),
 };
 
+// ---------- существа ----------
+t0 = performance.now();
+const places = placeCreatures(area, t, props, pp, loadCreatures());
+const creaturesMs = performance.now() - t0;
+const creaturesGolden = { creatures: places.creatures, swarms: places.swarms };
+
 mkdirSync(OUT, { recursive: true });
 const golden = {
   generatedBy: 'tools/golden-world.ts',
-  timing: { terrainMs: Math.round(terrainMs), propsMs: Math.round(propsMs) },
+  timing: { terrainMs: Math.round(terrainMs), propsMs: Math.round(propsMs), creaturesMs: Math.round(creaturesMs) },
   noise: { hashes, noise, hypot },
   geometry,
   areaCheck,
   settlements: settlementGolden,
   terrain: terrainGolden,
   props: propsGolden,
+  creatures: creaturesGolden,
 };
 writeFileSync(join(OUT, 'world.json'), JSON.stringify(golden) + '\n');
 console.log(
   `build/golden/world.json: зон ${area.zones.length}, участков ${settlementGolden.lots.length}, сетка ${t.res}×${t.res} ` +
-    `(рельеф ${Math.round(terrainMs)} мс), объектов ${props.length} (${Math.round(propsMs)} мс)`,
+    `(рельеф ${Math.round(terrainMs)} мс), объектов ${props.length} (${Math.round(propsMs)} мс), существ ${places.creatures.length}, роёв ${places.swarms.length}`,
 );

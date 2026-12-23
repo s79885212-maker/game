@@ -5,11 +5,15 @@
 //   heightmap.png   — высоты, 16-bit оттенки серого, 0 = 0 м, 65535 = maxHeight
 //   heightmap.r16   — то же сырыми байтами (little-endian) для Unity: Import Raw, Depth 16, Byte Order Windows
 //   water.png       — уровень воды в той же шкале, 0 = воды нет (water.r16 — то же сырыми байтами)
+//   waterflow.rgba8 — вид воды: течение, бурление и муть, метры до берега (src/world/water-look.ts), 4 байта на узел
 //   surfaces.png    — номер поверхности (8-bit), расшифровка в terrain.json (surfaces.r8 — сырыми байтами)
 //   terrain.json    — размеры, шкала высот, список поверхностей с метками и цветами, правила ходьбы
 //   props.json      — объекты (деревья, камни, дома, объекты на точках) в координатах движка + их виды
 //   points.json     — точки (NPC, враги, головоломки) и квесты в координатах движка
 //   settlements.json — поселения и участки (готовые дома и места под будущие постройки) в координатах движка
+//   surfaces_look.r8 — поверхность для цвета земли: под дорогами — соседняя трава (дорогу рисует лента)
+//   paths.json      — ленты дорог, место точек на них и живая трава у дорог
+//   ground.json, ground_*.rgba — рисунок земли вблизи (data/ground.json): текстуры сырыми RGBA, числа для шейдеров
 //   look.json       — вид мира в движке (data/look.json, проверенный): cel-shading, трава, вода, горы, небо
 // Сырые .r16/.r8 читает импорт в Unity (engine/unity): 16-bit PNG Unity грузит ненадёжно.
 // И картинка для глаз: docs/world/terrain-preview.png (тени, горизонтали через 5 м, цвета поверхностей).
@@ -18,11 +22,17 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { extname, join, relative, sep } from 'node:path';
 import { validateArea } from '../src/world/area.ts';
 import { generateTerrain, heightAt, slopeAt, waterAt } from '../src/world/terrain.ts';
-import { placeProps, propVariant, validateProps } from '../src/world/props.ts';
-import { naturalPaths, pathRibbon, validatePaths } from '../src/world/paths.ts';
+import { kindModelVariants, placeProps, propVariant, validateProps } from '../src/world/props.ts';
+import { naturalPaths, grassyGround, pathGround, pathRibbon, pathTufts, validatePaths } from '../src/world/paths.ts';
+import { layerIndex, mipTexture, NO_LAYER, NOISE_TILE, roadGrass, sampleTexture, validateGround } from '../src/world/ground-shade.ts';
+import { GROUND_LAYERS, NOISE_SIZE, noiseTexture } from '../src/world/ground-textures.ts';
+import { drawGroundLayers } from './render/ground-layers.ts';
+import { validateDayCycle } from '../src/world/daycycle.ts';
 import { validateLook } from '../src/world/look.ts';
-import { loadArea, loadKnownTags, loadLook, loadPaths, loadProps, loadSettlements, loadTerrainParams } from '../src/world/load.ts';
+import { fallPoints, waterLookMap } from '../src/world/water-look.ts';
+import { loadArea, loadCreatures, loadDayCycle, loadGround, loadKnownTags, loadLook, loadPaths, loadProps, loadSettlements, loadTerrainParams } from '../src/world/load.ts';
 import { settlementLots } from '../src/world/settlement.ts';
+import { placeCreatures, validateCreatures } from '../src/world/creatures.ts';
 import { encodePng } from './png.ts';
 import { renderPreview } from './preview.ts';
 
@@ -47,6 +57,11 @@ if (propProblems.length) {
 }
 
 const look = loadLook();
+const dayProblems = validateDayCycle(loadDayCycle(), look, new Set(propsParams.kinds.map((k) => k.id)));
+if (dayProblems.length) {
+  console.error('В data/daycycle.json есть ошибки:\n- ' + dayProblems.join('\n- '));
+  process.exit(1);
+}
 const lookProblems = validateLook(look, area.surfaces.map((s) => s.id));
 if (lookProblems.length) {
   console.error('В data/look.json есть ошибки:\n- ' + lookProblems.join('\n- '));
@@ -77,6 +92,7 @@ const raw16 = (v: Uint16Array) => {
 mkdirSync(OUT_DIR, { recursive: true });
 writeFileSync(join(OUT_DIR, 'heightmap.png'), encodePng(res, res, 'gray16', h16));
 writeFileSync(join(OUT_DIR, 'heightmap.r16'), raw16(h16));
+writeFileSync(join(OUT_DIR, 'waterflow.rgba8'), waterLookMap(area, t, fallPoints(area, propsParams.kinds)));
 writeFileSync(join(OUT_DIR, 'water.png'), encodePng(res, res, 'gray16', w16));
 writeFileSync(join(OUT_DIR, 'water.r16'), raw16(w16));
 writeFileSync(join(OUT_DIR, 'surfaces.png'), encodePng(res, res, 'gray8', surface));
@@ -138,13 +154,20 @@ const propsOut = {
     far: render.props.far,
     smallHeight: render.props.smallHeight,
     smallFar: render.props.smallFar,
+    // Только Unity: высокие деревья с дальним уровнем модели видны до bigFar (дымка там дальше). Нет поля — 0, как раньше.
+    bigHeight: render.props.bigHeight ?? 0,
+    bigFar: render.props.bigFar ?? 0,
     casterHeight: render.shadow.casterHeight,
   },
   // Папка моделей (поле model у видов) — относительно этой папки выгрузки, чтобы движок нашёл её на любой машине.
   modelsDir: relative(OUT_DIR, MODELS_DIR).split(sep).join('/'),
   // Папка data/ — игра в Unity читает те же таблицы ядром C# (импорт копирует их в StreamingAssets).
   dataDir: relative(OUT_DIR, join(ROOT, 'data')).split(sep).join('/'),
-  kinds: propsParams.kinds,
+  // becomesKinds — во что вид превращается от магии, списком: JsonUtility в Unity словарь becomes не читает.
+  kinds: propsParams.kinds.map((k) => {
+    const next = [...new Set(Object.values(k.becomes ?? {}))].filter(Boolean);
+    return next.length ? { ...k, becomesKinds: next } : k;
+  }),
   instances: props.map((p) => ({
     kind: p.kind,
     x: round(p.x - half),
@@ -159,6 +182,25 @@ const propsOut = {
 };
 writeFileSync(join(OUT_DIR, 'props.json'), JSON.stringify(propsOut) + '\n');
 
+// Существа (data/creatures.json): мирные стада и рои мотыльков. Враги (волки, болотники) — в лагерях combat.json.
+// Координаты движковые, как у props.json; rotY — градусы, 0 — лицом на юг (+z), как у моделей art/models/creatures.
+const creaturesData = loadCreatures();
+const creatureProblems = validateCreatures(creaturesData, area, propsParams);
+if (creatureProblems.length) {
+  console.error('В data/creatures.json есть ошибки:\n- ' + creatureProblems.join('\n- '));
+  process.exit(1);
+}
+const places = placeCreatures(area, t, props, propsParams, creaturesData);
+const creaturesOut = {
+  _note: 'Сгенерировано npm run terrain из data/creatures.json. Не править руками.',
+  modelsDir: relative(OUT_DIR, join(MODELS_DIR, 'creatures')).split(sep).join('/'),
+  species: Object.entries(creaturesData.species).map(([id, sp]) => ({ id, name: sp.name, file: sp.file, enemy: sp.enemy ?? '', height: sp.height, lodDistances: sp.lods.map((l) => l.distance) })),
+  moth: creaturesData.moth.file,
+  creatures: places.creatures.map((c) => ({ species: c.species, x: round(c.x - half), y: round(c.y), z: round(c.z - half), rotY: Math.round((c.rot * 180) / Math.PI), scale: Math.round(c.scale * 100) / 100, herd: c.herd })),
+  swarms: places.swarms.map((w) => ({ at: w.at, x: round(w.x - half), y: round(w.y), z: round(w.z - half), count: w.count, radius: w.radius, heightMin: w.height[0], heightMax: w.height[1] })),
+};
+writeFileSync(join(OUT_DIR, 'creatures.json'), JSON.stringify(creaturesOut) + '\n');
+
 // Натуральные тропинки (data/paths.json): готовые ленты — точки и цвет с прозрачностью, как в песочнице.
 // Движок строит из них меш поверх земли (PathBuilder.cs). Координаты движковые; z — на юг.
 const pathParams = loadPaths();
@@ -168,16 +210,48 @@ if (pathProblems.length) {
   process.exit(1);
 }
 const isWet = (x: number, z: number) => waterAt(t, x, z) !== null;
+// Земля под лентами красится соседней травой; turf — вокруг трава или голая земля города.
+const lookSurface = pathGround(area, t, pathParams).surface;
+const turfAt = grassyGround(area, t, lookSurface);
 const trails = naturalPaths(area, pathParams, propsParams.seed).map((trail, k) => {
-  const r = pathRibbon(trail, k, pathParams, propsParams.seed, (x, z) => heightAt(t, x, z), isWet);
+  const r = pathRibbon(trail, k, pathParams, propsParams.seed, (x, z) => heightAt(t, x, z), isWet, turfAt);
   const pos = Array.from(r.pos, (v, i) => (i % 3 === 1 ? round(v) : round(v - half)));
-  return { road: trail.road, across: r.across, rows: r.rows, pos, rgba: Array.from(r.rgba, (v) => Math.round(v * 255)) };
+  return { road: trail.road, across: r.across, rows: r.rows, pos, rgba: Array.from(r.rgba, (v) => Math.round(v * 255)), at: Array.from(r.road, round2), turf: Array.from(r.turf, round2) };
 });
+// Рисунок земли вблизи (data/ground.json): текстуры, числа для шейдеров, живая трава на клочьях у дорог.
+const ground = loadGround();
+const groundProblems = validateGround(ground, area);
+if (groundProblems.length) {
+  console.error('В data/ground.json есть ошибки:\n- ' + groundProblems.join('\n- '));
+  process.exit(1);
+}
+const noise = noiseTexture(ground.textures.seed);
+writeFileSync(join(OUT_DIR, 'ground_noise.rgba'), noise.data);
+(await drawGroundLayers(ground, ground.textures.size)).forEach((tex, k) => writeFileSync(join(OUT_DIR, `ground_${GROUND_LAYERS[k]}.rgba`), tex.data));
+// Unity читает JSON без словарей: слои — списком по номерам, поверхности — номером слоя.
+const groundOut = {
+  ...ground,
+  textures: { ...ground.textures, noiseSize: NOISE_SIZE },
+  layerList: GROUND_LAYERS.map((id) => ({ id, ...ground.layers[id] })),
+  surfaceLayers: area.surfaces.map((s) => ({ surface: s.id, layer: layerIndex(ground, s.id) })).filter((s) => s.layer !== NO_LAYER),
+  colors: pathParams.colors,
+  rutWidth: pathParams.ruts.width,
+};
+writeFileSync(join(OUT_DIR, 'ground.json'), JSON.stringify(groundOut, null, 2) + '\n');
+const noiseAt = mipTexture(noise);
+const spot = (x: number, z: number, tile: number) => sampleTexture(noiseAt, x, z, tile);
+const roadMask = (x: number, z: number, e: number, q: number) =>
+  roadGrass(ground.road, e, q, spot(x, z, NOISE_TILE.clump)[0], spot(x, z, NOISE_TILE.fray)[1], spot(x, z, NOISE_TILE.broad)[2], 0.5);
+const tufts = pathTufts(naturalPaths(area, pathParams, propsParams.seed), pathParams, ground.tufts, propsParams.seed, roadMask, undefined, turfAt)
+  .flatMap((g) => [round2(g.x - half), round2(g.z - half), Math.round((g.rot * 180) / Math.PI), round2(g.scale)]);
+writeFileSync(join(OUT_DIR, 'surfaces_look.r8'), lookSurface);
 const pathsOut = {
   _note: 'Сгенерировано npm run terrain из data/paths.json и data/area.json. Не править руками.',
-  coordinates: 'pos — x, y, z точек ленты подряд (x — на восток, z — на юг от центра карты, y — высота над землёй уже с lift); строки поперёк тропы по across точек; rgba — цвет и непрозрачность 0..255. Треугольники: точки a = строка·across + столбец, b = a + 1, d = a + across, e = d + 1 → (a, b, d), (b, e, d) — лицом вверх.',
+  coordinates: 'pos — x, y, z точек ленты подряд (x — на восток, z — на юг от центра карты, y — высота над землёй уже с lift); строки поперёк тропы по across точек; rgba — цвет и непрозрачность 0..255. Треугольники: точки a = строка·across + столбец, b = a + 1, d = a + across, e = d + 1 → (a, b, d), (b, e, d) — лицом вверх. at — место точки на дороге, по 4 числа: м от края (минус — внутри), м от середины колеи (9 — колей нет), вбок от середины по x и z; turf — вокруг точки трава (1) или голая земля города (0).',
   lift: pathParams.lift,
   trails,
+  // Живая трава у дорог и между колеями: x, z, поворот в градусах, размер — подряд.
+  tufts,
 };
 writeFileSync(join(OUT_DIR, 'paths.json'), JSON.stringify(pathsOut) + '\n');
 // Unity читает JSON через JsonUtility — он не понимает словарей, поэтому «id → значение» становится списком.
@@ -198,6 +272,13 @@ for (const k of propsParams.kinds) {
     const file = l.model.slice(0, -extname(l.model).length) + ext;
     if (!existsSync(join(MODELS_DIR, file))) console.warn(`  нет уровня art/models/${file} (вид ${k.id}) — в Unity вдали останется предыдущий`);
   }
+}
+
+// Наборы домов (modelSet + modelFar own): в Unity уровни — .obj рядом с .glb.
+for (const k of propsParams.kinds) {
+  if (k.modelFar !== 'own') continue;
+  const lost = kindModelVariants(k).flat().filter((l) => !existsSync(join(MODELS_DIR, `${l.file}.obj`)));
+  if (lost.length) console.warn(`  нет моделей набора art/models/${k.modelSet} (вид ${k.id}): ${lost.length} шт. — python art/models/buildings/source/town_run.py; в движке останутся фигуры`);
 }
 
 // Точки и квесты: в движке это пустые объекты-метки, к которым крепятся NPC, враги и головоломки.
@@ -264,6 +345,10 @@ writeFileSync(join(OUT_DIR, 'settlements.json'), JSON.stringify(settlementsOut, 
 
 // ---------- превью для глаз ----------
 writeFileSync(PREVIEW, encodePng(res, res, 'rgb8', renderPreview(area, t, props, propsParams)));
+
+function round2(v: number) {
+  return Math.round(v * 100) / 100;
+}
 
 function round(v: number) {
   return Math.round(v * 10) / 10;

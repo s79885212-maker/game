@@ -50,6 +50,8 @@ export function combatErrorCases(v: Valley) {
     r.enemies[2].spells = [];
   });
   add('combat', 'лагеря', (r) => { r.camps[0].point = 'нигде'; r.camps[1].point = 'start'; r.camps[2].units[0].kind = 'дракон'; r.camps[3].respawn = 0; });
+  add('combat', 'поиск дороги', (r) => { r.ai.path.cells = 0; r.ai.path.after = 'сразу'; delete r.ai.path.detour; });
+  add('combat', 'охота', (r) => { Object.assign(r.enemies[0].hunt, { sprint: 0, prey: [], every: [5, 2], feed: 'долго' }); delete r.enemies[0].attack; });
   add('combat', 'нет врагов и лагерей', (r) => { delete r.enemies; delete r.camps; });
 
   add('warrior', 'выносливость и рывок', (r) => { r.stamina.regen = 0; r.dodge.cost = 0; delete r.dodge.invuln; r.dodge.cooldown = -1; });

@@ -472,13 +472,6 @@ function toast(title, body, kind = '') {
   while ($('toasts').children.length > 4) $('toasts').lastChild.remove();
   return el;
 }
-function plural(n, one, few, many) {
-  const m10 = n % 10;
-  const m100 = n % 100;
-  if (m10 === 1 && m100 !== 11) return one;
-  if (m10 >= 2 && m10 <= 4 && (m100 < 12 || m100 > 14)) return few;
-  return many;
-}
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
 
 function exportCsv() {
@@ -613,6 +606,11 @@ function onCombat(ev) {
     $('death').hidden = false;
     $('deathWhere').textContent = `Возрождение: ${scene.combat.hero.safe.name}`;
     renderVitals();
+  } else if (ev.type === 'loot') {
+    // Подобрал добычу (src/world/loot.ts): что и сколько теперь в сумке.
+    toast('Подобрано', `${ev.name} ×${ev.taken} · в сумке ${ev.total}`, 'good');
+  } else if (ev.type === 'lootFull') {
+    toast('Сумка полна', `${ev.name}: больше не влезает`, 'react');
   } else if (ev.type === 'discover') {
     toast('Точка возрождения', ev.point.name, 'good');
   } else if (ev.type === 'windup' && ev.enemy.action?.kind === 'spell') {

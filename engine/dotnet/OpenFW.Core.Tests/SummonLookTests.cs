@@ -20,7 +20,7 @@ namespace OpenFW.Tests
         public void GameData_EveryModelIsComplete()
         {
             SummonLook l = Look();
-            Assert.That(l.Models.Count, Is.EqualTo(5));
+            Assert.That(l.Models.Count, Is.EqualTo(6));
             string models = Path.Combine(Golden.DataDir, "..", "art", "models");
             foreach (SummonModelLook m in l.Models.Values)
             {
@@ -40,6 +40,17 @@ namespace OpenFW.Tests
             Assert.That(mats["golem_stone"].GlowMap, Is.EqualTo("stone_golem_emission"));
             Assert.That(mats["golem_crystal"].Roughness, Is.EqualTo(0.15).Within(1e-6));
             Assert.Throws<FormatException>(() => GlbInfo.Materials(System.Text.Encoding.ASCII.GetBytes("version https://git-lfs.github.com/spec/v1")));
+        }
+
+        [Test]
+        public void Glb_CreaturePaints()
+        {
+            string file = Path.Combine(Golden.DataDir, "..", "art", "models", "creatures", "deer_lod0.glb");
+            if (!File.Exists(file)) Assert.Ignore("нет моделей: npm run models creatures");
+            var mats = GlbInfo.Materials(File.ReadAllBytes(file));
+            Assert.That(mats["gloss"].Roughness, Is.EqualTo(0.3).Within(1e-6));
+            Assert.That(mats["matte"].DoubleSided, Is.False);
+            Assert.That(mats["matte_2s"].DoubleSided, Is.True);
         }
 
         [Test]
@@ -68,6 +79,7 @@ namespace OpenFW.Tests
             double hit = -1, seen = -1, px = 0, pz = 0;
             bool sawSpawn = false, sawWalk = false, sawWindup = false;
             int steps = 0;
+            double fury = 0;
             const double dt = 0.02;
             for (double t = 0; t < 8 && seen < 0; t += dt)
             {
@@ -79,6 +91,8 @@ namespace OpenFW.Tests
                 pose.Step(a, t, dt, speed);
                 foreach (AllyEvent e in events) if (e.Type == AllyEventType.Strike) hit = t;
                 if (pose.Struck) seen = t;
+                if (pose.Weight[SummonPose.Walk] > 0.999) Assert.That(pose.Fury, Is.EqualTo(0).Within(1e-3));
+                fury = Math.Max(fury, pose.Fury);
                 if (pose.Stepped) steps++;
                 sawSpawn |= pose.Clip == SummonPose.Spawn;
                 sawWalk |= pose.Clip == SummonPose.Walk;
@@ -88,6 +102,7 @@ namespace OpenFW.Tests
                 Assert.That(sum, Is.EqualTo(1).Within(1e-9));
             }
             Assert.That(sawSpawn && sawWalk && sawWindup, Is.True);
+            Assert.That(fury, Is.EqualTo(1).Within(1e-9));
             Assert.That(steps, Is.GreaterThan(1));
             Assert.That(hit, Is.GreaterThan(0));
             Assert.That(seen, Is.EqualTo(hit).Within(dt * 1.5));
@@ -116,9 +131,24 @@ namespace OpenFW.Tests
         }
 
         [Test]
+        public void Treant_RootLightFollowsRunes()
+        {
+            SummonLook l = Look();
+            SummonModelLook treant = l.ModelOf(new Summon { Material = "wood" });
+            Assert.That(treant.Id, Is.EqualTo("treant"));
+            Assert.That(treant.Lights.Count, Is.EqualTo(3));
+            SummonLightLook roots = treant.Lights.Find(x => x.Runes != null);
+            // Волна 0.6 + 0.4 · sin(y · 3 − t · 2); на замахе и ударе — в rage раз ярче.
+            Assert.That(roots.Beat(0.7, 1.3, 0), Is.EqualTo(0.6 + 0.4 * Math.Sin(0.7 * 3 - 1.3 * 2)).Within(1e-9));
+            Assert.That(roots.Rage, Is.InRange(2, 3));
+            Assert.That(roots.Beat(0.7, 1.3, 1), Is.EqualTo(roots.Beat(0.7, 1.3, 0) * roots.Rage).Within(1e-9));
+            Assert.That(treant.Lights[0].Beat(0.7, 1.3, 1), Is.EqualTo(1));
+        }
+
+        [Test]
         public void Light_FlickersInsideItsDepth()
         {
-            SummonLightLook light = Look().Models["lava_golem"].Light;
+            SummonLightLook light = Look().Models["lava_golem"].Lights[0];
             double min = 9, max = -9;
             for (double t = 0; t < 20; t += 0.01)
             {

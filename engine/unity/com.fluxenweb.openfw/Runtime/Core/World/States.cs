@@ -41,6 +41,14 @@ namespace OpenFW.World
             Paused = j["paused"].AsBool,
             Spells = JsonGet.OptNum(j["spells"]),
         };
+
+        /// <summary>Все состояния из combat.json → states (ключи с «_» — заметки).</summary>
+        public static Dictionary<string, StateDef> AllFromJson(Json states)
+        {
+            var all = new Dictionary<string, StateDef>();
+            foreach (var kv in states.Entries) if (!kv.Key.StartsWith("_")) all[kv.Key] = FromJson(kv.Value);
+            return all;
+        }
     }
 
     /// <summary>Что сейчас действует на существо: всё сложено из активных состояний.</summary>

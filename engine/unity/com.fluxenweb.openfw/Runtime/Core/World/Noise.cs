@@ -22,7 +22,7 @@ namespace OpenFW.World
         private static double Fade(double t) => t * t * t * (t * (t * 6 - 15) + 10);
 
         /// <summary>Целое из JS-числа для Math.imul (ToInt32: остаток по модулю 2^32).</summary>
-        private static int ToInt32(double v)
+        internal static int ToInt32(double v)
         {
             if (v >= int.MinValue && v <= int.MaxValue) return (int)v;
             if (double.IsNaN(v) || double.IsInfinity(v)) return 0;

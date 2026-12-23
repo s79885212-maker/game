@@ -72,13 +72,23 @@ namespace OpenFW.Import
     {
         public string shallow;
         public string deep;
+        /// <summary>До этой глубины (м) вода прозрачна, с deepAt дна не видно.</summary>
+        public float clear;
         public float deepAt;
         public float[] opacity;
         public FoamMeta foam;
         public float sparkle;
         public RippleMeta ripple;
         public float edge;
+        public ReflectMeta reflect;
+        public float refract;
+        public float caustics;
+        public BottomMeta bottom;
+        public MurkMeta murk;
     }
+    [Serializable] public class ReflectMeta { public float strength; public float @base; public float power; public float distort; public int steps; public float reach; }
+    [Serializable] public class BottomMeta { public string[] sand; public string[] stone; public string[] weed; }
+    [Serializable] public class MurkMeta { public string shallow; public string deep; }
     [Serializable] public class FoamMeta { public float width; public string color; public float strength; }
     [Serializable] public class RippleMeta { public float size; public float speed; public float strength; }
 

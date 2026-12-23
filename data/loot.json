@@ -1,0 +1,152 @@
+{
+  "_note": "Добыча (docs/world/creature-behavior.md, код — src/world/loot.ts). Павший мирный (creatures.json → behavior.species.*.loot) или враг (id вида в combat.json) роняет предметы по своей таблице. Бросок — по seed, имени павшего и номеру его смерти: одинаково на любой машине. pickup — герой подбирает предметы ближе этого (м), lasts — сколько предмет лежит (с), stack — сколько одного предмета помещается в сумку, scatter — на сколько метров предметы раскатываются от павшего.",
+  "seed": 5521,
+  "pickup": 1.8,
+  "lasts": 300,
+  "stack": 99,
+  "scatter": 0.8,
+  "_items": "Предметы: name — как зовут, kind — что это (material — для ремесла, food — еда, trophy — трофей, rune — рунное, coin — деньги), color — цвет на земле в песочнице.",
+  "items": {
+    "deer_hide": {
+      "name": "Шкура росоленя",
+      "kind": "material",
+      "color": "#c9824a"
+    },
+    "venison": {
+      "name": "Оленина",
+      "kind": "food",
+      "color": "#b5533a"
+    },
+    "leaf_antler": {
+      "name": "Лиственный рог",
+      "kind": "trophy",
+      "color": "#7fb058"
+    },
+    "moss_tuft": {
+      "name": "Клок живого мха",
+      "kind": "material",
+      "color": "#4f8a3c"
+    },
+    "shell_stone": {
+      "name": "Камешек с панциря",
+      "kind": "material",
+      "color": "#96928a"
+    },
+    "wolf_pelt": {
+      "name": "Волчья шкура",
+      "kind": "material",
+      "color": "#6f7f99"
+    },
+    "wolf_fang": {
+      "name": "Волчий клык",
+      "kind": "trophy",
+      "color": "#e8f3fa"
+    },
+    "peat_heart": {
+      "name": "Торфяное сердце",
+      "kind": "material",
+      "color": "#5e4029"
+    },
+    "bog_light": {
+      "name": "Болотный огонёк",
+      "kind": "rune",
+      "color": "#f2d14a"
+    },
+    "coin": {
+      "name": "Монета",
+      "kind": "coin",
+      "color": "#ffd76a"
+    },
+    "bandit_knife": {
+      "name": "Кинжал разбойника",
+      "kind": "trophy",
+      "color": "#c9ccd3"
+    },
+    "rune_dust": {
+      "name": "Рунная пыль",
+      "kind": "rune",
+      "color": "#9fe6f5"
+    }
+  },
+  "_tables": "Таблицы: item — предмет, chance — вероятность (нет — 1), count — сколько [от, до] (нет — 1).",
+  "tables": {
+    "deer": [
+      {
+        "item": "deer_hide"
+      },
+      {
+        "item": "venison",
+        "count": [
+          1,
+          2
+        ]
+      },
+      {
+        "item": "leaf_antler",
+        "chance": 0.3
+      }
+    ],
+    "mossback": [
+      {
+        "item": "moss_tuft",
+        "count": [
+          1,
+          2
+        ]
+      },
+      {
+        "item": "shell_stone",
+        "chance": 0.5
+      }
+    ],
+    "wolf": [
+      {
+        "item": "wolf_pelt",
+        "chance": 0.8
+      },
+      {
+        "item": "wolf_fang",
+        "chance": 0.5
+      }
+    ],
+    "bog_thing": [
+      {
+        "item": "peat_heart",
+        "chance": 0.6
+      },
+      {
+        "item": "bog_light",
+        "chance": 0.25
+      }
+    ],
+    "bandit": [
+      {
+        "item": "coin",
+        "count": [
+          3,
+          9
+        ]
+      },
+      {
+        "item": "bandit_knife",
+        "chance": 0.1
+      }
+    ],
+    "rune_mage": [
+      {
+        "item": "rune_dust",
+        "count": [
+          1,
+          3
+        ]
+      },
+      {
+        "item": "coin",
+        "count": [
+          10,
+          20
+        ]
+      }
+    ]
+  }
+}

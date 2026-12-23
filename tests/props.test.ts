@@ -154,3 +154,44 @@ test('объекты: solidAt находит ствол и не находит �
   assert.equal(solidAt(index, kinds, tree.x, tree.z, 0.1, reach), tree);
   assert.equal(solidAt(index, kinds, 846, 504, props.heroRadius, reach), null, 'на тренировочной площадке пусто');
 });
+
+test('рощицы: данные проверяются, на лугах и нагорьях есть группы, твёрдые части не слипаются', async () => {
+  const { groveFits } = await import('../src/world/props.ts');
+  const broken = structuredClone(props);
+  broken.groveTypes![0].items[0].kind = 'ghost';
+  broken.groveTypes![0].where = { wet: 3 } as never;
+  broken.groves!.meadow.types.push('no_such_grove');
+  const problems = validateProps(broken, area, loadKnownTags());
+  for (const part of ['нет вида ghost', 'where.wet', 'no_such_grove']) assert.ok(problems.some((p) => p.includes(part)), `нет проблемы про «${part}»`);
+
+  // Рощицы: на лугу деревья стоят кучнее, чем при ровной россыпи, — у дуба на лугу есть сосед ближе 12 м.
+  const meadow = area.surfaces.findIndex((s) => s.id === 'meadow');
+  const oaks = scattered.filter((p) => p.kind === 'oak' && surfaceAt(t, p.x, p.z) === meadow);
+  const index = indexProps(oaks);
+  const grouped = oaks.filter((o) => index.near(o.x, o.z, 12).some((q) => q !== o && Math.hypot(q.x - o.x, q.z - o.z) < 12)).length;
+  assert.ok(grouped > oaks.length * 0.4, `дубов на лугу в группах ${grouped} из ${oaks.length}`);
+
+  // Между твёрдыми частями соседей на лугах и нагорьях (там рощицы) — проход для героя.
+  const groveSurfaces = Object.keys(props.groves!).map((id) => area.surfaces.findIndex((s) => s.id === id));
+  const solid = scattered.filter((p) => kinds.get(p.kind)!.radius > 0 && groveSurfaces.includes(surfaceAt(t, p.x, p.z)));
+  const si = indexProps(solid);
+  for (const a of solid) {
+    for (const b of si.near(a.x, a.z, 8)) {
+      if (b === a || surfaceAt(t, a.x, a.z) !== surfaceAt(t, b.x, b.z)) continue;
+      const gap = Math.hypot(a.x - b.x, a.z - b.z) - kinds.get(a.kind)!.radius * a.scale - kinds.get(b.kind)!.radius * b.scale;
+      assert.ok(gap > props.heroRadius * 2, `${a.kind} и ${b.kind} у [${a.x.toFixed(1)}, ${a.z.toFixed(1)}]: зазор ${gap.toFixed(2)} м`);
+    }
+  }
+
+  // Березняк — только у воды.
+  const birch = props.groveTypes!.find((g) => g.id === 'birch_stand')!;
+  let far = -1, near = -1;
+  for (let z = 20; z < area.size && (far < 0 || near < 0); z += 37) {
+    for (let x = 20; x < area.size; x += 37) {
+      if (waterAt(t, x, z) !== null) continue;
+      if (groveFits(t, birch, x, z)) near = 1;
+      else if (slopeAt(t, x, z) < 10) far = 1;
+    }
+  }
+  assert.ok(near > 0 && far > 0, 'березняк подходит у воды и не подходит вдали от неё');
+});

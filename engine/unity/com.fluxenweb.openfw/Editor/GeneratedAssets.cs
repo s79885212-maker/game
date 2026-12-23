@@ -37,6 +37,14 @@ namespace OpenFW.Import
             }
             Ensure(Root, "Props");
             Ensure(Root, "Summons");
+            Ensure(Root, "Creatures");
+        }
+
+        /// <summary>Подпапка внутри Generated/sub (клипы одного зверя); возвращает путь для Save.</summary>
+        public static string Sub(string sub, string name)
+        {
+            Ensure(Folder(sub), name);
+            return sub + "/" + name;
         }
 
         static void Ensure(string parent, string name)

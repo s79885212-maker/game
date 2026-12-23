@@ -99,7 +99,12 @@ export function toGlb(m: Model): Buffer {
         // Цвет вершины = цвет краски × множитель вершины (в sRGB), в файл — линейный.
         for (let a = 0; a < 3; a++) col.push(toLinear(c[a] * (p.c ? p.c[k * 3 + a] : 1)));
         if (withUv) uvs.push(...(p.uv ? [p.uv[k * 2], p.uv[k * 2 + 1]] : atlas ? SOLID_UV : [0, 0]));
-        if (skinned) {
+        if (skinned && p.joints && p.weights) {
+          for (let q = 0; q < 4; q++) {
+            joints.push(p.joints[k * 4 + q]);
+            weights.push(p.weights[k * 4 + q]);
+          }
+        } else if (skinned) {
           joints.push(p.bone, 0, 0, 0);
           weights.push(1, 0, 0, 0);
         }
@@ -164,6 +169,26 @@ export function toGlb(m: Model): Buffer {
     json.skins = [{ name: 'skeleton', inverseBindMatrices, joints: bones.map((_, k) => first + k), skeleton: first }];
     nodes[0].skin = 0;
     bones.forEach((b, k) => b.parent < 0 && scene.push(first + k));
+    if (m.animations?.length) {
+      // Анимации: ключи поворотов (и сдвигов корня) костей, линейная интерполяция.
+      json.animations = m.animations.map((clip) => {
+        const samplers: object[] = [];
+        const channels: object[] = [];
+        for (const t of clip.tracks) {
+          const input = push(new Float32Array(t.times), { componentType: 5126, count: t.times.length, type: 'SCALAR', min: [Math.min(...t.times)], max: [Math.max(...t.times)] }, 0);
+          delete (bufferViews[bufferViews.length - 1] as { target?: number }).target;
+          const add = (path: string, values: number[], type: string) => {
+            const output = push(new Float32Array(values), { componentType: 5126, count: t.times.length, type }, 0);
+            delete (bufferViews[bufferViews.length - 1] as { target?: number }).target;
+            samplers.push({ input, output, interpolation: 'LINEAR' });
+            channels.push({ sampler: samplers.length - 1, target: { node: first + t.bone, path } });
+          };
+          if (t.rot) add('rotation', t.rot, 'VEC4');
+          if (t.pos) add('translation', t.pos, 'VEC3');
+        }
+        return { name: clip.name, samplers, channels, extras: { loop: clip.loop } };
+      });
+    }
   }
   const bin = Buffer.concat(chunks);
   json.buffers = [{ byteLength: bin.length }];

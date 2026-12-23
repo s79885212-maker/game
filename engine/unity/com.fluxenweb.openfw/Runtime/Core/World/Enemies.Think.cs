@@ -35,7 +35,7 @@ namespace OpenFW.World
                 dx = -dx;
                 dz = -dz;
             }
-            double stepLen = Math.Min(len, e.Kind.Speed * e.Status.Move * dt);
+            double stepLen = Math.Min(len, SpeedOf(e) * dt);
             if (stepLen <= 0) return true; // стоит в путах — это не «упёрся»
             foreach (double turn in Turns)
             {
@@ -126,7 +126,7 @@ namespace OpenFW.World
             }
             if (e.Mode == EnemyMode.Windup) e.Action = null; // бить некого — замах впустую
             e.Mode = EnemyMode.Chase;
-            if (Dist(e.X, e.Z, hero.X, hero.Z) > TurnedFollow) StepToward(e, hero.X, hero.Z, dt);
+            if (Dist(e.X, e.Z, hero.X, hero.Z) > TurnedFollow) GoTo(e, hero.X, hero.Z, now, dt);
         }
 
         private void StartWindup(Enemy e, double at, EnemyAction action, List<CombatEvent> events)
@@ -136,6 +136,8 @@ namespace OpenFW.World
             e.Action = action;
             events.Add(new CombatEvent { Type = CombatEventType.Windup, Enemy = e });
         }
+
+        private static bool Biting(Enemy e) => e.Action != null && e.Action.Bite;
 
         private void Think(Enemy e, Target hero, double now, double dt, List<CombatEvent> events)
         {
@@ -148,13 +150,31 @@ namespace OpenFW.World
                 if (!e.Status.Act)
                 {
                     // Оглушили или сбили с ног во время замаха — удар сорвался.
+                    e.Mode = Biting(e) ? EnemyMode.Hunt : EnemyMode.Chase;
                     e.Action = null;
-                    e.Mode = EnemyMode.Chase;
                     e.ReadyAt = now + 0.5;
                     events.Add(new CombatEvent { Type = CombatEventType.Interrupt, Enemy = e });
                 }
-                else if (now >= e.ActAt) Release(e, hero, now, events);
+                else if (now >= e.ActAt)
+                {
+                    if (Biting(e)) ReleaseBite(e, now, events);
+                    else Release(e, hero, now, events);
+                }
                 return;
+            }
+
+            if (e.Mode == EnemyMode.Hunt || e.Mode == EnemyMode.Feed)
+            {
+                if (!hero.Alive || d >= k.Sight * e.Status.Sight * hero.Hidden)
+                {
+                    ThinkHunt(e, home, now, dt, events);
+                    return;
+                }
+                // Герой рядом важнее добычи.
+                e.Mode = EnemyMode.Chase;
+                e.Prey = null;
+                events.Add(new CombatEvent { Type = CombatEventType.Notice, Enemy = e });
+                AlertCamp(e, events);
             }
 
             if (e.Mode == EnemyMode.Idle)
@@ -166,33 +186,33 @@ namespace OpenFW.World
 
             if (e.Mode == EnemyMode.Chase && !e.Status.Turned)
             {
-                if (!hero.Alive || home > k.Leash || d > k.Leash * 1.5) e.Mode = EnemyMode.Return;
-                else if (k.Flee != 0 && e.Hp < e.MaxHp * k.Flee) e.Mode = EnemyMode.Flee;
+                if (!hero.Alive || home > k.Leash || d > k.Leash * 1.5) GiveUp(e);
+                else if (k.Flee != 0 && e.Hp < e.MaxHp * k.Flee)
+                {
+                    GiveUp(e);
+                    e.Mode = EnemyMode.Flee;
+                }
             }
 
-            if (e.Mode == EnemyMode.Return || e.Mode == EnemyMode.Flee) GoHome(e, home, dt);
+            if (e.Mode == EnemyMode.Return || e.Mode == EnemyMode.Flee) GoHome(e, home, now, dt);
             else if (k.Spells.Count > 0) FightWithSpells(e, hero, d, now, dt, events);
             else FightHandToHand(e, hero, d, now, dt, events);
         }
 
-        private void GoHome(Enemy e, double home, double dt)
+        private void GoHome(Enemy e, double home, double now, double dt)
         {
             if (home < 0.6)
             {
                 e.Mode = EnemyMode.Idle;
                 e.Hp = e.MaxHp; // дома зализывает раны
                 e.StuckFor = 0;
+                DropPath(e);
                 e.Surfaced = !e.Kind.Lurk;
                 return;
             }
-            if (StepToward(e, e.Spawn.X, e.Spawn.Z, dt))
-            {
-                e.StuckFor = 0;
-                return;
-            }
-            e.StuckFor += dt;
+            GoTo(e, e.Spawn.X, e.Spawn.Z, now, dt);
             if (e.StuckFor <= _ai.GiveUp * 3) return;
-            // Застрял по дороге домой (например, лёд растаял и путь закрыт) — просто возвращается.
+            // Застрял, и дороги домой нет (например, лёд растаял) — просто возвращается.
             e.X = e.Spawn.X;
             e.Z = e.Spawn.Z;
         }
@@ -212,7 +232,7 @@ namespace OpenFW.World
                 }
             }
             if (d < k.Keep * 0.8) StepToward(e, hero.X, hero.Z, dt, true);
-            else if (d > k.Range * 0.85) StepToward(e, hero.X, hero.Z, dt);
+            else if (d > k.Range * 0.85) GoTo(e, hero.X, hero.Z, now, dt);
             else Face(e, hero.X, hero.Z);
         }
 
@@ -225,13 +245,8 @@ namespace OpenFW.World
                 if (e.Status.Act && now >= e.ReadyAt) StartWindup(e, now + atk.Windup, new EnemyAction(), events);
                 return;
             }
-            if (StepToward(e, hero.X, hero.Z, dt))
-            {
-                e.StuckFor = 0;
-                return;
-            }
-            e.StuckFor += dt;
-            if (e.StuckFor > _ai.GiveUp && !e.Status.Turned) e.Mode = EnemyMode.Return;
+            GoTo(e, hero.X, hero.Z, now, dt);
+            if (e.StuckFor > _ai.GiveUp && !e.Status.Turned) GiveUp(e);
         }
 
         /// <summary>Конец замаха: удар или заклинание срабатывает. Попало ли — решает, где цель сейчас.</summary>

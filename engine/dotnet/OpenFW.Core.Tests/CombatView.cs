@@ -45,6 +45,9 @@ namespace OpenFW.Tests
                 case CombatEventType.Turned: o.Set("on", e.On); break;
                 case CombatEventType.Dot: o.Set("amount", e.Amount); break;
                 case CombatEventType.Respawn: o.Set("camp", e.Camp); break;
+                case CombatEventType.Hunt: o.Set("camp", e.Camp).Set("prey", e.Prey); break;
+                case CombatEventType.Bite: o.Set("prey", e.Prey).Set("hit", e.Hit).Set("damage", e.Amount); break;
+                case CombatEventType.Feed: o.Set("prey", e.Prey); break;
                 case CombatEventType.Discover: o.Set("point", e.Point.Id); break;
                 case CombatEventType.HeroHit:
                     var h = e.HeroHit;
@@ -56,7 +59,7 @@ namespace OpenFW.Tests
         }
 
         private static Json Action(EnemyAction a) => a.Spell == null
-            ? Json.NewObject().Set("kind", "attack")
+            ? Json.NewObject().Set("kind", a.Bite ? "bite" : "attack")
             : Json.NewObject().Set("kind", "spell").Set("spell", a.Spell.Chain).Set("dirX", a.DirX).Set("dirZ", a.DirZ).Set("fromX", a.FromX).Set("fromZ", a.FromZ);
 
         public static Json Event(AllyEvent e)

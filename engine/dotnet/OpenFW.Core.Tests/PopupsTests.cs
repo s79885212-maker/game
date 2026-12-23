@@ -27,7 +27,8 @@ namespace OpenFW.Tests
         public void Rules_AreRead()
         {
             Assert.That(_rules.Life, Is.GreaterThan(0));
-            Assert.That(_rules.Kinds.Keys, Is.SupersetOf(new[] { "hit", "heal", "taken", "miss", "dead" }));
+            Assert.That(_rules.Kinds.Keys, Is.SupersetOf(new[] { "hit", "dot", "heal", "taken", "miss", "dead", "interrupt", "turned", "freed" }));
+            Assert.That(_rules.Words.Keys, Is.SupersetOf(new[] { "miss", "dead", "interrupt", "turned", "freed" }));
             Assert.That(_rules.Kinds["hit"].Sign, Is.EqualTo("−"));
             Assert.That(_rules.Kinds["heal"].Sign, Is.EqualTo("+"));
         }

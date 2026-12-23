@@ -31,7 +31,7 @@ Claude не делает `git commit`, `push`, PR и merge.
 `perLevelBelow` (8%) стабильности за каждый недостающий уровень. `cast.ts` (опция `level`), `castAsMage` передаёт
 уровень; бумажный лист считает мага уровнем 0 (`tools/magic-paper/calc.ts`, `sheets.ts`). В гримуаре помечены ★.
 
-Песочница: `SceneCast` получил `summon`, `charm`, `timeStop`, `dispel`, `raise`, `enchant`; ветки в `web/scene.js → playCast`;
+Песочница: `SceneCast` получил `summon`, `charm`, `timeStop`, `dispel`, `raise`, `enchant`; ветки в `web/scene-cast.js → playCast` и `scene-cast-special.js`;
 `STATE_NAMES` для новых состояний.
 
 ## Проверки на момент передачи

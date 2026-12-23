@@ -28,6 +28,8 @@ namespace OpenFW.World
         public int Clip { get; private set; } = Spawn;
         /// <summary>Насколько проявилось, 0..1 (Shaders/SummonMath.hlsl → SmAppear).</summary>
         public double Appear { get; private set; }
+        /// <summary>Замахивается или бьёт, 0..1 — плавно, вместе с переходом клипов: руны разгораются.</summary>
+        public double Fury => Weight[Windup] + Weight[Strike];
         /// <summary>За этот шаг: нога коснулась земли, пришёлся удар.</summary>
         public bool Stepped { get; private set; }
         public bool Struck { get; private set; }

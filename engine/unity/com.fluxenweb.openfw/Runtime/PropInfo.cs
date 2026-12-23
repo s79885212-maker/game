@@ -5,6 +5,14 @@ using UnityEngine;
 
 namespace OpenFW
 {
+    /// <summary>Вид, в который превращается объект, и его префаб с моделью.</summary>
+    [System.Serializable]
+    public class PropSwap
+    {
+        public string kind;
+        public GameObject prefab;
+    }
+
     [DisallowMultipleComponent]
     public class PropInfo : MonoBehaviour
     {
@@ -13,6 +21,7 @@ namespace OpenFW
         public string[] tags;
         [Tooltip("Радиус ствола или стены, м. 0 — проходимый (куст, тростник)")] public float radius;
         [Tooltip("Если у вида метка лазания: как близко к объекту можно лезть, м; 0 — ValleyData.climbReach")] public float climb;
+        [Tooltip("Модели видов, в которые объект превращается от магии (дверь → открытая дверь); пусто — фигуры")] public PropSwap[] becomes;
 
         /// <summary>Есть ли метка.</summary>
         public bool HasTag(string tag)

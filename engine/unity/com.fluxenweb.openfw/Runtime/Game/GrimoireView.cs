@@ -39,7 +39,7 @@ namespace OpenFW.Game
         Rect win;
         Vector2 scroll;
         string inputText = "", saveName = "";
-        int inputVersion = -1, previewVersion = -1, contentVersion = -1;
+        int inputVersion = -1, previewVersion = -1, previewGear = -1, contentVersion = -1, itemsVersion = -1;
         double previewAt;
         SpellCast preview;
         SpellMasteryInfo mastery;
@@ -50,6 +50,7 @@ namespace OpenFW.Game
         readonly Dictionary<string, GUIContent> blockContent = new Dictionary<string, GUIContent>();
         readonly Dictionary<string, float> blockWidth = new Dictionary<string, float>();
         readonly Dictionary<string, Color> colors = new Dictionary<string, Color>();
+        readonly List<GUIContent> itemContent = new List<GUIContent>();
         readonly StringBuilder sb = new StringBuilder();
         GUIStyle box, label, small, block, lockedBlock, chip, tiny, slotStyle, heading;
         Texture2D white;
@@ -138,6 +139,7 @@ namespace OpenFW.Game
             Preview();
             Actions();
             Slots();
+            Items();
             Blocks();
             Ready();
             Saved();
@@ -222,8 +224,9 @@ namespace OpenFW.Game
         void Recount()
         {
             double now = Time.timeAsDouble;
-            if (g.Version == previewVersion && now - previewAt < PreviewEvery && stats != null) return;
+            if (g.Version == previewVersion && magic.GearVersion == previewGear && now - previewAt < PreviewEvery && stats != null) return;
             previewVersion = g.Version;
+            previewGear = magic.GearVersion;
             previewAt = now;
             MagicKit kit = game.Core.Kit;
             stats = Mastery.Stats(magic.Mage, kit.MasteryRules);
@@ -234,7 +237,7 @@ namespace OpenFW.Game
                 return;
             }
             string chain = g.Chain;
-            preview = Mastery.CastAsMage(chain, magic.Mage, kit.Book, kit.MasteryRules, new CastOptions { Gear = magic.GearNow() });
+            preview = Mastery.CastAsMage(chain, magic.Mage, kit.Book, kit.MasteryRules, new CastOptions { Gear = magic.Gear });
             mastery = Mastery.OfSpell(magic.Mage, chain, kit.Book, kit.MasteryRules);
         }
 
@@ -318,6 +321,41 @@ namespace OpenFW.Game
                 GUILayout.EndVertical();
             }
             GUILayout.EndHorizontal();
+        }
+
+        // ---------- предметы мага ----------
+
+        /// <summary>Жезл и кольца: надет — подсвечен, надет, но не действует — приглушён (почему — в подсказке).</summary>
+        void Items()
+        {
+            GUILayout.Label("Предметы мага — нажмите, чтобы надеть или снять", heading);
+            List<MageItem> list = game.Core.Kit.ItemRules.Wearable;
+            if (itemsVersion != magic.GearVersion)
+            {
+                itemsVersion = magic.GearVersion;
+                itemContent.Clear();
+                foreach (MageItem it in list)
+                {
+                    IdleItem idle = magic.Gear.Off.Find(x => x.Item == it);
+                    itemContent.Add(new GUIContent((magic.Wears(it.Id) ? "✓ " : "") + it.Name, magic.ItemText(it) + "\n" + it.Text + (idle != null ? "\nНе действует: " + idle.Why : "")));
+                }
+            }
+            FlowStart();
+            for (int i = 0; i < list.Count; i++)
+            {
+                string id = list[i].Id;
+                FlowItem(block.CalcSize(itemContent[i]).x + 6f);
+                Color was = GUI.color;
+                if (magic.Gear.Items.Contains(list[i])) GUI.color = new Color(0.8f, 0.7f, 1f);
+                else if (magic.Wears(id)) GUI.color = new Color(1f, 0.7f, 0.5f);
+                bool hit = GUILayout.Button(itemContent[i], block);
+                GUI.color = was;
+                if (!hit) continue;
+                GUI.FocusControl("");
+                Defer(() => magic.ToggleItem(id));
+            }
+            FlowEnd();
+            if (magic.Gear.BusyHands != null) GUILayout.Label("<color=#ff9d5c>Руки заняты (" + magic.Gear.BusyHands + "): заклинания держатся хуже</color>", small);
         }
 
         // ---------- палитра ----------

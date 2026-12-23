@@ -1,0 +1,43 @@
+# Материалы — цвета палитры docs/art/style-guide.md
+
+newmtl matte_e8f3fa
+Kd 0.9098 0.9529 0.9804
+Ka 0 0 0
+Ks 0 0 0
+Ns 10
+d 1
+illum 2
+
+newmtl glow_f2d14a
+Kd 0.9490 0.8196 0.2902
+Ka 0 0 0
+Ks 0 0 0
+Ns 10
+Ke 0.9490 0.8196 0.2902
+d 1
+illum 2
+
+newmtl glow_ffe08a
+Kd 1.0000 0.8784 0.5412
+Ka 0 0 0
+Ks 0 0 0
+Ns 10
+Ke 1.0000 0.8784 0.5412
+d 1
+illum 2
+
+newmtl matte_8c8c48
+Kd 0.5490 0.5490 0.2824
+Ka 0 0 0
+Ks 0 0 0
+Ns 10
+d 1
+illum 2
+
+newmtl matte_6b4a2b
+Kd 0.4196 0.2902 0.1686
+Ka 0 0 0
+Ks 0 0 0
+Ns 10
+d 1
+illum 2

@@ -189,16 +189,19 @@ export function pointInPolygon([x, z]: Vec2, poly: Vec2[]): boolean {
     const { z0, h, bands } = polygonBands(poly);
     const k = Math.floor((z - z0) / h);
     if (k < 0 || k >= bands.length) return false;
-    for (const i of bands[k]) {
-      const [xi, zi] = poly[i];
-      const [xj, zj] = poly[i === 0 ? poly.length - 1 : i - 1];
+    const band = bands[k];
+    for (let e = 0; e < band.length; e++) {
+      const i = band[e];
+      const a = poly[i];
+      const b = poly[i === 0 ? poly.length - 1 : i - 1];
+      const xi = a[0], zi = a[1], xj = b[0], zj = b[1];
       if (zi > z !== zj > z && x < ((xj - xi) * (z - zi)) / (zj - zi) + xi) inside = !inside;
     }
     return inside;
   }
   for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) {
-    const [xi, zi] = poly[i];
-    const [xj, zj] = poly[j];
+    const xi = poly[i][0], zi = poly[i][1];
+    const xj = poly[j][0], zj = poly[j][1];
     if (zi > z !== zj > z && x < ((xj - xi) * (z - zi)) / (zj - zi) + xi) inside = !inside;
   }
   return inside;
