@@ -284,7 +284,7 @@ export function createGround(valley) {
     // Мелочь не растёт в домах, стенах и стволах (координаты области).
     blocked: (x, z) => solidNear(x - ax, z - az, 0.15),
     far: render.fog.far,
-    cullCell: render.grass.cell,
+    grass: render.grass,
     seed: propsParams.seed ?? 1,
   });
 

@@ -104,7 +104,7 @@ export function createScene(container, labelsEl, { onSelect, onStrike, onCast, o
     if (defense?.blocking() && heroBlocked()) defense.blockDown(t);
     pose.block += ((defense?.blocking() ? 1 : 0) - pose.block) * Math.min(1, dt * 14);
     if (world) {
-      moveSun(player.group.position);
+      moveSun(player.group.position, t);
       // Бой: враги думают и ходят, огонь жжёт, маг получает удары — до отрисовки, чтобы враги стояли где надо.
       // Куда смотрит маг — для блока спереди (src/world/defense.ts).
       if (combat) handleCombat(combat.update(t, dt, ...areaOf(player.group.position), -Math.sin(state.yaw), -Math.cos(state.yaw), decoys));

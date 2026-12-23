@@ -129,7 +129,8 @@ function coloredGeometry(meshes, firstMat) {
     const mat = firstMat(o);
     const color = mat.color ? mat.color.clone() : new THREE.Color(1, 1, 1);
     // Светящееся: цвет свечения вместо цвета вершин не берём — он и так в вершинах, просто ярче.
-    if (mat.emissive && mat.emissive.getHex() !== 0) color.multiplyScalar(GLOW_BOOST);
+    const glows = !!mat.emissive && mat.emissive.getHex() !== 0;
+    if (glows) color.multiplyScalar(GLOW_BOOST);
     let geometry = o.geometry;
     if (!geometry.attributes.color) {
       geometry = geometry.clone();
@@ -137,7 +138,7 @@ function coloredGeometry(meshes, firstMat) {
       geometry.setAttribute('color', new THREE.BufferAttribute(new Float32Array(n * 3).fill(1), 3));
     }
     // У модели со скелетом (манекен в T-позе) берём позу привязки: матрица узла сетки.
-    return { geometry, matrix: o.matrixWorld, color };
+    return { geometry, matrix: o.matrixWorld, color, glow: glows ? 1 : 0 };
   });
   return mergeColored(items);
 }
@@ -149,6 +150,8 @@ function coloredGeometry(meshes, firstMat) {
  */
 function texturedGeometry(meshes, firstMat, foliage) {
   const indexed = meshes.every((o) => o.geometry.index);
+  // Есть светящееся — атрибут glow у всех частей: склейке нужны одинаковые атрибуты (models.js → glowMaterial).
+  const anyGlow = meshes.some((o) => (firstMat(o)?.emissive?.getHex() ?? 0) !== 0);
   const parts = meshes.map((o) => {
     const src = o.geometry;
     const g = new THREE.BufferGeometry();
@@ -163,7 +166,8 @@ function texturedGeometry(meshes, firstMat, foliage) {
     if (own) for (let i = 0; i < n; i++) (col[i * 3] = own.getX(i)), (col[i * 3 + 1] = own.getY(i)), (col[i * 3 + 2] = own.getZ(i));
     g.setAttribute('color', new THREE.BufferAttribute(col, 3));
     g.setAttribute('sway', new THREE.BufferAttribute(new Float32Array(n).fill(firstMat(o)?.userData?.foliage ? 1 : 0), 1));
-    // Своего света у общего материала нет: светящимся граням — нормаль вверх, чтобы на теневой стороне они не гасли.
+    if (anyGlow) g.setAttribute('glow', new THREE.BufferAttribute(new Float32Array(n).fill(lit && lit.getHex() !== 0 ? 1 : 0), 1));
+    // Своего света у общего материала днём нет: светящимся граням — нормаль вверх, чтобы на теневой стороне они не гасли.
     if (lit && lit.getHex() !== 0) for (let i = 0; i < n; i++) g.attributes.normal.setXYZ(i, 0, 1, 0);
     return g;
   });

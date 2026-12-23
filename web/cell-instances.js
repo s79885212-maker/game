@@ -1,6 +1,7 @@
 // Много одинаковых мелочей вокруг камеры (трава, цветы, камешки): рисуются только квадраты, попавшие в кадр.
 //
-// Мелочь разложена по квадратам cell×cell м. Когда она пересобрана — begin(), put() на каждую штуку, end().
+// Мелочь разложена по квадратам cell×cell м. Пересборка — begin(), put() на каждую штуку, end(); до end() рисуется
+// прежняя мелочь, поэтому собирать можно по частям, в нескольких кадрах.
 // Каждый кадр — cull(camera): какие квадраты в кадре. Набор не изменился — ничего не делаем; изменился —
 // переписываем видимое в начало буфера меша и отправляем в видеокарту только его.
 // Штук тысячи, поэтому всё лежит в числовых массивах: на каждую травинку объект не создаётся.
@@ -19,7 +20,8 @@ export function createCellInstances(meshes, cap, radius, cell) {
   // Квадраты вокруг камеры: side×side, номер квадрата — ряд × side + столбец. У каждого — коробка из шести чисел
   // (от x, y, z; до x, y, z), в которую мелочь влезает целиком.
   const side = 2 * (Math.ceil(radius / cell) + 1) + 1;
-  const boxes = new Float32Array(side * side * 6);
+  let boxes = new Float32Array(side * side * 6);
+  let nextBoxes = new Float32Array(side * side * 6); // у мелочи, которая ещё собирается
   const seen = new Uint8Array(side * side);
   const layers = new Map(
     meshes.map((mesh) => {
@@ -29,7 +31,7 @@ export function createCellInstances(meshes, cap, radius, cell) {
       return [mesh, {
         mesh,
         reach: (center.length() + r) * WIND,
-        count: 0,
+        count: 0, // сколько уже собрано
         // Как пришло из put(): в каком квадрате, матрица, цвет.
         raw: { cell: new Uint16Array(cap), matrix: new Float32Array(cap * 16), color: new Float32Array(cap * 3) },
         // То же по порядку квадратов: у квадрата c — штуки от start[c] до start[c + 1].
@@ -51,7 +53,7 @@ export function createCellInstances(meshes, cap, radius, cell) {
     begin(x, z) {
       x0 = (Math.floor(x / cell) - (side - 1) / 2) * cell;
       z0 = (Math.floor(z / cell) - (side - 1) / 2) * cell;
-      for (let i = 0; i < boxes.length; i++) boxes[i] = i % 6 < 3 ? Infinity : -Infinity;
+      for (let i = 0; i < nextBoxes.length; i++) nextBoxes[i] = i % 6 < 3 ? Infinity : -Infinity;
       for (const l of layers.values()) l.count = 0;
     },
     /** Штука меша mesh: место at (Vector3), матрица (Matrix4), размер scale, цвет (Color). Что лишнее сверх cap — не рисуется. */
@@ -62,18 +64,19 @@ export function createCellInstances(meshes, cap, radius, cell) {
       const c = clamp(Math.floor((at.z - z0) / cell)) * side + clamp(Math.floor((at.x - x0) / cell));
       const r = l.reach * scale;
       const b = c * 6;
-      boxes[b] = Math.min(boxes[b], at.x - r);
-      boxes[b + 1] = Math.min(boxes[b + 1], at.y - r);
-      boxes[b + 2] = Math.min(boxes[b + 2], at.z - r);
-      boxes[b + 3] = Math.max(boxes[b + 3], at.x + r);
-      boxes[b + 4] = Math.max(boxes[b + 4], at.y + r);
-      boxes[b + 5] = Math.max(boxes[b + 5], at.z + r);
+      const box = nextBoxes;
+      box[b] = Math.min(box[b], at.x - r);
+      box[b + 1] = Math.min(box[b + 1], at.y - r);
+      box[b + 2] = Math.min(box[b + 2], at.z - r);
+      box[b + 3] = Math.max(box[b + 3], at.x + r);
+      box[b + 4] = Math.max(box[b + 4], at.y + r);
+      box[b + 5] = Math.max(box[b + 5], at.z + r);
       l.raw.cell[l.count] = c;
       matrix.toArray(l.raw.matrix, l.count * 16);
       color.toArray(l.raw.color, l.count * 3);
       l.count++;
     },
-    /** Разложить собранное по порядку квадратов (сортировка подсчётом). */
+    /** Собрано всё: разложить по порядку квадратов (сортировка подсчётом) и показывать вместо прежнего. */
     end() {
       for (const { raw, matrix, color, start, count } of layers.values()) {
         // start[c + 1] — сначала сколько штук в квадрате c, потом где он кончается.
@@ -89,6 +92,7 @@ export function createCellInstances(meshes, cap, radius, cell) {
         start.copyWithin(0, 1);
         start[start.length - 1] = count;
       }
+      [boxes, nextBoxes] = [nextBoxes, boxes];
       fresh = true;
     },
     /** Каждый кадр: оставить в мешах только квадраты в кадре. */
@@ -130,7 +134,7 @@ export function createCellInstances(meshes, cap, radius, cell) {
     /** Сколько мелочи вокруг всего — вместе с той, что не в кадре. */
     total() {
       let n = 0;
-      for (const l of layers.values()) n += l.count;
+      for (const { start } of layers.values()) n += start[start.length - 1];
       return n;
     },
   };

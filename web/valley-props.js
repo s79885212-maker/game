@@ -3,7 +3,7 @@
 
 import * as THREE from 'three';
 import { propVariant } from './world/props.js';
-import { flowMaterial, foliageMaterial, partsGeometry, UNIT_GEOMETRY, vertexColorMaterial } from './models.js';
+import { flowMaterial, glowMaterial, foliageMaterial, partsGeometry, UNIT_GEOMETRY, vertexColorMaterial } from './models.js';
 import { createModelQueue, levelRanges } from './model-stream.js';
 import { createPropGrid } from './prop-grid.js';
 import { freeze, sendRange, speckle } from './valley-shared.js';
@@ -73,7 +73,7 @@ export function createProps(valley) {
     const materialFor = (map, foliage, flow) => {
       if (!map) return material;
       const key = flow ? `flow:${map.uuid}` : foliage ? `foliage:${map.uuid}` : map.uuid;
-      if (!textured.has(key)) textured.set(key, flow ? fallMaterial(map) : foliage ? foliageMaterial(map) : new THREE.MeshLambertMaterial({ map, vertexColors: true, side: THREE.DoubleSide }));
+      if (!textured.has(key)) textured.set(key, flow ? fallMaterial(map) : foliage ? foliageMaterial(map) : glowMaterial(new THREE.MeshLambertMaterial({ map, vertexColors: true, side: THREE.DoubleSide })));
       return textured.get(key);
     };
     // Общие для всех слоёв — и для тех, что появятся позже, когда догрузится подробная модель.

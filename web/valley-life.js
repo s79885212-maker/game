@@ -47,16 +47,14 @@ function huntDemo(places, combatData, area, walker) {
 export function createLife(valley) {
   const {
     creatureSetup, area, t, props, propsParams, combatSetup, walker, magic, react, ax, az, standY, render, toArea,
+    hourNow,
   } = valley;
 
-  // Ядро считает в координатах области, как бой. Час дня — ?hour= (0–24, по умолчанию полдень: свет в долине
-  // не меняется, и ночь была бы видна только по оленям); ?day=N — сутки за N минут, начиная с ?hour=.
+  // Ядро считает в координатах области, как бой. Час дня — общие часы долины
+  // (valley-daylight.js): ?hour= и ?day=.
   // ?hunt=1 — стадо оленей ставится рядом с логовом волков, и стая быстро голодает: так видно охоту
   // сразу, а не через минуту-две (docs/world/creature-behavior.md).
   const query = new URLSearchParams(globalThis.location?.search ?? '');
-  const startHour = Number(query.get('hour') ?? 12) || 0;
-  const dayMinutes = Number(query.get('day') ?? 0);
-  const hourAt = (t) => (dayMinutes > 0 ? (startHour + (t / 60 / dayMinutes) * 24) % 24 : startHour);
   const places = creatureSetup ? placeCreatures(area, t, props, propsParams, creatureSetup.data) : null;
   const behavior = creatureSetup?.data.behavior ?? null;
   let combatData = combatSetup.data;
@@ -146,7 +144,7 @@ export function createLife(valley) {
       hero.hidden = combat.hero.status.hidden;
       predators.length = 0;
       for (const e of hunters) if (e.mode !== 'dead') predators.push(e);
-      faunaView.hour = hourAt(t);
+      faunaView.hour = hourNow(t);
       wildEvents.push(...fauna.update(t, dt, faunaView));
       if (loot) wildEvents.push(...loot.update(t, hero.x, hero.z, hero.alive));
     }

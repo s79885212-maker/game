@@ -231,10 +231,25 @@ export function pathTufts(
   turfAt: (x: number, z: number) => number = () => 1,
 ): PathTuft[] {
   const out: PathTuft[] = [];
-  paths.forEach((path, k) => {
-    path.samples.forEach((s, i) => {
+  for (const some of pathTuftSteps(paths, params, tufts, seed, grass, near, turfAt)) out.push(...some);
+  return out;
+}
+
+/** То же по сэмплам дороги: после каждого можно прерваться (песочница собирает траву понемногу за кадр). */
+export function* pathTuftSteps(
+  paths: NaturalPath[],
+  params: PathParams,
+  tufts: { perM2: number; reach: number; edge: [number, number]; middle: [number, number] },
+  seed: number,
+  grass: (x: number, z: number, e: number, q: number) => number,
+  near: (x: number, z: number, r: number) => boolean = () => true,
+  turfAt: (x: number, z: number) => number = () => 1,
+): Generator<PathTuft[]> {
+  for (const [k, path] of paths.entries()) {
+    for (const [i, s] of path.samples.entries()) {
       const L = s.left + tufts.reach, R = s.right + tufts.reach;
-      if (!near(s.x, s.z, Math.max(L, R))) return;
+      if (!near(s.x, s.z, Math.max(L, R))) continue;
+      const out: PathTuft[] = [];
       const h = (s.left + s.right) / 2;
       const w = path.ruts ? rutWander(path, k, params, s.along, seed) * h : 0;
       const n = Math.round((L + R) * params.step * tufts.perM2);
@@ -253,9 +268,9 @@ export function pathTufts(
         const grow = Math.min(1, 0.75 + g * 0.6);
         out.push({ x, z, rot: r(953) * Math.PI * 2, scale: (lo + (hi - lo) * r(967)) * grow, dry: r(971) < (middle ? 0.3 : 0.1) });
       }
-    });
-  });
-  return out;
+      yield out;
+    }
+  }
 }
 
 /** Сдвиг обеих колей вбок в этом месте, доля полуширины: телеги не едут по линейке. */

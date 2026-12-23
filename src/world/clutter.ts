@@ -77,12 +77,28 @@ export function clutterAround(
   blocked?: (x: number, z: number) => boolean,
 ): ClutterItem[] {
   const out: ClutterItem[] = [];
+  for (const row of clutterRows(area, t, p, cx, cz, radius, skip, blocked)) out.push(...row);
+  return out;
+}
+
+/** То же рядами клеток: после каждого ряда можно прерваться (песочница собирает траву понемногу за кадр). */
+export function* clutterRows(
+  area: Area,
+  t: Terrain,
+  p: ClutterParams,
+  cx: number,
+  cz: number,
+  radius = p.radius,
+  skip?: (node: number) => boolean,
+  blocked?: (x: number, z: number) => boolean,
+): Generator<ClutterItem[]> {
   const table = area.surfaces.map((s) => Object.entries(p.surfaces[s.id] ?? {}));
   const c = p.cell;
   const i0 = Math.floor((cx - radius) / c), i1 = Math.floor((cx + radius) / c);
   const j0 = Math.floor((cz - radius) / c), j1 = Math.floor((cz + radius) / c);
   const max = (t.res - 1) * t.cell;
   for (let j = j0; j <= j1; j++) {
+    const out: ClutterItem[] = [];
     for (let i = i0; i <= i1; i++) {
       // Место внутри клетки — по хешу, иначе видна решётка.
       const x = (i + 0.1 + hash(i, j, p.seed) * 0.8) * c;
@@ -113,8 +129,8 @@ export function clutterAround(
       const scale = kind.scale[0] + (kind.scale[1] - kind.scale[0]) * hash(i, j, p.seed + 11);
       out.push({ kind: pick, variant, x, z, rot: hash(j, i, p.seed + 13) * Math.PI * 2, scale });
     }
+    yield out;
   }
-  return out;
 }
 
 /** Проверка data/clutter.json. Пустой список — всё в порядке. */

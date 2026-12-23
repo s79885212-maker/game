@@ -6,6 +6,7 @@
 // Где что искать:
 //   valley-load.js — чтение и проверка данных · valley-world.js — координаты, объекты, где можно стоять, попадания
 //   valley-ground.js — земля и вода · valley-props.js — деревья, камни, дома · valley-nature.js — тропинки и трава
+//   valley-daylight.js — часы, солнце, луна, туман, огни · valley-sky.js — небо
 //   valley-points.js — маркеры и подписи · valley-minimap.js — мини-карта · valley-life.js — враги, существа, добыча
 //
 // Скорость (подробнее — docs/world/performance.md): земля и вода — квадраты с уровнями подробности, объекты — секторами,
@@ -21,6 +22,7 @@ import { createGround } from './valley-ground.js';
 import { createProps } from './valley-props.js';
 import { createPoints } from './valley-points.js';
 import { createMinimap } from './valley-minimap.js';
+import { createDay } from './valley-daylight.js';
 import { createLife } from './valley-life.js';
 
 /**
@@ -36,13 +38,13 @@ export async function loadValley(base, { react, reactionIds, enemySpell, pool, d
 function createValley(options) {
   const valley = createValleyWorld(options);
   // Порядок важен: часть берёт из valley то, что создано до неё.
-  for (const create of [createGround, createProps, createPoints, createMinimap, createLife]) Object.assign(valley, create(valley));
+  for (const create of [createGround, createProps, createPoints, createMinimap, createDay, createLife]) Object.assign(valley, create(valley));
 
   const {
     magic, ax, az, ay, t, kindTop, kindOf, render, ground, water, buildProps, natureView, enemyView, creatureView,
     lootView, area, params, standY, combat, wild, toArea, toLocal, standNear, waterLevelAt, topAt, surfaceOf, canStep,
     castAt, strikeAt, blocksShot, propBase, rayGround, modelQueue, propMeshes, updateLife, cullProps, updateLabels,
-    attachMinimap, buildPois, pointPos,
+    attachMinimap, buildPois, pointPos, daylight,
   } = valley;
 
   const magicView = createMagicView(magic, {
@@ -77,6 +79,8 @@ function createValley(options) {
     /** Существа на экране (valley-creatures.js) или null, если нет data/creatures.json или моделей. */
     creatureView,
     wild,
+    /** Общие часы, солнце, луна и небо (valley-daylight.js) или null, если нет data/daycycle.json. */
+    daylight,
     /** Точка сцены → координаты области ([x, z]) и обратно (Vector3 на нулевой высоте). */
     toArea,
     toLocal,

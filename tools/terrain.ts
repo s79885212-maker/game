@@ -27,9 +27,10 @@ import { naturalPaths, grassyGround, pathGround, pathRibbon, pathTufts, validate
 import { layerIndex, mipTexture, NO_LAYER, NOISE_TILE, roadGrass, sampleTexture, validateGround } from '../src/world/ground-shade.ts';
 import { GROUND_LAYERS, NOISE_SIZE, noiseTexture } from '../src/world/ground-textures.ts';
 import { drawGroundLayers } from './render/ground-layers.ts';
+import { validateDayCycle } from '../src/world/daycycle.ts';
 import { validateLook } from '../src/world/look.ts';
 import { fallPoints, waterLookMap } from '../src/world/water-look.ts';
-import { loadArea, loadCreatures, loadGround, loadKnownTags, loadLook, loadPaths, loadProps, loadSettlements, loadTerrainParams } from '../src/world/load.ts';
+import { loadArea, loadCreatures, loadDayCycle, loadGround, loadKnownTags, loadLook, loadPaths, loadProps, loadSettlements, loadTerrainParams } from '../src/world/load.ts';
 import { settlementLots } from '../src/world/settlement.ts';
 import { placeCreatures, validateCreatures } from '../src/world/creatures.ts';
 import { encodePng } from './png.ts';
@@ -56,6 +57,11 @@ if (propProblems.length) {
 }
 
 const look = loadLook();
+const dayProblems = validateDayCycle(loadDayCycle(), look, new Set(propsParams.kinds.map((k) => k.id)));
+if (dayProblems.length) {
+  console.error('В data/daycycle.json есть ошибки:\n- ' + dayProblems.join('\n- '));
+  process.exit(1);
+}
 const lookProblems = validateLook(look, area.surfaces.map((s) => s.id));
 if (lookProblems.length) {
   console.error('В data/look.json есть ошибки:\n- ' + lookProblems.join('\n- '));

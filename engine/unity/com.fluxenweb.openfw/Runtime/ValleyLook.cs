@@ -63,9 +63,24 @@ namespace OpenFW
             Apply();
         }
 
-        /// <summary>Раздаёт числа шейдерам OpenFW (глобальные свойства).</summary>
+        /// <summary>Время суток (DayNight, только в игре): цвет тени, доля света неба и кайма этого часа. Поля компонента не меняются.</summary>
+        public void SetHour(Color shadow, float skyShare, float rimPart)
+        {
+            Shader.SetGlobalColor("_OpenFWToonShadow", shadow);
+            Shader.SetGlobalVector("_OpenFWToonRamp", new Vector4(threshold, softness, skyShare, 0f));
+            Color rim = rimColor;
+            rim.a = rimPart;
+            Shader.SetGlobalColor("_OpenFWToonRim", rim);
+        }
+
+        /// <summary>Раздаёт числа шейдерам OpenFW (глобальные свойства) — ясный день.</summary>
         public void Apply()
         {
+            // Без DayNight: солнце в полной силе, звёзд и луны нет, небо берёт солнце у главного света (w = 0).
+            Shader.SetGlobalVector("_OpenFWDay", new Vector4(1f, 1f, 1f, 0f));
+            Shader.SetGlobalVector("_OpenFWSunDir", Vector4.zero);
+            Shader.SetGlobalVector("_OpenFWMoonDir", Vector4.zero);
+            Shader.SetGlobalColor("_OpenFWWaterTone", Color.white);
             Shader.SetGlobalColor("_OpenFWToonLight", lightColor);
             Shader.SetGlobalColor("_OpenFWToonShadow", shadowColor);
             Shader.SetGlobalVector("_OpenFWToonRamp", new Vector4(threshold, softness, ambient, 0f));

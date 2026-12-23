@@ -127,6 +127,9 @@
   земля «кистью» и скала на склонах, трава с ветром, вода, дальние горы, небо с облаками и дымка; тени, SSAO и
   постобработка, HDR и огни (`post`, `lights`; `Editor/GraphicsSetup.cs`). Проверка — `src/world/look.ts`,
   выгрузка — `build/terrain/look.json`, шейдеры — `engine/unity/.../Shaders/`. Стиль — `docs/art/style-guide.md`.
+- `data/daycycle.json` — смена дня и ночи: `dayMinutes` (минут на сутки), `nightBrightness`, фазы, путь солнца и луны, огни. Правила — `src/world/daycycle.ts`
+  (общие часы: по ним свет, небо, вода, звери), песочница — `web/valley-daylight.js`, `valley-sky.js`, Unity — `Core/World/DayCycle.cs`, `Runtime/DayNight.cs`.
+  Ясный день берётся из `look.json` и не меняется. Описание — `docs/world/day-night.md`, проверка — `tests/daycycle.test.ts`.
 - Вода — `docs/art/water.md`: формулы в одном файле `Shaders/WaterMath.hlsl` (его читают и Unity, и `web/valley-water.js`), карта течения и берега —
   `src/world/water-look.ts` (в Unity — `waterflow.rgba8`), числа — `look.json → water`, нагрузка песочницы — `render.json → water`. Проверка — `tests/water-look.test.ts`.
 - `data/summons.json` — вид призванных существ в Unity: вещество → модель (`art/models/summons/`, из архива художника через `npm run summons`),
@@ -160,7 +163,8 @@
   Созданное позже себя зовёт через `stage.имя`. Связи проверяет `tests/web-modules.test.ts`;
   `models.js` — гуманоид, манекен, меч, гримуар из фигур three.js; `equipment.js` — меч и гримуар в руках,
   позы (стойка, удар, каст из гримуара, ходьба) собираются каждый кадр из состояния `pose`.
-  `prop-grid.js` — отбор объектов квадратами карты, `cell-instances.js` — трава и мелочь только в кадре (числа — `render.json → props.cell, grass.cell`);
+  `prop-grid.js` — отбор объектов квадратами карты, `cell-instances.js` — трава и мелочь только в кадре, `frame-slices.js` — её пересборка порциями по кадрам
+  (числа — `render.json → props.cell, grass`);
   `valley-magic.js` — пятна магии на земле (один меш) и искры (одно облако частиц); `rage.js` — ярость воина, пока горит
   усиление (аура и угли — один набор частиц, вид из `warrior.json → inner.look`);
   `valley-enemies.js` — враги (один InstancedMesh на вид врага, далёкие не рисуются);
@@ -228,6 +232,8 @@ npm run golden                                # эталон магии для C
 npm run golden:world                          # эталон рельефа и объектов для C# → build/golden/world.json
 npm run golden:combat                         # эталон мира и боя для C# → build/golden/combat.json
 npm run golden:life                           # эталон жизни существ для C# → build/golden/life.json
+npm run golden:day                            # эталон смены дня и ночи для C# → build/golden/day.json
+npm run shots:day                             # одни места утром, днём, вечером и ночью → build/shots/day/
 dotnet test engine/dotnet/OpenFW.Core.Tests   # C#-ядро: сборка и сверка с build/golden/ (нужен .NET SDK 10;
                                               #   на этой Windows — ~/.dotnet/dotnet.exe, не в PATH)
 ```
@@ -241,6 +247,7 @@ dotnet test engine/dotnet/OpenFW.Core.Tests   # C#-ядро: сборка и с�
 Перенос на C#: после изменения `data/magic/` или `src/spell/` — ещё `npm run golden && dotnet test engine/dotnet/OpenFW.Core.Tests`;
 после изменения `src/world/` или данных мира и боя — `npm run golden:world && npm run golden:combat` и те же тесты;
 после изменения `creatures.json`, `loot.json`, `fauna.ts`, `loot.ts` или `status.ts` — `npm run golden:life` и тот же `dotnet test`;
+после изменения `daycycle.json`, `look.json` или `daycycle.ts` — `npm run golden:day` и тот же `dotnet test`;
 не совпало — правило поменялось в TS, догнать его в `Runtime/Core/` (или поправить ошибку переноса).
 После изменения `web/` или `data/render.json` — открыть `?place=valley&stats` и сравнить вызовы отрисовки
 и к/с с таблицей в `docs/world/performance.md`. В цикле кадра — никаких новых объектов, поиска по DOM

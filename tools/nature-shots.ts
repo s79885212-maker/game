@@ -4,6 +4,8 @@
 // — фигурами из props.json, как в npm run shots.
 //   npm run shots:nature [-- папка [часть имени…]]   → по умолчанию build/shots/nature-*.png
 // Ракурсы — VIEWS ниже: точка на тропе (road + номер сэмпла, по 0,8 м) или явные eye/at в координатах области.
+//   npm run shots:day — места day-* утром, днём, вечером и ночью (data/daycycle.json) → build/shots/day/;
+//     --hours=7.5,23 у любого ракурса — снять в эти часы, к имени файла добавляется час.
 // Работает и на ветке без моделей природы (тогда всё фигурами, тропы — цветом земли): так снимаются «до» и «после».
 
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
@@ -53,6 +55,11 @@ const VIEWS: View[] = [
   { file: 'nature-meadow-groves.png', name: 'Луга к северу от тракта сверху: рощицы, кустарники, одинокие дубы', eye: [860, 14, 560], look: [960, 0, 670], fov: 62 },
   { file: 'nature-meadow-ground.png', name: 'Луг между рощицами, взгляд героя', eye: [905, 1.8, 600], look: [960, 1.5, 660] },
   { file: 'nature-meadow-birch.png', name: 'Березняк у воды', eye: [915, 2, 560], look: [939, 1.5, 587] },
+  { file: 'day-city.png', name: 'Рунгард: улица с фонарём у рынка', eye: [782, 1.8, 1130], look: [812, 4, 1112], fov: 62, far: 420 },
+  { file: 'day-square.png', name: 'Рунгард: рыночная площадь', eye: [866, 1.8, 1150], look: [900, 3, 1172], fov: 62, far: 420 },
+  { file: 'day-lake.png', name: 'Озеро Светлое у пристани', eye: [1472, 2.4, 1408], look: [1520, 1, 1470], fov: 62, far: 600 },
+  { file: 'day-west.png', name: 'Луг с рощицами, взгляд на запад', eye: [1010, 2.2, 660], look: [950, 5, 655], far: 600 },
+  { file: 'day-moon.png', name: 'Луг, взгляд на восток: там встают солнце и луна', eye: [1010, 2.2, 660], look: [1060, 14, 684], fov: 62, far: 600 },
   { file: 'nature-forest-edge.png', name: 'Опушка сверху: тропа уходит в лес', road: 'forest_path', at: 120, ahead: 120, height: 22, side: -8, fov: 55 },
   { file: 'ground-road.png', name: 'Земля: тракт через луг с высоты глаз', road: 'south_trakt', at: 700, ahead: 22, height: 1.7, lookUp: 0.1, side: 0.3, fov: 58 },
   { file: 'ground-feet.png', name: 'Земля: под ногами, колея и камешки', road: 'south_trakt', at: 700, ahead: 3, height: 1.7, lookUp: 0, side: 0.9, fov: 55 },
@@ -199,7 +206,7 @@ function smoothRoad(id: string): [number, number][] {
 // Солнце — как в Unity (data/look.json): высота и азимут (0 — с севера, 90 — с востока; x — восток, z — юг).
 const sunAt = readData('look.json')?.sun ?? { elevation: 42, azimuth: 135 };
 const [se, sa] = [sunAt.elevation, sunAt.azimuth].map((v: number) => (v * Math.PI) / 180);
-const SUN = norm([Math.sin(sa) * Math.cos(se), Math.sin(se), -Math.cos(sa) * Math.cos(se)]);
+const LOOK_SUN = norm([Math.sin(sa) * Math.cos(se), Math.sin(se), -Math.cos(sa) * Math.cos(se)]);
 /** Докуда считаем тени от деревьев и домов, м. */
 const SHADOW_REACH = 70;
 
@@ -208,10 +215,23 @@ const speckle = (ix: number, iz: number) => {
   return s - Math.floor(s);
 };
 
-function render(v: View): Uint8Array {
+// Время суток (data/daycycle.json): --hours=7.5,23 снимает каждый ракурс в эти часы; без него — ясный день, как раньше.
+const hoursArg = process.argv.find((a) => a.startsWith('--hours='));
+const hours: (number | null)[] = hoursArg ? hoursArg.slice(8).split(',').map(Number) : [null];
+const dayMod = hoursArg ? await import('../src/world/daycycle.ts') : null;
+const dayPaintMod = hoursArg ? await import('./render/day-light.ts') : null;
+const waterMod = hoursArg ? await import('./render/water.ts') : null;
+const cycle = dayMod ? dayMod.createDayCycle(readData('daycycle.json'), readData('look.json')) : null;
+
+function render(v: View, hour: number | null = null): Uint8Array {
   const far = v.far ?? 300;
   const { eye, at } = cameraFor(v);
-  const cv = createCanvas(W, H, { eye, at, fov: v.fov ?? 62, far, fogNear: Math.min(110, far * 0.4) }, { ...DEFAULT_LIGHT, sun: SUN });
+  const day = cycle && hour !== null ? cycle.at(hour) : null;
+  const SUN: V3 = day ? day.light.dir : LOOK_SUN;
+  const lampKinds = cycle?.params.lamps.kinds ?? {};
+  const lampsNear = day ? (props as Prop[]).filter((p) => p.kind in lampKinds && Math.hypot(p.x - eye[0], p.z - eye[2]) < 90) : [];
+  const light = day && dayPaintMod && cycle ? { ...DEFAULT_LIGHT, sun: SUN, day: dayPaintMod.dayPaint(cycle, readData('look.json'), day, lampsNear) } : { ...DEFAULT_LIGHT, sun: SUN };
+  const cv = createCanvas(W, H, { eye, at, fov: v.fov ?? 62, far, fogNear: Math.min(110, far * 0.4) }, light);
   const fwd = norm(sub(at, eye));
   const inView = (x: number, z: number, r: number) => {
     const dx = x - eye[0], dz = z - eye[2];
@@ -396,13 +416,18 @@ function render(v: View): Uint8Array {
 
   // Вода — полупрозрачная гладь.
   const water = rgb255('#3d7fc0');
+  // В снимках по часам — по формулам игры (tools/render/water.ts): видно, какой вода станет ночью.
+  const wet = day && waterMod ? waterMod.waterShade(readData('look.json'), day) : null;
+  const waterOpts = wet
+    ? { light: false, pixel: (p: V3, _n: V3, _rgb: V3, _k: number[], _px: number, view: V3, dist: number) => wet(p, view, p[1] - heightAt(t, p[0], p[2]), dist) }
+    : { alpha: 0.78 };
   for (let iz = j0; iz <= j1; iz++) {
     for (let ix = i0; ix <= i1; ix++) {
       const w = [t.water[ix + iz * res], t.water[ix + 1 + iz * res], t.water[ix + 1 + (iz + 1) * res], t.water[ix + (iz + 1) * res]];
       if (w.some((q) => Number.isNaN(q)) || !inView(ix * cell, iz * cell, 4)) continue;
       const q = (dx: number, dz: number, k: number): V3 => [(ix + dx) * cell, w[k], (iz + dz) * cell];
-      cv.tri(q(0, 0, 0), q(1, 1, 2), q(1, 0, 1), water, null, { alpha: 0.78 });
-      cv.tri(q(0, 0, 0), q(0, 1, 3), q(1, 1, 2), water, null, { alpha: 0.78 });
+      cv.tri(q(0, 0, 0), q(1, 1, 2), q(1, 0, 1), water, null, waterOpts);
+      cv.tri(q(0, 0, 0), q(0, 1, 3), q(1, 1, 2), water, null, waterOpts);
     }
   }
   console.log(`  объектов ${drawn}, мелочи ${small}`);
@@ -410,15 +435,17 @@ function render(v: View): Uint8Array {
 }
 
 void cross;
-const args = process.argv.slice(2);
+const args = process.argv.slice(2).filter((a) => !a.startsWith('--'));
 const outDir = args[0] ?? join(ROOT, 'build', 'shots');
 const filter = args.slice(1);
 mkdirSync(outDir, { recursive: true });
 console.log(nature.size ? `Моделей природы: ${nature.size}` : 'Моделей природы нет — объекты фигурами');
 for (const v of VIEWS) {
   if (filter.length && !filter.some((f) => v.file.includes(f))) continue;
-  const started = Date.now();
-  const png = encodePng(W, H, 'rgb8', render(v));
-  writeFileSync(join(outDir, v.file), png);
-  console.log(`${join(outDir, v.file)} — ${v.name} (${((Date.now() - started) / 1000).toFixed(1)} с)`);
+  for (const hour of hours) {
+    const started = Date.now();
+    const file = hour === null ? v.file : v.file.replace('.png', `-${String(hour).replace('.', '_')}.png`);
+    writeFileSync(join(outDir, file), encodePng(W, H, 'rgb8', render(v, hour)));
+    console.log(`${join(outDir, file)} — ${v.name} (${((Date.now() - started) / 1000).toFixed(1)} с)`);
+  }
 }

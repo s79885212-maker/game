@@ -389,10 +389,20 @@ export function createWaterView(o) {
     material.customProgramCacheKey = () => 'flow-fall';
   }
 
+  // Цвет воды из look.json и он же с тоном этого часа (daycycle.json → water).
+  const own = ['uShallow', 'uDeep', 'uMurkShallow', 'uMurkDeep'].map((k) => ({ now: uniforms[k].value, day: uniforms[k].value.clone() }));
+  const tone = new THREE.Color();
+
   const lights = [];
   let known = false;
   return {
     material,
+    /** Время суток (valley-daylight.js): какое небо отражается и как гасится синева воды ночью. */
+    setDay(d) {
+      uniforms.uZenith.value.setRGB(d.zenith[0], d.zenith[1], d.zenith[2], THREE.SRGBColorSpace);
+      tone.setRGB(d.water[0], d.water[1], d.water[2], THREE.SRGBColorSpace);
+      for (const c of own) c.now.copy(c.day).multiply(tone);
+    },
     /** Подключить к мешу глади. Снимки делаются прямо перед её отрисовкой: всё непрозрачное в кадре уже есть. */
     bind(mesh) {
       mesh.onBeforeRender = (renderer, scene, camera) => {

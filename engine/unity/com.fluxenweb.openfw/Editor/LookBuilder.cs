@@ -62,6 +62,8 @@ namespace OpenFW.Import
             BuildGrass(f, look, root, terrain, data, baseTone, second, rect);
             BuildMountains(f, look, root);
             BuildSky(look);
+            // Время суток: в игре свет, небо и дымку ведёт DayNight (data/daycycle.json); сцена в редакторе — ясный день.
+            root.AddComponent<DayNight>().sun = RenderSettings.sun;
             GraphicsSetup.Apply(look, vl, root);
         }
 

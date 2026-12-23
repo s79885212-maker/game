@@ -57,7 +57,7 @@ namespace OpenFW
         [Tooltip("Ещё хищники, кроме волков игры: от них олени бегут")] public Transform[] predators = new Transform[0];
 
         [Header("Время суток")]
-        [Range(0, 24)] public float hour = 12f;
+        [Tooltip("Который час. Есть DayNight — час ставит он")] [Range(0, 24)] public float hour = 12f;
         [Tooltip("Минут на сутки; 0 — час не идёт")] public float dayMinutes = 0f;
 
         [Header("Существа и рои")]

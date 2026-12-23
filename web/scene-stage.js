@@ -74,7 +74,8 @@ export function createStage(options) {
   controls.maxDistance = world ? 160 : 45;
   controls.enableDamping = true;
 
-  scene.add(world ? new THREE.HemisphereLight(0xe3eeff, 0x5a5040, 1.1) : new THREE.HemisphereLight(0xbcc8ff, 0x20242e, 0.9));
+  const hemi = world ? new THREE.HemisphereLight(0xe3eeff, 0x5a5040, 1.1) : new THREE.HemisphereLight(0xbcc8ff, 0x20242e, 0.9);
+  scene.add(hemi);
   const sun = new THREE.DirectionalLight(0xffffff, world ? 2 : 1.6);
   sun.position.copy(SUN_OFFSET);
   sun.castShadow = true;
@@ -84,6 +85,8 @@ export function createStage(options) {
   sun.shadow.mapSize.set(mapSize, mapSize);
   Object.assign(sun.shadow.camera, { left: -radius, right: radius, top: radius, bottom: -radius });
   scene.add(sun, sun.target);
+  // Время суток: свет, туман и небо ведёт valley-daylight.js; числа выше — ясный день.
+  world?.daylight?.attach(scene, { hemi, sun, camera, software: !!quality.software && isSoftwareRenderer(renderer) });
 
   // Земля: рельеф долины или плоский полигон с сеткой.
   let ground = null; // плоскость полигона; в долине землю под кликом ищет world.rayGround
@@ -108,8 +111,15 @@ export function createStage(options) {
   /** Точка на dy выше pos — для подписей и эффектов над сущностью, где бы она ни стояла. */
   const above = (pos, dy) => new THREE.Vector3(pos.x, pos.y + dy, pos.z);
 
-  /** Солнце ходит за магом: тени считаются в квадрате вокруг него (render.json → shadow.radius). */
-  function moveSun(pos) {
+  /**
+   * Солнце ходит за магом: тени считаются в квадрате вокруг него (render.json → shadow.radius).
+   * t — секунды: где солнце или луна и каким светом светят — по часу (valley-daylight.js).
+   */
+  function moveSun(pos, t) {
+    if (world?.daylight) {
+      world.daylight.update(t, pos);
+      return;
+    }
     sun.position.copy(pos).add(SUN_OFFSET);
     sun.target.position.copy(pos);
   }

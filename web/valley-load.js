@@ -15,6 +15,7 @@ import { clutterModelKinds } from './valley-nature.js';
 import { validatePaths } from './world/paths.js';
 import { validateGround } from './world/ground-shade.js';
 import { validateClutter } from './world/clutter.js';
+import { validateDayCycle } from './world/daycycle.js';
 
 /** Общая с Unity математика воды (WaterMath.hlsl) — лежит рядом с data. */
 async function fetchShader(base, file) {
@@ -58,7 +59,7 @@ function buildTerrain(area, params) {
  * reactionIds — id реакций для проверки effects.json.
  */
 export async function loadValleyData(base, reactionIds) {
-  const [rawArea, settlements, params, propsParams, tags, render, effects, combat, paths, clutter, look, waterMath, creatures, loot, groundParams] = await Promise.all([
+  const [rawArea, settlements, params, propsParams, tags, render, effects, combat, paths, clutter, look, waterMath, creatures, loot, groundParams, dayParams] = await Promise.all([
     fetchJson(base, 'area.json'),
     // Поселения (город Рунгард): зоны, улицы, стены и участки — в мировые координаты, как в npm run terrain.
     fetchJson(base, 'settlements.json').catch(() => null),
@@ -80,6 +81,8 @@ export async function loadValleyData(base, reactionIds) {
     fetchJson(base, 'loot.json').catch(() => null),
     // Рисунок земли вблизи (ground-material.js). Нет файла — земля гладкая, как раньше.
     fetchJson(base, 'ground.json').catch(() => null),
+    // Смена дня и ночи (valley-daylight.js). Нет файла — всегда ясный день, как раньше.
+    fetchJson(base, 'daycycle.json').catch(() => null),
   ]);
   const area = expandSettlements(rawArea, settlements);
   const known = Object.keys(tags.names);
@@ -97,6 +100,8 @@ export async function loadValleyData(base, reactionIds) {
   if (clutterProblems.length) throw new Error('В data/clutter.json есть ошибки:\n- ' + clutterProblems.join('\n- '));
   const groundProblems = groundParams ? validateGround(groundParams, area) : [];
   if (groundProblems.length) throw new Error('В data/ground.json есть ошибки:\n- ' + groundProblems.join('\n- '));
+  const dayProblems = dayParams ? validateDayCycle(dayParams, look, new Set(propsParams.kinds.map((k) => k.id))) : [];
+  if (dayProblems.length) throw new Error('В data/daycycle.json есть ошибки:\n- ' + dayProblems.join('\n- '));
   const creatureProblems = creatures ? validateCreatures(creatures, area, propsParams) : [];
   if (creatureProblems.length) throw new Error('В data/creatures.json есть ошибки:\n- ' + creatureProblems.join('\n- '));
   if (creatures?.behavior) {
@@ -124,7 +129,7 @@ export async function loadValleyData(base, reactionIds) {
     combat,
     propModels: propModels.models,
     loadLevel: propModels.load,
-    nature: { paths, clutter, look, waterMath, ground: groundParams },
+    nature: { paths, clutter, look, waterMath, ground: groundParams, day: dayParams },
     creatureSetup: creatures && creatureModels && { data: creatures, models: creatureModels, loot },
   };
 }

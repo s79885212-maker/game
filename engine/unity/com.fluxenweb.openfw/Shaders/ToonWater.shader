@@ -104,6 +104,8 @@ Shader "OpenFW/ToonWater"
                 return float3(ComputeNormalizedDeviceCoordinates(positionWS, UNITY_MATRIX_VP), clipPos.w);
             }
 
+            half4 _OpenFWWaterTone; // время суток (DayNight): на что умножается цвет самой воды, днём белый
+
             // Небо по направлению — как SkyGradient, но без диска солнца: блик солнца вода считает сама.
             half3 WaterSky(float3 dir)
             {
@@ -245,8 +247,8 @@ Shader "OpenFW/ToonWater"
                 ray.y = abs(ray.y);
                 float3 mirror = WaterSky(ray);
                 float deep = WtDeep(depth, _Depths.y);
-                float3 shallow = lerp(_Shallow.rgb, _MurkShallow.rgb, murk);
-                float3 body = lerp(shallow, lerp(_Deep.rgb, _MurkDeep.rgb, murk), deep);
+                float3 shallow = lerp(_Shallow.rgb, _MurkShallow.rgb, murk) * _OpenFWWaterTone.rgb;
+                float3 body = lerp(shallow, lerp(_Deep.rgb, _MurkDeep.rgb, murk) * _OpenFWWaterTone.rgb, deep);
                 float2 toSun = float2(light.direction.x, -light.direction.z);
                 body *= lamp * WtCrest(slope, toSun);
                 float veil = lerp(_Opacity.x, _Opacity.y, max(WtVeil(depth, _Depths.x, _Depths.y), murk * 0.55));

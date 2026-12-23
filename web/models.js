@@ -37,6 +37,8 @@ export function mergeColored(items, { flat = false } = {}) {
   const pos = new Float32Array(total * 3);
   const nor = new Float32Array(total * 3);
   const col = new Float32Array(total * 3);
+  // Светящееся (item.glow или своё у геометрии) ночью горит само — glowMaterial. Нет такого — нет и атрибута.
+  const glow = items.some((it) => it.glow) || parts.some((g) => g.attributes.glow) ? new Float32Array(total) : null;
   let o = 0;
   parts.forEach((g, i) => {
     const n = g.attributes.position.count;
@@ -49,6 +51,7 @@ export function mergeColored(items, { flat = false } = {}) {
       col[o * 3 + k + 1] = gr * (own ? own[k + 1] : 1);
       col[o * 3 + k + 2] = b * (own ? own[k + 2] : 1);
     }
+    if (glow) for (let k = 0; k < n; k++) glow[o + k] = g.attributes.glow?.getX(k) ?? items[i].glow ?? 0;
     o += n;
     g.dispose();
   });
@@ -56,6 +59,7 @@ export function mergeColored(items, { flat = false } = {}) {
   geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
   geo.setAttribute('normal', new THREE.BufferAttribute(nor, 3));
   geo.setAttribute('color', new THREE.BufferAttribute(col, 3));
+  if (glow) geo.setAttribute('glow', new THREE.BufferAttribute(glow, 1));
   geo.computeBoundingSphere();
   return geo;
 }
@@ -67,8 +71,22 @@ export function meshColor(m) {
   return c;
 }
 
+/** Сколько своего света у светящегося сейчас: днём 0 (хватает яркого цвета), ночью больше — valley-daylight.js. */
+export const glowPower = { value: 0 };
+
+/** Материалу — своё свечение там, где у вершин атрибут glow (0..1): фонари, кристаллы, руны, огонь. */
+export function glowMaterial(mat) {
+  mat.onBeforeCompile = (sh) => {
+    sh.uniforms.uGlow = glowPower;
+    sh.vertexShader = 'attribute float glow;\nvarying float vGlow;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n  vGlow = glow;');
+    sh.fragmentShader = 'uniform float uGlow;\nvarying float vGlow;\n' + sh.fragmentShader.replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n  totalEmissiveRadiance += diffuseColor.rgb * (vGlow * uGlow);');
+  };
+  mat.customProgramCacheKey = () => 'glow';
+  return mat;
+}
+
 /** Материал для склеенных фигур: цвет из вершин. Lambert дешевле PBR (Standard) и для заглушек неотличим. */
-export const vertexColorMaterial = () => new THREE.MeshLambertMaterial({ vertexColors: true });
+export const vertexColorMaterial = () => glowMaterial(new THREE.MeshLambertMaterial({ vertexColors: true }));
 
 /** Время для ветра в листве и траве: песочница прибавляет к value секунды каждый кадр (valley.js). */
 export const windTime = { value: 0 };
@@ -407,6 +425,7 @@ export function partsGeometry(parts, unit = (shape) => UNIT_GEOMETRY[shape]()) {
     ),
     // Свечение (glow) — просто ярче цвет: заглушкам хватает.
     color: new THREE.Color(part.color).multiplyScalar(1 + (part.glow ?? 0)),
+    glow: part.glow ?? 0,
   }));
   return mergeColored(items, { flat: true });
 }
