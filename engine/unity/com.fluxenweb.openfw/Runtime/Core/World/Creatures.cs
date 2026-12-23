@@ -42,6 +42,9 @@ namespace OpenFW.World
         public double NearRadius;
         public int NearMin;
         public double? Water;
+        /// <summary>Только в кольце [от, до] м вокруг точки области; null — где угодно.</summary>
+        public string AroundPoint;
+        public double AroundFrom, AroundTo;
         public List<AvoidRule> Avoid = new List<AvoidRule>();
     }
 
@@ -102,6 +105,13 @@ namespace OpenFW.World
                     r.NearKinds = JsonGet.Strings(near["kinds"]);
                     r.NearRadius = JsonGet.Num(near["radius"]);
                     r.NearMin = (int)near["min"].AsNumber;
+                }
+                var around = h["around"];
+                if (around.IsObject)
+                {
+                    r.AroundPoint = around["point"].AsString;
+                    r.AroundFrom = JsonGet.Num(around["radius"][0]);
+                    r.AroundTo = JsonGet.Num(around["radius"][1]);
                 }
                 foreach (var a in h["avoid"].Items)
                 {
@@ -233,6 +243,11 @@ namespace OpenFW.World
                 {
                     if (centres.Count >= h.Max) break;
                     double x = c.x, z = c.z;
+                    if (h.AroundPoint != null)
+                    {
+                        double d0 = pointPos.TryGetValue(h.AroundPoint, out var ring) ? Geo.Hypot(ring.X - x, ring.Z - z) : double.PositiveInfinity;
+                        if (d0 < h.AroundFrom || d0 > h.AroundTo) continue;
+                    }
                     if (!Standable(x, z, h.MaxSlope, 1)) continue;
                     if (!surf.Contains(t.SurfaceAt(x, z))) continue;
                     if (NearPoint(x, z, 40)) continue;

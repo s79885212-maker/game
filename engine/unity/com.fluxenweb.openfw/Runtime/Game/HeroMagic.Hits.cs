@@ -287,7 +287,7 @@ namespace OpenFW.Game
             Arms.SpellLearned(r.Gained);
             if (r.MageLevel > before)
             {
-                Pool.SetMax(kit.Pool(r.MageLevel).Max, game.Now);
+                RefreshPool(game.Now);
                 Log.Add("Уровень мага " + r.MageLevel + " — запас маны больше", Palette.Good);
             }
             // Опыты (vision §13): что получилось, чем колдовал, какие реакции с миром — открывают блоки сами.

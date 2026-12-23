@@ -5,10 +5,12 @@ import assert from 'node:assert/strict';
 import { generateTerrain } from '../src/world/terrain.ts';
 import { placeProps } from '../src/world/props.ts';
 import { greedyReach, makeWalker } from '../src/world/walk.ts';
+import { searchPath } from '../src/world/path.ts';
 import { createWorldMagic } from '../src/world/effects.ts';
 import { createCombat, enemySpellFrom, validateCombat } from '../src/world/combat.ts';
 import type { CombatData, CombatEvent } from '../src/world/combat.ts';
 import { createFauna } from '../src/world/fauna.ts';
+import { placeCreatures } from '../src/world/creatures.ts';
 import type { FaunaEvent } from '../src/world/fauna.ts';
 import { loadArea, loadCombat, loadCreatures, loadEffects, loadKnownTags, loadProps, loadTerrainParams } from '../src/world/load.ts';
 import { createCaster, loadMagicKit } from '../src/spell/index.ts';
@@ -19,7 +21,8 @@ const params = loadTerrainParams();
 const pp = loadProps();
 const t = generateTerrain(area, params);
 const props = placeProps(area, t, pp);
-const behavior = loadCreatures().behavior!;
+const creatures = loadCreatures();
+const behavior = creatures.behavior!;
 const DEN = area.points.find((q) => q.id === 'wolves')!.pos;
 
 const enemySpell = (chain: string) => {
@@ -114,30 +117,42 @@ test('охота: голодная стая догоняет оленя, вал�
   for (const e of w.wolves) assert.ok(Math.hypot(e.x - e.spawn.x, e.z - e.spawn.z) < 15 || e.mode === 'return', `${e.id} не вернулся: ${e.mode}`);
 });
 
-test('охота: оленей, до которых волку не дойти (обрыв, чаща), стая не ищет', () => {
-  const w = world(140, 60, (d) => (d.enemies.find((e) => e.id === 'wolf')!.hunt!.range = 400));
-  // Олень на месте, куда прямой дороги нет: ищем такую точку и ставим туда вожака стада.
-  const lead = w.fauna.list[0];
-  let found = false;
-  for (let r = 100; r < 300 && !found; r += 10) {
-    for (let a = 0; a < Math.PI * 2 && !found; a += 0.1) {
+/** Место в 100–170 м от логова, куда прямо не дойти; way — есть ли туда дорога в обход. */
+function hidden(w: ReturnType<typeof world>, way: boolean) {
+  const ok = (fx: number, fz: number, tx: number, tz: number) => w.walker.canStep(fx, fz, tx, tz);
+  for (let r = 100; r <= 170; r += 10) {
+    for (let a = 0; a < Math.PI * 2; a += 0.1) {
       const x = DEN[0] + Math.cos(a) * r;
       const z = DEN[1] + Math.sin(a) * r;
-      const blocked = !greedyReach(w.walker, DEN[0], DEN[1], x, z);
-      if (blocked && w.walker.canStand(x, z)) {
-        for (const a2 of w.fauna.list) {
-          a2.x = a2.home.x = x;
-          a2.z = a2.home.z = z;
-          a2.spawn.x = x;
-          a2.spawn.z = z;
-        }
-        found = true;
-      }
+      if (!w.walker.canStand(x, z) || greedyReach(w.walker, DEN[0], DEN[1], x, z)) continue;
+      const { path: p } = loadCombat().ai;
+      const s = searchPath(ok, DEN[0], DEN[1], x, z, r * p.detour + p.slack, p.maxCells);
+      s.advance(Infinity);
+      if (!!s.path === way) return [x, z] as const;
     }
   }
-  assert.ok(found, 'у логова нет места, до которого не дойти');
-  const ev = w.run(0, 30);
-  assert.ok(!ev.some((e) => e.type === 'hunt'), `стая пошла на оленя у (${lead.x.toFixed(0)}, ${lead.z.toFixed(0)})`);
+  throw new Error('у логова нет такого места');
+}
+
+function moveHerd(w: ReturnType<typeof world>, [x, z]: readonly [number, number]) {
+  for (const a of w.fauna.list) {
+    a.x = a.home.x = a.spawn.x = x;
+    a.z = a.home.z = a.spawn.z = z;
+  }
+}
+
+test('охота: до оленя прямо не дойти — стая находит дорогу в обход и догоняет', () => {
+  const w = world(140, 60);
+  moveHerd(w, hidden(w, true));
+  const ev = w.run(0, 120);
+  assert.ok(ev.some((e) => e.type === 'hunt'), 'стая не вышла на охоту');
+  assert.ok(ev.some((e) => e.type === 'bite' && e.hit), 'не догнали');
+});
+
+test('охота: к оленю нет никакой дороги — стая остаётся дома', () => {
+  const w = world(140, 60);
+  moveHerd(w, hidden(w, false));
+  assert.ok(!w.run(0, 40).some((e) => e.type === 'hunt'));
 });
 
 test('охота: оленей дальше range стая не ищет', () => {
@@ -145,6 +160,29 @@ test('охота: оленей дальше range стая не ищет', () =>
   const ev = w.run(0, 40);
   assert.ok(!ev.some((e) => e.type === 'hunt'));
   assert.ok(w.wolves.every((e) => e.mode === 'idle'));
+});
+
+test('охота: в долине у каждого логова пасётся стадо, до которого стая дойдёт', () => {
+  const data = loadCombat();
+  const deer = placeCreatures(area, t, props, pp, creatures).creatures.filter((c) => c.species === 'deer');
+  const magic = createWorldMagic(area, t, props, pp, loadEffects(), kit.react);
+  const walker = makeWalker(area, t, params, props, pp, magic);
+  const ok = (fx: number, fz: number, tx: number, tz: number) => walker.canStep(fx, fz, tx, tz);
+  const { path: p } = data.ai;
+  for (const camp of data.camps) {
+    const hunt = camp.units.map((u) => data.enemies.find((e) => e.id === u.kind)!.hunt).find((h) => h);
+    if (!hunt) continue;
+    const [x, z] = area.points.find((q) => q.id === camp.point)!.pos;
+    // Олень гуляет у дома (roam) — и тогда не дальше range: иначе стая то видит стадо, то нет.
+    const near = deer.filter((c) => Math.hypot(c.x - x, c.z - z) + behavior.species.deer.roam <= hunt.range);
+    assert.ok(near.length >= 2, `${camp.point}: рядом росоленей ${near.length}`);
+    const reached = near.some((c) => {
+      const s = searchPath(ok, x, z, c.x, c.z, Math.hypot(c.x - x, c.z - z) * p.detour + p.slack, p.maxCells);
+      s.advance(Infinity);
+      return !!s.path;
+    });
+    assert.ok(reached, `${camp.point}: до стада не дойти`);
+  }
 });
 
 test('охота: герой рядом важнее оленя — волк бросает охоту и нападает', () => {

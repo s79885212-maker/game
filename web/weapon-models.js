@@ -5,9 +5,10 @@
 
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { shareTextures } from './shared-textures.js';
 
 const ROOT = './art/models';
-const loader = new GLTFLoader();
+const loader = shareTextures(new GLTFLoader()); // атлас общий с предметами долины
 const cache = new Map(); // mesh → обещание сцены glTF (или null)
 let atlas = null; // одна текстура на всё оружие
 

@@ -8,6 +8,7 @@
 // InstancedMesh. Модель без текстуры — цвет материалов уходит в цвет вершин; с текстурой (дома из набора
 // зданий: один атлас на все детали) — остаются UV, а текстура одна на все модели, что на неё ссылаются.
 // Бегущая вода (водопад): материал с extras.flow — отдельный слой со своей картинкой (поле water), её двигает flowMaterial.
+// Долина открывается с дальними уровнями, подробные догружаются по расстоянию (loadPropModels, model-stream.js).
 // Не загрузилась модель (нет файла, Git LFS не скачал его) — вид остаётся фигурами.
 
 import * as THREE from 'three';
@@ -15,35 +16,37 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { kindHeight, kindModelVariants } from './world/props.js';
 import { mergeColored } from './models.js';
+import { shareTextures } from './shared-textures.js';
 
 const DEG = Math.PI / 180;
 /** Свечение (emissive у материала) — ярче цвет, как glow у фигур: свет в песочнице не настоящий. */
 const GLOW_BOOST = 1.8;
 
 /**
- * Загружает модели всех видов с моделями: webModel (и webLods) или набор modelSet (природа из
- * npm run models: варианты × уровни). base — папка моделей ('./art/models').
- * Возвращает Map: id вида → варианты, у каждого — уровни по возрастанию from: [[{ geometry, map, from }]].
- * water — { geometry, map } бегущей воды уровня или null.
- * map — текстура (общая для моделей с одним файлом атласа) или null — цвет в вершинах. Первый уровень — from 0.
- * Не загрузился ближний уровень варианта — варианта нет; ни одного варианта — вида в Map нет (фигуры).
- * Не загрузился дальний — ближний виден дальше. Один файл (общий дальний уровень набора) грузится один раз.
+ * Модели всех видов: webModel (и webLods) или набор modelSet (природа из npm run models: варианты × уровни).
+ * base — папка моделей ('./art/models'). Возвращает { models, load }.
+ * models — Map: id вида → варианты, у каждого — уровни по возрастанию from: [[{ from, ready, geometry, map, foliage, water }]].
+ * map — текстура (одна на все модели с этим файлом атласа) или null — цвет в вершинах; water — { geometry, map }
+ * бегущей воды уровня или null. Первый уровень — from 0.
+ * Сразу грузится только самый дальний (простой) уровень варианта; остальные — ready: false, пока долина не позовёт
+ * load(level), когда маг подойдёт (model-stream.js). Дальний не загрузился — берём следующий, поближе; не загрузился
+ * ни один — варианта нет, ни одного варианта — вида в Map нет (фигуры). Один файл грузится один раз.
  */
 export async function loadPropModels(base, kinds) {
-  const loader = new GLTFLoader();
+  const loader = shareTextures(new GLTFLoader());
   const root = base.replace(/\/$/, '');
-  const textures = new Map(); // адрес картинки → текстура: атлас грузится в каждую модель, оставляем один
   const cache = new Map(); // id вида + файл → обещание модели
-  const load = (kind, file) => {
+  const sources = new Map(); // уровень → { kind, file }: откуда его грузить
+  const loadFile = (kind, file) => {
     const key = `${kind.id}|${file}`;
     if (!cache.has(key)) {
       const url = `${root}/${file}.glb`;
       cache.set(
         key,
         loader.loadAsync(url).then(
-          (gltf) => fitToKind(gltf, kind, new URL(url, location.href), textures),
+          (gltf) => fitToKind(gltf, kind),
           (err) => {
-            console.warn(`Модель ${url} (вид ${kind.id}) не загрузилась — стоят фигуры.`, err);
+            console.warn(`Модель ${url} (вид ${kind.id}) не загрузилась.`, err);
             return null;
           },
         ),
@@ -51,25 +54,36 @@ export async function loadPropModels(base, kinds) {
     }
     return cache.get(key);
   };
-  const out = new Map();
+  const load = async (level) => {
+    const { kind, file } = sources.get(level);
+    const model = await loadFile(kind, file);
+    if (model) Object.assign(level, model, { ready: true });
+    else level.failed = true;
+    return level.ready;
+  };
+  const models = new Map();
   await Promise.all(
     kinds.map(async (kind) => {
-      const variants = [];
-      for (const files of kindModelVariants(kind)) {
-        const loaded = await Promise.all(files.map((f) => load(kind, f.file)));
-        if (!loaded[0]) continue;
-        const levels = [];
-        loaded.forEach((m, i) => m && levels.push({ ...m, from: files[i].from }));
-        variants.push(levels);
-      }
-      if (variants.length) out.set(kind.id, variants);
+      const variants = await Promise.all(
+        kindModelVariants(kind).map(async (files) => {
+          const levels = files.map(({ file, from }) => {
+            const level = { from, ready: false };
+            sources.set(level, { kind, file });
+            return level;
+          });
+          for (let i = levels.length - 1; i >= 0; i--) if (await load(levels[i])) return levels;
+          return null;
+        }),
+      );
+      const found = variants.filter(Boolean);
+      if (found.length) models.set(kind.id, found);
     }),
   );
-  return out;
+  return { models, load };
 }
 
-/** Сцена glTF → { geometry, map }: одна геометрия, поставленная по modelFit вида. */
-function fitToKind(gltf, kind, url, textures) {
+/** Сцена glTF → { geometry, map, foliage, water }: одна геометрия, поставленная по modelFit вида. */
+function fitToKind(gltf, kind) {
   const scene = gltf.scene;
   scene.updateMatrixWorld(true);
   const all = [];
@@ -104,9 +118,9 @@ function fitToKind(gltf, kind, url, textures) {
     const g = texturedGeometry(flowing, firstMat, false);
     if (kind.modelYaw) g.rotateY(kind.modelYaw * DEG);
     g.computeBoundingSphere();
-    water = { geometry: g, map: sharedTexture(gltf, firstMat(flowing[0]).map, url, textures) };
+    water = { geometry: g, map: firstMat(flowing[0]).map };
   }
-  return { geometry: geo, map: textured ? sharedTexture(gltf, map, url, textures) : null, foliage, water };
+  return { geometry: geo, map: textured ? map : null, foliage, water };
 }
 
 /** Части без текстуры: цвет материала → цвет вершин (как у фигур). */
@@ -157,20 +171,4 @@ function texturedGeometry(meshes, firstMat, foliage) {
   const merged = mergeGeometries(indexed ? parts : parts.map((g) => g.toNonIndexed()));
   for (const g of parts) g.dispose();
   return merged;
-}
-
-/** Одна текстура на файл картинки: дома с одним атласом рисуются одним материалом. */
-function sharedTexture(gltf, map, url, textures) {
-  // Картинок в файле может быть две (водопад: атлас и вода) — берём адрес той, на которую ссылается эта текстура.
-  const json = gltf.parser.json;
-  const at = json.textures?.[gltf.parser.associations.get(map)?.textures]?.source ?? 0;
-  const uri = json.images?.[at]?.uri;
-  const key = uri ? new URL(uri, url).href : map.uuid;
-  const known = textures.get(key);
-  if (known) {
-    map.dispose();
-    return known;
-  }
-  textures.set(key, map);
-  return map;
 }

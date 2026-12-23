@@ -13,7 +13,6 @@ namespace OpenFW.Game
     public partial class HeroMagic
     {
         /// <summary>Предметов мага в игре пока нет — руки считаются по одному оружию (посох — фокус сам).</summary>
-        static readonly string[] NoItems = new string[0];
 
         // Больше этого — не «цифра», а опечатка в данных: оружия на цифрах 1–9, как в песочнице.
         const int WeaponKeys = 9;
@@ -132,8 +131,9 @@ namespace OpenFW.Game
                     + (use.Ranged ? ", стрела " + use.Reach + " м" : use.Arc >= 360 ? ", вокруг" : "")
                     + (use.Push != 0 ? ", отбрасывает " + use.Push + " м" : ""), Palette.Info);
             }
-            Gear gear = kit.GearFor(w.Id, NoItems);
-            if (gear.BusyHands != null) Log.Add("Руки заняты: " + gear.BusyHands, Palette.Warn);
+            RefreshGear(game.Now);
+            if (Gear.BusyHands != null) Log.Add("Руки заняты: " + Gear.BusyHands, Palette.Warn);
+            SayIdle();
         }
 
         /// <summary>Тело выросло или вид оружия вырос — коротко в журнал.</summary>

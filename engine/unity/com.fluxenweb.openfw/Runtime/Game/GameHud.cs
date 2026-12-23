@@ -49,7 +49,7 @@ namespace OpenFW.Game
             Bar(new Rect(x, y + 44, 260, 18), (float)(st / core.Defense.Max), new Color(0.9f, 0.75f, 0.3f), "Выносливость " + Mathf.FloorToInt((float)st));
 
             if (magic.Pool != null) Slots(new Rect(x, y + 68, 900, 48), now);
-            if (magic.Arms != null) ArmsPanel(new Rect(x, y - 78, 480, 74), now);
+            if (magic.Arms != null) ArmsPanel(new Rect(x, y - 96, 480, 92), now);
             Target(core, now);
             Log();
 
@@ -102,7 +102,7 @@ namespace OpenFW.Game
             int xp = Mathf.FloorToInt((float)a.Arms.Xp(kind));
             int left = Mathf.CeilToInt((float)a.EnchantLeft(now));
             int key = a.Weapon.Weapon.Id.GetHashCode() * 17 + def.Armor.Id.GetHashCode() * 31 + (def.Blocking ? 1 : 0) + (a.InnerOn ? 2 : 0)
-                + left * 101 + level * 1009 + xp * 7919 + a.BodyLevel * 104729;
+                + left * 101 + level * 1009 + xp * 7919 + a.BodyLevel * 104729 + magic.GearVersion * 15485863;
             if (key == armsKey) { GUI.Label(r, armsText, small); return; }
             armsKey = key;
             sb.Length = 0;
@@ -115,6 +115,12 @@ namespace OpenFW.Game
             sb.Append('\n');
             if (left > 0) sb.Append("Клинок зачарован: ").Append(left).Append(" с\n");
             sb.Append("Тело ").Append(a.BodyLevel).Append(" ур. · сила ярости ").Append(System.Math.Round(a.Power * 100) / 100);
+            if (magic.Gear.BusyHands != null) sb.Append("\n<color=#ffb859>Руки заняты: колдовать труднее</color>");
+            else if (magic.Gear.Items.Count > 0)
+            {
+                sb.Append("\nПредметы: ");
+                for (int i = 0; i < magic.Gear.Items.Count; i++) sb.Append(i > 0 ? ", " : "").Append(magic.Gear.Items[i].Name);
+            }
             armsText = sb.ToString();
             GUI.Label(r, armsText, small);
         }

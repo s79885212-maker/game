@@ -128,6 +128,8 @@ namespace OpenFW.World
         public double GiveUp, Corpse;
         /// <summary>На сколько метров в сторону уйти, чтобы заклинание «Вперёд» промахнулось.</summary>
         public double SpellSpread;
+        /// <summary>Поиск дороги в обход.</summary>
+        public PathParams Path;
 
         public static AiParams FromJson(Json j) => new AiParams
         {
@@ -136,6 +138,7 @@ namespace OpenFW.World
             GiveUp = JsonGet.Num(j["giveUp"]),
             Corpse = JsonGet.Num(j["corpse"]),
             SpellSpread = JsonGet.Num(j["spellSpread"]),
+            Path = PathParams.FromJson(j["path"]),
         };
     }
 
@@ -222,6 +225,14 @@ namespace OpenFW.World
         /// <summary>На кого охотится (id существа) или null; до FeedUntil ест у туши.</summary>
         public string Prey;
         public double FeedUntil;
+        /// <summary>Дорога в обход (null — идёт прямо) и та, что сейчас ищется; раньше SearchAt новую не ищет.</summary>
+        public Route Path;
+        public RouteSearch Search;
+        public double SearchAt;
+        /// <summary>Отрезок, на котором смотрим, приближается ли к цели: откуда, сколько секунд и метров должен был пройти.</summary>
+        internal double LegX, LegZ, LegTime, LegWant;
+        /// <summary>На прошлом отрезке почти не приблизился.</summary>
+        public bool Blocked;
     }
 
     /// <summary>Лагерь в мире: где стоит, кто в нём и когда оживёт (бесконечность — не ждёт).</summary>
@@ -234,6 +245,10 @@ namespace OpenFW.World
         /// <summary>Через сколько секунд снова охота (NaN — ещё не считали) и сколько охот уже назначено.</summary>
         public double Hunger = double.NaN;
         public int Hunts;
+        /// <summary>Ищется дорога к добыче SearchPrey; Tries — сколько раз подряд её не нашлось.</summary>
+        public PathSearch Search;
+        public string SearchPrey;
+        public int Tries;
     }
 
     /// <summary>Что враги знают о герое.</summary>

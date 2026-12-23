@@ -244,6 +244,7 @@ export function validateCombat(data: CombatData, area: Area, knownTags: Set<stri
     if (!pos(s.seconds)) problems.push(`states.${tag}: seconds должен быть > 0`);
     if (s.move !== undefined && !(s.move >= 0)) problems.push(`states.${tag}: move ≥ 0`);
   }
+  for (const f of ['after', 'every', 'repath', 'detour', 'slack', 'cells', 'maxCells'] as const) if (!pos(data.ai?.path?.[f])) problems.push(`ai.path.${f} должен быть > 0`);
   const ids = new Set<string>();
   for (const k of data.enemies ?? []) {
     const where = `враг ${k.id}`;

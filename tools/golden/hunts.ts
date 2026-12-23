@@ -4,6 +4,7 @@
 
 import { createWorldMagic } from '../../src/world/effects.ts';
 import { greedyReach, makeWalker } from '../../src/world/walk.ts';
+import { searchPath } from '../../src/world/path.ts';
 import { createCombat } from '../../src/world/combat.ts';
 import { createFauna } from '../../src/world/fauna.ts';
 import type { AnimalSpawn, FaunaEvent, FaunaParams } from '../../src/world/fauna.ts';
@@ -26,8 +27,8 @@ interface Plan {
   hour?: number;
   /** Что меняем в combat.json → hunt волка. */
   hunt?: Record<string, unknown>;
-  /** Оленей ставим туда, куда волк без дороги не дойдёт. */
-  blocked?: boolean;
+  /** Оленей ставим туда, куда прямо не дойти: way — дорога в обход есть, none — нет никакой. */
+  blocked?: 'way' | 'none';
   /** Когда началась охота: через after с — вмешаться (state — состояние на охотника, near — герой встаёт рядом, kill — волк пал). */
   meddle?: { after: number; do: 'state' | 'near' | 'kill'; tag?: string; seconds?: number; on?: 'windup' | 'feed' }[];
 }
@@ -43,7 +44,8 @@ const PLANS: Plan[] = [
   { name: 'волк пал на охоте', herd: 140, hero: 60, seconds: 90, meddle: [{ after: 3, do: 'kill' }] },
   { name: 'поводок короткий', herd: 140, hero: 60, seconds: 60, hunt: { leash: 60 } },
   { name: 'добыча дальше range', herd: 140, hero: 60, seconds: 40, hunt: { range: 100, retry: 5 } },
-  { name: 'до оленей не дойти', herd: 100, hero: 60, seconds: 40, hunt: { range: 400, retry: 5 }, blocked: true },
+  { name: 'дорога в обход', herd: 100, hero: 60, seconds: 110, blocked: 'way' },
+  { name: 'до оленей не дойти', herd: 100, hero: 60, seconds: 60, hunt: { retry: 5 }, blocked: 'none' },
 ];
 
 function huntStory(v: Valley, p: Plan) {
@@ -53,12 +55,18 @@ function huntStory(v: Valley, p: Plan) {
   const magic = createWorldMagic(v.area, v.terrain, v.props, v.pp, v.effects, v.kit.react);
   const walker = makeWalker(v.area, v.terrain, v.params, v.props, v.pp, magic);
   const den = v.area.points.find((q) => q.id === CAMP)!.pos;
+  const hasWay = (x: number, z: number, r: number) => {
+    const { detour, slack, maxCells } = data.ai.path;
+    const s = searchPath((ax, az, bx, bz) => walker.canStep(ax, az, bx, bz), den[0], den[1], x, z, r * detour + slack, maxCells);
+    s.advance(Infinity);
+    return !!s.path;
+  };
   const spot = (r0: number, from: number, open: boolean): [number, number, number] => {
     for (let r = r0; r < r0 + 200; r += 10) {
       for (let a = from; a < from + Math.PI * 2; a += 0.05) {
         const x = r3(den[0] + Math.cos(a) * r);
         const z = r3(den[1] + Math.sin(a) * r);
-        if (walker.canStand(x, z) && walker.canStand(x + 3, z) && walker.canStand(x, z + 3) && greedyReach(walker, den[0], den[1], x, z) === open) return [x, z, a];
+        if (walker.canStand(x, z) && walker.canStand(x + 3, z) && walker.canStand(x, z + 3) && greedyReach(walker, den[0], den[1], x, z) === open && (open || hasWay(x, z, r) === (p.blocked === 'way'))) return [x, z, a];
       }
     }
     throw new Error(`${p.name}: нет места в ${r0} м от логова`);
@@ -122,7 +130,7 @@ function huntStory(v: Valley, p: Plan) {
     if (i % every === 0) {
       frames.push({
         i,
-        wolves: wolves.map((e) => [e.id, e.x, e.z, e.yaw, e.hp, e.mode, e.prey, e.stuckFor, statesView(e.states)]),
+        wolves: wolves.map((e) => [e.id, e.x, e.z, e.yaw, e.hp, e.mode, e.prey, e.stuckFor, statesView(e.states), e.path ? [e.path.points.length, e.path.i] : null, !!e.search, e.blocked]),
         deer: fauna.list.map((a) => [a.id, a.x, a.z, a.hp, a.mode]),
         hunger: combat.enemies.camps.map((c) => (Number.isNaN(c.hunger) ? null : c.hunger)),
       });

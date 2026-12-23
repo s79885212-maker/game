@@ -117,7 +117,7 @@ namespace OpenFW.World
         }
 
         /// <summary>Куча по расстоянию (порядок равных — как в TS, от него зависит выбор одного из равных путей).</summary>
-        private sealed class MinHeap
+        internal sealed class MinHeap
         {
             private readonly List<(int i, double key)> _a = new List<(int, double)>();
 

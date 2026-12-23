@@ -35,9 +35,6 @@ namespace OpenFW.Game
         readonly List<KeyValuePair<string, Vec2>> gifts = new List<KeyValuePair<string, Vec2>>();
         readonly HashSet<string> peeked = new HashSet<string>();
 
-        /// <summary>Оружие и предметы мага в руках: руки заняты двуручным без посоха — стабильность ниже (kit.GearFor). И в касте, и в предпросмотре гримуара.</summary>
-        public Gear GearNow() => core.Kit.GearFor(Arms.Weapon.Weapon.Id, NoItems);
-
         void InitBook(GameCore c)
         {
             LearningRules rules = c.LearningRules;
@@ -95,11 +92,11 @@ namespace OpenFW.Game
             SaveProgress();
         }
 
-        /// <summary>Рост героя: мастерство заклинаний и оружия, стиль, тело (Core/Spell/ProgressSave.cs).</summary>
+        /// <summary>Рост героя: мастерство заклинаний и оружия, стиль, тело, надетые предметы (Core/Spell/ProgressSave.cs).</summary>
         void SaveProgress()
         {
             if (Mage == null || Arms == null) return;
-            string text = new ProgressSave { Mage = Mage, Arms = Arms.Arms, Growth = Arms.Progress }.ToText();
+            string text = new ProgressSave { Mage = Mage, Arms = Arms.Arms, Growth = Arms.Progress, Items = worn }.ToText();
             if (text != savedProgress && ProgressStore.Save(text)) savedProgress = text;
         }
 

@@ -103,6 +103,7 @@ namespace OpenFW.Game
                 if (look != null) look.Hide(flights[i].Look);
                 flights.RemoveAt(i);
             }
+            FoesTick(Time.deltaTime, now);
             Log.Prune();
         }
 
@@ -175,7 +176,26 @@ namespace OpenFW.Game
                         }
                         break;
                     case CombatEventType.Windup:
-                        if (e.Enemy != null && e.Enemy.Action != null && e.Enemy.Action.Spell != null) Seen(e.Enemy);
+                        if (e.Enemy != null && e.Enemy.Action != null && e.Enemy.Action.Spell != null)
+                        {
+                            Seen(e.Enemy);
+                            FoeCharging(e.Enemy, game.Now);
+                        }
+                        break;
+                    case CombatEventType.Cast:
+                        FoeCast(e, game.Now);
+                        break;
+                    case CombatEventType.Attack:
+                        FoeStruck(e, game.Now);
+                        break;
+                    case CombatEventType.Dot:
+                        Smoulder(e, game.Now);
+                        break;
+                    case CombatEventType.Interrupt:
+                        core.Popups.Word("interrupt", null, e.Enemy.X, e.Enemy.Z, game.Now);
+                        break;
+                    case CombatEventType.Turned:
+                        core.Popups.Word(e.On ? "turned" : "freed", null, e.Enemy.X, e.Enemy.Z, game.Now);
                         break;
                     case CombatEventType.Notice:
                         if (e.Enemy != null) Log.Add(e.Enemy.Kind.Name + " заметил вас", Palette.Warn);
@@ -201,6 +221,8 @@ namespace OpenFW.Game
             Mage = saved.Mage;
             Pool = new Caster(kit.Pool(Mastery.Stats(Mage, kit.MasteryRules).Level));
             Arms = new HeroArms(kit, c.Defense, c.Warrior, c.Held.Weapon.Id, () => Mage.Talent, saved.Arms, saved.Growth);
+            worn = saved.Items;
+            RefreshGear(game.Now);
             savedProgress = saved.ToText();
             slash.Setup(c.Warrior);
             keys.AddRange(kit.VisualRules.SlotKeys);
@@ -227,8 +249,8 @@ namespace OpenFW.Game
                 Log.Add("Не изучено: " + string.Join(", ", unknown.ConvertAll(Grimoire.BlockName)) + " — " + Grimoire.Hint(unknown[0], PointName, EnemyName), Palette.Warn);
                 return;
             }
-            // Руки заняты двуручным без посоха — стабильность ниже (kit.GearFor), как в песочнице.
-            var options = new CastOptions { Seed = Random.Range(0, int.MaxValue), Gear = GearNow(), Penalty = ready ? core.LearningRules.ReadyPenalty : null };
+            // Руки заняты двуручным без посоха — стабильность ниже (HeroMagic.Items.cs), как в песочнице.
+            var options = new CastOptions { Seed = Random.Range(0, int.MaxValue), Gear = Gear, Penalty = ready ? core.LearningRules.ReadyPenalty : null };
             SpellCast spell = Mastery.CastAsMage(chain, Mage, kit.Book, kit.MasteryRules, options);
             SceneCast sc = kit.ToScene(spell);
             if (sc.Aim == null && sc.Teleport)

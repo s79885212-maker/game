@@ -42,6 +42,7 @@ namespace OpenFW.World
                 c.Need(Pos(kv.Value["seconds"]), $"states.{kv.Key}: seconds должен быть > 0");
                 if (!kv.Value["move"].IsUndefined) c.Need(DataCheck.Ge(kv.Value["move"], 0), $"states.{kv.Key}: move ≥ 0");
             }
+            foreach (var f in new[] { "after", "every", "repath", "detour", "slack", "cells", "maxCells" }) c.Need(Pos(data["ai"]["path"][f]), $"ai.path.{f} должен быть > 0");
             var ids = new HashSet<string>();
             foreach (var k in data["enemies"].Items) CheckEnemy(c, k, ids, tags);
             foreach (var camp in data["camps"].Items)

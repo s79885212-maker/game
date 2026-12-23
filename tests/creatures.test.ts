@@ -35,8 +35,9 @@ test('существа: проверка ловит ошибки в данных
   bad.species.deer.lods[1].distance = 0;
   bad.species.deer.colors.coat = 'orange';
   bad.swarms.kinds.push('ufo');
+  bad.herds[1].around = { point: 'nohome', radius: [50, 20] };
   const problems = validateCreatures(bad, area, pp);
-  for (const part of ['lava', 'nowhere', 'враг', 'не дальше', 'coat', 'ufo']) {
+  for (const part of ['lava', 'nowhere', 'враг', 'не дальше', 'coat', 'ufo', 'nohome', 'around.radius']) {
     assert.ok(problems.some((p) => p.includes(part)), `нет проблемы про «${part}»:\n${problems.join('\n')}`);
   }
 });

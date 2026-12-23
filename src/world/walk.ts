@@ -196,8 +196,8 @@ const NEIGHBOURS: [number, number, number][] = [
   [1, 1, Math.SQRT2], [1, -1, Math.SQRT2], [-1, 1, Math.SQRT2], [-1, -1, Math.SQRT2],
 ];
 
-/** Куча по расстоянию для Дейкстры (индексы клеток). */
-class MinHeap {
+/** Куча по расстоянию (индексы клеток): для Дейкстры здесь и для поиска дороги врагов (path.ts). */
+export class MinHeap {
   private idx: number[] = [];
   private key: number[] = [];
   get size() {

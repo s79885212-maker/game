@@ -3,6 +3,7 @@
 
 using System;
 using System.Collections.Generic;
+using System.Linq;
 
 namespace OpenFW.World
 {
@@ -39,47 +40,86 @@ namespace OpenFW.World
 
         /// <summary>
         /// Голод лагеря: пока все дома, таймер идёт (ночью быстрее); пришло время — ищем добычу в Range от логова,
-        /// до которой волк дойдёт. Нашли — вся стая на охоту.
+        /// до которой можно дойти прямо; такой нет — ищем дорогу к ближайшей (не нашлась — в следующий раз к следующей).
+        /// Нашли — вся стая на охоту.
         /// </summary>
         private void MaybeHunt(int camp, double dt, double night, List<CombatEvent> events)
         {
             var c = Camps[camp];
             var h = c.Members.Find(m => m.Kind.Hunt != null)?.Kind.Hunt;
-            if (h == null || !Asleep(c)) return;
+            if (h == null) return;
+            if (!Asleep(c))
+            {
+                c.Search = null;
+                return;
+            }
+            if (c.Search != null)
+            {
+                if (!c.Search.Done) return;
+                var way = c.Search.Path;
+                c.Search = null;
+                if (way != null) StartHunt(camp, h, c.SearchPrey, way, events);
+                else
+                {
+                    c.Tries++;
+                    c.Hunger = h.Retry;
+                }
+                return;
+            }
             if (double.IsNaN(c.Hunger)) c.Hunger = HuntPause(camp, h);
             c.Hunger -= dt * (1 + (h.Night - 1) * night);
             if (c.Hunger > 0) return;
             string best = null;
             double bd = h.Range;
+            var near = new List<(PreyView p, double d)>();
             for (int i = 0; i < _prey.Count; i++)
             {
                 var p = _prey[i];
                 if (p.Dead || !h.Prey.Contains(p.Species)) continue;
                 double d = Dist(p.X, p.Z, c.Pos.X, c.Pos.Z);
+                if (d < h.Range) near.Add((p, d));
                 if (d >= bd || !_walker.GreedyReach(c.Pos.X, c.Pos.Z, p.X, p.Z)) continue;
                 best = p.Id;
                 bd = d;
             }
-            if (best == null)
+            if (best != null)
+            {
+                StartHunt(camp, h, best, null, events);
+                return;
+            }
+            if (near.Count == 0)
             {
                 c.Hunger = h.Retry;
                 return;
             }
+            // OrderBy, а не Sort: равные остаются по порядку, как в TS.
+            var next = near.OrderBy(q => q.d).ElementAt(c.Tries % near.Count).p;
+            c.SearchPrey = next.Id;
+            c.Search = Ask(c.Members.Find(m => m.Kind.Hunt != null).Kind, c.Pos.X, c.Pos.Z, next.X, next.Z);
+        }
+
+        /// <summary>Вся стая — за добычей; дорога от логова (если искали) одна на всех.</summary>
+        private void StartHunt(int camp, HuntDef h, string prey, List<Vec2> way, List<CombatEvent> events)
+        {
+            var c = Camps[camp];
             c.Hunger = HuntPause(camp, h);
+            c.Tries = 0;
             foreach (var m in c.Members)
             {
                 if (m.Mode == EnemyMode.Dead || m.Kind.Hunt == null) continue;
                 m.Mode = EnemyMode.Hunt;
-                m.Prey = best;
+                m.Prey = prey;
                 m.StuckFor = 0;
+                DropPath(m);
+                if (way != null) TakeRoute(m, way, way[way.Count - 1].X, way[way.Count - 1].Z);
                 m.Surfaced = true;
             }
-            events.Add(new CombatEvent { Type = CombatEventType.Hunt, Camp = camp, Prey = best });
+            events.Add(new CombatEvent { Type = CombatEventType.Hunt, Camp = camp, Prey = prey });
         }
 
         private static void StopHunt(Enemy e)
         {
-            e.Mode = EnemyMode.Return;
+            GiveUp(e);
             e.Prey = null;
         }
 
@@ -105,7 +145,7 @@ namespace OpenFW.World
             if (e.Mode == EnemyMode.Feed)
             {
                 if (now >= e.FeedUntil) StopHunt(e);
-                else if (d > reach) StepToward(e, p.X, p.Z, dt);
+                else if (d > reach) GoTo(e, p.X, p.Z, now, dt);
                 else Face(e, p.X, p.Z);
                 return;
             }
@@ -115,17 +155,8 @@ namespace OpenFW.World
                 if (e.Status.Act && now >= e.ReadyAt) StartWindup(e, now + (e.Kind.Attack?.Windup ?? 0.4), new EnemyAction { Bite = true }, events);
                 return;
             }
-            // Не приближается (упёрся или топчется в обход) дольше GiveUp — охоту бросает.
-            // Считаем, насколько сдвинулся к добыче (проекция шага): обход под ±90° — не продвижение.
-            double ox = e.X, oz = e.Z;
-            StepToward(e, p.X, p.Z, dt);
-            double gained = ((e.X - ox) * (p.X - ox) + (e.Z - oz) * (p.Z - oz)) / Math.Max(d, 1e-6);
-            if (gained > e.Kind.Speed * h.Sprint * e.Status.Move * dt * 0.3)
-            {
-                e.StuckFor = 0;
-                return;
-            }
-            e.StuckFor += dt;
+            // Не продвигается дольше GiveUp (дороги нет) — охоту бросает.
+            GoTo(e, p.X, p.Z, now, dt);
             if (e.StuckFor > _ai.GiveUp) StopHunt(e);
         }
 

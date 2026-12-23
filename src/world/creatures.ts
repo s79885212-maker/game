@@ -42,6 +42,8 @@ export interface HerdRule {
   spread: number;
   near?: { kinds: string[]; radius: number; min: number };
   water?: number;
+  /** Только в кольце [от, до] м вокруг точки области: так стадо пасётся там, где его найдут волки. */
+  around?: { point: string; radius: [number, number] };
   avoid?: ({ point: string; radius: number } | { surface: string; radius: number })[];
   minGap: number;
   maxSlope: number;
@@ -114,6 +116,11 @@ export function validateCreatures(d: CreaturesData, area: Area, props: PropsPara
       if ('point' in a && !points.has(a.point)) problems.push(`herds ${h.species}: нет точки ${a.point}`);
       if ('surface' in a && !surfaces.has(a.surface)) problems.push(`herds ${h.species}: нет поверхности ${a.surface}`);
     }
+    if (h.around) {
+      if (!points.has(h.around.point)) problems.push(`herds ${h.species}: around — нет точки ${h.around.point}`);
+      const [from, to] = h.around.radius ?? [];
+      if (!(from >= 0 && to > from)) problems.push(`herds ${h.species}: around.radius — [от ≥ 0, до > от]`);
+    }
     if (h.size[0] < 1 || h.size[1] < h.size[0]) problems.push(`herds ${h.species}: size — [мин ≥ 1, макс ≥ мин]`);
   }
   for (const k of d.swarms.kinds) if (!kinds.has(k)) problems.push(`swarms: нет вида объекта ${k}`);
@@ -183,9 +190,14 @@ export function placeCreatures(area: Area, t: Terrain, props: Prop[], pp: PropsP
     }
     cand.sort((a, b) => a.w - b.w);
     const centres: Vec2[] = [];
+    const ring = h.around ? pointPos.get(h.around.point) : undefined;
     for (const c of cand) {
       if (centres.length >= h.max) break;
       const { x, z } = c;
+      if (h.around) {
+        const d = ring ? Math.hypot(ring[0] - x, ring[1] - z) : Infinity;
+        if (d < h.around.radius[0] || d > h.around.radius[1]) continue;
+      }
       if (!standable(x, z, h.maxSlope, 1)) continue;
       if (!surf.has(surfaceAt(t, x, z))) continue;
       if (nearPoint(x, z, 40)) continue;

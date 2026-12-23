@@ -79,6 +79,15 @@ namespace OpenFW.Tests
         }
 
         [Test]
+        public void Items_KeepKnownOnly()
+        {
+            var p = ProgressSave.Read("{\"items\":[\"TIDE_RING\",\"нет такого\",5,\"OAK_STAFF\",\"TIDE_RING\",\"EMBER_WAND\"]}", _kit);
+            Assert.That(p.Items, Is.EqualTo(new[] { "TIDE_RING", "EMBER_WAND" }), "посох — оружие, его не надевают; чужое и повторы отброшены");
+            Assert.That(ProgressSave.Read(p.ToText(), _kit).Items, Is.EqualTo(p.Items));
+            Assert.That(ProgressSave.Read("{\"items\":\"мусор\"}", _kit).Items, Is.Empty);
+        }
+
+        [Test]
         public void BadPart_DoesNotSpoilOthers()
         {
             Json good = Grown().ToJson();

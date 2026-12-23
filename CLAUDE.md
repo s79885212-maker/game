@@ -67,7 +67,7 @@
   состояния клеток земли и объектов из реакций — горит, лёд, корни; распространение пятном, всё временно;
   `WalkOverlay` для ходьбы), `puzzles.ts` (`checkPuzzles`: кастует заклинания решений в головоломку с `passage`
   и ищет путь), `combat.ts` (бой: связывает героя, врагов и магию мира; `validateCombat`), `enemies.ts` (лагеря
-  и ИИ врагов: замечают, бегут, замах, удар или каст той же магией, бросают погоню, оживают), `hero.ts` (здоровье,
+  и ИИ врагов: замечают, бегут (упёрлись — ищут дорогу: `path.ts`, числа — `combat.json → ai.path`), замах, удар или каст той же магией, бросают погоню, оживают), `hero.ts` (здоровье,
   смерть, возрождение у последней значимой точки), `allies.ts` (призванные существа: держатся у мага, бьют ближайшую цель, живут `lasts` с; враги бьют их как приманку —
   `HeroView.decoys`), `defense.ts` (выносливость — «мана воина», рывок, блок, парирование,
   броня; удар по герою проходит через `resolveHit`), `status.ts` (как складываются временные состояния),
@@ -154,18 +154,22 @@
 - `web/` — веб-песочница (three.js из CDN, без сборщика): `app.js` — интерфейс, оружие, бой и журнал,
   `grimoire.js` — гримуар: сборка из блоков, шкала стабильности, закрытые блоки с подсказкой, готовые заклинания,
   сохранённые заклинания и части, слоты Q E R T G и круг на Tab, мастерство и знания мага (localStorage; в долине блоки
-  открываются по ходу, на полигоне известны все), `scene.js` — сцена, манекены, поверхности с метками, эффекты из `SceneCast.visual`,
-  камера: обзор / 3-е лицо / 1-е лицо (V, WASD, перетаскивание мышью), полный экран на Shift;
+  открываются по ходу, на полигоне известны все), `scene.js` — сцена: собирает части `scene-*.js` и крутит цикл кадра
+  (что в какой части — в начале файла: выбор цели, камера, ходьба, каст, особые заклинания, удар, бой, эффекты из `SceneCast.visual`).
+  Часть — `createX(stage)`: берёт из общего объекта `stage` готовое, отдаёт в него своё; меняющееся и общее — в `stage.state`.
+  Созданное позже себя зовёт через `stage.имя`. Связи проверяет `tests/web-modules.test.ts`;
   `models.js` — гуманоид, манекен, меч, гримуар из фигур three.js; `equipment.js` — меч и гримуар в руках,
   позы (стойка, удар, каст из гримуара, ходьба) собираются каждый кадр из состояния `pose`.
   `valley-magic.js` — пятна магии на земле (один меш) и искры (одно облако частиц); `rage.js` — ярость воина, пока горит
   усиление (аура и угли — один набор частиц, вид из `warrior.json → inner.look`);
   `valley-enemies.js` — враги (один InstancedMesh на вид врага, далёкие не рисуются);
-  `valley.js` — долина (`?place=valley`): земля и вода — квадраты с уровнями подробности, сшитые в один меш
+  `valley.js` — долина (`?place=valley`), собрана так же из частей `valley-*.js` (общий объект — `valley`; загрузка данных — `valley-load.js`,
+  координаты и правила места — `valley-world.js`, враги, существа и добыча — `valley-life.js`): земля и вода — квадраты с уровнями подробности, сшитые в один меш
   (пересборка, когда камера отошла), объекты из `props.json` (один InstancedMesh на вид, в кадр попадают только
   видимые экземпляры), маркеры точек склеены, клик по земле — луч по карте высот (`rayGround`), мини-карта,
   ходьба по `makeWalker` из `src/world/walk.ts`; `terrain-worker.js` строит рельеф в фоне; `labels.js` — подписи
-  через transform. Качество (дальности, тени, туман) — `data/render.json`; `?stats` — счётчик к/с и вызовов
+  через transform; `model-stream.js` — подробные модели догружаются по расстоянию (`render.json → props.ahead`,
+  `tests/model-stream.test.ts`), `shared-textures.js` — одна картинка на все модели. Качество (дальности, тени, туман) — `data/render.json`; `?stats` — счётчик к/с и вызовов
   отрисовки. Правила скорости — `docs/world/performance.md`. Полигон с манекенами стоит на
   точке `arena` области; заклинание без цели-манекена реагирует с метками поверхности под точкой попадания.
   Магия отдаётся в браузер как `/spell/*.js`, мир — как `/world/*.js` (типы срезаются `tools/web.ts`);
@@ -187,8 +191,8 @@
   `Enchanting`, `Inner`, `Gear`, `Learning`, `Scene`; вход — `MagicKit.Load`; `Core/World/` — мир и бой,
   с 17 дек целиком: рельеф, объекты, `GroundMagic` (`effects.ts`), `Walker` + `WalkGrid` (`walk.ts`), `States`, `Defense`, `Hero`, `Enemies`, `Allies`, `Combat`,
   `Puzzles` (проверки данных `routes.ts` и `findTraps` остались в TS), с 18 дек `HeroArms` и `StrikeLook` (`RageGlow`, `SlashShape` — вид ярости и взмаха без движка; оружие и тело героя: приёмы, мастерство,
-  рост, ярость, броня, зачарование — тесты `HeroArmsTests`), с 22 дек `Fauna` и `Loot` (перенос `fauna.ts`, `loot.ts`; эталон — `tools/golden-life.ts`; в Unity — `Runtime/CreatureLife.cs`, ставит импорт `Editor/CreatureBuilder.cs`, удары и добыча — `HeroMagic.Wild.cs`, шейдер `ToonCreature`; охота волков — `Enemies.Hunt.cs`, добычу даёт `IWild`, эталон — `tools/golden/hunts.ts`). Игра поверх ядра (с 17 дек) — `Runtime/Game/`: `GameWorld`
-  (ядро в Play, шаг мира), `RageView` и `SlashView` (вид ярости и ударов, числа — `warrior.json → strikeLook`), `GrimoireView` (гримуар K и круг Tab на IMGUI; правила — `Core/Spell/Grimoire.cs` и `RadialMenu.cs`), `GrimoireStore` (сохранение гримуара и знаний), `PopupView` (подписи урона и слов над целью, правила — `Core/World/Popups.cs`, числа — `visual.json → popups`), `ProgressStore` (сохранение мастерства и роста: `Core/Spell/ProgressSave.cs`, файл `openfw-progress.json`), `HeroMagic` (слоты `visual.json → slots`, полёт `flight`, оружие: приёмы F Z H, рывок C, блок X, броня B, ярость M, цифры — оружие), `SpellLook`, `EnemyViews`,
+  рост, ярость, броня, зачарование — тесты `HeroArmsTests`), с 22 дек `Fauna` и `Loot` (перенос `fauna.ts`, `loot.ts`; эталон — `tools/golden-life.ts`; в Unity — `Runtime/CreatureLife.cs`, ставит импорт `Editor/CreatureBuilder.cs`, удары и добыча — `HeroMagic.Wild.cs`, шейдер `ToonCreature`; охота волков — `Enemies.Hunt.cs`, добычу даёт `IWild`; дорога врагов — `PathSearch.cs`, `Enemies.Path.cs`; эталон — `tools/golden/hunts.ts`). Игра поверх ядра (с 17 дек) — `Runtime/Game/`: `GameWorld`
+  (ядро в Play, шаг мира), `RageView` и `SlashView` (вид ярости и ударов, числа — `warrior.json → strikeLook`), `GrimoireView` (гримуар K и круг Tab на IMGUI; правила — `Core/Spell/Grimoire.cs` и `RadialMenu.cs`), `GrimoireStore` (сохранение гримуара и знаний), `PopupView` (подписи урона и слов над целью, правила — `Core/World/Popups.cs`, числа — `visual.json → popups`), `ProgressStore` (сохранение мастерства и роста: `Core/Spell/ProgressSave.cs`, файл `openfw-progress.json`), `HeroMagic` (слоты `visual.json → slots`, полёт `flight`, оружие: приёмы F Z H, рывок C, блок X, броня B, ярость M, цифры — оружие), `SpellLook`, `EnemyViews`, `HeroMagic.Foes.cs` (вид заклинаний врагов), `HeroMagic.Items.cs` (предметы мага),
   `GroundView` и `PropViews` (магия на земле и объектах), `AimMarker` (куда упадёт), `GameHud`; полёт — `Core/World/ShotPath`;
   таблицы — `StreamingAssets/OpenFW/data` (копирует импорт, `Editor/GameDataSync.cs`). TypeScript — эталон: правила меняются сначала в TS, потом в C#. Сверка — golden-файлы: `tools/golden.ts`
   (+ `tools/golden/`: цепочки из тестов, отчёта автопроверки, данных мира, перебора и случайные; опции каста; порча данных; сцена; оружие; истории роста)

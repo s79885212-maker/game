@@ -57,6 +57,13 @@ namespace OpenFW.Game
             if (dir.sqrMagnitude > 1e-6f) t.rotation = Quaternion.LookRotation(dir);
         }
 
+        /// <summary>Размер от обычного: 1 — как в полёте; пока заклинание набирает силу — меньше.</summary>
+        public void Grow(Transform t, float k)
+        {
+            Live l;
+            if (t != null && live.TryGetValue(t, out l)) t.localScale = l.Base * Mathf.Clamp01(k);
+        }
+
         public void Hide(Transform t)
         {
             Live l;

@@ -15,6 +15,7 @@
 // Остановленный (состояние с paused: true — явление «Остановить») замирает целиком: не ходит, не бьёт,
 // его замах, перерыв и другие состояния ждут (огонь на нём не жжёт, путы не кончаются).
 // Числа — data/combat.json. Движение — по правилу шага героя (walk.ts): склоны, брод, стволы.
+// Идут прямо, а упёрлись — ищут дорогу в обход (goTo, path.ts): и в погоне, и домой, и на охоте.
 // Маг колдует той же магией, что герой: заклинание считает ядро (подставляет вызывающий — tools.spell).
 
 import type { Area } from './area.ts';
@@ -23,6 +24,8 @@ import { addState, prune, statusOf } from './status.ts';
 import type { StateDefs, States, Status } from './status.ts';
 import { hash } from './noise.ts';
 import { greedyReach } from './walk.ts';
+import { lineClear, searchPath } from './path.ts';
+import type { PathParams, PathSearch, StepOk } from './path.ts';
 
 export interface Attack {
   damage: number;
@@ -94,6 +97,7 @@ export interface AiParams {
   giveUp: number;
   corpse: number;
   spellSpread: number;
+  path: PathParams;
 }
 
 /**
@@ -168,6 +172,22 @@ export interface Enemy {
   prey: string | null;
   /** До этого времени ест у туши. */
   feedUntil: number;
+  /** Найденная дорога: точки, к какой идёт сейчас и куда вела; null — идёт прямо. */
+  path: Route | null;
+  /** Дорога, которая сейчас ищется. */
+  search: { task: PathSearch; x: number; z: number } | null;
+  /** Отрезок, на котором смотрим, приближается ли к цели: откуда, сколько секунд и метров должен был пройти. */
+  leg: { x: number; z: number; time: number; want: number };
+  /** На прошлом отрезке почти не приблизился; раньше searchAt новую дорогу не ищет. */
+  blocked: boolean;
+  searchAt: number;
+}
+
+export interface Route {
+  points: [number, number][];
+  i: number;
+  x: number;
+  z: number;
 }
 
 /** Что произошло за шаг — песочница показывает, бой (combat.ts) считает урон герою. */
@@ -219,7 +239,7 @@ export function createEnemies(area: Area, kinds: EnemyKind[], camps: Camp[], ai:
   let turnedCount = 0;
   const campState = camps.map((c) => {
     const [cx, cz] = points.get(c.point)!.pos;
-    return { def: c, x: cx, z: cz, members: [] as Enemy[], respawnAt: Infinity, hunger: NaN, hunts: 0 };
+    return { def: c, x: cx, z: cz, members: [] as Enemy[], respawnAt: Infinity, hunger: NaN, hunts: 0, search: null as { task: PathSearch; prey: string } | null, tries: 0 };
   });
 
   const habitatOk = (k: EnemyKind, x: number, z: number) => !k.habitat || tools.tagsAt(x, z).some((t) => k.habitat!.includes(t));
@@ -274,6 +294,11 @@ export function createEnemies(area: Area, kinds: EnemyKind[], camps: Camp[], ai:
           wasTurned: false,
           prey: null,
           feedUntil: 0,
+          path: null,
+          search: null,
+          leg: { x: spot.x, z: spot.z, time: 0, want: 0 },
+          blocked: false,
+          searchAt: 0,
         };
         list.push(e);
         c.members.push(e);
@@ -306,6 +331,8 @@ export function createEnemies(area: Area, kinds: EnemyKind[], camps: Camp[], ai:
     e.surfaced = !e.type.lurk;
     e.prey = null;
     e.feedUntil = 0;
+    dropPath(e);
+    e.searchAt = 0;
     e.pool?.reset();
   }
 
@@ -320,39 +347,70 @@ export function createEnemies(area: Area, kinds: EnemyKind[], camps: Camp[], ai:
 
   /**
    * Голод лагеря: пока все дома, таймер идёт (ночью быстрее); пришло время — ищем добычу в range от логова.
-   * Нашли — вся стая на охоту.
+   * Сначала — ближайшую, до которой можно дойти прямо; такой нет — ищем дорогу к ближайшей (не нашлась — в
+   * следующий раз к следующей по расстоянию). Нашли — вся стая на охоту.
    */
   function maybeHunt(ci: number, dt: number, night: number, events: EnemyEvent[]) {
     const c = campState[ci];
     const h = c.members.find((m) => m.type.hunt)?.type.hunt;
     if (!h) return;
-    if (!c.members.every((m) => m.mode === 'idle' || m.mode === 'dead')) return;
+    if (!c.members.every((m) => m.mode === 'idle' || m.mode === 'dead')) {
+      c.search = null;
+      return;
+    }
+    if (c.search) {
+      if (!c.search.task.done) return;
+      const { task, prey } = c.search;
+      c.search = null;
+      if (task.path) startHunt(ci, h, prey, task.path, events);
+      else {
+        c.tries++;
+        c.hunger = h.retry;
+      }
+      return;
+    }
     if (Number.isNaN(c.hunger)) c.hunger = huntPause(ci, h);
     c.hunger -= dt * (1 + (h.night - 1) * night);
     if (c.hunger > 0) return;
     let best: (typeof preyNow)[number] | null = null;
     let bd = h.range;
+    const near: { p: (typeof preyNow)[number]; d: number }[] = [];
     for (const p of preyNow) {
       if (p.dead || !h.prey.includes(p.species)) continue;
       const d = dist(p.x, p.z, c.x, c.z);
+      if (d < h.range) near.push({ p, d });
       if (d < bd && greedyReach(walker, c.x, c.z, p.x, p.z)) {
         best = p;
         bd = d;
       }
     }
-    if (!best) {
+    if (best) return startHunt(ci, h, best.id, null, events);
+    if (!near.length) {
       c.hunger = h.retry;
       return;
     }
+    near.sort((a, b) => a.d - b.d);
+    const { p, d } = near[c.tries % near.length];
+    const k = c.members.find((m) => m.type.hunt)!.type;
+    c.search = { prey: p.id, task: searchPath(stepFor(k), c.x, c.z, p.x, p.z, limitOf(d), ai.path.maxCells) };
+    queue.push(c.search.task);
+  }
+
+  /** Вся стая — за добычей prey; дорога от логова (если искали) одна на всех. */
+  function startHunt(ci: number, h: HuntDef, prey: string, path: [number, number][] | null, events: EnemyEvent[]) {
+    const c = campState[ci];
     c.hunger = huntPause(ci, h);
+    c.tries = 0;
     for (const m of c.members) {
       if (m.mode === 'dead' || !m.type.hunt) continue;
       m.mode = 'hunt';
-      m.prey = best.id;
+      m.prey = prey;
       m.stuckFor = 0;
+      dropPath(m);
+      if (path) takeRoute(m, path, path[path.length - 1][0], path[path.length - 1][1]);
       m.surfaced = true;
     }
-    events.push({ type: 'hunt', camp: ci, prey: best.id });
+    events.push({ type: 'hunt', camp: ci, prey });
   }
 
   /** Шаг охотника: бежит к добыче, кусает, у туши ест; далеко от дома или добыча пропала — домой. */
@@ -361,7 +419,7 @@ export function createEnemies(area: Area, kinds: EnemyKind[], camps: Camp[], ai:
     const p = preyNow.find((q) => q.id === e.prey);
     const home = dist(e.x, e.z, e.spawn.x, e.spawn.z);
     if (!p || home > h.leash) {
-      e.mode = 'return';
+      goHome(e);
       e.prey = null;
       return;
     }
@@ -374,11 +432,11 @@ export function createEnemies(area: Area, kinds: EnemyKind[], camps: Camp[], ai:
     const reach = e.type.attack?.reach ?? 1.5;
     if (e.mode === 'feed') {
       if (now >= e.feedUntil) {
-        e.mode = 'return';
+        goHome(e);
         e.prey = null;
         return;
       }
-      if (d > reach) stepToward(e, p.x, p.z, dt);
+      if (d > reach) goTo(e, p.x, p.z, now, dt);
       else face(e, p.x, p.z);
       return;
     }
@@ -392,15 +450,10 @@ export function createEnemies(area: Area, kinds: EnemyKind[], camps: Camp[], ai:
       }
       return;
     }
-    // Не приближается (упёрся или топчется в обход) дольше giveUp — охоту бросает.
-    // Считаем, насколько сдвинулся к добыче (проекция шага): обход под ±90° — не продвижение.
-    const ox = e.x;
-    const oz = e.z;
-    stepToward(e, p.x, p.z, dt);
-    const gained = ((e.x - ox) * (p.x - ox) + (e.z - oz) * (p.z - oz)) / Math.max(d, 1e-6);
-    if (gained > e.type.speed * h.sprint * e.status.move * dt * 0.3) e.stuckFor = 0;
-    else if ((e.stuckFor += dt) > ai.giveUp) {
-      e.mode = 'return';
+    // Не продвигается дольше giveUp (дороги нет) — охоту бросает.
+    goTo(e, p.x, p.z, now, dt);
+    if (e.stuckFor > ai.giveUp) {
+      goHome(e);
       e.prey = null;
     }
   }
@@ -415,6 +468,138 @@ export function createEnemies(area: Area, kinds: EnemyKind[], camps: Camp[], ai:
     const hit = !!p && !p.dead && dist(e.x, e.z, p.x, p.z) <= reach * 1.25;
     events.push({ type: 'bite', enemy: e, prey: e.prey ?? '', hit, damage: e.type.hunt!.bite });
   }
+
+  // ---------- дорога ----------
+
+  /** Поиски по очереди: за шаг мира все вместе смотрят не больше ai.path.cells клеток. */
+  const queue: PathSearch[] = [];
+  const wanted = (t: PathSearch) => campState.some((c) => c.search?.task === t || c.members.some((m) => m.search?.task === t));
+
+  function runSearches() {
+    let left = ai.path.cells;
+    while (queue.length && left > 0) {
+      const t = queue[0];
+      if (wanted(t)) left -= t.advance(left);
+      else t.done = true; // передумал: погиб, вернулся, цель сменилась
+      if (t.done) queue.shift();
+    }
+  }
+
+  const steps = new Map<EnemyKind, StepOk>();
+  /** Правило шага вида: ходьба + его среда обитания. */
+  function stepFor(k: EnemyKind): StepOk {
+    let ok = steps.get(k);
+    if (!ok) steps.set(k, (ok = (fx, fz, tx, tz) => walker.canStep(fx, fz, tx, tz) && habitatOk(k, tx, tz)));
+    return ok;
+  }
+
+  const limitOf = (d: number) => d * ai.path.detour + ai.path.slack;
+
+  /** Бросил погоню: домой — своей дорогой и со свежим терпением. */
+  function goHome(e: Enemy) {
+    e.mode = 'return';
+    e.stuckFor = 0;
+    e.searchAt = 0;
+    dropPath(e);
+  }
+
+  function newLeg(e: Enemy, blocked = false) {
+    e.leg.x = e.x;
+    e.leg.z = e.z;
+    e.leg.time = e.leg.want = 0;
+    e.blocked = blocked;
+  }
+
+  function dropPath(e: Enemy) {
+    e.path = null;
+    e.search = null;
+    newLeg(e);
+  }
+
+  /** Встать на дорогу: с ближайшей из первых точек (стая стоит вокруг логова, а дорога — от него). */
+  function takeRoute(e: Enemy, points: [number, number][], x: number, z: number) {
+    let i = 0;
+    for (let k = 1; k < Math.min(12, points.length); k++) {
+      if (dist(e.x, e.z, points[k][0], points[k][1]) < dist(e.x, e.z, points[i][0], points[i][1])) i = k;
+    }
+    e.path = { points, i, x, z };
+    newLeg(e);
+  }
+
+  /** Точка дороги пройдена: следующая — подальше, если до неё чистая прямая (углы срезаются). Дорога кончилась — null. */
+  function nextPoint(e: Enemy, tx: number, tz: number) {
+    const r = e.path!;
+    const ok = stepFor(e.type);
+    const last = r.points.length - 1;
+    newLeg(e);
+    // Цель уже видна напрямую — дорога не нужна.
+    if (r.i >= last || (dist(e.x, e.z, tx, tz) < 12 && lineClear(ok, e.x, e.z, tx, tz))) {
+      e.path = null;
+      return;
+    }
+    for (const k of [8, 4, 2]) {
+      const j = Math.min(r.i + k, last);
+      if (j > r.i + 1 && lineClear(ok, e.x, e.z, r.points[j][0], r.points[j][1])) {
+        r.i = j;
+        return;
+      }
+    }
+    r.i++;
+  }
+
+  /** Попросить дорогу к (tx, tz), если уже не ищет и не искал только что. */
+  function askPath(e: Enemy, tx: number, tz: number, now: number) {
+    if (e.search || now < e.searchAt) return;
+    e.searchAt = now + ai.path.every;
+    const task = searchPath(stepFor(e.type), e.x, e.z, tx, tz, limitOf(dist(e.x, e.z, tx, tz)), ai.path.maxCells);
+    e.search = { task, x: tx, z: tz };
+    queue.push(task);
+  }
+
+  /**
+   * Шаг к точке (x, z). false — за последние ai.path.after с почти к ней не приблизился. Смотрим отрезок целиком, а не
+   * каждый шаг: в кармане враг пляшет вперёд-вбок, и по одному шагу кажется, что идёт.
+   */
+  function advance(e: Enemy, x: number, z: number, dt: number) {
+    const l = e.leg;
+    l.want += Math.min(dist(e.x, e.z, x, z), speedOf(e) * dt);
+    l.time += dt;
+    stepToward(e, x, z, dt);
+    if (l.time >= ai.path.after) newLeg(e, dist(l.x, l.z, x, z) - dist(e.x, e.z, x, z) < l.want * 0.3);
+    return !e.blocked;
+  }
+
+  /**
+   * Идти к (tx, tz): прямо, а упёрся — по найденной дороге. stuckFor — сколько секунд он стоит без дороги
+   * (пока она ищется — не считаем): вызывающий решает, сколько терпеть (ai.giveUp).
+   */
+  function goTo(e: Enemy, tx: number, tz: number, now: number, dt: number) {
+    if (e.search?.task.done) {
+      const { task, x, z } = e.search;
+      e.search = null;
+      if (task.path) takeRoute(e, task.path, x, z);
+      else e.searchAt = now + ai.giveUp; // дороги нет — терпит и бросает, а не ищет без конца
+    }
+    if (e.path) {
+      const moved = dist(e.path.x, e.path.z, tx, tz);
+      if (moved > ai.path.repath * 3) e.path = null; // цель уже совсем другая
+      else {
+        if (moved > ai.path.repath) askPath(e, tx, tz, now);
+        const p = e.path.points[e.path.i];
+        if (dist(e.x, e.z, p[0], p[1]) < 1) nextPoint(e, tx, tz);
+      }
+    }
+    const p = e.path?.points[e.path.i];
+    if (advance(e, p ? p[0] : tx, p ? p[1] : tz, dt)) {
+      e.stuckFor = 0;
+      return;
+    }
+    e.path = null; // и по дороге не идётся (место занято, лёд растаял) — ищем заново
+    askPath(e, tx, tz, now);
+    if (!e.search) e.stuckFor += dt;
+  }
+
+  const speedOf = (e: Enemy) => e.type.speed * (e.mode === 'hunt' && e.type.hunt ? e.type.hunt.sprint : 1) * e.status.move;
 
   /**
    * Шаг к (tx, tz) со скоростью speed·dt. Прямо нельзя — пробуем в обход под углом ±45° и ±90°.
@@ -431,8 +616,7 @@ export function createEnemies(area: Area, kinds: EnemyKind[], camps: Camp[], ai:
       dx = -dx;
       dz = -dz;
     }
-    const sprint = e.mode === 'hunt' && e.type.hunt ? e.type.hunt.sprint : 1;
-    const stepLen = Math.min(len, e.type.speed * sprint * e.status.move * dt);
+    const stepLen = Math.min(len, speedOf(e) * dt);
     if (stepLen <= 0) return true; // стоит в путах — это не «упёрся»
     for (const turn of [0, 0.785, -0.785, 1.571, -1.571]) {
       const c = Math.cos(turn);
@@ -536,7 +720,7 @@ export function createEnemies(area: Area, kinds: EnemyKind[], camps: Camp[], ai:
       e.action = null; // бить некого — замах впустую
     }
     e.mode = 'chase';
-    if (dist(e.x, e.z, hero.x, hero.z) > TURNED_FOLLOW) stepToward(e, hero.x, hero.z, dt);
+    if (dist(e.x, e.z, hero.x, hero.z) > TURNED_FOLLOW) goTo(e, hero.x, hero.z, now, dt);
   }
 
   /** Конец замаха: удар или заклинание срабатывает. Попало ли — решает, где цель сейчас. */
@@ -624,8 +808,11 @@ export function createEnemies(area: Area, kinds: EnemyKind[], camps: Camp[], ai:
     }
 
     if (e.mode === 'chase' && !e.status.turned) {
-      if (!hero.alive || home > k.leash || d > k.leash * 1.5) e.mode = 'return';
-      else if (k.flee && e.hp < e.maxHp * k.flee) e.mode = 'flee';
+      if (!hero.alive || home > k.leash || d > k.leash * 1.5) goHome(e);
+      else if (k.flee && e.hp < e.maxHp * k.flee) {
+        goHome(e);
+        e.mode = 'flee';
+      }
     }
 
     if (e.mode === 'return' || e.mode === 'flee') {
@@ -633,12 +820,13 @@ export function createEnemies(area: Area, kinds: EnemyKind[], camps: Camp[], ai:
         e.mode = 'idle';
         e.hp = e.maxHp; // дома зализывает раны
         e.stuckFor = 0;
+        dropPath(e);
         e.surfaced = !k.lurk;
         return;
       }
-      if (stepToward(e, e.spawn.x, e.spawn.z, dt)) e.stuckFor = 0;
-      else if ((e.stuckFor += dt) > ai.giveUp * 3) {
-        // Застрял по дороге домой (например, лёд растаял и путь закрыт) — просто возвращается.
+      goTo(e, e.spawn.x, e.spawn.z, now, dt);
+      if (e.stuckFor > ai.giveUp * 3) {
+        // Застрял, и дороги домой нет (например, лёд растаял) — просто возвращается.
         e.x = e.spawn.x;
         e.z = e.spawn.z;
       }
@@ -662,7 +850,7 @@ export function createEnemies(area: Area, kinds: EnemyKind[], camps: Camp[], ai:
       }
       const keep = k.keep ?? range / 2;
       if (d < keep * 0.8) stepToward(e, hero.x, hero.z, dt, true);
-      else if (d > range * 0.85) stepToward(e, hero.x, hero.z, dt);
+      else if (d > range * 0.85) goTo(e, hero.x, hero.z, now, dt);
       else face(e, hero.x, hero.z);
       return;
     }
@@ -677,8 +865,8 @@ export function createEnemies(area: Area, kinds: EnemyKind[], camps: Camp[], ai:
       }
       return;
     }
-    if (stepToward(e, hero.x, hero.z, dt)) e.stuckFor = 0;
-    else if ((e.stuckFor += dt) > ai.giveUp && !e.status.turned) e.mode = 'return';
+    goTo(e, hero.x, hero.z, now, dt);
+    if (e.stuckFor > ai.giveUp && !e.status.turned) goHome(e);
   }
 
   /** Враги не стоят друг в друге: близкие расталкиваются (только свои, в лагере 1–3 врага). */
@@ -712,6 +900,7 @@ export function createEnemies(area: Area, kinds: EnemyKind[], camps: Camp[], ai:
     /** Шаг мира врагов. dt — секунды с прошлого шага (не больше 0,1 — иначе дробите). */
     update(now: number, dt: number, hero: HeroView): EnemyEvent[] {
       const events: EnemyEvent[] = [];
+      runSearches();
       preyNow = hero.prey ?? [];
       turnedCount = 0;
       for (const e of list) if (e.mode !== 'dead' && e.status.turned) turnedCount++;

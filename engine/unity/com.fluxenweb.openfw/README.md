@@ -257,6 +257,7 @@
 
 - **Охота** — `Core/World/Enemies.Hunt.cs`: голодная стая гонит оленя, кусает и ест у туши; добычу бой видит через `IWild`,
   его даёт `CreatureLife`. Стая просыпается, когда герой ближе 90 м (`combat.json → ai.wake`). Числа — `enemies[].hunt`.
+- **Дорога врагов** — `Core/World/PathSearch.cs` и `Enemies.Path.cs`: упёрся — ищет обход порциями, числа — `ai.path`.
 
 **В Unity не проверено** — собрано на заглушках API.
 

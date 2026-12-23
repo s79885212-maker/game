@@ -86,7 +86,8 @@ namespace OpenFW.Tests
                     log.Add(Json.NewObject().Set("i", i).Set("events", seen).Set("fauna", Json.Array(herd.Events.Select(e => CombatView.Row(e.Type, e.Animal.Id, e.By)))));
                 if (i % every != 0) continue;
                 frames.Add(Json.NewObject().Set("i", i)
-                    .Set("wolves", Json.Array(wolves.Select(e => CombatView.Row(e.Id, e.X, e.Z, e.Yaw, e.Hp, CombatView.Low(e.Mode), e.Prey, e.StuckFor, CombatView.States(e.States)))))
+                    .Set("wolves", Json.Array(wolves.Select(e => CombatView.Row(e.Id, e.X, e.Z, e.Yaw, e.Hp, CombatView.Low(e.Mode), e.Prey, e.StuckFor, CombatView.States(e.States),
+                        e.Path == null ? Json.Null : CombatView.Row(e.Path.Points.Count, e.Path.I), e.Search != null, e.Blocked))))
                     .Set("deer", Json.Array(fauna.List.Select(a => CombatView.Row(a.Id, a.X, a.Z, a.Hp, a.Mode))))
                     .Set("hunger", Json.Array(combat.Enemies.Camps.Select(c => double.IsNaN(c.Hunger) ? Json.Null : Json.Num(c.Hunger)))));
             }

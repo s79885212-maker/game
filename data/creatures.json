@@ -188,7 +188,7 @@
       "wingEdge": "#7fd0e6"
     }
   },
-  "_herds": "Где пасутся мирные: поверхность (surfaces), клетка поиска cell (м, в клетке не больше одной группы, место в клетке случайное по seed) и вероятность chance. size — сколько в группе, spread — радиус группы (м). near — рядом должно быть не меньше min объектов этих видов в радиусе radius (рощица, ельник, скалы). water — вода не дальше (м). avoid — не ближе radius к точке area.json (лагерь волков, болото) или к поверхности. minGap — между группами одного вида не ближе (м). maxSlope — склон под каждым существом, градусы.",
+  "_herds": "Где пасутся мирные: поверхность (surfaces), клетка поиска cell (м, в клетке не больше одной группы, место в клетке случайное по seed) и вероятность chance. size — сколько в группе, spread — радиус группы (м). near — рядом должно быть не меньше min объектов этих видов в радиусе radius (рощица, ельник, скалы). water — вода не дальше (м). around — только в кольце radius [от, до] м вокруг точки area.json: стадо у логова волков, чтобы было на кого охотиться (combat.json → hunt.range считает от логова; до плюс spread и roam — не больше range). Новое правило — в конец списка: от номера правила зависят места. avoid — не ближе radius к точке area.json (лагерь волков, болото) или к поверхности. minGap — между группами одного вида не ближе (м). maxSlope — склон под каждым существом, градусы.",
   "herds": [
     {
       "species": "deer",
@@ -266,6 +266,116 @@
       "minGap": 160,
       "maxSlope": 18,
       "max": 8
+    },
+    {
+      "species": "deer",
+      "surfaces": [
+        "meadow",
+        "field"
+      ],
+      "cell": 30,
+      "chance": 1,
+      "size": [
+        3,
+        4
+      ],
+      "spread": 7,
+      "around": {
+        "point": "wolves",
+        "radius": [
+          125,
+          150
+        ]
+      },
+      "near": {
+        "kinds": [
+          "oak",
+          "birch",
+          "bush"
+        ],
+        "radius": 24,
+        "min": 3
+      },
+      "avoid": [
+        {
+          "point": "p2_ledge",
+          "radius": 130
+        },
+        {
+          "point": "mentor",
+          "radius": 110
+        },
+        {
+          "point": "wolves",
+          "radius": 120
+        },
+        {
+          "point": "forest_wolves",
+          "radius": 120
+        },
+        {
+          "point": "bog_things",
+          "radius": 120
+        },
+        {
+          "surface": "marsh",
+          "radius": 40
+        }
+      ],
+      "minGap": 90,
+      "maxSlope": 20,
+      "max": 1
+    },
+    {
+      "species": "deer",
+      "surfaces": [
+        "meadow",
+        "field"
+      ],
+      "cell": 30,
+      "chance": 1,
+      "size": [
+        3,
+        4
+      ],
+      "spread": 7,
+      "around": {
+        "point": "forest_wolves",
+        "radius": [
+          125,
+          150
+        ]
+      },
+      "near": {
+        "kinds": [
+          "oak",
+          "birch",
+          "bush"
+        ],
+        "radius": 24,
+        "min": 3
+      },
+      "avoid": [
+        {
+          "point": "wolves",
+          "radius": 120
+        },
+        {
+          "point": "forest_wolves",
+          "radius": 120
+        },
+        {
+          "point": "bog_things",
+          "radius": 120
+        },
+        {
+          "surface": "marsh",
+          "radius": 40
+        }
+      ],
+      "minGap": 90,
+      "maxSlope": 20,
+      "max": 1
     }
   ],
   "_swarms": "Рои рунных мотыльков: у объектов этих видов (святилище, ворота руин, печать, путевые камни, кристаллы), не больше max роёв и не ближе minGap друг к другу. count — мотыльков в рое, radius — радиус кружения (м), height — высота над землёй (м).",
