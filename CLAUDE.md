@@ -131,7 +131,7 @@
   `src/world/water-look.ts` (в Unity — `waterflow.rgba8`), числа — `look.json → water`, нагрузка песочницы — `render.json → water`. Проверка — `tests/water-look.test.ts`.
 - `data/summons.json` — вид призванных существ в Unity: вещество → модель (`art/models/summons/`, из архива художника через `npm run summons`),
   поверхности (`body`, `flame`, `glass`), свет, частицы, LOD, запасные фигуры. Проверка — `src/world/summon-look.ts`; ядро — `Core/World/SummonLook.cs`,
-  `SummonPose.cs` (клипы), `GlbInfo.cs` (сила свечения: glTFast её не читает); Unity — `Editor/SummonBuilder.cs`, `Game/AllyViews.cs`, `SummonFigure.cs`,
+  `SummonPose.cs` (клипы), `GlbInfo.cs` (сила свечения: glTFast её не читает); бегущие руны, покачивание листвы и до трёх огоньков (древень) — тоже числа `surfaces` и `lights`; Unity — `Editor/SummonBuilder.cs`, `Game/AllyViews.cs`, `SummonFigure.cs`,
   шейдеры `Summon*`. Описание и «проверить на Mac» — `docs/art/summons.md`.
 - `art/models/ruins/` — руины, водопад и мельница: `shrine`, `gate`, `column`, `crystal`, `seal`, `ore_door`, `ore_door_open`,
   `waterfall`, `windmill` (генератор `source/run.py`, свой атлас, LOD0/1/2). Светящиеся грани и бегущая вода — особые материалы:
@@ -160,6 +160,7 @@
   Созданное позже себя зовёт через `stage.имя`. Связи проверяет `tests/web-modules.test.ts`;
   `models.js` — гуманоид, манекен, меч, гримуар из фигур three.js; `equipment.js` — меч и гримуар в руках,
   позы (стойка, удар, каст из гримуара, ходьба) собираются каждый кадр из состояния `pose`.
+  `prop-grid.js` — отбор объектов квадратами карты, `cell-instances.js` — трава и мелочь только в кадре (числа — `render.json → props.cell, grass.cell`);
   `valley-magic.js` — пятна магии на земле (один меш) и искры (одно облако частиц); `rage.js` — ярость воина, пока горит
   усиление (аура и угли — один набор частиц, вид из `warrior.json → inner.look`);
   `valley-enemies.js` — враги (один InstancedMesh на вид врага, далёкие не рисуются);

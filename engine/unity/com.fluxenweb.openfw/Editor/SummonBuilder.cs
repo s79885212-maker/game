@@ -147,6 +147,11 @@ namespace OpenFW.Import
                 r.shadowCastingMode = flame ? UnityEngine.Rendering.ShadowCastingMode.Off : UnityEngine.Rendering.ShadowCastingMode.On;
                 SkinnedMeshRenderer skin = r as SkinnedMeshRenderer;
                 if (skin == null) continue;
+                foreach (Material s in slots)
+                {
+                    if (!s.HasProperty("_Sway") || s.GetVector("_Sway").x <= 0f || skin.sharedMesh.HasVertexAttribute(UnityEngine.Rendering.VertexAttribute.TexCoord1)) continue;
+                    Debug.LogWarning("OpenFW: у " + m.Id + " (" + r.name + ") нет второй развёртки — листва не будет качаться. Пересоберите модель: npm run summons.");
+                }
                 skin.sharedMesh = WithTangents(skin.sharedMesh, m.Id, fixedMeshes);
                 // Замах и волна выходят за границы спокойной позы — с запасом, чтобы существо не пропадало у края кадра.
                 Bounds b = skin.localBounds;

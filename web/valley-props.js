@@ -5,7 +5,8 @@ import * as THREE from 'three';
 import { propVariant } from './world/props.js';
 import { flowMaterial, foliageMaterial, partsGeometry, UNIT_GEOMETRY, vertexColorMaterial } from './models.js';
 import { createModelQueue, levelRanges } from './model-stream.js';
-import { freeze, speckle } from './valley-shared.js';
+import { createPropGrid } from './prop-grid.js';
+import { freeze, sendRange, speckle } from './valley-shared.js';
 
 export function createProps(valley) {
   const { render, loadLevel, propModels, props, kindById, water, ax, ay, az, kindTop, effects, magic } = valley;
@@ -14,6 +15,8 @@ export function createProps(valley) {
   const propMeshes = [];
   /** Объекты одного вида и варианта: { levels, pending — ещё не загруженные уровни, addMissing, meshes }. */
   const propGroups = [];
+  /** Все объекты по квадратам карты: отбор смотрит только ближние (prop-grid.js). */
+  const grid = createPropGrid(render.props.cell);
   /** Подробные модели грузятся по мере приближения (render.json → props.ahead, model-stream.js). */
   const modelQueue = createModelQueue(render.props.parallel, async (level) => {
     await loadLevel(level);
@@ -132,7 +135,12 @@ export function createProps(valley) {
           level,
           near: 0,
           until: Infinity,
+          // Итог отбора (startLayer): сколько рисовать, до ближайшего (м), какие ячейки переписаны.
+          count: 0,
           nearest: Infinity,
+          closest: Infinity,
+          from: Infinity,
+          to: -1,
           group,
           all: { matrix: mesh.instanceMatrix.array.slice(), color: mesh.instanceColor.array.slice() },
           slots: Int32Array.from(list, (_, i) => i), // ячейка буфера → номер экземпляра в list
@@ -142,6 +150,7 @@ export function createProps(valley) {
         };
         mesh.count = 0; // что рисовать, решит cullProps
         propMeshes.push(freeze(mesh));
+        grid.add(mesh, spheres, list.map((p) => ({ x: p.x - ax, y: p.y - ay, z: p.z - az })));
         group.meshes.push(mesh);
         g.add(mesh);
       }
@@ -157,11 +166,23 @@ export function createProps(valley) {
   const lastCam = { pos: new THREE.Vector3(NaN, 0, 0), quat: new THREE.Quaternion(), player: new THREE.Vector3(), props: -1, mirror: null };
   const stateColors = effects.states.map((s) => new THREE.Color(s.color));
   const sphere = new THREE.Sphere();
+  const shadowReach = render.shadow.radius * 1.5;
+  /** Откуда смотрим в этом отборе. changed — магия изменила объекты; пока нет (почти всегда), вид объекта не спрашиваем: запасные меши пусты. */
+  const view = { cam: null, player: null, mirrorY: null, changed: false };
+
+  const distance = (a, b) => Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z);
+
+  /** Шар ball на высоте y в кадре (у отражения в воде высота своя). */
+  function inFrustum(ball, y) {
+    sphere.center.set(ball.x, y, ball.z);
+    sphere.radius = ball.r;
+    return frustum.intersectsSphere(sphere);
+  }
 
   /**
    * Какие экземпляры рисовать: в кадре камеры и не дальше дальности вида (far/smallFar) — плюс те,
    * что рядом с магом и отбрасывают тень (тень от дерева за спиной камеры видна в кадре).
-   * Отобранные переписываются в начало буфера, mesh.count — сколько их. Пересчёт — только когда
+   * Отобранные переписываются в начало буфера, mesh.count — сколько их; в видеокарту уходит только переписанное. Пересчёт — только когда
    * камера или маг сдвинулись: на месте кадр берёт прошлый отбор.
    */
   function cullProps(camera, playerPos) {
@@ -182,76 +203,124 @@ export function createProps(valley) {
     lastCam.player.copy(playerPos);
     lastCam.props = magic.propVersion;
     lastCam.mirror = mirrorY;
-    const shadowReach = render.shadow.radius * 1.5;
-    // Пока магия ничего не изменила (почти всегда), вид объекта не спрашиваем: запасные меши пусты.
-    const changed = magic.activeProps.size > 0;
+    view.cam = camera.position;
+    view.player = playerPos;
+    view.mirrorY = mirrorY;
+    view.changed = magic.activeProps.size > 0;
     modelQueue.begin();
-    for (const mesh of propMeshes) {
-      const { spheres, far, all, slots, tinted, kindId, alt, props: list, near, until, group } = mesh.userData;
-      // Подробная модель ещё не загружена — следим, как близко маг: пора ли её грузить.
-      const pending = group.meshes[0] === mesh && group.pending.length > 0;
-      const lods = near > 0 || until < Infinity || pending;
-      let closest = Infinity;
-      const mat = mesh.instanceMatrix.array;
-      const col = mesh.instanceColor.array;
-      let n = 0;
-      let nearest = Infinity;
-      for (let i = 0; i < spheres.length; i++) {
-        if (alt && !changed) break;
-        let state = null;
-        if (changed) {
-          const now = magic.kindOf(list[i]);
-          if (!now || now.id !== kindId) continue; // сгорело, раскололось или стало другим видом
-          state = magic.propState(list[i]);
+    const watch = pendingReach();
+    for (const mesh of propMeshes) startLayer(mesh.userData);
+    // Сначала — целые квадраты карты: далёкие и те, что за спиной, отпадают сразу (prop-grid.js).
+    for (const cell of grid.cells) {
+      const dc = distance(cell, camera.position);
+      const closestInCell = dc - cell.r;
+      const mirrored = mirrorY !== null && closestInCell < render.water.reflection.props && inFrustum(cell, 2 * mirrorY - cell.y);
+      const seen = mirrored || (closestInCell < render.props.far && inFrustum(cell, cell.y));
+      const shades = Math.hypot(cell.x - playerPos.x, cell.z - playerPos.z) - cell.r < shadowReach;
+      const loads = closestInCell < watch;
+      if (!seen && !shades && !loads) continue;
+      for (const { owner: mesh, items } of cell.entries) {
+        const u = mesh.userData;
+        if (u.alt && !view.changed) continue;
+        // Подробная модель ещё не загружена — следим, как близко маг: пора ли её грузить.
+        const pending = loads && u.group.pending.length > 0 && u.group.meshes[0] === mesh;
+        if (!pending) {
+          const casts = shades && mesh.castShadow;
+          if (!casts && (!seen || closestInCell >= u.far)) continue;
+          if (closestInCell >= u.until || dc + cell.r < u.near) continue; // весь квадрат — на другом уровне подробности
         }
-        if (lods) {
-          // Не свой уровень подробности — экземпляр рисует соседний меш того же вида.
-          const p = list[i];
-          const dl = Math.hypot(p.x - ax - camera.position.x, p.y - ay - camera.position.y, p.z - az - camera.position.z);
-          if (dl < closest) closest = dl;
-          if (dl < near || dl >= until) continue;
-        }
-        const s = spheres[i];
-        sphere.center.set(s.x, s.y, s.z);
-        sphere.radius = s.r;
-        const d = sphere.center.distanceTo(camera.position) - s.r;
-        let inView = d < far && frustum.intersectsSphere(sphere);
-        if (!inView && mirrorY !== null && d < render.water.reflection.props && far >= render.props.far) {
-          sphere.center.y = 2 * mirrorY - s.y;
-          inView = frustum.intersectsSphere(sphere);
-        }
-        const castsHere = mesh.castShadow && Math.hypot(s.x - playerPos.x, s.z - playerPos.z) - s.r < shadowReach;
-        if (!inView && !castsHere) continue;
-        if (d < nearest) nearest = d;
-        if (slots[n] !== i || state || tinted[n]) {
-          // В ячейке n лежал другой экземпляр (или цвет состояния) — переписываем.
-          mat.set(all.matrix.subarray(i * 16, i * 16 + 16), n * 16);
-          col.set(all.color.subarray(i * 3, i * 3 + 3), n * 3);
-          if (state) {
-            // Цвет состояния поверх своего: горящее дерево рыжее, замёрзшее — белёсое.
-            const c = stateColors[effects.states.indexOf(state)];
-            col[n * 3] = col[n * 3] * 0.4 + c.r * 0.6;
-            col[n * 3 + 1] = col[n * 3 + 1] * 0.4 + c.g * 0.6;
-            col[n * 3 + 2] = col[n * 3 + 2] * 0.4 + c.b * 0.6;
-          }
-          slots[n] = i;
-          tinted[n] = state ? 1 : 0;
-        }
-        n++;
+        cullCell(mesh, items, pending);
       }
-      if (pending) {
-        for (const level of group.pending) {
-          const next = group.levels[group.levels.indexOf(level) + 1];
-          if (closest < (next?.from ?? far) + render.props.ahead) modelQueue.want(level, closest);
-        }
-      }
-      mesh.count = n;
-      mesh.userData.nearest = nearest; // дальние меши не отражаются (valley-water.js)
-      mesh.visible = n > 0;
-      mesh.instanceMatrix.needsUpdate = true;
-      mesh.instanceColor.needsUpdate = true;
+    }
+    for (const mesh of propMeshes) finishLayer(mesh);
+    for (const { pending, levels, meshes } of propGroups) {
+      if (!pending.length || !meshes.length) continue;
+      const { closest, far } = meshes[0].userData;
+      for (const level of pending) if (closest < loadFrom(levels, level, far)) modelQueue.want(level, closest);
     }
     modelQueue.pump();
+  }
+
+  /** Объекты items одного меша из одного квадрата: какие рисовать — в буфер меша. */
+  function cullCell(mesh, items, pending) {
+    const u = mesh.userData;
+    const { cam, player, mirrorY, changed } = view;
+    const { spheres, far, kindId, props: list, near, until } = u;
+    const lods = near > 0 || until < Infinity || pending;
+    for (const i of items) {
+      let state = null;
+      if (changed) {
+        const now = magic.kindOf(list[i]);
+        if (!now || now.id !== kindId) continue; // сгорело, раскололось или стало другим видом
+        state = magic.propState(list[i]);
+      }
+      if (lods) {
+        // Не свой уровень подробности — экземпляр рисует соседний меш того же вида.
+        const p = list[i];
+        const dl = Math.hypot(p.x - ax - cam.x, p.y - ay - cam.y, p.z - az - cam.z);
+        if (dl < u.closest) u.closest = dl;
+        if (dl < near || dl >= until) continue;
+      }
+      const s = spheres[i];
+      const d = distance(s, cam) - s.r;
+      const inView =
+        (d < far && inFrustum(s, s.y)) ||
+        (mirrorY !== null && d < render.water.reflection.props && far >= render.props.far && inFrustum(s, 2 * mirrorY - s.y));
+      const castsHere = mesh.castShadow && Math.hypot(s.x - player.x, s.z - player.z) - s.r < shadowReach;
+      if (!inView && !castsHere) continue;
+      if (d < u.nearest) u.nearest = d;
+      putInstance(mesh, i, state);
+    }
+  }
+
+  /** Ближе скольких метров до объекта пора грузить уровень level: там, где он нужен, и ещё ahead м. */
+  const loadFrom = (levels, level, far) => (levels[levels.indexOf(level) + 1]?.from ?? far) + render.props.ahead;
+
+  /** Дальше стольких метров ни одну ещё не загруженную модель ждать не надо; всё загружено — 0. */
+  function pendingReach() {
+    let reach = 0;
+    for (const { pending, levels, meshes } of propGroups) {
+      if (meshes.length) for (const level of pending) reach = Math.max(reach, loadFrom(levels, level, meshes[0].userData.far));
+    }
+    return reach;
+  }
+
+  /** Перед отбором: в меше пока никого, ничего не переписано. */
+  function startLayer(u) {
+    u.count = 0;
+    u.nearest = Infinity; // дальние меши не отражаются (valley-water.js)
+    u.closest = Infinity;
+    u.from = Infinity;
+    u.to = -1;
+  }
+
+  /** Экземпляр i — в следующую ячейку буфера. Лежит там с прошлого раза — переписывать нечего. */
+  function putInstance(mesh, i, state) {
+    const u = mesh.userData;
+    const n = u.count++;
+    if (u.slots[n] === i && !state && !u.tinted[n]) return;
+    const col = mesh.instanceColor.array;
+    mesh.instanceMatrix.array.set(u.all.matrix.subarray(i * 16, i * 16 + 16), n * 16);
+    col.set(u.all.color.subarray(i * 3, i * 3 + 3), n * 3);
+    if (state) {
+      // Цвет состояния поверх своего: горящее дерево рыжее, замёрзшее — белёсое.
+      const c = stateColors[effects.states.indexOf(state)];
+      col[n * 3] = col[n * 3] * 0.4 + c.r * 0.6;
+      col[n * 3 + 1] = col[n * 3 + 1] * 0.4 + c.g * 0.6;
+      col[n * 3 + 2] = col[n * 3 + 2] * 0.4 + c.b * 0.6;
+    }
+    u.slots[n] = i;
+    u.tinted[n] = state ? 1 : 0;
+    if (n < u.from) u.from = n;
+    u.to = n;
+  }
+
+  /** После отбора: сколько рисовать и какой кусок буфера отправить в видеокарту — только переписанный. */
+  function finishLayer(mesh) {
+    const u = mesh.userData;
+    mesh.count = u.count;
+    mesh.visible = u.count > 0;
+    if (u.to >= 0) sendRange(mesh, u.from, u.to + 1);
   }
 
   /** Клик попал в объект: точка у его основания (локальные координаты). */

@@ -9,6 +9,8 @@ type Triple = [number, number, number];
 export type FxMoment = 'always' | 'step' | 'strike' | 'spawn' | 'vanish';
 
 export interface SummonFx { effect: string; bone: string; at: Triple; on: FxMoment }
+/** Огонёк на кости. beat — имя поверхности с runes: светит в такт её волне. */
+export interface SummonLight { bone: string; at: Triple; color: string; intensity: number; range: number; flicker: Triple; beat?: string }
 export interface SummonModel {
   file: string;
   scale: number;
@@ -19,7 +21,7 @@ export interface SummonModel {
   edge: string;
   /** Материал модели → поверхность. */
   materials: Record<string, string>;
-  light: { bone: string; at: Triple; color: string; intensity: number; range: number; flicker: Triple };
+  lights: SummonLight[];
   fx: SummonFx[];
 }
 export interface SummonSurface {
@@ -29,6 +31,10 @@ export interface SummonSurface {
   flow?: number[];
   heat?: { center: string; edge: string; power: number };
   gleam?: { color: string; strength: number; power: number };
+  runes?: number[];
+  rage?: number;
+  sway?: number[];
+  through?: number;
   distort?: Triple;
   lift?: Pair;
   cover?: number;
@@ -81,18 +87,20 @@ export interface SummonLookData {
   fallback: { heavyTags: string[]; glow: number; clips: Record<string, number>; heavy: PropPart[]; light: PropPart[]; human: PropPart[] };
 }
 
+/** Больше огней на существо — дорого: у URP предел на объект (look.json → lights.max). */
+const MAX_LIGHTS = 3;
 const COLOR = /^#[0-9a-f]{6}$/i;
 const MOMENTS: readonly string[] = ['always', 'step', 'strike', 'spawn', 'vanish'];
 export const FX_LOOKS: readonly string[] = ['soft_puff', 'spark', 'chunk', 'stone', 'ice'];
 const FX_SHAPES: readonly string[] = ['sphere', 'hemisphere', 'cone', 'ring'];
 /** Поля поверхности каждого вида: [обязательные, необязательные]. */
 const FIELDS: Record<string, [string[], string[]]> = {
-  body: [['glow'], ['pulse', 'flow', 'heat', 'gleam']],
+  body: [['glow'], ['pulse', 'flow', 'heat', 'gleam', 'runes', 'rage', 'sway', 'through']],
   flame: [['glow', 'distort', 'lift', 'cover', 'heat'], []],
   glass: [['deep', 'edge', 'edgeGlow', 'refract', 'density', 'milk', 'mirror', 'rim', 'rough', 'spark', 'ripple', 'wave', 'frost'], []],
 };
 /** Сколько чисел в поле-списке. */
-const LENGTH: Record<string, number> = { pulse: 2, flow: 4, distort: 3, lift: 2, ripple: 3, wave: 2, frost: 3 };
+const LENGTH: Record<string, number> = { pulse: 2, flow: 4, runes: 4, sway: 4, distort: 3, lift: 2, ripple: 3, wave: 2, frost: 3 };
 
 /** Проверка data/summons.json. Пустой список — всё в порядке. */
 export function validateSummonLook(d: SummonLookData, materialIds: Iterable<string>, tags: Iterable<string>): string[] {
@@ -124,10 +132,15 @@ export function validateSummonLook(d: SummonLookData, materialIds: Iterable<stri
     need(Array.isArray(m.steps) && m.steps.every((s) => s >= 0 && s < 1), `${at}.steps: доли шага 0..1`);
     color(m.edge, `${at}.edge`);
     for (const [name, s] of Object.entries(m.materials)) need(d.surfaces[s] !== undefined, `${at}.materials.${name}: нет поверхности ${s}`);
-    color(m.light.color, `${at}.light.color`);
-    need(m.light.intensity >= 0 && m.light.range > 0, `${at}.light: intensity ≥ 0, range > 0`);
-    need(nums(m.light.at, 3) && nums(m.light.flicker, 3), `${at}.light: at и flicker — по три числа`);
-    need(m.light.flicker[1] >= 0 && m.light.flicker[1] <= 1, `${at}.light.flicker: глубина 0..1`);
+    need(Array.isArray(m.lights) && m.lights.length > 0 && m.lights.length <= MAX_LIGHTS, `${at}.lights: от 1 до ${MAX_LIGHTS} огней`);
+    (m.lights ?? []).forEach((l, i) => {
+      const where = `${at}.lights[${i}]`;
+      color(l.color, `${where}.color`);
+      need(l.intensity >= 0 && l.range > 0, `${where}: intensity ≥ 0, range > 0`);
+      need(nums(l.at, 3) && nums(l.flicker, 3), `${where}: at и flicker — по три числа`);
+      need(l.flicker?.[1] >= 0 && l.flicker?.[1] <= 1, `${where}.flicker: глубина 0..1`);
+      if (l.beat !== undefined) need(d.surfaces[l.beat]?.runes !== undefined, `${where}.beat: у поверхности ${l.beat} нет runes`);
+    });
     m.fx.forEach((f, i) => {
       const e = d.effects[f.effect];
       need(e !== undefined, `${at}.fx[${i}]: нет эффекта ${f.effect}`);
@@ -155,6 +168,11 @@ export function validateSummonLook(d: SummonLookData, materialIds: Iterable<stri
       else if (LENGTH[k]) need(nums(v, LENGTH[k]!), `${at}.${k}: чисел — ${LENGTH[k]}`);
       else need(typeof v === 'number' && v >= 0, `${at}.${k}: число ≥ 0`);
     }
+  }
+
+  for (const [id, s] of Object.entries(d.surfaces)) {
+    if (s.runes) need(s.runes[0]! >= s.runes[1]! && s.runes[1]! >= 0, `surfaces.${id}.runes: середина ≥ размах ≥ 0, иначе свечение уходит в минус`);
+    if (s.sway) need(s.sway[2]! > 0 && s.sway[3]! > 0, `surfaces.${id}.sway: размер и расстояние больше 0`);
   }
 
   for (const [id, e] of Object.entries(d.effects)) {

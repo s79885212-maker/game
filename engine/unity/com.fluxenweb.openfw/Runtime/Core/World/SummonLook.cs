@@ -27,6 +27,17 @@ namespace OpenFW.World
         public double Intensity, Range;
         /// <summary>Скорость, глубина 0..1, сдвиг места в метрах.</summary>
         public double[] Flicker;
+        /// <summary>Волна рун поверхности, в такт которой светит огонёк (surfaces.runes), или null.</summary>
+        public double[] Runes;
+        /// <summary>Во сколько раз ярче на замахе и ударе (surfaces.rage).</summary>
+        public double Rage = 1;
+
+        /// <summary>В такт рунам: та же волна, что в Shaders/SummonMath.hlsl → SmRunes. y — высота в мире, м; fury — 0..1.</summary>
+        public double Beat(double y, double t, double fury)
+        {
+            double wave = Runes == null ? 1 : Runes[0] + Runes[1] * Math.Sin(y * Runes[2] - t * Runes[3]);
+            return wave * (1 + (Rage - 1) * fury);
+        }
 
         /// <summary>Сила света сейчас, 1 − глубина … 1; seed — чтобы соседи не мигали в такт.</summary>
         public double Power(double t, double seed)
@@ -47,7 +58,7 @@ namespace OpenFW.World
         public double[] Steps;
         /// <summary>Материал модели → поверхность (Surfaces).</summary>
         public Dictionary<string, string> Materials = new Dictionary<string, string>();
-        public SummonLightLook Light;
+        public readonly List<SummonLightLook> Lights = new List<SummonLightLook>();
         public List<SummonFxSpot> Fx = new List<SummonFxSpot>();
     }
 
@@ -102,7 +113,7 @@ namespace OpenFW.World
         {
             var l = new SummonLook { Surfaces = j["surfaces"] };
             foreach (var kv in Data(j["byMaterial"])) l.ByMaterial[kv.Key] = kv.Value.AsString;
-            foreach (var kv in Data(j["models"])) l.Models[kv.Key] = Model(kv.Key, kv.Value);
+            foreach (var kv in Data(j["models"])) l.Models[kv.Key] = Model(kv.Key, kv.Value, l.Surfaces);
             foreach (var kv in Data(j["effects"])) l.Effects[kv.Key] = Effect(kv.Key, kv.Value);
             var lod = j["lod"];
             l.LodMid = lod["mid"].AsNumber;
@@ -146,9 +157,8 @@ namespace OpenFW.World
 
         private static double Opt(Json j) => JsonGet.OptNum(j) ?? 0;
 
-        private static SummonModelLook Model(string id, Json j)
+        private static SummonModelLook Model(string id, Json j, Json surfaces)
         {
-            var light = j["light"];
             var m = new SummonModelLook
             {
                 Id = id,
@@ -159,7 +169,10 @@ namespace OpenFW.World
                 MaxWalk = j["maxWalk"].AsNumber,
                 HitAt = j["hitAt"].AsNumber,
                 Steps = Nums(j["steps"]),
-                Light = new SummonLightLook
+            };
+            foreach (var light in j["lights"].Items)
+            {
+                var one = new SummonLightLook
                 {
                     Bone = light["bone"].AsString,
                     Color = light["color"].AsString,
@@ -167,8 +180,15 @@ namespace OpenFW.World
                     Intensity = light["intensity"].AsNumber,
                     Range = light["range"].AsNumber,
                     Flicker = Nums(light["flicker"]),
-                },
-            };
+                };
+                if (light["beat"].IsString)
+                {
+                    var surface = surfaces[light["beat"].AsString];
+                    one.Runes = Nums(surface["runes"]);
+                    one.Rage = JsonGet.OptNum(surface["rage"]) ?? 1;
+                }
+                m.Lights.Add(one);
+            }
             foreach (var kv in Data(j["materials"])) m.Materials[kv.Key] = kv.Value.AsString;
             foreach (var f in j["fx"].Items)
             {

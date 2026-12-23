@@ -63,6 +63,10 @@ namespace OpenFW.Import
             m.SetVector("_Surface2", new Vector4((float)g.Roughness, (float)g.Metallic, 0f, 0f));
             if (s["pulse"].IsArray) m.SetVector("_Pulse", V(s["pulse"]));
             if (s["flow"].IsArray) m.SetVector("_Flow", V(s["flow"]));
+            if (s["runes"].IsArray) m.SetVector("_Runes", V(s["runes"]));
+            if (s["rage"].IsNumber) m.SetFloat("_Rage", F(s["rage"]));
+            if (s["sway"].IsArray) m.SetVector("_Sway", V(s["sway"]));
+            if (s["through"].IsNumber) m.SetFloat("_Through", F(s["through"]));
             Json gleam = s["gleam"];
             if (!gleam.IsObject) return;
             m.SetVector("_Gleam", Linear(gleam["color"], gleam["strength"].AsNumber));

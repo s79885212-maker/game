@@ -108,7 +108,7 @@ function createValley(options) {
       ground.update(camera.position);
       water?.update(camera.position);
       water?.view.update(t, camera.position, playerPos, (waterLevelAt(playerPos.x, playerPos.z) ?? -Infinity) - playerPos.y);
-      natureView.update(camera.position);
+      natureView.update(camera);
       cullProps(camera, playerPos);
     },
     /** Мир как был: огонь погас, лёд растаял, заросли на месте. */

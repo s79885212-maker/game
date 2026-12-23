@@ -52,6 +52,30 @@ float SmFresnel(float ndv, float power)
     return pow(1.0 - saturate(ndv), max(power, 0.01));
 }
 
+// ---------- древень ----------
+
+// Руны-вены: яркая волна бежит вверх по высоте y (мировой, м). То же правило — SummonLightLook.Beat.
+float SmRunes(float y, float t, float middle, float swing, float perMetre, float speed)
+{
+    return middle + swing * sin(y * perMetre - t * speed);
+}
+
+// Покачивание листвы: loose — расстояние вершины до коры, м; с reach — в полную силу. Соседние листья и лоза, на которой
+// они сидят, сдвигаются одинаково: шум берётся по месту, а не по листу.
+float3 SmSway(float3 p, float t, float loose, float amount, float speed, float size, float reach)
+{
+    float3 q = p / max(size, 0.001) + float3(t * speed, t * speed * 0.37, t * speed * 0.61);
+    float3 n = float3(SmNoise(q), SmNoise(q + float3(17.3, 5.1, 9.7)), SmNoise(q + float3(41.1, 23.7, 3.9))) - 0.5;
+    return n * float3(2.0, 1.2, 2.0) * amount * smoothstep(0.0, max(reach, 0.001), loose);
+}
+
+// Сколько солнца проходит сквозь лист, освещённый с обратной стороны; против света — ярче.
+float SmThrough(float3 n, float3 view, float3 light)
+{
+    float toward = saturate(-dot(view, light));
+    return saturate(-dot(n, light)) * (0.4 + 0.6 * toward * toward * toward);
+}
+
 // ---------- лава и пламя ----------
 
 // Сдвиг развёртки бегущим шумом. p — место на существе в метрах (по нему нет швов развёртки).

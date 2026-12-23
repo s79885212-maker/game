@@ -9,7 +9,7 @@
 //
 // Мелочь (data/clutter.json, src/world/clutter.ts): пучки травы, цветы, папоротник, грибы, галька и
 // камешки по краям троп — только в круге radius вокруг камеры. Один InstancedMesh на вариант модели;
-// пересчёт — когда камера сдвинулась на rebuild метров. К краю круга мелочь уменьшается до нуля, чтобы
+// пересчёт — когда камера сдвинулась на rebuild метров, а рисуются только квадраты в кадре (cell-instances.js). К краю круга мелочь уменьшается до нуля, чтобы
 // не выскакивала. Моделей нет (не запускали npm run models) — мелочи нет, остальное работает.
 
 import * as THREE from 'three';
@@ -18,6 +18,7 @@ import { mipTexture, NOISE_TILE, roadGrass, sampleTexture } from './world/ground
 import { clutterAround, groundTint } from './world/clutter.js';
 import { hash } from './world/noise.js';
 import { grassMaterial } from './models.js';
+import { createCellInstances } from './cell-instances.js';
 
 /** Сэмплов ленты в одном куске (шаг 0,8 м → ~60 м). */
 const PIECE = 76;
@@ -43,10 +44,10 @@ export function clutterModelKinds(clutter) {
  * @param o.area, o.t — область и рельеф; o.ax, o.ay, o.az — начало координат сцены в области;
  * o.paths — data/paths.json или null; o.clutter — data/clutter.json или null; o.models — Map из loadPropModels
  * (с псевдовидами clutterModelKinds); o.onPath — маска узлов тропы (pathGround); o.blocked(x, z) — место
- * занято (координаты области); o.groundLook, o.groundParams — рисунок земли (ground-material.js, data/ground.json) или null; o.far — дальше этого ленту не рисовать; o.seed — сид мира.
+ * занято (координаты области); o.groundLook, o.groundParams — рисунок земли (ground-material.js, data/ground.json) или null; o.far — дальше этого ленту не рисовать; o.cullCell — квадраты для отбора мелочи, м (render.json → grass.cell); o.seed — сид мира.
  */
 export function createNatureView(o) {
-  const { area, t, ax, ay, az, paths: pathParams, clutter, models, onPath, blocked, far, seed, groundLook, groundParams } = o;
+  const { area, t, ax, ay, az, paths: pathParams, clutter, models, onPath, blocked, far, cullCell, seed, groundLook, groundParams } = o;
   const group = new THREE.Group();
   group.name = 'nature';
   const pieces = [];
@@ -132,13 +133,15 @@ export function createNatureView(o) {
         const mesh = new THREE.InstancedMesh(geo, material, cap);
         mesh.count = 0;
         mesh.receiveShadow = true;
-        mesh.frustumCulled = false; // все экземпляры рядом с камерой
+        mesh.frustumCulled = false; // отбор — свой, по квадратам (cell-instances.js)
         mesh.name = `${prefix}${id}:${v}`;
         group.add(mesh);
         meshes.set(`${id}:${v}`, mesh);
       }
     }
     if (!meshes.size) return null;
+    const R = clutter.radius;
+    const instances = createCellInstances([...meshes.values()], cap, R, cullCell);
     const pebbles = withPebbles && pathParams ? pathPebbles(trails, pathParams, seed) : [];
     const pebbleKind = withPebbles && clutter.kinds.pebbles ? 'pebbles' : null;
     const last = new THREE.Vector3(NaN, 0, 0);
@@ -148,7 +151,6 @@ export function createNatureView(o) {
     const at = new THREE.Vector3();
     const sc = new THREE.Vector3();
     const tint = new THREE.Color();
-    const R = clutter.radius;
 
     function rebuild(cam) {
       const cx = cam.x + ax, cz = cam.z + az;
@@ -169,10 +171,10 @@ export function createNatureView(o) {
           items.push({ kind, variant: clutter.kinds[kind].variants[0], x: it.x, z: it.z, rot: it.rot, scale: it.scale, tuft: true });
         }
       }
-      for (const mesh of meshes.values()) mesh.count = 0;
+      instances.begin(cam.x, cam.z);
       for (const it of items) {
         const mesh = meshes.get(`${it.kind}:${it.variant}`);
-        if (!mesh || mesh.count >= cap) continue;
+        if (!mesh) continue;
         // К краю круга — меньше, у самого края — ноль: мелочь не выскакивает из ниоткуда.
         const d = Math.sqrt((it.x - cx) ** 2 + (it.z - cz) ** 2) / R;
         const fade = d < 0.7 ? 1 : Math.max(0, (1 - d) / 0.3);
@@ -180,28 +182,26 @@ export function createNatureView(o) {
         q.setFromAxisAngle(up, it.rot);
         // Сам наклон склона не повторяем: пучок травы и так «стоит» — но опускаем на 3 см, чтобы не висел.
         m.compose(at.set(it.x - ax, heightAtArea(it.x, it.z) - ay + (it.tuft ? 0.02 : -0.03), it.z - az), q, sc.setScalar(it.scale * fade));
-        mesh.setMatrixAt(mesh.count, m);
         tint.setScalar(0.85 + hash(Math.round(it.x * 7), Math.round(it.z * 7), 31) * 0.25);
         if (surfTint) {
           // Под дорогой узел — «земля», а трава там та же, что рядом: цвет берём без дороги.
           const g = surfTint[(o.colorSurface ?? t.surface)[Math.round(it.x / t.cell) + Math.round(it.z / t.cell) * t.res]] ?? [1, 1, 1];
           tint.setRGB(tint.r * g[0], tint.g * g[1], tint.b * g[2]);
         }
-        mesh.setColorAt(mesh.count, tint);
-        mesh.count++;
+        instances.put(mesh, at, m, it.scale * fade, tint);
       }
-      for (const mesh of meshes.values()) {
-        mesh.instanceMatrix.needsUpdate = true;
-        if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
-      }
+      instances.end();
     }
     return {
-      update(cam) {
-        if (Number.isFinite(last.x) && Math.hypot(cam.x - last.x, cam.z - last.z) < clutter.rebuild) return;
-        last.copy(cam);
-        rebuild(cam);
+      update(camera) {
+        const cam = camera.position;
+        if (!(Math.hypot(cam.x - last.x, cam.z - last.z) < clutter.rebuild)) {
+          last.copy(cam);
+          rebuild(cam);
+        }
+        instances.cull(camera);
       },
-      count: () => [...meshes.values()].reduce((s, m) => s + m.count, 0),
+      count: instances.total,
     };
   }
 
@@ -209,15 +209,16 @@ export function createNatureView(o) {
   return {
     group,
     /** Каждый кадр: дальние куски ленты прячутся, мелочь пересобирается, когда камера ушла. */
-    update(cameraPos) {
+    update(camera) {
+      const cameraPos = camera.position;
       for (const p of pieces) {
         const bs = p.geometry.boundingSphere;
         p.visible = tmpV.copy(bs.center).distanceTo(cameraPos) - bs.radius < far;
       }
-      clutterView?.update(cameraPos);
-      fieldView?.update(cameraPos);
+      clutterView?.update(camera);
+      fieldView?.update(camera);
     },
-    /** Сколько мелочи сейчас нарисовано (для отладки и тестов). */
+    /** Сколько мелочи сейчас вокруг камеры (для отладки и тестов). */
     clutterCount: () => (clutterView?.count() ?? 0) + (fieldView?.count() ?? 0),
   };
 }
